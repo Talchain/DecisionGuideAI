@@ -11,12 +11,12 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
-import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
+import { setPagePerson, setTeamFetch, UNCERTAIN_WRITE } from '../../olumiCore/team/api'
 import { useMe } from '../../olumiCore/me'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { DRAFT_POLL_MS, POLL_MS, useViewPoll } from '../poll'
-import { askAbout, TurnInFlight, ViewConversation, retriedAt, turnAlreadyShown, ViewComposer, isAnswering, pendingTurn, useViewChat, ABOUT_GONE } from '../ViewChat'
+import { askAbout, TurnInFlight, ViewConversation, retriedAt, turnAlreadyShown, ViewComposer, isAnswering, pendingTurn, useViewChat, ABOUT_GONE, ASK_UNRESOLVED, PAST_HELD } from '../ViewChat'
 import { ViewModelTab } from '../ViewModelTab'
 import { CHECK_WORDS } from '../check/words'
 
@@ -31,17 +31,19 @@ const turnOf = (over: Partial<Turn> = {}): Turn => ({ job: 31, status: 'answerin
 const viewWith = (turn: Turn | null): View => ({ ...golden('pricing'), id: SID, you_id: '7', turn } as unknown as View)
 
 let served: View | 'fail' = viewWith(null), reads: string[] = [], posts: { url: string; body: Record<string, unknown> }[] = [], post: (url: string, body: unknown) => Response
+const paul = { id: '7', name: 'Paul' }, sam = { id: '9', name: 'Sam' }
+let member = paul
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
   vi.setSystemTime(Date.parse('2026-11-08T15:00:06.000Z'))
-  served = viewWith(null); reads = []; posts = []
+  served = viewWith(null); reads = []; posts = []; member = paul
   post = () => new Response(JSON.stringify({ scenario: SID, job: { id: 31, kind: 'turn', status: 'running', words: 'Olumi is answering.' }, proposal: null, discussion: null, status_url: `/api/scenarios/${SID}/jobs/31` }), { status: 202 })
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   try { sessionStorage.clear() } catch { /* none */ }
   setPagePerson(null)
-  useMe.setState({ me: { id: '7', name: 'Paul' } } as never)
+  useMe.setState({ me: paul })
   setTeamFetch((async (url: string, init?: RequestInit) => {
-    if (url === '/api/me') return new Response(JSON.stringify({ me: { id: '7', name: 'Paul' } }), { status: 200 })
+    if (url === '/api/me') return new Response(JSON.stringify({ me: member }), { status: 200 })
     if (init?.method === 'POST') { const body = JSON.parse(String(init.body)); posts.push({ url, body }); return post(url, body) }
     reads.push(url)
     return served === 'fail' ? new Response(JSON.stringify({ error: 'Olumi could not do that this time.' }), { status: 500 }) : new Response(JSON.stringify(served), { status: 200 })
@@ -49,6 +51,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup(); vi.useRealTimers(); setTeamFetch(null); setPagePerson(null)
+  window.history.replaceState(null, '', '/')
+  useCanvasStore.getState().clearSelection()
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null })
   useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, asked: undefined })
   useMe.setState({ me: null } as never)
@@ -63,7 +67,6 @@ describe('tool asks in the composer', () => {
   const send = async () => { await act(async () => { fireEvent.click(screen.getByTestId('view-composer-send')) }); await tick(0) }
 
   beforeEach(() => { on(viewWith(null)); select(live!.id) })
-  afterEach(() => useCanvasStore.getState().clearSelection())
 
   it('shows and sends the bound heading and card after the canvas selection moves', async () => {
     select(bound!.id)
@@ -89,20 +92,19 @@ describe('tool asks in the composer', () => {
     expect(posts.map(({ body }) => body.about)).toEqual([undefined, live!.id])
   })
 
-  it.each(['scenario id', 'page id', 'person', 'version'] as const)('drops the binding after a change of %s', async (change) => {
+  it.each(['scenario id', 'page id'] as const)('holds the draft after a change of %s', async (change) => {
     render(<ViewComposer />)
     act(() => askAbout(bound!.id))
     type()
+    const draft = useViewChat.getState().asked
     act(() => {
       if (change === 'scenario id') useViewStore.setState({ sid: 's_00000000000b' })
       if (change === 'page id') useViewStore.setState({ uuid: '00000000-0000-4000-8000-00000000000b' })
-      if (change === 'person') useMe.setState({ me: { id: '9', name: 'Sam' } })
-      if (change === 'version') useViewStore.setState({ view: { ...viewWith(null), version: { ...viewWith(null).version!, id: 999 } } })
     })
-    expect(useViewChat.getState().asked).toBeNull()
-    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
     await send()
-    expect(posts.map(({ body }) => body.about)).toEqual([undefined])
+    expect(posts).toHaveLength(0)
+    expect(screen.getByRole('alert').textContent).toBe(ASK_UNRESOLVED)
+    expect(useViewChat.getState()).toMatchObject({ asked: draft, text: 'What does this depend on?' })
   })
 
   it('sends without a subject when the bound card was removed', async () => {
@@ -116,19 +118,118 @@ describe('tool asks in the composer', () => {
     expect(posts.map(({ body }) => body.about)).toEqual([undefined])
   })
 
-  it('keeps the same subject and operation when an unsent draft is retried', async () => {
+  it.each(['solo', 'team'] as const)('replays the same payload and op after a lost acceptance, a View refresh and a selection move (%s)', async (mode) => {
+    const view = mode === 'team' ? { ...viewWith(null), members: [paul, sam] } : viewWith(null)
+    if (mode === 'team') {
+      setPagePerson(paul.id)
+      window.history.replaceState(null, '', `/#/scenario/${UUID}`)
+    }
+    on(view)
+    select(bound!.id)
     const accept = post
-    post = () => new Response(JSON.stringify({ error: BUSY }), { status: 409 })
+    post = () => { throw new TypeError('network down') }
     render(<ViewComposer />)
     act(() => askAbout(bound!.id))
     type()
     await send()
-    expect(useViewChat.getState().asked?.about).toBe(bound!.id)
+    expect(screen.getByRole('alert').textContent).toBe(UNCERTAIN_WRITE)
+    expect(posts[0]).toEqual({ url: `/api/scenarios/${SID}/messages`, body: { about: bound!.id, text: 'What does this depend on?', op: expect.any(String) } })
+    served = { ...view, version: { ...view.version!, id: 999 } }
+    await act(async () => { await useViewStore.getState().refresh() })
+    expect(useViewStore.getState().view?.version?.id).toBe(999)
+    select(live!.id)
+    expect(screen.getByTestId('selection-chip-label').textContent).toBe(`About: ${bound!.heading}`)
+    expect(screen.queryByRole('button', { name: 'Clear the subject' })).toBeNull()
     post = accept
     await send()
     expect(posts).toHaveLength(2)
     expect(posts[1]).toEqual(posts[0])
     expect(useViewChat.getState().asked).toBeUndefined()
+  })
+
+  it('sends a fresh bound draft without a subject after the same version change', async () => {
+    select(bound!.id)
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    const draft = useViewChat.getState().asked
+    const view = viewWith(null)
+    served = { ...view, version: { ...view.version!, id: 999 } }
+    await act(async () => { await useViewStore.getState().refresh() })
+    select(live!.id)
+    expect(useViewChat.getState().asked).toEqual({ ...draft, about: null })
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    await send()
+    expect(posts).toEqual([{ url: `/api/scenarios/${SID}/messages`, body: { text: 'What does this depend on?', op: expect.any(String) } }])
+  })
+
+  it('an edited retry is a fresh draft: after a version change it shows and sends no subject, under a new op (P5H, S4)', async () => {
+    post = () => { throw new TypeError('network down') }
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    await send()
+    const view = viewWith(null)
+    served = { ...view, version: { ...view.version!, id: 999 } }
+    await act(async () => { await useViewStore.getState().refresh() })
+    act(() => useViewChat.setState({ text: 'And what else does it depend on?' }))
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    await send()
+    expect(posts).toHaveLength(2)
+    expect(posts[1]!.body).toEqual({ text: 'And what else does it depend on?', op: expect.any(String) })
+    expect(posts[1]!.body['op']).not.toBe(posts[0]!.body['op'])
+  })
+
+  it('holds a frozen retry on a past version and replays the same op on the latest', async () => {
+    const accept = post
+    post = () => { throw new TypeError('network down') }
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    await send()
+    await act(async () => { await useViewStore.getState().look(1) })
+    expect(screen.getByTestId('view-composer-past').textContent).toContain(PAST_HELD)
+    expect((screen.getByTestId('view-composer-send') as HTMLButtonElement).disabled).toBe(true)
+    await send()
+    expect(posts).toHaveLength(1)
+    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-back')) })
+    expect(useViewStore.getState().at).toBeNull()
+    post = accept
+    await send()
+    expect(posts).toEqual([posts[0], posts[0]])
+  })
+
+  it.each(['fresh', 'frozen'] as const)('holds a %s draft after a change of page person', async (state) => {
+    setPagePerson(paul.id)
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    if (state === 'frozen') {
+      const accept = post
+      post = () => { throw new TypeError('network down') }
+      await send()
+      expect(posts).toHaveLength(1)
+      post = accept
+    }
+    const draft = useViewChat.getState().asked
+    member = sam
+    setPagePerson(sam.id)
+    await send()
+    expect(posts).toHaveLength(state === 'frozen' ? 1 : 0)
+    expect(screen.getByRole('alert').textContent).toBe(ASK_UNRESOLVED)
+    expect(useViewChat.getState()).toMatchObject({ asked: draft, text: 'What does this depend on?' })
+  })
+
+  it('Escape clears both the frozen binding and its text', async () => {
+    post = () => { throw new TypeError('network down') }
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    await send()
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+    expect(useViewChat.getState()).toMatchObject({ text: '', asked: undefined })
+    await send()
+    expect(posts).toHaveLength(1)
   })
 
   it('clears the bound subject from the chip', async () => {
@@ -285,10 +386,11 @@ describe('a turn answered in core', () => {
     expect(posts).toHaveLength(1)
   })
 
-  it('UT5b a message about a card, lost on the way: after a reload the card is selected again and Send asks with the SAME card and op. CONTRAST: a card no longer in the model brings the words back alone, under a new op', async () => {
-    const card = viewWith(null).model!.cards[0]!.id
+  it('UT5b reload restores the message subject and op while the canvas selection stays put, even if the subject is gone', async () => {
+    const [subject, other] = viewWith(null).model!.cards
+    const card = subject!.id, selected = other!.id
     const select = (ids: string[]) => useCanvasStore.setState({ selection: { nodeIds: new Set(ids), edgeIds: new Set(), anchorPosition: null } })
-    const reload = () => { cleanup(); useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null }); select([]) }
+    const reload = () => { cleanup(); useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, asked: undefined }); select([selected]) }
     post = () => { throw new TypeError('network down') }
     on(viewWith(null)); select([card])
     useViewChat.setState({ text: 'Is this too high?' })
@@ -303,7 +405,10 @@ describe('a turn answered in core', () => {
     on(viewWith(null))
     const again = render(<ViewComposer />).container
     await tick(0)
-    expect([useViewChat.getState().text, [...useCanvasStore.getState().selection.nodeIds]]).toEqual(['Is this too high?', [card]])
+    expect(useViewChat.getState()).toMatchObject({ text: 'Is this too high?', asked: { about: card } })
+    expect(screen.getByTestId('selection-chip-label').textContent).toBe(`About: ${subject!.heading}`)
+    expect([...useCanvasStore.getState().selection.nodeIds]).toEqual([selected])
+    expect(posts).toHaveLength(1)
     await act(async () => { fireEvent.click(again.querySelector('[data-testid="view-composer-send"]')!) })
     await tick(0)
     expect(posts[1]!.body).toEqual({ text: 'Is this too high?', about: card, op: sent })
@@ -313,11 +418,13 @@ describe('a turn answered in core', () => {
     on(viewWith(null))
     const third = render(<ViewComposer />).container
     await tick(0)
-    expect([useViewChat.getState().text, useCanvasStore.getState().selection.nodeIds.size, useViewChat.getState().said]).toEqual(['About a gone card', 0, ABOUT_GONE])
+    expect(useViewChat.getState()).toMatchObject({ text: 'About a gone card', asked: { about: 'no_such_card' } })
+    expect([...useCanvasStore.getState().selection.nodeIds]).toEqual([selected])
+    expect(screen.getByRole('alert').textContent).toBe(ABOUT_GONE)
+    expect(posts).toHaveLength(2)
     await act(async () => { fireEvent.click(third.querySelector('[data-testid="view-composer-send"]')!) })
     await tick(0)
-    expect(posts[2]!.body['op']).not.toBe('op-gone-0001')
-    expect(posts[2]!.body['about']).toBeUndefined()
+    expect(posts[2]!.body).toEqual({ text: 'About a gone card', op: 'op-gone-0001', about: 'no_such_card' })
   })
   it('UT5 an acceptance lost on the way: after a reload the message is back in the box with the SAME op, sent only on Send, even when the View shows the same words', async () => {
     post = () => { throw new TypeError('network down') }

@@ -140,7 +140,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
           {shape == null ? null : <span aria-hidden="true" className="inline-flex flex-none">{shape}</span>}
           <Hover words={label} className="line-clamp-2 min-w-0 break-words" data-testid="selection-chip-label">About: {label}</Hover>
           {canAsk ? <OkIconButton id="ask-about-this" words={`Ask about ${label}`} testid="selection-ask-chip" size={14} className={isOlumiCoreLane() ? 'hover:text-text-header' : 'h-6 w-6 hover:text-text-header'} onClick={ask} /> : null}
-          <OkIconButton id="cancel-close" words={subject === undefined ? 'Clear the selection' : 'Clear the subject'} testid="selection-pill-clear" size={12} className={isOlumiCoreLane() ? 'hover:text-text-header' : 'h-6 w-6 rounded-full hover:text-text-header'} onClick={onClear ?? (() => useCanvasStore.getState().clearSelection())} />
+          {subject === undefined || onClear !== undefined ? <OkIconButton id="cancel-close" words={subject === undefined ? 'Clear the selection' : 'Clear the subject'} testid="selection-pill-clear" size={12} className={isOlumiCoreLane() ? 'hover:text-text-header' : 'h-6 w-6 rounded-full hover:text-text-header'} onClick={onClear ?? (() => useCanvasStore.getState().clearSelection())} /> : null}
         </span>
         {extra == null ? null : <SelectionDetail key={selection.id}>{extra}</SelectionDetail>}
       </div>
