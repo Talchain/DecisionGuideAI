@@ -6,7 +6,7 @@
 import { controls } from '../styles/controls'
 import { flushSync } from 'react-dom'
 import type { ViewModel } from './client'
-import { newestLeadDrawn } from './early'
+import { newestFindingsSaid, newestLeadDrawn } from './early'
 import { useViewStore } from './store'
 import { pressCard, ringFrom } from './reasoning/tabRing'
 import { findingOf, hasAnyResult } from './v12/contract'
@@ -26,6 +26,9 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
   const latestOpening = useViewStore((s) => at === 'question' && f !== null
     ? newestLeadDrawn(s.view, { includeFloor: true })?.opening
     : undefined)
+  // L34 F1: only the panel yields its needs line to a matching rendered finding tag.
+  const needsKey = model?.run?.finding?.needs_key ?? null
+  const needsSaid = useViewStore((s) => at === 'panel' && needsKey !== null && newestFindingsSaid(s.view).includes(needsKey))
   const card = f === null || f.figure === null ? null : model?.cards.find((c) => c.id === f.figure) ?? null
   // The pressable figure's hover is the one Tip (pointer after 150 ms, and keyboard focus); the ring below rides the same focus and blur.
   const figureWords = card === null ? undefined : `${FINDING_FIGURE}: ${card.heading}`
@@ -60,7 +63,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
           </button>
           {figure.tip}
         </>}
-      {f.needs === null ? null : <p className={`${typography.viewLabel} m-0 break-words text-text-light`} data-view="run.finding.needs">{f.needs}</p>}
+      {f.needs === null || needsSaid ? null : <p className={`${typography.viewLabel} m-0 break-words text-text-light`} data-view="run.finding.needs">{f.needs}</p>}
     </div>
   )
 }

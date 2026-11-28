@@ -12,7 +12,7 @@ import { useUIStore } from '../../../stores/uiStore'
 import type { View } from '../../client'
 import { useViewStore } from '../../store'
 import { ViewChat, ViewComposer, useViewChat } from '../../ViewChat'
-import { leaveBriefPanel, useBriefPanelLeft } from '../../BriefPanel'
+import { useBriefPanelOpen } from '../../BriefPanel'
 import { IDEA_MAX, ideaTextOf, keepIdea, keptIdeasOf } from '../ideas'
 import { ActionsMenu, FIRST_FOR_YOUR_GOAL } from '../actionsMenu'
 import { IdeaPanel } from '../bands/IdeaPanel'
@@ -213,17 +213,16 @@ describe('the ⋯ menu in the composer', () => {
     await press(c.querySelector('[data-testid="view-actions-button"]')!)
     await press(c.querySelector('[data-testid="view-tool-review_inputs"]')!)
     expect(useUIStore.getState().activeOutputTab).toBe('diagnostics')
-    // a first look: the brief's account is the dock's panel; the press brings it back (it was left for the tabs), and goes to no other tab
-    leaveBriefPanel(SID)
-    expect(useBriefPanelLeft.getState().left.has(SID)).toBe(true)
+    // L34 F2: the press opens the brief's account from Olumi without changing tabs.
+    expect(useBriefPanelOpen.getState().sid).toBeNull()
     useUIStore.setState({ activeOutputTab: 'olumi' } as never)
     await press(c.querySelector('[data-testid="view-actions-button"]')!)
     await press(c.querySelector('[data-testid="view-tool-edit_brief"]')!)
-    expect(useBriefPanelLeft.getState().left.has(SID)).toBe(false)
+    expect(useBriefPanelOpen.getState().sid).toBe(SID)
     expect(useUIStore.getState().activeOutputTab).toBe('olumi')
     // later than a first look: the tab that holds the brief
     cleanup()
-    const later: View = { ...v, chat: [...v.chat, ...v.chat] }
+    const later: View = { ...v, chat: [...v.chat, { ...v.chat[0]!, id: v.chat[0]!.id + 1 }] }
     show(later)
     const d = tab()
     await press(d.querySelector('[data-testid="view-actions-button"]')!)

@@ -193,9 +193,10 @@ export function threadRows(chat: readonly ViewTurn[], floors: readonly FloorTurn
 export const drawnLeadOf = (t: ViewTurn, floor: FloorTurn | null | undefined): ReplyLead | null =>
   t.answer === null ? null : leadOf(t.answer, [earlyOf(t) ?? '', floor?.text ?? '', ...t.answer.answer.map((p) => ('text' in p ? p.text : ''))].join('\n'))
 
+type ThreadView = { chat: readonly ViewTurn[]; draft?: unknown; turn?: { job?: unknown } | null }
 /** The lead drawn by the newest answered turn in thread order, or null where that reply draws none.
  * The question card also considers standalone floor replies. */
-export const newestLeadDrawn = (view: { chat: readonly ViewTurn[]; draft?: unknown; turn?: { job?: unknown } | null } | null, { includeFloor = false } = {}): ReplyLead | null => {
+export const newestLeadDrawn = (view: ThreadView | null, { includeFloor = false } = {}): ReplyLead | null => {
   if (view === null) return null
   const rows = threadRows(view.chat, floorShown(view), entriesOf(view.draft))
   for (let i = rows.length - 1; i >= 0; i--) {
@@ -208,6 +209,20 @@ export const newestLeadDrawn = (view: { chat: readonly ViewTurn[]; draft?: unkno
     }
   }
   return null
+}
+
+const NO_FINDINGS: readonly string[] = []
+
+// L34 F1: only the newest answered chat turn in display order supplies its rendered finding tags.
+export function newestFindingsSaid(view: ThreadView | null): readonly string[] {
+  if (view === null) return NO_FINDINGS
+  const rows = threadRows(view.chat, floorShown(view), entriesOf(view.draft))
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const { index } = rows[i]!
+    const answer = index === null ? null : view.chat[index]?.answer
+    if (answer != null) return answer.findings ?? NO_FINDINGS
+  }
+  return NO_FINDINGS
 }
 
 /**

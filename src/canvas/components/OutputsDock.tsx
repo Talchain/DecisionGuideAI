@@ -216,7 +216,7 @@ import { DefineSuccessModal, DecisionRecordModal, HowComputedModal, openDecision
 import { useIsViewer } from '../../lib/viewerMode'
 import { coreLaneShowsSurface, isOlumiCoreLane } from '../../olumiCore/lane'
 import { TeamTab } from '../../olumiCore/team/TeamTab'
-import { BriefPanel, leaveBriefPanel, useBriefPanelShown } from '../../olumiView/BriefPanel'
+import { BriefPanel, useBriefPanelOpen, useBriefPanelShown } from '../../olumiView/BriefPanel'
 import { awaitsBriefOf } from '../../olumiView/ViewWelcome'
 import { CoreCompareTab } from '../../olumiCore/compare'
 import { StressTestTab } from '../../olumiView/v12/tools/StressTest' // lane C (S4, 27 Nov)
@@ -672,8 +672,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     prevExternalTabRef.current = externalTab
     prevExternalVersionRef.current = externalTabVersion
     // J1 step 4: a tab asked for (a canvas ask opening the Olumi tab, a chip opening the Team tab) is shown: the brief's account gives way.
-    const briefSid = useViewStore.getState().sid
-    if (briefSid !== null && isOlumiCoreLane()) leaveBriefPanel(briefSid)
+    if (isOlumiCoreLane()) useBriefPanelOpen.setState({ sid: null }) // L34 F2
     // ROADMAP 2.639 — a forced activation must also make the dock VISIBLE.
     //
     // The aside carries `hidden` (display:none) whenever an overlay right-panel
@@ -829,7 +828,8 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   const teamCount = useLaneTabCount('team')
   useViewFollows(isOlumiCoreLane(), currentScenarioIdForRun ?? null)
   useViewCanvas(isOlumiCoreLane())
-  // J1 step 4: on a scenario's first look the dock is the brief's account, not the tabs (olumiView/BriefPanel).
+  // J1 step 4 gave the brief's account a focused panel (olumiView/BriefPanel).
+  // L34 F2: the dock keeps its active tab until the brief is explicitly opened.
   const briefPanel = useBriefPanelShown() && isOlumiCoreLane()
   // J1 gate: a revealed view or a piece of evidence open from the board is a focused panel too, as the brief's account is: the selection
   // footer and the composer step out of its way. The tab strip stays (18 Nov: a detail never hides the dock's navigation).

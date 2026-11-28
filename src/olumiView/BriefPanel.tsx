@@ -1,5 +1,5 @@
 /**
- * J1 step 4 (DL 8 Nov, Codex's order): on a scenario's first look (layout.ts isFirstLook), the dock is one focused panel, the brief's
+ * J1 step 4 (DL 8 Nov, Codex's order): on a scenario's first look (layout.ts isFirstLook), the dock had one focused panel, the brief's
  * account, instead of the tabs: the brief as the person wrote it, then what the model used from it, what Olumi inferred, what was left out
  * and what is not there yet, then Olumi's one question. Every item is core's own words (layout.ts briefAccountOf); the few labels are the
  * panel's. Core's own notes on what Olumi used, inferred and left out (ED-12) are not served yet, so the panel says that and composes none.
@@ -15,27 +15,20 @@ import { briefAccountOf, isFirstLook } from './layout'
 import { TurnInFlight } from './ViewChat'
 
 /**
- * The first look is shown ONCE per scenario for this viewer (DL ruling, 18 Nov; Codex's return journey landed on the person's own starting
- * words): a scenario whose brief's account has been shown is remembered in the browser's own storage, so a return lands on the conversation and
- * the brief stays on its tab. A per-viewer convenience, never shared state: where storage is blocked or unreadable it is today's in-memory rule.
+ * The previous first look opened once per viewer and scenario (DL ruling, 18 Nov; Codex's return journey landed on the person's own starting
+ * words). The browser remembered whether it had been shown.
  */
-const SEEN_KEY = 'olumi.briefPanelSeen', SEEN_MAX = 200
-/** The scenarios this browser has already shown the brief's account for (read at load; empty where storage cannot be read). */
-export const seenBriefPanels = (): ReadonlySet<string> => {
-  try { const v: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]'); return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []) } catch { return new Set() }
-}
-const rememberSeen = (sid: string): void => {
-  try { const seen = seenBriefPanels(); if (!seen.has(sid)) localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, sid].slice(-SEEN_MAX))) } catch { /* blocked storage: the in-memory rule stands */ }
-}
-/** The scenarios whose brief's account is not shown: those left for the tabs this session, and those already seen on an earlier visit. */
-export const useBriefPanelLeft = create<{ left: ReadonlySet<string> }>(() => ({ left: seenBriefPanels() }))
-export const leaveBriefPanel = (sid: string) => { rememberSeen(sid); useBriefPanelLeft.setState((s) => ({ left: new Set([...s.left, sid]) })) }
+// L34 F2: the first look opens only on request and clears on a scenario move.
+export const useBriefPanelOpen = create<{ sid: string | null }>(() => ({ sid: null }))
+useViewStore.subscribe((now, before) => {
+  if (now.sid !== before.sid || now.uuid !== before.uuid) useBriefPanelOpen.setState({ sid: null })
+})
 
 /** Whether the dock shows the brief's account now. */
 export function useBriefPanelShown(): boolean {
   const view = useViewStore((s) => s.view), sid = useViewStore((s) => s.sid)
-  const left = useBriefPanelLeft((s) => (sid === null ? true : s.left.has(sid)))
-  return sid !== null && !left && isFirstLook(view)
+  const openSid = useBriefPanelOpen((s) => s.sid)
+  return sid !== null && openSid === sid && isFirstLook(view)
 }
 
 const list = (items: readonly string[]) => items.join(', ')
@@ -45,9 +38,6 @@ export function BriefPanel(): JSX.Element | null {
   // The turn is brought into view as it starts and as it ends: the brief's account fills the panel, so it would sit below the fold.
   const turnAt = useRef<HTMLDivElement | null>(null), turnKey = view?.turn == null ? null : `${view.turn.job}:${view.turn.status}`
   useEffect(() => { if (turnKey !== null) turnAt.current?.scrollIntoView?.({ block: 'nearest' }) }, [turnKey])
-  // Shown now, so remembered for the next visit; this visit keeps the panel until the person leaves it.
-  const shown = view !== null && sid !== null && isFirstLook(view)
-  useEffect(() => { if (shown && sid !== null) rememberSeen(sid) }, [shown, sid])
   if (view === null || sid === null || !isFirstLook(view)) return null
   const a = briefAccountOf(view)
   return (
@@ -56,7 +46,8 @@ export function BriefPanel(): JSX.Element | null {
         <header className="space-y-0.5">
           <div className="flex items-start justify-between gap-2">
             <h2 className={`${typography.viewPanelBody} flex items-center gap-2 font-medium text-text-header`}><OkIcon id="brief" decorative />Original brief</h2>
-            <button type="button" className={`${controls.chipText} inline-flex flex-none cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`} data-testid="brief-panel-all-tabs" onClick={() => leaveBriefPanel(sid)}>All tabs</button>
+            {/* L34 F2: close the brief and return to the active tab. */}
+            <button type="button" className={`${controls.chipText} inline-flex flex-none cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`} data-testid="brief-panel-all-tabs" onClick={() => useBriefPanelOpen.setState({ sid: null })}>All tabs</button>
           </div>
           {a.version === null && a.by === null ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="brief-panel-meta">{a.version}{a.version === null || a.versionAt === null ? null : <> · <span data-view="version.at_text">{a.versionAt}</span></>}{a.version !== null && a.by !== null ? ' · ' : null}{a.by === null ? null : <span data-view="brief_by">{a.by}</span>}</p>}
         </header>

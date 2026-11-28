@@ -86,7 +86,7 @@ import { REVIEW_CHANGES } from './v12/edit/editGate'
 import { CatchUp } from './v12/journey/CatchUp'
 import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
 import { firstAnswerOf, replyLineOf, type FirstAnswerLines, type ReplyLine } from './v12/chat/replyLabels'
-import { useBriefPanelLeft } from './BriefPanel'
+import { useBriefPanelOpen } from './BriefPanel'
 import { boardDraftOf } from './DraftingBoard'
 import { CHAT_POPOUT_LABEL, CHAT_POPOUT_TITLE, ChatDockBack, ChatFloatHost, popOutChat, useChatFloat } from './port/ChatFloat'
 import { CheckFirst, checkFirstCount } from './port/CheckFirst'
@@ -1964,8 +1964,9 @@ export function runMethod(id: string): void {
 export function runTool(id: ToolId): void {
   if (id === 'review_inputs') { useUIStore.getState().forceActivateOutputTab('diagnostics'); return }
   const { sid, view } = useViewStore.getState()
-  if (sid !== null) useBriefPanelLeft.setState((st) => { const left = new Set(st.left); left.delete(sid); return { left } })
-  if (!isFirstLook(view)) useUIStore.getState().forceActivateOutputTab('analysisNew')
+  // L34 F2: only this tool opens the first-look panel.
+  if (isFirstLook(view)) useBriefPanelOpen.setState({ sid })
+  else useUIStore.getState().forceActivateOutputTab('analysisNew')
 }
 
 /** The panel's one pinned step: the proposal Olumi holds, as ONE row (Contract 3, ONE-PLAN 15 Nov: the pending review collapses to one row; all changes

@@ -9,10 +9,10 @@ import path from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { View } from '../client'
 import { useViewStore } from '../store'
-import { BriefPanel, useBriefPanelLeft } from '../BriefPanel'
+import { BriefPanel } from '../BriefPanel'
 
 const view: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/j1/bookshop-v1-open.core-5d8a009b.view3.json'), 'utf8'))
-afterEach(() => { cleanup(); useBriefPanelLeft.setState({ left: new Set() }); useViewStore.setState({ view: null, sid: null }) })
+afterEach(() => { cleanup(); useViewStore.setState({ view: null, sid: null }) })
 
 describe('Olumi\'s question stays at the brief panel\'s foot', () => {
   it('BF1 catch: the question is in a foot pinned to the bottom of the panel\'s scroll, the last thing in the panel', () => {

@@ -14,14 +14,14 @@ import { draftOf } from '../../olumiCore/team/drafts'
 import { inviteNameKey } from '../../olumiCore/team/InvitePanel'
 import type { View } from '../client'
 import { useViewStore } from '../store'
-import { BriefPanel, useBriefPanelLeft } from '../BriefPanel'
+import { BriefPanel } from '../BriefPanel'
 import { briefAccountOf } from '../layout'
 import { TeamPresence } from '../TeamPresence'
 
 const load = (f: string): View => JSON.parse(readFileSync(path.resolve(`src/olumiView/fixtures/j1/${f}`), 'utf8'))
 const now = load('bookshop-v1-open.core-272da4c5.view3.json'), before = load('bookshop-v1-open.core-5d8a009b.view3.json')
 const record = (v: View, id: string) => v.collab.records.find((r) => r.id === id)!
-afterEach(() => { cleanup(); useBriefPanelLeft.setState({ left: new Set() }); useViewStore.setState({ view: null, sid: null }) })
+afterEach(() => { cleanup(); useViewStore.setState({ view: null, sid: null }) })
 
 describe('Left out: the brief’s own words, and why', () => {
   it('the emails part is quoted as the brief has it, core’s reason after it; the record’s re-worded label is not drawn', () => {

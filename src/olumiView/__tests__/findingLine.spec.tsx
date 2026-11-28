@@ -29,7 +29,7 @@ import { useMe } from '../../olumiCore/me'
 import { setDefaultLevel, useSimpleLevel, type Level } from '../v12/simpleStore'
 import { findingOf, hasAnyResult } from '../v12/contract'
 import { findingSurfaceOf, useDockFrontsOlumi } from '../findingSurface'
-import { FINDING_FIGURE } from '../FindingLine'
+import { FINDING_FIGURE, FindingLine } from '../FindingLine'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
 
 const served = structuredClone(JSON.parse(readFileSync(path.resolve('src/olumiView/golden/bakery.view.json'), 'utf8'))) as View
@@ -54,6 +54,7 @@ const question = (view: View, level: Level): HTMLElement => {
 const panel = (view: View): HTMLElement => { load(view, 'simple'); useDockFrontsOlumi.getState().set(true); return render(<ViewChat />).container }
 const FRONTED = { olumiFronted: true, frameShown: false }
 const lines = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('[data-view="run.finding"]')]
+const needsLine = (el: HTMLElement) => el.querySelector('[data-view="run.finding.needs"]')
 
 beforeEach(() => {
   useUIStore.setState({ activeOutputTab: 'olumi' } as never)
@@ -113,6 +114,53 @@ describe('the one finding line', () => {
     const c = panel(withFinding(F)), w = lines(c)
     expect([w.length, w[0]?.textContent, w[0]?.hasAttribute('title'), await tipOf(w[0]!), await tipOnFocus(w[0]!)]).toEqual([1, F.text, false, F.title, F.title])
     expect(c.querySelector('[data-testid="view-chat-finding"]')).not.toBeNull()
+  })
+  describe('L34 F1: needs already said in the newest answer', () => {
+    const first = JSON.parse(readFileSync('src/olumiView/fixtures/j1/bookshop-v1-open.core-5d8a009b.view3.json', 'utf8')) as View
+    const firstTurn = first.chat[0]!
+    const needsKey = 'sales_target'
+    const keyedFinding = { ...F, needs_key: needsKey }
+    const withAnswer = (finding: typeof F, findings?: string[]): View => ({
+      ...withFinding(finding), chat: [{ ...firstTurn, answer: { ...firstTurn.answer!, findings } }],
+    })
+
+    it('hides only the needs line on the panel when the newest answer names its key', () => {
+      const v = withAnswer(keyedFinding, [needsKey])
+      const p = panel(v)
+      expect(lines(p).map((line) => line.textContent)).toEqual([F.text])
+      expect(p.querySelector(`[data-finding-figure="${CARD.id}"]`)).not.toBeNull()
+      expect(needsLine(p)).toBeNull()
+      cleanup()
+      expect(needsLine(question(v, 'simple'))?.textContent).toBe(F.needs)
+      cleanup()
+      expect(needsLine(render(<FindingLine model={v.model} at="frame" />).container)?.textContent).toBe(F.needs)
+    })
+
+    it('keeps the needs line when the answered first draft tags a different finding', () => {
+      expect(needsLine(panel(withAnswer(keyedFinding, ['another_finding'])))?.textContent).toBe(F.needs)
+    })
+
+    it('keeps the needs line on an older View with neither field', () => {
+      expect(needsLine(panel({ ...withFinding(F), chat: first.chat }))?.textContent).toBe(F.needs)
+    })
+
+    it('uses conversation order and skips unanswered turns without falling back to older tags', () => {
+      const v = withAnswer(keyedFinding, ['another_finding'])
+      const newest = v.chat[0]!
+      const older = { ...newest, id: newest.id + 1, answer: { ...newest.answer!, findings: [needsKey] } }
+      const unanswered = { ...newest, id: older.id + 1, answer: null }
+      v.chat = [newest, older, unanswered]
+      v.draft = {
+        ...first.draft!,
+        conversation: [older, newest, unanswered].map((turn, i) => ({
+          seq: i + 1, kind: 'turn', by_id: turn.by_id!, job: null, ask: 'message', proposal: turn.id, discussion: null, state: null,
+        })),
+      }
+      expect(needsLine(panel(v))?.textContent).toBe(F.needs)
+      cleanup()
+      v.chat = [{ ...newest, answer: { ...newest.answer!, findings: [needsKey] } }, older, unanswered]
+      expect(needsLine(panel(v))).toBeNull()
+    })
   })
   it('FL2b where NO option has a calculated result the finding is a status the reply already says: not above the conversation, not on the question card either (the aim card says it). CONTRASTS: one option with a result (an incomplete comparison) keeps the row; a fixed result counts', () => {
     const states = (v: View, state: (i: number) => string): View => { const c = structuredClone(v); let i = 0; for (const card of c.model!.cards) if (card.family === 'option' && card.headline != null) (card.headline as { state: string }).state = state(i++); return c }

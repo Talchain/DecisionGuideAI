@@ -8,15 +8,21 @@
  * Opening something is a new read, never a re-fold here.
  */
 import { call, TeamApiError } from '../olumiCore/team/api'
-import type { View } from './types'
+import type { View as GeneratedView } from './types'
 
-export type { View }
-export type ViewModel = NonNullable<View['model']>
+type GeneratedModel = NonNullable<GeneratedView['model']>
+type GeneratedTurn = GeneratedView['chat'][number]
+
+// L34 F1: Core's optional wire fields identify needs and the finding tags actually rendered in a reply.
+export type View = Omit<GeneratedView, 'model' | 'chat'> & { model: ViewModel | null; chat: ViewTurn[] }
+export type ViewModel = GeneratedModel & { run: ViewRun | null }
+export type ViewRun = NonNullable<GeneratedModel['run']> & { finding?: { needs_key?: string | null } }
+export type ViewTurn = GeneratedTurn & {
+  answer: (NonNullable<GeneratedTurn['answer']> & { findings?: string[] }) | null
+}
 export type ViewCard = ViewModel['cards'][number]
 export type ViewLink = ViewModel['links'][number]
 export type ViewRow = ViewCard['rows'][number]
-export type ViewTurn = View['chat'][number]
-export type ViewRun = NonNullable<ViewModel['run']>
 export type ViewReading = ViewRun['readings'][number]
 export type ViewTiming = ViewRun['timing'][number]
 export type ViewPreMortem = NonNullable<View['session']['pre_mortem']>

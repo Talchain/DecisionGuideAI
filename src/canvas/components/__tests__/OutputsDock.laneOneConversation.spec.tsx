@@ -6,8 +6,7 @@
  * a good View says so. Requests are recorded at the page's fetch: none goes to /bff or /proxy.
  */
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { act } from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -33,6 +32,7 @@ import { ConversationProvider, useConversationContext } from '../../conversation
 import { useGuidanceStore } from '../../stores/guidanceStore'
 import { useViewStore } from '../../../olumiView/store'
 import { useViewChat } from '../../../olumiView/ViewChat'
+import type { View } from '../../../olumiView/client'
 import { setTeamFetch } from '../../../olumiCore/team/api'
 
 const UUID = '00000000-0000-4000-8000-000000000001', SID = 's_000000000001'
@@ -122,5 +122,66 @@ describe('the composer says what is happening', () => {
     await dock()
     await act(async () => { useViewStore.setState({ error: 'Olumi could not be reached. Reload the page.' } as never) })
     expect(screen.getByTestId('view-chat-unread')).toHaveTextContent('Olumi could not be reached. Reload the page.')
+  })
+})
+
+describe('L34 F2: the first draft lands in the active tab', () => {
+  const first: View = { ...JSON.parse(readFileSync('src/olumiView/fixtures/session/goal-understand.view3.json', 'utf8')), id: SID }
+  const later: View = { ...first, chat: [...first.chat, { ...first.chat[0]!, id: first.chat[0]!.id + 1 }] }
+  const land = (v: View) => act(() => useViewStore.setState({ sid: v.id, view: v }))
+  const openBrief = () => {
+    fireEvent.click(screen.getByTestId('view-actions-button'))
+    fireEvent.click(screen.getByTestId('view-tool-edit_brief'))
+  }
+
+  beforeEach(async () => {
+    sessionStorage.removeItem(OUTPUTS_DOCK_STORAGE_KEY)
+    window.history.replaceState({}, '', window.location.pathname)
+    useUIStore.setState({ activeOutputTab: 'olumi' })
+    useCanvasStore.setState({ showResultsPanel: false })
+    await dock()
+  })
+
+  it('shows the first answer immediately in the default Olumi tab', () => {
+    land(first)
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    expect(fronted()).toBe('outputs-dock-tab-olumi')
+    expect(screen.getByTestId('view-chat-answer')).toBeVisible()
+  })
+
+  it('keeps a deliberate tab choice when the first draft lands', () => {
+    fireEvent.click(screen.getByTestId('outputs-dock-tab-results'))
+    land(first)
+    expect(fronted()).toBe('outputs-dock-tab-results')
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+  })
+
+  it('opens Your brief on request, returns to Olumi with All tabs, and clears on a tab request or scenario move', () => {
+    land(first)
+    expect(fronted()).toBe('outputs-dock-tab-olumi')
+    openBrief()
+    expect(screen.getByTestId('brief-panel')).toBeVisible()
+    fireEvent.click(screen.getByTestId('brief-panel-all-tabs'))
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    expect(fronted()).toBe('outputs-dock-tab-olumi')
+
+    openBrief()
+    act(() => useUIStore.getState().forceActivateOutputTab('olumi'))
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    expect(fronted()).toBe('outputs-dock-tab-olumi')
+
+    openBrief()
+    land({ ...first, id: 's_000000000002' })
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    land(first)
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    expect(fronted()).toBe('outputs-dock-tab-olumi')
+  })
+
+  it('opens analysisNew through Your brief after a second turn', () => {
+    land(later)
+    openBrief()
+    expect(screen.queryByTestId('brief-panel')).not.toBeInTheDocument()
+    expect(fronted()).toBe('outputs-dock-tab-analysisNew')
   })
 })
