@@ -16,9 +16,6 @@ vi.mock('@xyflow/react', async () => ({ ...(await vi.importActual<object>('@xyfl
 
 const studio = JSON.parse(readFileSync('src/olumiView/fixtures/cardface/studio.view3.json', 'utf8')) as View
 const look = readFileSync('src/olumiView/look/olumiLook.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const chromeRules = [...look.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  .filter(([, selector]) => selector!.trim().endsWith('.ok-card-chrome'))
-
 const setupFixture = () => {
   const { sid, view, at } = useViewStore.getState()
   const { me } = useMe.getState()
@@ -49,42 +46,36 @@ afterEach(() => {
 
 function draw(id: string) {
   const card = useViewStore.getState().view!.model!.cards.find((card) => card.id === id)!
-  const node = (selected: boolean) => (
+  return render(
     <div className="olumi-look">
       {/* React Flow supplies this wrapper and its selected class on the board. */}
-      <div className={selected ? 'react-flow__node selected' : 'react-flow__node'}>
+      <div className="react-flow__node">
         <ReactFlowProvider>
-          <CoreCard {...({ id, type: 'viewCard', data: { card }, selected, dragging: false, zIndex: 0, isConnectable: false,
+          <CoreCard {...({ id, type: 'viewCard', data: { card }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
             positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as NodeProps)} />
         </ReactFlowProvider>
       </div>
-      <button type="button">After the card</button>
     </div>
   )
-  const rendered = render(node(false))
-  return { ...rendered, select: (selected: boolean) => rendered.rerender(node(selected)) }
 }
 
-it('puts the class fee pencil and person mark in the corner without reserving title width', () => {
+it('puts the class fee pencil before the person mark in the footer', () => {
   const { container, getByTestId } = draw('class_fee')
-  const chrome = container.querySelector<HTMLElement>('.ok-card-chrome')!
-  expect(chrome).toContainElement(getByTestId('view-figure-edit-class_fee'))
-  expect(chrome.querySelector('[data-author-mark="person"] [data-person-mark]')).not.toBeNull()
-  expect(container.querySelector('[data-simple-foot]')).toBeNull()
-  expect(getByTestId('node-header-row')).not.toContainElement(chrome)
-  expect(look).not.toMatch(/\.ok-card-frame:has\(>\s*\.ok-card-chrome\)[^{]*\.ok-card-header-row/)
+  const foot = container.querySelector('[data-simple-foot]')!
+  expect(foot).toContainElement(getByTestId('view-figure-edit-class_fee'))
+  expect(foot.lastElementChild).toHaveAttribute('data-author-mark', 'person')
+  expect(foot.lastElementChild?.querySelector('[data-person-mark]')).not.toBeNull()
 })
 
-it('keeps Olumi authorship in the foot and puts the unsized figure pencil in the corner', () => {
+it('puts the unsized figure pencil and Olumi authorship in the footer', () => {
   const { container, getByTestId } = draw('member_mood')
   const foot = container.querySelector('[data-simple-foot]')!
   expect(foot).toHaveClass('ml-auto', 'ok-card-gap-stack')
-  expect(foot.querySelector('[data-author-mark="olumi"] [data-olumi-mark]')).not.toBeNull()
-  expect(container.querySelector('.ok-card-chrome')).toContainElement(getByTestId('view-figure-edit-member_mood'))
-  expect(container.querySelector('.ok-card-chrome [data-author-mark]')).toBeNull()
+  expect(foot).toContainElement(getByTestId('view-figure-edit-member_mood'))
+  expect(foot.lastElementChild?.querySelector('[data-olumi-mark]')).not.toBeNull()
 })
 
-it('omits the corner slot when an Olumi-authored card has no edit or pending proposal', () => {
+it('keeps footer authorship when the figure has no edit or pending proposal', () => {
   const model = studio.model!
   const cards = model.cards.map((card) => card.id === 'member_mood'
     ? { ...card, figure: { ...card.figure!, edit: null } }
@@ -92,43 +83,54 @@ it('omits the corner slot when an Olumi-authored card has no edit or pending pro
   useViewStore.setState({ view: { ...studio, proposal: null, model: { ...model, cards } } })
 
   const { container } = draw('member_mood')
-  expect(container.querySelector('[data-simple-foot] [data-author-mark="olumi"]')).not.toBeNull()
-  expect(container.querySelector('.ok-card-chrome')).toBeNull()
+  const foot = container.querySelector('[data-simple-foot]')!
+  expect(foot.querySelector('[data-author-mark="olumi"]')).not.toBeNull()
+  expect(foot.querySelector('[data-figure-edit-wrap]')).toBeNull()
 })
 
-it('keeps the resting pencil in the tab order and reveals the slot on hover, focus within or selection', async () => {
+it('keeps the resting footer pencil visible and in the tab order', async () => {
   const user = userEvent.setup()
-  const { container, getByTestId, getByRole, select } = draw('class_fee')
-  const chrome = container.querySelector<HTMLElement>('.ok-card-chrome')!
-  const card = chrome.closest('.react-flow__node')!
+  const { container, getByTestId } = draw('class_fee')
   const pencil = getByTestId('view-figure-edit-class_fee')
+  const restingRule = look.match(/[^{}]*\[data-card-action\]:not\([^{}]+\{[^{}]+\}/)![0]
   const stylesheet = document.createElement('style')
-  stylesheet.textContent = chromeRules.map(([rule]) => rule).join('\n')
+  stylesheet.textContent = restingRule
   container.prepend(stylesheet)
 
-  const appearance = () => {
-    const { opacity, pointerEvents } = getComputedStyle(chrome)
-    return [opacity, pointerEvents]
-  }
-
-  expect(appearance()).toEqual(['0', 'none'])
-  expect(getComputedStyle(chrome).position).toBe('absolute')
-  const overlay = chromeRules.find(([, selector]) => selector!.trim() === '.olumi-look .ok-card-chrome')![2]
-  expect(overlay).toContain('background: var(--bg-panel);')
-  expect(overlay).toContain('padding: var(--ok-gap-tight);')
-  // jsdom does not evaluate :focus-within on an ancestor. Bind its reveal
-  // rule here and verify that real Tab navigation puts focus inside the node.
-  const shown = chromeRules.find(([, , declarations]) => declarations!.includes('opacity: 1;'))!
-  expect(shown[1]!.trim()).toBe('.olumi-look .react-flow__node:is(:hover, :focus-within, .selected) .ok-card-frame > .ok-card-chrome')
-  expect(shown[2]!.trim()).toBe('opacity: 1;\n  pointer-events: auto;')
+  expect(pencil).toBeVisible()
   const tabStops = container.querySelectorAll('button, [tabindex="0"]').length
   for (let i = 0; i < tabStops && document.activeElement !== pencil; i++) await user.tab()
   expect(pencil).toHaveFocus()
-  expect(card).toContainElement(document.activeElement as HTMLElement)
+})
 
-  getByRole('button', { name: 'After the card' }).focus()
-  select(true)
-  expect(appearance()).toEqual(['1', 'auto'])
-  select(false)
-  expect(appearance()).toEqual(['0', 'none'])
+it('uses the same Simple footer placement and edit gate for editable, read-only and held figures', () => {
+  const id = 'class_fee'
+  const model = studio.model!
+  const editable = draw(id)
+  const header = editable.getByTestId('node-header-row')
+  const foot = editable.container.querySelector('[data-simple-foot]')!
+  expect(foot).toContainElement(editable.getByTestId(`view-figure-edit-${id}`))
+  expect(foot.querySelector('[data-person-mark]')).not.toBeNull()
+  expect(header.querySelector('[data-figure-edit-wrap], [data-person-mark]')).toBeNull()
+  expect(editable.container.querySelector('.ok-card-chrome')).toBeNull()
+  editable.unmount()
+
+  useViewStore.setState({ view: { ...studio, model: { ...model, edit_base: null } } })
+  const readOnly = draw(id)
+  expect(readOnly.container.querySelector('[data-figure-edit-wrap]')).toBeNull()
+  expect(readOnly.container.querySelector('[data-simple-foot] [data-person-mark]')).not.toBeNull()
+  readOnly.unmount()
+
+  const proposal: NonNullable<View['proposal']> = {
+    id: 41, base: model.edit_base, heading: 'Olumi proposes a change', on: 'on version 1',
+    removed: null, problem: null, marks: [], changes: [], groups: null, from: null,
+  }
+  const cards = model.cards.map((card) => card.id === id ? { ...card, figure: { ...card.figure!, edit: null } } : card)
+  useViewStore.setState({ view: { ...studio, proposal, model: { ...model, cards, edit_base: null } } })
+  const held = draw(id)
+  expect(held.container.querySelector('[data-simple-foot] [data-card-edit-cue]')).toContainElement(held.getByTestId(`view-figure-aside-edit-${id}`))
+  held.unmount()
+
+  useViewStore.setState({ at: 1 })
+  expect(draw(id).container.querySelector('[data-figure-edit-wrap]')).toBeNull()
 })

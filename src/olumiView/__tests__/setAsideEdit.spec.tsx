@@ -64,14 +64,14 @@ async function setAside() {
 }
 
 describe('✎ while a proposal is held: set aside, then edit on the base core returns', () => {
-  it('keeps the Simple chrome confirmation keyboard-focusable while busy and guards both actions', async () => {
+  it('focuses the confirmation and disables both actions while setting a proposal aside', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     let rejectDiscard!: (reason: TeamApiError) => void
     const pending = new Promise<never>((_, reject) => { rejectDiscard = reject })
     const discard = vi.spyOn(writes, 'discard').mockReturnValue(pending)
     const user = userEvent.setup()
     try {
-      render(<HeldEditOffer id={card.id} inChrome />)
+      render(<HeldEditOffer id={card.id} />)
       await user.tab()
       expect(screen.getByTestId(`view-figure-aside-edit-${card.id}`)).toHaveFocus()
       await user.keyboard('{Enter}')
@@ -81,27 +81,18 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
       expect(confirm).toHaveFocus()
       await user.keyboard('{Enter}')
       expect(discard).toHaveBeenCalledTimes(1)
-      expect(confirm).toHaveFocus()
-      for (const button of [confirm, cancel]) {
-        expect(button).toBeEnabled()
-        expect(button).toHaveAttribute('aria-disabled', 'true')
-      }
-
-      await user.keyboard('{Enter}')
+      expect(confirm).toBeDisabled()
+      expect(cancel).toBeDisabled()
+      fireEvent.click(confirm)
+      fireEvent.click(cancel)
       expect(discard).toHaveBeenCalledTimes(1)
-      await user.tab()
-      expect(cancel).toHaveFocus()
-      await user.keyboard('{Enter}')
       expect(confirm).toBeInTheDocument()
-      await user.tab({ shift: true })
-      expect(confirm).toHaveFocus()
 
       const message = 'The pending change could not be set aside.'
       rejectDiscard(new TeamApiError(409, message))
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
-      expect(confirm).toHaveFocus()
-      expect(confirm).not.toHaveAttribute('aria-disabled')
-      expect(cancel).not.toHaveAttribute('aria-disabled')
+      expect(confirm).toBeEnabled()
+      expect(cancel).toBeEnabled()
     } finally {
       discard.mockRestore()
     }

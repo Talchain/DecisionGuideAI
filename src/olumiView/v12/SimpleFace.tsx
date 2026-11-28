@@ -307,8 +307,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const condition = card.family === 'condition'
   const limitMark = kind.shape === 'aim' && cardKind(card, model).aim === 'limit'
   const changed = card.change != null && card.change.kind !== 'added'
-  const whose = whoseOf(card)
-  const footAuthor = whose !== null && (!olumiLook || whose !== 'person')
+  const footAuthor = whoseOf(card) !== null
   const hasFoot = !olumiLook || baseline || assumption || condition || limitMark || changed || noted ||
     footAuthor || extra != null || cardMarksOf(card).length > 0
 
@@ -327,7 +326,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
           {state.shape === undefined ? state.text : <FaceMark kind={state.shape} />}
         </Hover>
       )}
-      {/* State and count marks first, then authorship. The Olumi look moves person-only authorship to the corner. */}
+      {/* State marks, counts and the pencil come before authorship. */}
       {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}`} data-simple-foot={id}>
         {baseline ? <BaselinePill id={id} /> : null}
         {assumption ? <KindTag id={id} model={model} /> : null}

@@ -225,8 +225,7 @@ describe('the card\'s kind, from the View\'s structure (canvas rule 5)', () => {
         else expect(faceOf(root, 'members')).toHaveAttribute('data-ok-kind', 'outcome')
         if (level === 'simple') {
           expect(root.querySelector('[data-simple-card]')).toHaveClass('ok-card-gap-stack')
-          expect(root.querySelector('[data-simple-foot]')).toBeNull()
-          expect(root.querySelector('.ok-card-chrome [data-person-mark]')).not.toBeNull()
+          expect(root.querySelector('[data-simple-foot] [data-person-mark]')).not.toBeNull()
         }
         cleanup()
       }
@@ -906,18 +905,17 @@ describe('C5 a condition is neutral and has its own icon; orange only from core\
 })
 
 describe('C7 the figure pencil follows the View edit contract', () => {
-  it.each([false, true])('E1 places the editable figure pencil in its Simple slot (Olumi look: %s)', (olumiLook) => {
+  it.each([false, true])('E1 places the editable figure pencil in the Simple footer (Olumi look: %s)', (olumiLook) => {
     const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
-    const slot = olumiLook ? '.ok-card-chrome' : '[data-simple-foot]'
     const editable = EU.model!.cards.find((c) => c.figure?.edit != null)
     expect(editable, 'precondition: the served View carries an edit on a figure').toBeDefined()
     try {
-      expect(draw(EU, editable!.id, 'simple').querySelector(`${slot} [data-card-edit-cue]`)).not.toBeNull()
+      expect(draw(EU, editable!.id, 'simple').querySelector('[data-simple-foot] [data-card-edit-cue]')).not.toBeNull()
       cleanup()
       const none = { ...editable!, figure: { ...editable!.figure!, edit: null } } as unknown as ViewCard
       const root = draw(withCard(EU, none), none.id, 'simple')
       expect(root.querySelector('[data-card-edit-cue]')).toBeNull()
-      expect(root.querySelector('.ok-card-chrome [data-figure-edit-wrap]')).toBeNull()
+      expect(root.querySelector('[data-simple-foot] [data-figure-edit-wrap]')).toBeNull()
     } finally {
       lane.mockRestore()
     }
