@@ -13,7 +13,8 @@ import { useAnchoredTip } from './look/Tip'
 import { placeAt } from './v12/links/place'
 import type { View, ViewLink } from './client'
 import { useViewStore } from './store'
-import { openLinkStance } from '../olumiCore/team/linkPick'
+import { lineStanceAllowed, openLinkStance } from '../olumiCore/team/linkPick'
+import { isOlumiCoreLane } from '../olumiCore/lane'
 import { lineMarkAt, markHover } from './linkMarkRules'
 
 type Box = { readonly id?: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
@@ -31,9 +32,14 @@ export function linkMarkOf(view: View | null, link: Pick<ViewLink, 'holds'>): Li
 export const useLineMarked = (i: number, link: Pick<ViewLink, 'holds'>): boolean =>
   useViewStore((s) => s.at === null && lineMarkAt(s.view, i, link.holds) !== null)
 
-export function LinkMarkChip({ i, link, path, cards, midX, midY }: { i: number; link: ViewLink; path: string; cards: readonly Box[]; midX: number; midY: number }): JSX.Element | null {
+export function LinkMarkChip({ id, i, link, path, cards, midX, midY }: { id: string; i: number; link: ViewLink; path: string; cards: readonly Box[]; midX: number; midY: number }): JSX.Element | null {
+  const control = { id, link }
+  const lane = isOlumiCoreLane()
   // Drawn once per link, on the first line holding it; on an earlier version nothing is drawn (it is shown as it was, without the dock).
-  const mark = useViewStore((s) => (s.at === null ? lineMarkAt(s.view, i, link.holds) : null))
+  const mark = useViewStore((s) => {
+    const found = s.at === null ? lineMarkAt(s.view, i, link.holds) : null
+    return found !== null && (!lane || lineStanceAllowed(s.view?.model, control)) ? found : null
+  })
   const hover = useAnchoredTip(mark === null ? undefined : markHover(mark), 'peek')
   const [size, setSize] = useState({ w: 0, h: 0 })
   const seen = useRef<ResizeObserver | null>(null)
@@ -56,7 +62,7 @@ export function LinkMarkChip({ i, link, path, cards, midX, midY }: { i: number; 
   return (
     <EdgeLabelRenderer>
       <button type="button" ref={attach} aria-label={mark.label} aria-describedby={hover.describedBy} {...hover.handlers} data-link-mark={`links.${i}`} data-link-mark-kind={mark.kind}
-        onClick={(e) => { e.stopPropagation(); openLinkStance(mark.link) }}
+        onClick={(e) => { e.stopPropagation(); openLinkStance(mark.link, lane ? control : undefined) }}
         className={`${controls.chipText} ok-link-chip${at === null ? ' ok-link-hidden' : ''} nodrag nopan inline-flex max-w-[240px] cursor-pointer items-center gap-1.5 border border-panel-border bg-panel text-left text-text-header shadow-1 transition-shadow duration-fast hover:shadow-2`}>
         <span aria-hidden="true" className="inline-flex flex-none">
           {people.map(([pid, by], k) => <span key={pid} className={`inline-grid h-[18px] w-[18px] place-items-center rounded-full border border-panel-border bg-canvas text-text-body ${k > 0 ? '-ml-1.5' : ''}`}>{initial(by)}</span>)}

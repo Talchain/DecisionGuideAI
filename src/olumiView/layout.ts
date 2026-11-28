@@ -7,7 +7,8 @@ import { questionsOf } from './reasoning/answer'
 import { MODEL_GROUP_TITLE, MODEL_TAB_GOAL_GROUP_TITLE } from '../canvas/domain/vocabulary'
 import type { Edge, Node } from '@xyflow/react'
 import { FOOT_CLEAR, FOOT_W, STORY_ROOM_Y } from './regions'
-import type { View, ViewCard, ViewModel, ViewReading, ViewRow, ViewRun, ViewTurn } from './client'
+import type { View, ViewCard, ViewLink, ViewModel, ViewReading, ViewRow, ViewRun, ViewTurn } from './client'
+import { deepEqual } from '../canvas/domain/analyticalChange'
 import { nonEmpty, type TippingLine } from './tipping'
 import { COMPARED_KINDS, comparedHeadingOf, groupOf, type ComparedGroup, type ComparedLine } from './compared'
 import { balancedRowSizes, layoutGraph, solveLayoutCardWidths } from '../canvas/utils/layout'
@@ -150,27 +151,50 @@ export const cardLinks = (model: ViewModel): { link: ViewModel['links'][number];
   return model.links.map((link, i) => ({ link, i })).filter(({ link }) => ids.has(link.from) && ids.has(link.to))
 }
 
+type LinkKey = { readonly from: string; readonly to: string; readonly kind: string }
+const sameDirectedLinkKey = (a: LinkKey, b: LinkKey): boolean => a.kind === b.kind && a.from === b.from && a.to === b.to
+const linkIdBase = ({ from, to, kind }: LinkKey): string => `${from}->${to}:${kind}`
+
 // P3: View-local IDs keep the original triple and count any earlier exact repeats.
-export function linkIdOf(model: { readonly links: readonly { from: string; to: string; kind: string }[] }, i: number): string {
-  const { from, to, kind } = model.links[i]!
+export function linkIdOf(model: { readonly links: readonly LinkKey[] }, i: number): string {
+  const link = model.links[i]!
   let repeat = 0
   for (let j = 0; j < i; j++) {
-    const earlier = model.links[j]!
-    if (earlier.from === from && earlier.to === to && earlier.kind === kind) repeat++
+    if (sameDirectedLinkKey(model.links[j]!, link)) repeat++
   }
-  return `${from}->${to}:${kind}${repeat === 0 ? '' : `#${repeat}`}`
+  return `${linkIdBase(link)}${repeat === 0 ? '' : `#${repeat}`}`
 }
 
-// P3 (S4 read): a link's View index: the same object, else the same ends and kind (an equal re-read can hand an edge an earlier copy of its link).
-export function linkIndexOf(model: { readonly links: readonly { from: string; to: string; kind: string }[] }, link: { from: string; to: string; kind: string }): number {
-  const at = model.links.indexOf(link)
-  return at !== -1 ? at : model.links.findIndex((l) => l.from === link.from && l.to === link.to && l.kind === link.kind)
+// P3 (S4 read): a link's View index by object identity (an equal re-read can hand an edge an earlier copy of its link).
+export function linkIndexOf(model: { readonly links: readonly LinkKey[] }, link: LinkKey): number {
+  return model.links.indexOf(link)
 }
 
 // P3: resolve the drawing ID to the exact View index and its Core edit bodies.
 export function linkAtId(model: ViewModel, id: string): { link: ViewModel['links'][number]; i: number } | null {
-  const i = model.links.findIndex((_, index) => linkIdOf(model, index) === id)
+  const i = model.links.findIndex((link, index) => {
+    const base = linkIdBase(link)
+    return (id === base || id.startsWith(`${base}#`)) && linkIdOf(model, index) === id
+  })
   return i === -1 ? null : { link: model.links[i]!, i }
+}
+
+type LinkAuthority = { ok: true; link: ViewLink } | { ok: false }
+export type LinkControl = { readonly id: string; readonly link: ViewLink }
+
+// P3W: Core shares write bodies across repeated directed keys.
+export function linkWriteAuthority(model: ViewModel, i: number): LinkAuthority {
+  const link = model.links[i]
+  if (link === undefined || model.links.some((other, j) => j !== i && sameDirectedLinkKey(other, link))) return { ok: false }
+  return { ok: true, link }
+}
+
+export function resolveLinkControl(model: ViewModel | null | undefined, control: LinkControl): LinkAuthority {
+  const at = model == null ? null : linkAtId(model, control.id)
+  if (model == null || at === null || !sameDirectedLinkKey(at.link, control.link)) return { ok: false }
+  const authority = linkWriteAuthority(model, at.i)
+  return authority.ok && deepEqual(at.link.remove, control.link.remove) && deepEqual(at.link.size?.edit, control.link.size?.edit)
+    ? authority : { ok: false }
 }
 
 /** Whether the canvas holds any node the View drew (of one of the View's node types). */

@@ -20,6 +20,7 @@ import { OkIcon } from '../look/icons'
 import type { ViewLink } from '../client'
 import { writes } from '../client'
 import { useViewStore } from '../store'
+import type { LinkControl } from '../layout'
 import { noteEditSaved } from '../notice'
 import { editKey, useModelWords, readAfterSave, useModelEdit } from './editing'
 import { focusIsWith, RECIPE, sayReceipt, sayUnseen, useFocusOnDraw } from './editors'
@@ -131,17 +132,13 @@ function OlderAddFigureRow(): JSX.Element | null {
  * refuses. Once the View shows it gone, its detail closes (only if it is still the one open) and the Relationships group says core's
  * version, since the link's own row is gone; focus goes to that group's heading if it was here.
  */
-export function RemoveLink({ link, row }: { link: ViewLink; row: string }): JSX.Element | null {
-  return isOlumiCoreLane() ? <LaneRemoveLink link={link} row={row} /> : <OlderRemoveLink link={link} row={row} />
-}
-
-function LaneRemoveLink({ link, row }: { link: ViewLink; row: string }): JSX.Element | null {
-  const { base } = useModelEdit()
-  if (base === null || link.remove == null) return null
+export function RemoveLink({ link, row, control }: { link: ViewLink; row: string; control: LinkControl | null }): JSX.Element | null {
+  if (!isOlumiCoreLane()) return <OlderRemoveLink link={link} row={row} />
+  if (control === null || control.link.remove == null) return null
   return (
     <button type="button" className={VIEW_CHIP_CLASS} data-model-remove-link-open={row} onClick={(e) => {
       e.stopPropagation()
-      openLinkRemoval(link, e.currentTarget)
+      openLinkRemoval(control, e.currentTarget)
     }}>Remove link</button>
   )
 }

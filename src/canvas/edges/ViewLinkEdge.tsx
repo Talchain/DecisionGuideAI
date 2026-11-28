@@ -18,7 +18,7 @@ import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { LaneLinkRemoveButton } from '../../olumiView/v12/edit/LaneLinkRemoveButton'
 import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { LinkRemove, useRemovingLink } from '../../olumiView/LinkRemove'
-import { linkByOlumi } from '../../olumiView/layout'
+import { linkByOlumi, resolveLinkControl } from '../../olumiView/layout'
 import { useViewStore } from '../../olumiView/store'
 import { linkWordsIdOf, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
 import { useDriverLink } from '../../olumiView/lens'
@@ -150,7 +150,8 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // A link with keyboard focus (links are focusable) is drawn and says its words, as a selected one does (DL 7 Nov: focus alone).
   const focused = useViewFocusLink((f) => f.id === id)
   // A removal on its way keeps the link and its ask drawn, whatever focus does (Codex delta 4960db98).
-  const removing = useRemovingLink(link.remove)
+  const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
+  const removing = useRemovingLink(canRemove ? link.remove : null)
   // A size wire runs from its figure to the midpoint of the effect link it sizes (never to a card, never as a cause).
   const sizes = role === 'size' ? sizedLink(link) : null
   const sFrom = sizes === null ? undefined : cards.find((c) => c.id === sizes.from), sTo = sizes === null ? undefined : cards.find((c) => c.id === sizes.to)
@@ -211,7 +212,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // The remove control (R25 slice 2b) goes by the words' own rule: at the point nearest the link where its measured box touches no card
   // and not the link's words (DL 7 Nov: under the words it covered OC1 "total capacity" at every width). Measured as it attaches and
   // whenever its size changes (its ask is wider than its button); until measured it is not shown.
-  const offering = (selected || focused || removing) && link.remove != null
+  const offering = (selected || focused || removing) && canRemove && link.remove != null
   const [ctl, setCtl] = useState({ w: 0, h: 0 })
   const ctlSeen = useRef<ResizeObserver | null>(null)
   const ctlRef = useRef<HTMLDivElement | null>(null)
@@ -359,7 +360,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
         </EdgeLabelRenderer>
       )}
       {/* A revealed stance on this line (core `link_marks`), off every card and off this line's own words. */}
-      <LinkMarkChip i={i} link={link} path={path} cards={markCards} midX={midX} midY={midY} />
+      <LinkMarkChip id={id} i={i} link={link} path={path} cards={markCards} midX={midX} midY={midY} />
       {/* R25 slice 2b: where core names the one record (and part) this line stands for (`remove`), the selected or focused link offers to
           take it off, in the label layer above the cards, at its own clear point (`ctlAt`), with a leader to the link when it sits off it. */}
       {offering && ctlAt?.leaderTo ? (

@@ -12,6 +12,9 @@ import { create } from 'zustand'
 import { useUIStore } from '../../stores/uiStore'
 import { useDifferences } from './differences'
 import { useViewStore } from '../../olumiView/store'
+import { resolveLinkControl, type LinkControl } from '../../olumiView/layout'
+import type { ViewModel } from '../../olumiView/client'
+import { sameLink } from '../../olumiView/linkMarkRules'
 
 type LinkRef = { readonly record: string; readonly part: string | null }
 
@@ -20,14 +23,21 @@ export const stanceKeyOf = (l: LinkRef): string => `${l.record}|${l.part || ''}`
 /** Core's record for a link in the differences (`link:<record>[:<part>]`). */
 const differKeyOf = (l: LinkRef): string => `link:${l.record}${l.part ? `:${l.part}` : ''}`
 
-export const useLinkPick = create<{ want: string | null }>()(() => ({ want: null }))
+export const useLinkPick = create<{ want: string | null; control?: LinkControl }>()(() => ({ want: null }))
+
+export function lineStanceAllowed(model: ViewModel | null | undefined, control: LinkControl): boolean {
+  const authority = resolveLinkControl(model, control)
+  const holds = control.link.holds
+  return authority.ok && holds != null && sameLink(authority.link.holds, holds)
+}
 
 const quoted = (s: string) => s.replace(/["\\]/g, '\\$&')
 
 /** Open the Team tab at this link: picked in the stance form, and brought into view at its difference where one exists, else at the form. */
-export function openLinkStance(link: LinkRef): void {
-  if (useViewStore.getState().at !== null) return
-  useLinkPick.setState({ want: stanceKeyOf(link) })
+export function openLinkStance(link: LinkRef, control?: LinkControl): void {
+  const state = useViewStore.getState()
+  if (state.at !== null || (control !== undefined && !lineStanceAllowed(state.view?.model, control))) return
+  useLinkPick.setState({ want: stanceKeyOf(link), control })
   useUIStore.getState().forceActivateOutputTab('team')
   const key = differKeyOf(link)
   const ids = (useDifferences.getState().data?.differences ?? []).filter((d) => d.record === key).map((d) => `team-difference-${d.record}${d.goal ? `-${d.goal}` : ''}`)
@@ -38,12 +48,13 @@ export function openLinkStance(link: LinkRef): void {
 }
 
 /** The stance form takes the waiting pick once it offers that link (`offered`: the form's keys), then the pick is spent. */
-export function useTakeLinkPick(offered: readonly string[], take: (key: string) => void): void {
+export function useTakeLinkPick(offered: readonly string[], take: (key: string, control?: LinkControl) => void): void {
   const want = useLinkPick((s) => s.want)
+  const control = useLinkPick((s) => s.control)
   const ready = want !== null && offered.includes(want)
   useEffect(() => {
     if (!ready || want === null) return
-    take(want)
-    useLinkPick.setState({ want: null })
-  }, [ready, want]) // eslint-disable-line react-hooks/exhaustive-deps -- `take` is the form's setter, the same on every draw
+    if (control === undefined || lineStanceAllowed(useViewStore.getState().view?.model, control)) take(want, control)
+    useLinkPick.setState({ want: null, control: undefined })
+  }, [ready, want, control]) // eslint-disable-line react-hooks/exhaustive-deps -- `take` is the form's setter, the same on every draw
 }

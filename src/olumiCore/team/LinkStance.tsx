@@ -5,7 +5,9 @@ import { call, TeamApiError } from './api'
 import { differencesKey, readDifferences, useDifferences } from './differences'
 import { runWrite } from './writes'
 import { offeredOf } from './ViewDoubts'
-import { useTakeLinkPick } from './linkPick'
+import { lineStanceAllowed, useTakeLinkPick } from './linkPick'
+import type { LinkControl } from '../../olumiView/layout'
+import { useViewStore } from '../../olumiView/store'
 import { useAnchoredTip } from '../../olumiView/look/Tip'
 import { BODY, CARD, ERR, FIELD, H, LABEL, META } from './ui'
 
@@ -38,6 +40,8 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
   const data = useDifferences((s) => (s.sid === sid ? s.data : null))
   const words = stanceWordsOf((data as { link_stance?: unknown } | null)?.link_stance)
   const [pick, setPick] = useState('')
+  const [control, setControl] = useState<LinkControl>()
+  const lineAllowed = useViewStore((s) => control === undefined || (s.sid === sid && s.at === null && lineStanceAllowed(s.view?.model, control)))
   const [stance, setStance] = useState<'doubt' | 'keep' | null>(null)
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
@@ -51,7 +55,7 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
   // The picked link's own words (core's `title`) are the picker's hover, through the one Tip (on the select's own focus stop); a native option title is not reachable.
   const linkTip = useAnchoredTip(view.model?.holdable == null ? undefined : offeredOf(view, heading).find((l) => keyOf(l.link) === pick)?.title)
   // A link's chip asks for its link (linkPick.ts, Paul's step 6): picked here once this form offers it.
-  useTakeLinkPick(view.model?.holdable == null ? [] : offeredOf(view, heading).map((l) => keyOf(l.link)), (k) => { setPick(k); setError(null); setChanging(true) })
+  useTakeLinkPick(view.model?.holdable == null ? [] : offeredOf(view, heading).map((l) => keyOf(l.link)), (k, fromLine) => { setPick(k); setControl(fromLine); setError(null); setChanging(true) })
   // Only a core that holds `model.holdable` takes a stance (it checks the link against it). One place at a time (DL 9 Nov): core's
   // `collab.link_route` says when ('stance': the View shows this member a reveal); a core before it, once anything is revealed to them.
   const route = view.collab.link_route, here = route !== undefined ? route === 'stance' : view.collab.shared.length > 0
@@ -61,16 +65,18 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
   const chosen = links.find((l) => keyOf(l.link) === pick)
   // What this member has said on this version (the View's own link chips, their newest word on each link): so they see they have spoken.
   const mine = (view.collab.link_marks ?? []).flatMap((m) => m.stances.filter((x) => x.by_id === view.you_id).map((x) => ({ key: keyOf(m.link), text: links.find((l) => keyOf(l.link) === keyOf(m.link))?.text ?? null, stance: x.stance, words: x.words })))
-  const ready = chosen !== undefined && stance !== null && said.trim() !== '' && !busy
+  const ready = chosen !== undefined && lineAllowed && stance !== null && said.trim() !== '' && !busy
   const at = 'team-link-stance'
   const send = async () => {
     if (!ready) return
+    const state = useViewStore.getState()
+    if (control !== undefined && (state.sid !== sid || state.at !== null || !lineStanceAllowed(state.view?.model, control))) return
     const body = { record: chosen.link.record, part: chosen.link.part, stance, words: said.trim() }
     setBusy(true); setError(null)
     // Core keys a stance by its op, so a re-send after a lost answer is the first stance, never a second.
     try {
       await runWrite(`${sid}:link-stance`, { op: true }, body, (op) => call<{ stance: number }>('POST', `/api/scenarios/${encodeURIComponent(sid)}/links/stance`, { ...body, op }))
-      setPick(''); setStance(null); setSaid(''); setChanging(false)
+      setPick(''); setControl(undefined); setStance(null); setSaid(''); setChanging(false)
       await readDifferences(sid, differencesKey(sid, view))
       await onWrote()
     } catch (e) { setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.') } finally { setBusy(false) }
@@ -100,7 +106,7 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
       ) : <>
       <label className={`${META} grid gap-1`}>
         <span className="font-medium text-text-header">{words.link}</span>
-        <select data-testid={`${at}-link`} className={FIELD} value={pick} disabled={busy} {...linkTip.handlers} aria-describedby={linkTip.describedBy} onChange={(e) => { setPick(e.target.value); setError(null) }}>
+        <select data-testid={`${at}-link`} className={FIELD} value={lineAllowed ? pick : ''} disabled={busy} {...linkTip.handlers} aria-describedby={linkTip.describedBy} onChange={(e) => { setPick(e.target.value); setControl(undefined); setError(null) }}>
           <option value="">{words.pick ?? ''}</option>
           {links.map((l) => <option key={keyOf(l.link)} value={keyOf(l.link)}>{l.text}</option>)}
         </select>

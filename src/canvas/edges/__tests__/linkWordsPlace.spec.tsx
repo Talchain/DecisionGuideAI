@@ -9,14 +9,16 @@ import { readFileSync } from 'node:fs'
 import path_ from 'node:path'
 import { act, cleanup, render } from '@testing-library/react'
 import { getBezierPath, Position, ReactFlowProvider, useStoreApi, type Node } from '@xyflow/react'
-import type { ViewLink } from '../../../olumiView/client'
+import type { View, ViewLink } from '../../../olumiView/client'
+import { linkIdOf } from '../../../olumiView/layout'
+import { useViewStore } from '../../../olumiView/store'
 import { applied, isHidden, standsAt } from '../../../olumiView/v12/links/__tests__/applied'
 import { ViewLinkEdge } from '../ViewLinkEdge'
 import { linkWordsAt, NEAR, REACH } from '../linkWordsPlace'
 import { linkWordsIdOf } from '../../../olumiView/canvas'
 import { EdgeLabelLayer } from '../../../olumiView/__tests__/edgeLabelLayer'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); useViewStore.setState(useViewStore.getInitialState(), true) })
 /** The edge with only the props it reads (React Flow passes the rest). */
 const Edge = ViewLinkEdge as unknown as (p: Record<string, unknown>) => JSX.Element
 const ends = { sourceX: 0, sourceY: 0, targetX: 0, targetY: 400, sourcePosition: Position.Bottom, targetPosition: Position.Top }
@@ -252,12 +254,16 @@ describe('the remove control sits by the words\' rule (DL 7 Nov: under the words
   }
   const link = { from: 'a', to: 'b', kind: 'plain', label: '!', title: 't', doubt: false, alert: true, proposed: false, effect: null, remove: { record: 'total_def', part: 'existing_capacity' } } as unknown as ViewLink
   it('catch: a selected removable link\'s control touches no card and not its words; until measured it is not shown', () => {
+    const view = JSON.parse(readFileSync(path_.resolve('src/olumiView/golden/studio.view.json'), 'utf8')) as View
+    view.model!.links = [link]
+    useViewStore.setState({ view })
+    const id = linkIdOf(view.model!, 0)
     // A card below the words, where the control used to hang (under the words, at the middle): the words fit by the link, the control did not.
     const below = { id: 'oc1', x: mx - 150, y: my + 12, w: 300, h: 120 }
     const restore = measureLabels()
     try {
       const c = render(<ReactFlowProvider initialNodes={[node(below)]}><EdgeLabelLayer><svg>
-        <Edge id="e" source="a" target="b" {...ends} data={{ link, i: 0 }} selected />
+        <Edge id={id} source="a" target="b" {...ends} data={{ link, i: 0 }} selected />
       </svg></EdgeLabelLayer></ReactFlowProvider>).container
       const ctl = c.querySelector<HTMLElement>('[data-link-remove-at="links.0"]')!
       expect(isHidden(ctl)).toBe(false)
@@ -268,7 +274,7 @@ describe('the remove control sits by the words\' rule (DL 7 Nov: under the words
     cleanup()
     // CONTRAST: not measured (jsdom's 0 x 0) → held hidden, never drawn over a card at a guessed place
     const unmeasured = render(<ReactFlowProvider initialNodes={[node(below)]}><EdgeLabelLayer><svg>
-      <Edge id="e" source="a" target="b" {...ends} data={{ link, i: 0 }} selected />
+      <Edge id={id} source="a" target="b" {...ends} data={{ link, i: 0 }} selected />
     </svg></EdgeLabelLayer></ReactFlowProvider>).container
     expect(isHidden(unmeasured.querySelector<HTMLElement>('[data-link-remove-at="links.0"]')!)).toBe(true)
   })

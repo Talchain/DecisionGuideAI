@@ -1,6 +1,5 @@
-import { linkIdOf, linkIndexOf } from '../../layout'
+import { resolveLinkControl, type LinkControl } from '../../layout'
 import { useViewStore } from '../../store'
-import type { ViewLink } from '../../client'
 import { dismissMenuFromOpener } from '../../look/menuArbiter'
 import { editGateNow } from './editGate'
 import { writeKeyOf, type EditSpec } from './EditForm'
@@ -17,12 +16,11 @@ export function openLaneAdd(opener: HTMLElement): boolean {
   return dismissMenuFromOpener(opener) || (editGateNow().ok && useLaneInspector.getState().show({ kind: 'add-menu', opener }))
 }
 
-export function openLinkRemoval(link: ViewLink, opener?: HTMLElement): boolean {
+export function openLinkRemoval(control: LinkControl, opener?: HTMLElement): boolean {
   const gate = editGateNow()
-  if (!gate.ok || link.remove == null) return false
-  const model = useViewStore.getState().view?.model
-  const i = model == null ? -1 : linkIndexOf(model, link)
-  if (model == null || i === -1) return false
+  if (!gate.ok) return false
+  const authority = resolveLinkControl(useViewStore.getState().view?.model, control)
+  if (!authority.ok || authority.link.remove == null) return false
   // P3: the form posts the link's own Core body, as before; only its drawing id now comes from the one builder.
-  return openLaneForm({ ...gate, kind: 'remove-link', remove: link.remove, link }, undefined, { kind: 'link', id: linkIdOf(model, i) }, opener)
+  return openLaneForm({ ...gate, kind: 'remove-link', remove: authority.link.remove, linkControl: control }, undefined, { kind: 'link', id: control.id }, opener)
 }

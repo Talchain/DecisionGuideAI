@@ -15,6 +15,7 @@ import { ViewLinkEdge } from '../../canvas/edges/ViewLinkEdge'
 import { EdgeLabelLayer } from './edgeLabelLayer'
 import { useViewStore } from '../store'
 import type { LinkMark } from '../linkMarkRules'
+import { linkIdOf } from '../layout'
 
 const read = <T,>(d: string, n: string): T => JSON.parse(readFileSync(path.resolve(d, n), 'utf8'))
 const studio = read<View>('src/olumiView/golden', 'studio.view.json')
@@ -34,7 +35,7 @@ function edge(v: View, i: number, at: number | null = null) {
   const l = v.model!.links[i]!
   return render(
     <ReactFlowProvider><EdgeLabelLayer><svg>
-      <Edge id={`l${i}`} source={l.from} target={l.to} sourceX={0} sourceY={0} targetX={100} targetY={100}
+      <Edge id={linkIdOf(v.model!, i)} source={l.from} target={l.to} sourceX={0} sourceY={0} targetX={100} targetY={100}
         sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link: l, i }} selected={false} />
     </svg></EdgeLabelLayer></ReactFlowProvider>,
   ).container
@@ -60,6 +61,13 @@ describe('a link that carries a disagreement chip is drawn at rest', () => {
   })
   it('CR4 must not change: on an earlier version the chipped reason link is still drawn (L1: no link waits for focus)', () => {
     expect(line(edge(viewWith(4, true), 4, 1), 4)).not.toBeNull()
+  })
+  it('a shared key keeps its line and withholds the line stance control', () => {
+    const view = viewWith(2, true), model = view.model!
+    model.links.push({ ...model.links[2]!, role: 'measures', title: 'Second relationship' })
+    const c = edge(view, 2)
+    expect(line(c, 2)).not.toBeNull()
+    expect(c.querySelector('[data-link-mark="links.2"]')).toBeNull()
   })
   it('CR5 ruling 1 (V12 rule 2): a chipped link is its direction colour like any modelled effect, drawn as its unchipped self; the chip alone marks the disagreement', () => {
     const plain = applied(edge(viewWith(2, false), 2).querySelector<SVGPathElement>('.react-flow__edge-path')!).stroke!

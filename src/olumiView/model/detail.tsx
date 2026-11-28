@@ -17,7 +17,7 @@ import { Hover, HoverButton } from '../look/Hover'
 import type { ViewCard, ViewLink, ViewModel } from '../client'
 import { writes } from '../client'
 import { useViewStore } from '../store'
-import { linkEndHeading } from '../layout'
+import { linkEndHeading, linkIdOf, linkIndexOf, resolveLinkControl } from '../layout'
 import { authorAnyOf } from './author'
 import { useModelWords, openEditor, readAfter, useModelEdit } from './editing'
 import { ASIDE_WORDS } from '../FigureEdit'
@@ -138,16 +138,29 @@ export function CardDetail({ model, card }: { model: ViewModel; card: ViewCard }
 export function LinkDetail({ model, link, row }: { model: ViewModel; link: ViewLink; row: string }) {
   const W = useModelWords()!
   const { base } = useModelEdit()
-  const strength = base === null ? null : strengthCardOf(model, link)
+  const lane = isOlumiCoreLane()
+  const i = linkIndexOf(model, link)
+  const control = i === -1 ? null : { id: linkIdOf(model, i), link }
+  const committed = useViewStore((s) => s.view?.model)
+  const allowsEdit = !lane || (control !== null && resolveLinkControl(committed, control).ok)
+  const strength = base === null || !allowsEdit ? null : strengthCardOf(model, link)
   return (
     <div id={`model-detail-${row}`} role="region" aria-label={`${linkEndHeading(model, link.from)} → ${linkEndHeading(model, link.to)}`} className="mb-2 ml-8 mr-2 mt-1 space-y-3" data-model-detail={row}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); useModelTab.getState().close(row) } }}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5" data-model-actions={row}>
-        {strength === null ? null : <Action at="strength" icon={icon('edit')} label={W.changeStrength} onPress={() => openEditor({ row, what: 'figure', quantity: strength.id })} />}
+        {strength === null ? null : <Action at="strength" icon={icon('edit')} label={W.changeStrength} onPress={() => {
+          if (lane) {
+            const current = useViewStore.getState().view?.model
+            if (current == null || control === null) return
+            const authority = resolveLinkControl(current, control)
+            if (!authority.ok || strengthCardOf(current, authority.link)?.id !== strength.id) return
+          }
+          openEditor({ row, what: 'figure', quantity: strength.id })
+        }} />}
         <Action at="from" icon={icon('model-link-from')} label={linkEndHeading(model, link.from)} path={linkEndPath(model, link.from)} onPress={() => focusNodeById(link.from)} />
         <Action at="to" icon={icon('model-link-to')} label={linkEndHeading(model, link.to)} path={linkEndPath(model, link.to)} onPress={() => focusNodeById(link.to)} />
       </div>
-      {base === null ? null : <RemoveLink link={link} row={row} />}
+      {base === null || !allowsEdit ? null : <RemoveLink link={link} row={row} control={control} />}
     </div>
   )
 }

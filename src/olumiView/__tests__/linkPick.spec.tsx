@@ -17,6 +17,7 @@ import { useViewStore } from '../store'
 import { useUIStore } from '../../stores/uiStore'
 import { LinkMarkCardChip, type LinkMark } from '../LinkMarkChip'
 import { openLinkStance, useLinkPick } from '../../olumiCore/team/linkPick'
+import { linkIdOf } from '../layout'
 
 const DIR = path.resolve('src/olumiView/fixtures/disagree')
 const read = <T,>(n: string): T => JSON.parse(readFileSync(path.join(DIR, n), 'utf8'))
@@ -31,7 +32,7 @@ const form = () => { const r = drawForm(); const c = screen.queryByTestId('team-
 function setup(at: number | null = null) {
   setTeamFetch((async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch)
   useDifferences.setState({ sid: SID, key: 'k', read: 'k', data: diff, error: null })
-  useViewStore.setState({ view, at })
+  useViewStore.setState({ sid: SID, view, at })
   useUIStore.setState({ activeOutputTab: 'olumi' } as never)
 }
 afterEach(() => {
@@ -93,5 +94,34 @@ describe("a link's chip opens Team with its link picked", () => {
     act(() => { openLinkStance(mark.link) })
     expect(useUIStore.getState().activeOutputTab).toBe('olumi')
     expect(useLinkPick.getState().want).toBeNull()
+  })
+
+  it('a line pick loses authority before the Team form opens or sends', () => {
+    setup()
+    const fetchStub = vi.fn(async () => new Response('{}'))
+    setTeamFetch(fetchStub as unknown as typeof fetch)
+    const model = view.model!, link = model.links[1]!
+    const control = { id: linkIdOf(model, 1), link }
+    const shared = { ...view, model: { ...model, links: [...model.links, { ...link, role: 'measures' as const }] } }
+    act(() => useViewStore.setState({ view: shared }))
+    act(() => openLinkStance(link.holds!, control))
+    expect(useLinkPick.getState().want).toBeNull()
+    expect(useUIStore.getState().activeOutputTab).toBe('olumi')
+
+    act(() => useViewStore.setState({ view: structuredClone(view) }))
+    act(() => openLinkStance(link.holds!, control))
+    form()
+    expect(select().value).toBe('total_def|existing_capacity')
+    fireEvent.click(screen.getByTestId('team-link-stance-doubt'))
+    fireEvent.change(screen.getByTestId('team-link-stance-words'), { target: { value: 'Needs evidence' } })
+    const send = screen.getByTestId('team-link-stance-send') as HTMLButtonElement
+    expect(send.disabled).toBe(false)
+    act(() => {
+      useViewStore.setState({ view: shared })
+      fireEvent.click(send)
+    })
+    expect(select().value).toBe('')
+    expect(send.disabled).toBe(true)
+    expect(fetchStub.mock.calls).toHaveLength(0)
   })
 })

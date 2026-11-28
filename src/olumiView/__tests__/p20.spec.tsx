@@ -14,6 +14,8 @@ import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { DETAILS_H, DETAILS_X, DETAILS_Y } from '../v12/edit/placeBeside'
 import { LayerPanel } from '../v12/lenses/LensesMenu'
 import { setDefaultLevel } from '../v12/simpleStore'
+import { LinkDetail } from '../model/detail'
+import { isSizeEdit } from '../v12/edit/EditForm'
 
 vi.mock('../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
 vi.mock('../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttentionCard: () => null }))
@@ -248,42 +250,90 @@ it('P3 separates opposite directions and locates each link’s words on its own 
   expect(Math.abs(linkXs[0]! - linkXs[1]!)).toBe(PARALLEL_GAP)
 })
 
-it('P3 selects the second link by its Lenses index and uses its own strength and removal bodies', async () => {
-  const { view, model, first, firstIndex, second, secondIndex } = parallelFixture(approved())
+it.each(['parallel', 'forward', 'reverse'])('P3 selects the %s link by its Lenses index and uses its own bodies after an equal re-read', async (direction) => {
+  const { view, model, first, firstIndex, second, secondIndex } = parallelFixture(approved(), direction !== 'parallel')
   model.links.push(second)
   const stub = install(view)
   drawPair(view, first)
   const { container } = render(<><ViewCanvas /><LayerPanel view={view} layer="causal" onClose={() => undefined} /></>)
-  const firstId = linkIdOf(model, firstIndex), secondId = linkIdOf(model, secondIndex)
-  const row = container.querySelector(`tr[data-edge="${secondIndex}"]`)!
-  expect(row).toHaveAttribute('data-edge-id', secondId)
+  const selectedIndex = direction === 'forward' ? firstIndex : secondIndex
+  const otherIndex = direction === 'forward' ? secondIndex : firstIndex
+  const link = model.links[selectedIndex]!
+  const id = linkIdOf(model, selectedIndex), otherId = linkIdOf(model, otherIndex)
+  const row = container.querySelector(`tr[data-edge="${selectedIndex}"]`)!
+  expect(row).toHaveAttribute('data-edge-id', id)
   fireEvent.click(row)
   expect(row).toHaveAttribute('aria-selected', 'true')
-  expect(container.querySelector(`tr[data-edge-id="${firstId}"]`)).toHaveAttribute('aria-selected', 'false')
-  expect([...useCanvasStore.getState().selection.edgeIds]).toEqual([secondId])
+  expect(container.querySelector(`tr[data-edge-id="${otherId}"]`)).toHaveAttribute('aria-selected', 'false')
+  expect([...useCanvasStore.getState().selection.edgeIds]).toEqual([id])
 
-  const refreshed = { ...view, model: { ...model, links: model.links.map((link) => ({ ...link })) } }
+  const refreshed = structuredClone(view)
   act(() => {
     useViewStore.setState({ view: refreshed })
     drawPair(refreshed, first)
   })
   // An equal re-read may keep the edge's earlier link object (S4 read): what matters is that it is the same link, and that the actions below use its own bodies.
-  expect(useCanvasStore.getState().edges.find((edge) => edge.id === secondId)?.data?.link).toEqual(refreshed.model.links[secondIndex])
+  expect(useCanvasStore.getState().edges.find((edge) => edge.id === id)?.data?.link).toBe(link)
+  expect(refreshed.model!.links[selectedIndex]).toEqual(link)
 
-  fireEvent.contextMenu(mountedEdge(secondId))
+  fireEvent.contextMenu(mountedEdge(id))
+  expect(await screen.findByRole('menuitem', { name: 'Remove link' })).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Set strength' }))
-  expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(second.title)
-  expect(screen.getByTestId('lane-inspector-strength')).toHaveTextContent(second.size!.text)
+  expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(link.title)
+  expect(screen.getByTestId('lane-inspector-strength')).toHaveTextContent(link.size!.text)
   expect(screen.getByTestId('inspector-figure-typed')).toHaveFocus()
   fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '0.4' } })
   fireEvent.click(screen.getByTestId('inspector-figure-set'))
   await waitFor(() => expect(screen.getByTestId('inspector-figure-note')).toHaveTextContent('Saved.'))
-  expect(stub.posts()).toMatchObject([{ path: `/api/scenarios/${SID}/size`, body: { base: BASE, record: 'i_second', typed: '0.4' } }])
+  const edit = link.size?.edit
+  if (!isSizeEdit(edit)) throw new Error('Fixture must offer a size edit')
+  expect(stub.posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/size`, body: { base: BASE, record: edit.record, typed: '0.4', op: expect.any(String) } }])
 
   fireEvent.click(screen.getByTestId('lane-inspector-remove-link'))
   fireEvent.click(screen.getByRole('button', { name: /^Remove$/ }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Remove this link?' })).toBeNull())
-  expect(stub.posts()[1]).toMatchObject({ path: `/api/scenarios/${SID}/links/remove`, body: { base: BASE, ...second.remove } })
+  expect(stub.posts()).toHaveLength(2)
+  expect(stub.posts()[1]).toEqual({ method: 'POST', path: `/api/scenarios/${SID}/links/remove`, body: { base: BASE, ...link.remove, op: expect.any(String) } })
+})
+
+it('P3W draws two plain lines on one directed pair and keeps both read-only after an equal re-read', async () => {
+  const { view, model, first, firstIndex, secondIndex } = parallelFixture(golden())
+  const causal = model.links.find((link) => link.causal?.author != null)!.causal
+  const effect: ViewLink = {
+    ...first, role: 'effect', causal, size: LINK_SIZE, remove: { record: LINK_SIZE.record, part: null },
+    effect: { text: 'Shared effect', title: 'Shared effect', figure: first.from },
+  }
+  const measures: ViewLink = { ...effect, role: 'measures', title: 'Measures this figure' }
+  model.links[firstIndex] = effect
+  model.links.push(measures)
+  const stub = install(view)
+  drawPair(view, effect)
+  const { container } = render(<><ViewCanvas /><LayerPanel view={view} layer="causal" onClose={() => undefined} />{[effect, measures].map((link, n) => <LinkDetail key={n} model={model} link={link} row={`relationship-${n}`} />)}</>)
+  const firstId = linkIdOf(model, firstIndex), secondId = linkIdOf(model, secondIndex)
+  expect(secondId).toBe(`${firstId}#1`)
+  expect(edgePath(firstId)).not.toBe(edgePath(secondId))
+  const refreshed = structuredClone(view)
+  act(() => { useViewStore.setState({ view: refreshed }); drawPair(refreshed, effect) })
+  for (const [id, link] of [[firstId, effect], [secondId, measures]] as const) {
+    expect(useCanvasStore.getState().edges.find((edge) => edge.id === id)?.data?.link).toBe(link)
+    fireEvent.click(container.querySelector(`tr[data-edge-id="${id}"]`)!)
+    expect([...useCanvasStore.getState().selection.edgeIds]).toEqual([id])
+    fireEvent.contextMenu(mountedEdge(id))
+    await screen.findByRole('menuitem', { name: 'Open details' })
+    expect(screen.queryByRole('menuitem', { name: 'Set strength' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Remove link' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open details' }))
+    fireEvent.click(mountedEdge(id).querySelector('.react-flow__edge-interaction')!)
+    expect(useLaneInspector.getState().current).toMatchObject({ target: { kind: 'link', id } })
+    expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(link.title)
+    expect(screen.getByText('These connections can be viewed here. Editing is unavailable for this pair.')).toBeInTheDocument()
+    for (const endpoint of [link.from, link.to]) expect(screen.getByTestId('lane-inspector')).toHaveTextContent(model.cards.find((card) => card.id === endpoint)!.heading)
+    for (const testId of ['lane-inspector-strength', 'lane-inspector-source', 'inspector-your-figure', 'lane-inspector-remove-link']) expect(screen.queryByTestId(testId)).toBeNull()
+    expect(document.querySelector(`[data-link-for="${id}"]`)).toBeNull()
+  }
+  expect(container.querySelector('[data-model-remove-link-open]')).toBeNull()
+  expect(container.querySelector('[data-model-action="strength"]')).toBeNull()
+  expect(stub.posts()).toHaveLength(0)
 })
 
 it('D2 a details box on a full board stays within 48 px of its card without moving the board', async () => {

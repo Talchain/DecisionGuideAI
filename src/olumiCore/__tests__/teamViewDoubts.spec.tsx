@@ -63,13 +63,32 @@ describe('a private view\'s links and factor', () => {
   it('offers only the links core can take out, and sends the picked one verbatim with the factor and the view id', async () => {
     const sent = serve(201, { doubt: 5 })
     supported()
-    render(<ViewDoubts sid="s_x" view={view()} disabled={false} />)
+    const shown = view()
+    useViewStore.setState({ sid: 's_x', view: shown, at: null })
+    render(<ViewDoubts sid="s_x" view={shown} disabled={false} />)
     const boxes = screen.getByTestId('team-view-doubts').querySelectorAll('input[type="checkbox"]')
     expect(boxes).toHaveLength(1)
     fireEvent.click(screen.getByTestId('team-view-doubt-total_def|existing_capacity'))
     fireEvent.change(screen.getByTestId('team-view-missing'), { target: { value: 'staff absence' } })
     await sendDoubts('s_x', 7)
     expect(sent.find((s) => s.method === 'POST')).toEqual({ method: 'POST', url: '/api/scenarios/s_x/views/7/doubts', body: { links: [remove], missing: 'staff absence', stance: null } })
+  })
+
+  it('a line-derived doubt is withheld when its directed key becomes shared', async () => {
+    const sent = serve(201, { doubt: 5 })
+    supported()
+    const shown = view(), model = shown.model!
+    useViewStore.setState({ sid: 's_x', view: shown, at: null })
+    render(<ViewDoubts sid="s_x" view={shown} disabled={false} />)
+    const picker = 'team-view-doubt-total_def|existing_capacity'
+    fireEvent.click(screen.getByTestId(picker))
+    const shared = { ...shown, model: { ...model, links: [...model.links, { ...model.links[0]!, title: 'Second relationship', role: 'measures' as const }] } }
+    await act(async () => {
+      useViewStore.setState({ view: shared })
+      await sendDoubts('s_x', 7)
+    })
+    expect(screen.queryByTestId(picker)).toBeNull()
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0)
   })
 
   it('sends nothing when nothing was named; a refusal says the view is saved', async () => {

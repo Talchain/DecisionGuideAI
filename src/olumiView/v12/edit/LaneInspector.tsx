@@ -26,7 +26,7 @@ import { useCanvasStore } from '../../../canvas/store'
 import { CANVAS_LAYER_CLASS } from '../../../canvas/layers'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import type { NodeTarget } from '../../../canvas/contextMenu/types'
-import type { ViewCard } from '../../client'
+import type { ViewCard, ViewLink, ViewModel } from '../../client'
 import type { FigureRange } from '../contract'
 import { figureRange } from '../contract'
 import { WhereYouDiffer } from '../../../olumiCore/team/CardDispute'
@@ -40,7 +40,7 @@ import { isOlumis } from '../lenses/layers'
 import { kindWordsOf } from '../chat/CardMenuHeader'
 import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
-import { drawKindOf, linkAtId, triableCards } from '../../layout'
+import { drawKindOf, linkAtId, linkEndHeading, linkWriteAuthority, triableCards, type LinkControl } from '../../layout'
 import { isDashedCardKind } from '../cards/kind'
 import { coreHoverValueOf, leadLineOf } from '../../previous/CoreCard'
 import { isSizeEdit, type EditSpec } from './EditForm'
@@ -56,6 +56,22 @@ import { DETAILS_H, DETAILS_X, DETAILS_Y, PEEK_RESERVE, stayBeside } from './pla
 const NOOP = () => undefined
 /** The box's own fixed words (chrome): its row labels and its one fold. */
 export const BOX_WORDS = { value: 'Value', from: 'Where this comes from', more: 'More options', actions: 'Actions', edit: 'Edit' } as const
+
+function SharedLinkDetails({ model, link }: { model: ViewModel; link: ViewLink }) {
+  return (
+    <>
+      <p className="m-0 text-text-body">{linkEndHeading(model, link.from)} → {linkEndHeading(model, link.to)}</p>
+      <p className="m-0 text-text-body">These connections can be viewed here. Editing is unavailable for this pair.</p>
+    </>
+  )
+}
+
+function LinkStrengthRow({ id, link }: LinkControl) {
+  const drawn = useRef<LinkControl>()
+  const edit = link.size?.edit
+  if (drawn.current === undefined && isSizeEdit(edit)) drawn.current = { id, link }
+  return drawn.current === undefined ? null : <ValueRow item={{ kind: 'link', id, linkControl: drawn.current, edit: isSizeEdit(edit) ? edit : null, subject: link.size?.text ?? '' }} />
+}
 /**
  * The one small form, from the box's buttons: it takes the box's place (one thing open at a time). On the lane it is placed beside the same
  * card by the same rule as the box (`beside`: never over the card, inside the free canvas); the older look keeps its fixed anchor, as before.
@@ -130,6 +146,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const cardTipOpen = useCanvasCardTip((s) => s.tipId !== null)
   const peeked = useLaneInspector((s) => (s.current === null && !cardTipOpen ? s.peek : null))
   const section = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' ? s.current.section ?? null : null))
+  const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
   const close = useLaneInspector((s) => s.close)
   const target = pinnedOn ?? peeked, pinned = pinnedOn !== null
   const view = useViewStore((s) => s.view)
@@ -137,11 +154,14 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const ctx = useLaneCtx({ showToast, onClose: NOOP, openForm: openFormHere, openRemove: openLinkRemoval })
   const model = view?.model ?? null
   const card = target?.kind === 'card' ? model?.cards.find((c) => c.id === target.id) ?? null : null
-  const link = target?.kind === 'link' && model != null ? linkAtId(model, target.id)?.link ?? null : null
+  const line = target?.kind === 'link' && model !== null ? linkAtId(model, target.id) : null
+  const link = line?.link ?? null
+  const shared = line !== null && model !== null && !linkWriteAuthority(model, line.i).ok
   // The item gone from the model: pinned details close rather than show what is not there (another scenario closes them in LaneEditingLayer).
   useEffect(() => { if (pinnedOn !== null && card === null && link === null) close() }, [pinnedOn, card, link, close])
   // The Value row is the one place a figure, a risk's size or a link's strength is changed (surfaces step 5), so no button here opens a form for them.
-  const rows = useMemo(() => (card !== null ? cardEditRows(card, ctx) : link !== null ? linkEditRows(link, ctx) : []).filter((r) => r.id !== 'size' && r.id !== 'change-figure'), [card, link, ctx])
+  const linkId = target?.id
+  const rows = useMemo(() => (card !== null ? cardEditRows(card, ctx) : link !== null && linkId !== undefined ? linkEditRows({ id: linkId, link }, ctx) : []).filter((r) => r.id !== 'size' && r.id !== 'change-figure'), [card, link, linkId, ctx])
   const [more, setMore] = useState(false)
   // While "What would change" is on: core's own sentence for each option this card's figure moves most (what the card's pop-up said then).
   const drives = useDriverOf(target?.kind === 'card' ? target.id : '')
@@ -166,16 +186,18 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       className={VIEW_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
   }
 
-  if (link !== null) return (
+  if (link !== null && model !== null) return (
     <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind="link" className={frame}>
       <div className="flex items-start justify-between gap-2">
         <h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>
         {closeX}
       </div>
       <div className="min-h-0 space-y-3 overflow-y-auto">
-        {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
-        <ValueRow key={target.id} item={{ kind: 'link', id: target.id, edit: link.size?.edit ?? null, subject: link.size?.text ?? '' }} />
-        {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
+        {shared ? <SharedLinkDetails model={model} link={link} /> : <>
+          {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
+          <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
+          {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
+        </>}
       </div>
       {rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}
     </aside>
@@ -308,11 +330,14 @@ function OlderInspector({ range }: { range?: Range }): JSX.Element | null {
   const ctx = useLaneCtx({ showToast, onClose: NOOP, openForm: openFormHere })
   const model = view?.model ?? null
   const card = target?.kind === 'card' ? model?.cards.find((c) => c.id === target.id) ?? null : null
-  const link = target?.kind === 'link' && model != null ? linkAtId(model, target.id)?.link ?? null : null
+  const line = target?.kind === 'link' && model !== null ? linkAtId(model, target.id) : null
+  const link = line?.link ?? null
+  const shared = line !== null && model !== null && !linkWriteAuthority(model, line.i).ok
   useEffect(() => { if (target !== null && card === null && link === null) close() }, [target, card, link, close])
   // The "Your figure" field below carries its own "Change figure" button, so the edit row for it is not drawn as well (said once).
   const figureField = card?.figure?.edit != null && !isSizeEdit(card.figure.edit)
-  const rows = useMemo(() => (card !== null ? cardEditRows(card, ctx) : link !== null ? linkEditRows(link, ctx) : []).filter((r) => !(figureField && r.id === 'change-figure')), [card, link, ctx, figureField])
+  const linkId = target?.id
+  const rows = useMemo(() => (card !== null ? cardEditRows(card, ctx) : link !== null && linkId !== undefined ? linkEditRows({ id: linkId, link }, ctx) : []).filter((r) => !(figureField && r.id === 'change-figure')), [card, link, linkId, ctx, figureField])
   if (target === null || (card === null && link === null)) return null
   const title = card !== null ? card.heading : link!.title
   const node = card === null ? undefined : useCanvasStore.getState().nodes.find((n) => n.id === card.id)
@@ -333,7 +358,7 @@ function OlderInspector({ range }: { range?: Range }): JSX.Element | null {
           <FigureInspector card={card} range={range} onAsk={ask} onClose={() => close()} />
         </>
       )}
-      {link === null ? null : (
+      {link === null || model === null ? null : shared ? <SharedLinkDetails model={model} link={link} /> : (
         <>
           {link.size === undefined ? null : <Hover as="p" className="text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
           {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}

@@ -7,12 +7,12 @@
  * The words that ask are core's where core sends them (`edit.prompt`, `edit.ask`, a size field's `prompt` and `ask`, `edit.note`); the
  * rest are chrome: button and field names.
  */
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
 import { LinkRemovalSummary } from './LinkRemovalSummary'
-import type { ViewLink } from '../../client'
+import { resolveLinkControl, type LinkControl } from '../../layout'
 import { useDialogFocus } from '../../look/useDialogFocus'
 import { typography } from '../../../styles/typography'
 import { controls } from '../../../styles/controls'
@@ -42,8 +42,8 @@ export type EditSpec = Opened & (
   | { readonly kind: 'figure-add' }
   | { readonly kind: 'item'; readonly item: Exclude<ItemKind, 'assumption'>; readonly concerns: readonly string[]; readonly about: string | null; readonly pickFigure: ReadonlyArray<{ readonly id: string; readonly heading: string }> | null }
   | { readonly kind: 'figure-edit'; readonly record: string; readonly edit: { readonly prompt: string; readonly ask: string } }
-  | { readonly kind: 'size'; readonly edit: SizeEdit; readonly subject: string }
-  | { readonly kind: 'remove-link'; readonly remove: { readonly record: string; readonly part?: string | null }; readonly link?: ViewLink }
+  | { readonly kind: 'size'; readonly edit: SizeEdit; readonly subject: string; readonly linkControl?: LinkControl }
+  | { readonly kind: 'remove-link'; readonly remove: { readonly record: string; readonly part?: string | null }; readonly linkControl?: LinkControl }
 )
 
 export const FORM_WORDS = {
@@ -102,6 +102,9 @@ export async function submitEdit(spec: EditSpec, v: Readonly<Record<string, stri
   const gate = editGateNow()
   if (!gate.ok) throw new TeamApiError(0, gate.why)
   if (gate.sid !== spec.sid) throw new TeamApiError(0, 'The page has moved to another scenario, so nothing was saved.')
+  if ('linkControl' in spec && spec.linkControl !== undefined && !resolveLinkControl(useViewStore.getState().view?.model, spec.linkControl).ok) {
+    throw new TeamApiError(0, FORM_WORDS.failed)
+  }
   const { sid, base } = spec, key = writeKeyOf(spec), t = (k: string) => (v[k] ?? '').trim()
   switch (spec.kind) {
     case 'rename': {
@@ -153,14 +156,19 @@ export async function submitEdit(spec: EditSpec, v: Readonly<Record<string, stri
 const inputClass = `${typography.viewPanelBody} w-full min-h-[44px] rounded-sm border border-field bg-panel px-2 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-info/50`
 
 /** `beside`: the lane's card or link the form stands next to (never over it, inside the free canvas, following it); without it the lane centres the form and the older look uses its anchor. */
-export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec; anchor?: Point; beside?: DetailsTarget; onClose: () => void }): JSX.Element {
+export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec; anchor?: Point; beside?: DetailsTarget; onClose: () => void }): JSX.Element | null {
   const lane = isOlumiCoreLane()
+  const linkControl = 'linkControl' in spec ? spec.linkControl : undefined
+  const canEditLink = useViewStore((s) => linkControl === undefined || (s.sid === spec.sid && resolveLinkControl(s.view?.model, linkControl).ok))
   const fields = fieldsOf(spec)
   // The typed words are kept in the one surface store while this form is open (and when another surface takes its place), until it saves or is cancelled.
   const draftKey = draftKeyOf(spec)
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(fields.map((f) => [f.key, f.initial ?? ''])), ...useLaneInspector.getState().drafts[draftKey] }))
   const [error, setError] = useState<string | null>(null)
   const sending = useWriteSending(writeKeyOf(spec))
+  useEffect(() => {
+    if (!canEditLink && !sending) onClose()
+  }, [canEditLink, sending, onClose])
   const first = useRef<HTMLInputElement | null>(null)
   const concern = useRef<HTMLSelectElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -188,7 +196,9 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
     && (spec.kind !== 'size' || fields.some((f) => (values[f.key] ?? '').trim() !== ''))
     && (!needsFigure || (values['concern'] ?? '') !== '')
   const go = async () => {
-    if (sending || !ready) return
+    if (sending || !ready || !canEditLink) return
+    const state = useViewStore.getState()
+    if (linkControl !== undefined && (state.sid !== spec.sid || !resolveLinkControl(state.view?.model, linkControl).ok)) return
     setError(null)
     try {
       const done = await submitEdit(spec, values)
@@ -209,6 +219,7 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
   const fieldClass = lane ? `${typography.viewPanelBody} min-h-7 w-full rounded-sm border border-field bg-panel px-2 text-text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header` : inputClass
   const title = lane && spec.kind === 'figure-add' ? 'Add a figure' : titleOf(spec)
   const note = spec.kind === 'size' ? spec.edit.note : null
+  if (!canEditLink && !sending) return null
   return createPortal(
     <form ref={box} tabIndex={lane ? -1 : undefined} role="dialog" aria-label={title} data-testid="lane-edit-form" data-kind={spec.kind}
       className={`fixed ${CANVAS_LAYER_CLASS.contextMenu} nodrag nopan flex w-[280px] flex-col ${lane ? 'ok-float' : 'gap-3 rounded-lg border border-panel-border bg-panel p-3 shadow-2'} ${typography.viewPanelBody}${beside === undefined ? (lane ? ' left-1/2 top-24 max-h-[70vh] -translate-x-1/2 overflow-hidden' : '') : ' left-[var(--lane-form-x,8px)] top-[var(--lane-form-y,8px)] max-h-[var(--lane-form-h,100vh)] overflow-hidden'}`}
@@ -218,7 +229,7 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
       {!lane || spec.kind === 'size' || (spec.kind === 'item' && spec.about !== null) ? (
         <p className={`${typography.viewPanelMeta} text-text-light`}>{spec.kind === 'size' ? spec.subject : spec.kind === 'item' && spec.about !== null ? spec.about : titleOf(spec)}</p>
       ) : null}
-      {lane && spec.kind === 'remove-link' && spec.link !== undefined ? <LinkRemovalSummary link={spec.link} /> : null}
+      {lane && canEditLink && spec.kind === 'remove-link' && linkControl !== undefined ? <LinkRemovalSummary link={linkControl.link} /> : null}
       {needsFigure ? (
         <label className="block space-y-2"><span className={typography.viewPanelMeta}>{FORM_WORDS.onFigure}</span>
           <select ref={concern} data-testid="lane-edit-concern" value={values['concern'] ?? ''} disabled={sending} onChange={(e) => set('concern', e.target.value)} className={fieldClass}>

@@ -23,8 +23,9 @@ import { useWhatIf } from '../../../whatif'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { useViewStore } from '../../../store'
-import { linkIdOf, QUESTION } from '../../../layout'
-import { BASE, SID, approved, install, uninstall, type Stub } from './harness'
+import { linkIdOf, linkIndexOf, QUESTION } from '../../../layout'
+import type { ViewModel } from '../../../client'
+import { BASE, LINK_SIZE, SID, approved, install, uninstall, type Stub } from './harness'
 
 const flat = (es: MenuEntry[]): MenuItemDef[] => es.flatMap((e) => (isMenuItem(e) ? [e, ...(e.submenuItems ? flat(e.submenuItems) : [])] : []))
 const byId = (es: MenuEntry[], id: string) => flat(es).find((i) => i.id === id)
@@ -39,6 +40,10 @@ const ctx = (over: Partial<LaneMenuCtx> = {}): LaneMenuCtx => ({
 })
 const pane: ContextTarget = { kind: 'pane', screenPos: { x: 10, y: 10 } }
 const nodeT = (id: string): ContextTarget => ({ kind: 'node', nodeId: id, nodeType: 'factor', node: { id, position: { x: 0, y: 0 }, data: {} } as never, screenPos: { x: 10, y: 10 } })
+const edgeT = (model: ViewModel, index: number): ContextTarget => {
+  const id = linkIdOf(model, index)
+  return { kind: 'edge', edgeId: id, isStructural: true, screenPos: { x: 10, y: 10 }, edge: { id, data: { link: model.links[index] } } as never }
+}
 beforeEach(() => { calls.length = 0; spec.length = 0 })
 
 describe('canvas menu', () => {
@@ -126,24 +131,47 @@ describe('card menu', () => {
 })
 
 describe('link menu', () => {
-  const edge = (): ContextTarget => ({ kind: 'edge', edgeId: 'e', isStructural: false, screenPos: { x: 1, y: 1 }, edge: { id: 'e', data: { link: approved().model!.links[1] } } as never })
+  afterEach(uninstall)
   it('Set strength (the line\'s /size edit) and Remove link (its own handle)', () => {
-    const m = buildLaneMenu(edge(), ctx())
+    const model = approved().model!
+    install()
+    const m = buildLaneMenu(edgeT(model, 1), ctx())
     byId(m, 'size')!.action(); byId(m, 'remove-link')!.action()
     expect(spec[0]).toMatchObject({ kind: 'size', edit: { route: 'size', record: 'i_speed', fields: [{ key: 'typed' }] } })
     expect(spec[1]).toMatchObject({ kind: 'remove-link', remove: { record: 'i_speed', part: null } })
   })
   it('a line core offers no size or removal for has neither row', () => {
-    const plain: ContextTarget = { kind: 'edge', edgeId: 'e', isStructural: false, screenPos: { x: 1, y: 1 }, edge: { id: 'e', data: { link: approved().model!.links[0] } } as never }
+    const plain = edgeT(approved().model!, 0)
     expect(byId(buildLaneMenu(plain, ctx()), 'size')).toBeUndefined()
     expect(byId(buildLaneMenu(plain, ctx()), 'remove-link')).toBeUndefined()
+  })
+  it.each(['shared key', 'remove body', 'nested size body', 'missing ID'])('a previously drawn menu refuses both writes after a %s change', (change) => {
+    const view = approved(), model = view.model!, original = model.links[1]!
+    const stub = install(view)
+    const target = edgeT(model, 1)
+    const menu = buildLaneMenu(target, ctx({ model }))
+    const newer = structuredClone(view)
+    const links = newer.model!.links, current = links[1]!
+    expect(linkIndexOf(newer.model!, original)).toBe(-1)
+    if (change === 'shared key') links.push({ ...current, role: 'measures', title: 'Second relationship' })
+    if (change === 'remove body') links[1] = { ...current, remove: { ...current.remove!, part: 'changed' } }
+    if (change === 'nested size body') links[1] = { ...current, size: { ...LINK_SIZE, edit: { ...LINK_SIZE.edit, fields: [{ ...LINK_SIZE.edit.fields[0]!, ask: 'Changed nested hint' }] } } }
+    if (change === 'missing ID') links.splice(1, 1)
+    useViewStore.setState({ view: newer })
+    const rebuilt = buildLaneMenu(target, ctx({ model: newer.model! }))
+    for (const action of ['size', 'remove-link']) {
+      expect(byId(rebuilt, action)).toBeUndefined()
+      byId(menu, action)!.action()
+    }
+    expect(spec).toHaveLength(0)
+    expect(stub.posts()).toHaveLength(0)
   })
 })
 
 describe('mounted on the lane: the real route is called', () => {
   let stub: Stub
   beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install(); clearLayoutUndo(); useLayoutUndo.setState({ undo: [], redo: [], seq: 0, savedSeq: 0, last: null }) })
-  afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
+  afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, drafts: {} }) })
   // As ViewCanvas mounts it: the menu is the one surface store's, and the layer draws the one small form that takes the menu's place.
   const Host = ({ children }: { children?: React.ReactNode }): JSX.Element => {
     const target = useLaneInspector((s) => (s.current !== null && s.current.kind === 'menu' ? s.current.target : null))
@@ -270,6 +298,43 @@ describe('mounted on the lane: the real route is called', () => {
     await waitFor(() => expect(stub.posts()).toHaveLength(1))
     expect(stub.posts()[0]).toMatchObject({ path: `/api/scenarios/${SID}/links/remove`, body: { base: BASE, record: 'sum_of_customers', part: fig } })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each(['shared key', 'changed remove body'])('a removal already open cannot submit after a %s arrives', async (change) => {
+    const view = approved(), model = view.model!, link = model.links[1]!
+    const id = linkIdOf(model, 1)
+    render(<Host><LaneLinkRemoveButton edge={id} link={link} /></Host>)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove link' }))
+    const form = screen.getByTestId('lane-edit-form')
+    const newer = structuredClone(view), links = newer.model!.links
+    if (change === 'shared key') links.push({ ...links[1]!, role: 'measures', title: 'Second relationship' })
+    else links[1] = { ...links[1]!, remove: { ...links[1]!.remove!, part: 'changed' } }
+    await act(async () => {
+      useViewStore.setState({ view: newer })
+      fireEvent.submit(form)
+    })
+    expect(screen.queryByTestId('lane-edit-go')).toBeNull()
+    expect(document.querySelector(`[data-link-for="${id}"]`)).toBeNull()
+    expect(stub.posts()).toHaveLength(0)
+  })
+
+  it('a strength draft cannot submit after its size edit changes', async () => {
+    const view = approved(), model = view.model!
+    mount(edgeT(model, 1))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Set strength' }))
+    fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '0.4' } })
+    const form = screen.getByTestId('inspector-your-figure')
+    const newer = structuredClone(view), link = newer.model!.links[1]!
+    newer.model!.links[1] = { ...link, size: { ...LINK_SIZE, edit: { ...LINK_SIZE.edit, record: 'a_new_record' } } }
+    await act(async () => {
+      useViewStore.setState({ view: newer })
+      fireEvent.submit(form)
+    })
+    expect(screen.queryByTestId('inspector-your-figure')).toBeNull()
+    expect(stub.posts()).toHaveLength(0)
+    context(edgeT(newer.model!, 1))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Set strength' }))
+    expect(screen.getByTestId('inspector-figure-typed')).toHaveValue('')
   })
 
   it('a Try completing after another sheet opens leaves the newer sheet and its field in place', async () => {

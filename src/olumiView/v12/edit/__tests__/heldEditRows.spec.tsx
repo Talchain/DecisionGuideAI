@@ -21,7 +21,7 @@ import { useViewStore } from '../../../store'
 import { useProposalAsk } from '../../chat/proposalAsk'
 import * as proposalAsk from '../../chat/proposalAsk'
 import { TIP_DELAY } from '../../../look/Tip'
-import { QUESTION } from '../../../layout'
+import { linkIdOf, QUESTION } from '../../../layout'
 import { BASE, SID, approved, install, uninstall, type Stub } from './harness'
 import type { View } from '../../../client'
 
@@ -38,7 +38,10 @@ const ctx = (gate: LaneMenuCtx['gate'], model = approved().model!): LaneMenuCtx 
 const pane: ContextTarget = { kind: 'pane', screenPos: { x: 10, y: 10 } }
 const fig = 'starting_customers'
 const nodeT = (id: string): ContextTarget => ({ kind: 'node', nodeId: id, nodeType: 'factor', node: { id, position: { x: 0, y: 0 }, data: {} } as never, screenPos: { x: 10, y: 10 } })
-const edgeT = (index: number): ContextTarget => ({ kind: 'edge', edgeId: 'e', isStructural: false, screenPos: { x: 10, y: 10 }, edge: { id: 'e', data: { link: approved().model!.links[index] } } as never })
+const edgeT = (index: number): ContextTarget => {
+  const model = approved().model!, id = linkIdOf(model, index)
+  return { kind: 'edge', edgeId: id, isStructural: false, screenPos: { x: 10, y: 10 }, edge: { id, data: { link: model.links[index] } } as never }
+}
 const heldView = (): View => {
   const v = approved()
   return { ...v, proposal: { id: 4, base: 1, heading: 'A change', on: 'x' }, model: { ...v.model!, edit_base: null }, model_words: { ...(v.model_words ?? {}), withdrawnHeld: WHY } } as never

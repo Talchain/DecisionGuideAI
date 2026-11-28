@@ -22,11 +22,14 @@ import { tryWhatIf } from '../../whatif'
 import { FORM_WORDS, isSizeEdit, submitEdit, type CoreEdit, type EditSpec } from '../edit/EditForm'
 import { editGateNow } from '../edit/editGate'
 import { useLaneInspector } from '../edit/inspectorStore'
+import { resolveLinkControl, type LinkControl } from '../../layout'
+import { canonicalJson } from '../../../lib/canonical-hash'
 
 export const VALUE_WORDS = { change: 'Change figure', changeOlumi: "Change to your figure (was Olumi's estimate)", save: FORM_WORDS.save, tryIt: 'Try without saving', saved: 'Saved.' } as const
 
 /** What the row changes: a card's figure (a quantity, or a risk's size) or a link's strength, in core's words. `olumis`: the figure is Olumi's estimate. */
-export type ValueItem = { readonly kind: 'card' | 'link'; readonly id: string; readonly edit: CoreEdit; readonly subject: string; readonly olumis?: boolean }
+export type ValueItem = { readonly id: string; readonly edit: CoreEdit; readonly subject: string; readonly olumis?: boolean } &
+  ({ readonly kind: 'card' } | { readonly kind: 'link'; readonly linkControl: LinkControl })
 
 type Field = { readonly key: 'typed' | 'chance' | 'change'; readonly label: string; readonly hint: string; readonly optional: boolean }
 const fieldsOf = (edit: NonNullable<CoreEdit>): Field[] => (isSizeEdit(edit)
@@ -40,6 +43,8 @@ export function ValueRow({ item }: { item: ValueItem }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), me = useMe((s) => s.me)
   const { kind, id } = item
   const live = view?.model?.edit_base ?? null
+  const drawnLink = item.kind === 'link' ? item.linkControl : undefined
+  const linkCanAct = drawnLink === undefined || resolveLinkControl(view?.model, drawnLink).ok
   // Core stopped offering the edit while this row held typing (Olumi's change is held): the field and the typing stay, core says why, nothing is sent.
   const seen = useRef<NonNullable<CoreEdit> | null>(null)
   if (item.edit != null) seen.current = item.edit
@@ -47,7 +52,9 @@ export function ValueRow({ item }: { item: ValueItem }): JSX.Element | null {
   const sizeEdit = edit != null && isSizeEdit(edit) ? edit : null
   const size = sizeEdit !== null
   // The typing is kept per item in the one surface store while this row is open or another surface takes its place, until it saves; it carries the version it opened on.
-  const draftKey = sizeEdit !== null ? `${sid}:size:${sizeEdit.record}` : `${sid}:inspector-figure:${id}`
+  const draftKey = drawnLink !== undefined
+    ? `${sid}:inspector-strength:${id}:${canonicalJson({ remove: drawnLink.link.remove, edit: drawnLink.link.size?.edit })}`
+    : sizeEdit !== null ? `${sid}:size:${sizeEdit.record}` : `${sid}:inspector-figure:${id}`
   const kept = useLaneInspector.getState().drafts[draftKey]
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...kept }))
   const [error, setError] = useState<string | null>(null)
@@ -80,15 +87,18 @@ export function ValueRow({ item }: { item: ValueItem }): JSX.Element | null {
   if (edit == null || sid === null || view === null || !isForThisPage(view, me)) return null
   const withdrawn = item.edit == null
   if (withdrawn && !typedAny) return null
+  if (!linkCanAct && !(withdrawn && live === null && typedAny)) return null
   const fields = fieldsOf(edit)
   const base = pinned ?? live
-  const spec = (b: number): EditSpec | null => (sizeEdit === null ? null : { kind: 'size', sid, base: b, edit: sizeEdit, subject: item.subject })
+  const spec = (b: number): EditSpec | null => (sizeEdit === null ? null : { kind: 'size', sid, base: b, edit: sizeEdit, subject: item.subject, ...(drawnLink === undefined ? {} : { linkControl: drawnLink }) })
   const ready = fields.every((f) => f.optional || (values[f.key] ?? '').trim() !== '') && fields.some((f) => (values[f.key] ?? '').trim() !== '')
-  const can = ready && !sending && !trying && !withdrawn && live !== null && base !== null
+  const can = ready && !sending && !trying && linkCanAct && !withdrawn && live !== null && base !== null
   const set = (k: string, x: string): void => { store({ ...values, [k]: x, ...(pinned === null && live !== null ? { [BASE_KEY]: String(live) } : {}) }); if (error !== null) setError(null); if (note !== null) setNote(null) }
   const done = (): void => { store({}) }
   const save = async (): Promise<void> => {
     if (!can || base === null) return
+    const state = useViewStore.getState()
+    if (drawnLink !== undefined && (state.sid !== sid || !resolveLinkControl(state.view?.model, drawnLink).ok)) return
     setError(null); setNote(null)
     try {
       const sized = spec(base)
