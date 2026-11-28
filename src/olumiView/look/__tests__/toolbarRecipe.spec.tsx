@@ -11,7 +11,6 @@ import { CanvasViewportControls } from '../../../components/layout/CanvasViewpor
 import { LeftSidebar } from '../../../components/layout/LeftSidebar'
 import { TopBar } from '../../../components/layout/TopBar'
 import { AddFigure, ADD_FIGURE_WORDS } from '../../AddFigure'
-import { BelowCue } from '../../BelowCue'
 import { ViewLensBar } from '../../ViewLensBar'
 import { ViewWhatIfKey } from '../../ViewWhatIfKey'
 import { ViewZoomNotice } from '../../ViewZoomNotice'
@@ -149,16 +148,17 @@ describe('the compact floating toolbar recipe', () => {
     expect(zoomOut).toHaveFocus()
   })
 
-  it('draws both directional cues in one shell and the zoom notice in its own matching shell', () => {
+  it('draws both directional cues in the viewport toolbar and the zoom notice in its own matching shell', () => {
     useCanvasStore.setState({ lodRung: 'line' })
-    render(<ReactFlowProvider><CameraSeed /><BelowCue /><ViewZoomNotice /></ReactFlowProvider>)
-    const cue = screen.getByTestId('view-below-cue')
+    render(<ReactFlowProvider><CameraSeed /><CanvasViewportControls {...handlers} moreCards={{ onPress: vi.fn(), edge: false }} /><ViewZoomNotice /></ReactFlowProvider>)
+    const zoom = screen.getByRole('toolbar', { name: 'Viewport controls' })
     const notice = screen.getByTestId(CANVAS_LOD_NOTICE_TESTID)
-    for (const surface of [cue, notice]) {
+    for (const surface of [zoom, notice]) {
       expect(surface).toHaveClass(...shellClasses)
       expectNeutralFaces(surface)
     }
-    expect(within(cue).getAllByRole('button')).toHaveLength(2)
+    expect(within(zoom).getByTestId('view-below-cue')).toHaveAccessibleName(/more cards? below/)
+    expect(within(zoom).getByTestId('view-right-cue')).toHaveAccessibleName(/more cards? to the right/)
     expect(notice).toHaveTextContent('Zoomed out, showing less on each card')
   })
 

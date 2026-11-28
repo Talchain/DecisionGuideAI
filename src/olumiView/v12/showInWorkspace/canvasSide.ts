@@ -60,8 +60,7 @@ export function makeShowCameraPort(c: CanvasSide): ShowCameraPort {
   const pane = (): Pane | null => {
     const el = typeof document === 'undefined' ? null : document.querySelector('.react-flow')
     if (el === null) return null
-    // The foot gutter is not free canvas (footClear.ts FOOT_GUTTER): the foot controls stand in it, and on Simple the board's foot edge
-    // covers whatever is behind it (BelowCue). A card whose foot is in it is not in view, whatever the fit padding says.
+    // The reveal port uses a rectangular inset to keep the target clear of the foot controls.
     const p = freePane(el)
     return { size: p.size, inset: { ...p.inset, bottom: Math.max(p.inset.bottom, FOOT_GUTTER) } }
   }
@@ -92,8 +91,7 @@ export function makeShowCameraPort(c: CanvasSide): ShowCameraPort {
         x0 = Math.min(x0, at.x); y0 = Math.min(y0, at.y); x1 = Math.max(x1, at.x + n.measured.width); y1 = Math.max(y1, at.y + n.measured.height)
       }
       // On Simple a row is top-aligned. Extend the box to the foot of every card that starts above the named cards' own foot,
-      // so fitting the box also brings those cards fully into view. BelowCue is only a floating cue on the left;
-      // no band hides rows at the canvas's foot.
+      // so fitting the box also brings those cards fully into view.
       if (levelOf(useViewStore.getState().sid) === 'simple') {
         const foot = y1
         for (const node of useCanvasStore.getState().nodes) {

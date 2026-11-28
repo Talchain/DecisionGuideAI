@@ -78,8 +78,8 @@ describe('the person\'s own camera controls on the real canvas', () => {
     act(() => { drawViewCanvas(model, places) })
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-15T01:00:00Z'))
     mount()
-    const cue = screen.getByTestId('view-below-cue').querySelector('button')!
-    expect(cue.textContent, 'the cue counts cards below the window\'s foot').toMatch(/more cards? below/)
+    const cue = screen.getByTestId('view-below-cue')
+    expect(cue).toHaveAccessibleName(/^\d+ more cards? below$/)
     const moves = refs.moved!.current
     fireEvent.click(cue)
     expect(refs.moved!.current).toBe(moves + 1)

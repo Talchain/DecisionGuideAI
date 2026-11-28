@@ -6,14 +6,14 @@
 import { useLayoutEffect, useState } from 'react'
 import { useReactFlow, useStore, useStoreApi } from '@xyflow/react'
 import { OkIcon } from './look/icons'
-import { TOOLBAR_BAR, TOOLBAR_LABEL } from './look/toolbar'
+import { HoverButton } from './look/Hover'
+import { TOOLBAR_RAIL_COUNTED_ICON } from './look/toolbar'
+import { FOOT_GUTTER } from './footClear'
 import { computeFitPadding } from '../canvas/utils/computeFitPadding'
 import { paddingToInsets } from '../canvas/utils/cameraComfort'
 import { FOOT_CONTROLS } from './regions'
 import { VIEW_CARD } from './canvas'
 
-/** One press lifts the last row 96 px clear of the window's foot, above the floating cue. */
-export const FOOT_BAND = 96
 /** The top of the free canvas the board's next part is brought to: under the header and the lens row (ViewCanvas's frame top). */
 export const FREE_TOP = 120
 type Box = { y: number; h: number }
@@ -26,7 +26,7 @@ export const cardsBelowOf = (cards: readonly Box[], ty: number, zoom: number, he
 /** How far one press pans the board up: to its foot, so one press brings the last row (the measure and the goal) wholly into view
  *  (DL-538 item 1: the goal reachable without hunting); the rows passed over stay a pan away. */
 export const panUpOf = (cards: readonly Box[], ty: number, zoom: number, height: number): number =>
-  Math.max(0, Math.max(...cards.map((c) => (c.y + c.h) * zoom + ty)) - (height - FOOT_BAND))
+  Math.max(0, Math.max(...cards.map((c) => (c.y + c.h) * zoom + ty)) - (height - FOOT_GUTTER))
 const boxesOf = (nodes: readonly { type?: string; position: { y: number }; measured?: { height?: number } }[]): Box[] => {
   const out: Box[] = []
   for (const n of nodes) if (n.type === VIEW_CARD) out.push({ y: n.position.y, h: n.measured?.height ?? 0 })
@@ -73,7 +73,7 @@ export function useBesideZoom(): number {
 /** Simple's count of cards whose bottoms extend past the window's foot. */
 export const cardsBehindOf = (cards: readonly Box[], ty: number, zoom: number, height: number): number =>
   cards.filter((c) => (c.y + c.h) * zoom + ty > height + 0.5).length
-/** One press of the cue, in whole px: up by at least `panUpOf`, so the board's foot ends at or above the cue's band, never a fraction past it. */
+/** One press of the cue, in whole px: up by at least `panUpOf`, so the board's foot ends at or above the controls’ gutter, never a fraction past it. */
 export const pressUpOf = (cards: readonly Box[], ty: number, zoom: number, height: number): number => Math.ceil(panUpOf(cards, ty, zoom, height))
 
 export function BelowCue({ onPress, edge = false }: { /** The person's own move (ViewCanvas handOf): told before the board moves. */ onPress?: () => void; /** Uses Simple's count. */ edge?: boolean } = {}): JSX.Element | null {
@@ -84,19 +84,25 @@ export function BelowCue({ onPress, edge = false }: { /** The person's own move 
   const pan = () => { onPress?.(); const v = getViewport(), st = store.getState(); void setViewport({ ...v, x: v.x - Math.floor(panLeftOf(xBoxesOf(st.nodes), v.x, v.zoom, freeRight(st.width))) }, { duration: 300 }) }
   const up = () => { onPress?.(); const v = getViewport(), st = store.getState(); void setViewport({ ...v, y: v.y - pressUpOf(boxesOf(st.nodes), v.y, v.zoom, st.height) }, { duration: 300 }) }
   return (
-    <div className={`pointer-events-auto max-w-full flex-none flex-wrap ${TOOLBAR_BAR}`} data-testid="view-below-cue">
-      {below === 0 ? null : (
-        <button type="button" onClick={up} className={TOOLBAR_LABEL}>
-          <OkIcon id="more-cards" size={14} decorative inherit />
-          {below} more {below === 1 ? 'card' : 'cards'} below
-        </button>
-      )}
-      {right === 0 ? null : (
-        <button type="button" onClick={pan} data-testid="view-right-cue" className={TOOLBAR_LABEL}>
-          <OkIcon id="more-cards" variant="alt" size={14} decorative inherit />
-          {right} more {right === 1 ? 'card' : 'cards'} to the right
-        </button>
-      )}
-    </div>
+    <>
+      {below > 0 && <CueChip count={below} direction="below" onClick={up} testId="view-below-cue" />}
+      {right > 0 && <CueChip count={right} direction="to the right" onClick={pan} testId="view-right-cue" />}
+    </>
+  )
+}
+
+function CueChip({ count, direction, onClick, testId }: {
+  count: number
+  direction: 'below' | 'to the right'
+  onClick: () => void
+  testId: string
+}): JSX.Element {
+  const words = `${count} more ${count === 1 ? 'card' : 'cards'} ${direction}`
+  return (
+    <HoverButton type="button" words={words} aria-label={words} onClick={onClick}
+      data-testid={testId} className={TOOLBAR_RAIL_COUNTED_ICON}>
+      <OkIcon id="more-cards" variant={direction === 'below' ? undefined : 'alt'} size={14} decorative inherit />
+      {count}
+    </HoverButton>
   )
 }

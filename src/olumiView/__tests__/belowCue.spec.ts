@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cardsBelowOf, FOOT_BAND, FREE_TOP, panUpOf, pressUpOf } from '../BelowCue'
+import { cardsBelowOf, FREE_TOP, panUpOf, pressUpOf } from '../BelowCue'
+import { FOOT_GUTTER } from '../footClear'
 
 const F = JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures/live-v4-face-boxes.json'), 'utf8'))
 const boxes = (F.w2000.full.nodes as { y: number; h: number }[]).map((b) => ({ y: b.y, h: b.h }))
@@ -29,7 +30,7 @@ describe('the "more cards below" cue (DL-538)', () => {
     expect(cardsBelowOf(boxes, TY, ZOOM, H), 'precondition: the served board overflows at 1128').toBeGreaterThan(0)
     const after = TY - panUpOf(boxes, TY, ZOOM, H)
     expect(cardsBelowOf(boxes, after, ZOOM, H)).toBe(0)
-    expect(foot * ZOOM + after).toBeCloseTo(H - FOOT_BAND, 3)
+    expect(foot * ZOOM + after).toBeCloseTo(H - FOOT_GUTTER)
     expect(panUpOf(boxes, after, ZOOM, H), 'nothing more to bring up once the foot is in view').toBe(0)
     // a board twice as tall: still one press
     const tall = [...boxes, { y: foot + 900, h: 200 }]
