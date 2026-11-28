@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import { writes, type View } from '../client'
 import { useViewStore } from '../store'
 import { ViewCard } from '../../canvas/nodes/ViewCardNode'
@@ -17,7 +18,11 @@ import { setTeamFetch, TeamApiError } from '../../olumiCore/team/api'
 import { resetWrites } from '../../olumiCore/team/writes'
 import { useMe } from '../../olumiCore/me'
 import { useModelNotice } from '../notice'
-import { ASIDE_WORDS, HeldEditOffer, useAsideEdit } from '../FigureEdit'
+import { ASIDE_WORDS, useAsideEdit } from '../FigureEdit'
+import { CoreCard } from '../previous/CoreCard'
+import { levelOf, setDefaultLevel } from '../v12/simpleStore'
+
+vi.mock('@xyflow/react', async () => ({ ...(await vi.importActual<object>('@xyflow/react')), Handle: () => null }))
 
 const SID = 's_0123456789ab'
 const approved: View = { ...JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/real', 'european-22cards.view3.json'), 'utf8')), id: SID }
@@ -64,38 +69,79 @@ async function setAside() {
 }
 
 describe('✎ while a proposal is held: set aside, then edit on the base core returns', () => {
-  it('focuses the confirmation and disables both actions while setting a proposal aside', async () => {
+  async function openSimpleFooter(user: ReturnType<typeof userEvent.setup>) {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const previousLevel = levelOf(null)
+    setDefaultLevel('simple')
+    const { container } = render(
+      <div className="olumi-look react-flow__node">
+        <ReactFlowProvider>
+          <CoreCard {...({ id: card.id, type: 'viewCard', data: { card: held.model!.cards.find((c) => c.id === card.id)! }, selected: false,
+            dragging: false, zIndex: 0, isConnectable: false, positionAbsoluteX: 0, positionAbsoluteY: 0 } as NodeProps)} />
+        </ReactFlowProvider>
+      </div>,
+    )
+    setDefaultLevel(previousLevel)
+    const pencil = screen.getByTestId(`view-figure-aside-edit-${card.id}`)
+    expect(container.querySelector('[data-simple-foot]')).toContainElement(pencil)
+    const tabStops = container.querySelectorAll('button, [tabindex="0"]').length
+    for (let i = 0; i < tabStops && document.activeElement !== pencil; i++) await user.tab()
+    expect(pencil).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    const confirm = screen.getByRole('button', { name: ASIDE_WORDS.confirm })
+    expect(confirm).toHaveFocus()
+    return { confirm, cancel: screen.getByRole('button', { name: 'Cancel' }) }
+  }
+
+  it('keeps the Simple footer confirmation keyboard-focusable while busy and guards both actions', async () => {
     let rejectDiscard!: (reason: TeamApiError) => void
     const pending = new Promise<never>((_, reject) => { rejectDiscard = reject })
     const discard = vi.spyOn(writes, 'discard').mockReturnValue(pending)
     const user = userEvent.setup()
     try {
-      render(<HeldEditOffer id={card.id} />)
-      await user.tab()
-      expect(screen.getByTestId(`view-figure-aside-edit-${card.id}`)).toHaveFocus()
+      const { confirm, cancel } = await openSimpleFooter(user)
       await user.keyboard('{Enter}')
-
-      const confirm = screen.getByRole('button', { name: ASIDE_WORDS.confirm })
-      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      expect(discard).toHaveBeenCalledTimes(1)
       expect(confirm).toHaveFocus()
+      for (const button of [confirm, cancel]) {
+        expect(button).toBeEnabled()
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+      }
+
       await user.keyboard('{Enter}')
       expect(discard).toHaveBeenCalledTimes(1)
-      expect(confirm).toBeDisabled()
-      expect(cancel).toBeDisabled()
-      fireEvent.click(confirm)
-      fireEvent.click(cancel)
-      expect(discard).toHaveBeenCalledTimes(1)
+      await user.tab()
+      expect(cancel).toHaveFocus()
+      await user.keyboard('{Enter}')
       expect(confirm).toBeInTheDocument()
+      await user.tab({ shift: true })
+      expect(confirm).toHaveFocus()
 
       const message = 'The pending change could not be set aside.'
       rejectDiscard(new TeamApiError(409, message))
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
-      expect(confirm).toBeEnabled()
-      expect(cancel).toBeEnabled()
+      expect(confirm).toHaveFocus()
+      expect(confirm).not.toHaveAttribute('aria-disabled')
+      expect(cancel).not.toHaveAttribute('aria-disabled')
     } finally {
       discard.mockRestore()
     }
+  })
+
+  it.each(['Cancel', 'Escape'])('returns focus to the Simple footer pencil on %s', async (action) => {
+    const user = userEvent.setup()
+    const { confirm, cancel } = await openSimpleFooter(user)
+    if (action === 'Cancel') {
+      await user.tab()
+      expect(cancel).toHaveFocus()
+      await user.keyboard('{Enter}')
+    } else {
+      await user.keyboard('{Escape}')
+    }
+    expect(confirm).not.toBeInTheDocument()
+    expect(screen.getByTestId(`view-figure-aside-edit-${card.id}`)).toHaveFocus()
+    expect(posts()).toEqual([])
   })
 
   it('catch: the offer shows core\'s heading and base; the press sets aside, then the editor opens; the edit posts on the fresh base and says core\'s version', async () => {

@@ -66,7 +66,7 @@ export function heldEditProposal(view: View | null, sid: string | null, at: numb
   return proposal
 }
 
-export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figure' }: { id: string; label?: string; place?: string }): JSX.Element | null {
+export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figure', guarded = false }: { id: string; label?: string; place?: string; guarded?: boolean }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const view = useViewStore((s) => s.view)
   const at = useViewStore((s) => s.at)
@@ -74,10 +74,12 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [restoreFocus, setRestoreFocus] = useState(false)
   const tip = useAnchoredTip(ASIDE_WORDS.offer)
   const p = heldEditProposal(view, sid, at, me)
   if (p === null) return null
   const close = () => {
+    if (guarded) setRestoreFocus(true)
     setOpen(false)
     setError(null)
   }
@@ -96,7 +98,7 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   }
   if (!open) return (
     <>
-      <button type="button" data-testid={`${place}-aside-edit-${id}`} data-card-action="" onClick={() => { tip.dismiss(); setOpen(true) }} aria-label={`${label}: ${ASIDE_WORDS.offer}`} {...tip.handlers} aria-describedby={tip.describedBy}
+      <button type="button" data-testid={`${place}-aside-edit-${id}`} data-card-action="" autoFocus={restoreFocus} onClick={() => { tip.dismiss(); setOpen(true) }} aria-label={`${label}: ${ASIDE_WORDS.offer}`} {...tip.handlers} aria-describedby={tip.describedBy}
         className={(isOlumiCoreLane() ? `${controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}><EditIcon /></button>
       {tip.tip}
     </>
@@ -108,9 +110,9 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
       <p className={`${typography.viewLabel} text-text-light`}><span data-view="proposal.heading">{p.heading}</span> · <span data-view="proposal.on">{p.on}</span></p>
       {error && <p role="alert" data-testid={`${place}-aside-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
       <div className="flex gap-2">
-        <button type="button" autoFocus disabled={busy} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
+        <button type="button" autoFocus disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
           className={isOlumiCoreLane() ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS}>{ASIDE_WORDS.confirm}</button>
-        <button type="button" disabled={busy} onClick={close}
+        <button type="button" disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => { if (!busy) close() }}
           className={(isOlumiCoreLane() ? `${controls.chipText} cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
       </div>
     </div>

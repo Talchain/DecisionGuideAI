@@ -362,7 +362,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   const editCue = card === null || card.figure === null ? null : edit !== null
     ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue=""><FigureEdit id={id} edit={edit} glyph label={estimate ? 'Give yours' : 'Change figure'} words={false} /></span>
     : card.change?.kind !== 'added' && kind !== 'outcome'
-      ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue={simple ? '' : undefined}><HeldEditOffer id={id} label={estimate ? 'Give yours' : 'Change figure'} /></span> : null
+      ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue={simple ? '' : undefined}><HeldEditOffer id={id} label={estimate ? 'Give yours' : 'Change figure'} guarded={olumiLook} /></span> : null
   const cueOnLead = editCue !== null && card !== null && lead !== null && lead === card.figure?.text
   const cueOnAuthor = editCue !== null && !cueOnLead && olumi
   // P1 (Paul, 28 Nov): the Olumi look's pencil is in the foot, offered only where the person may edit; the older look keeps its foot cue unchanged.
