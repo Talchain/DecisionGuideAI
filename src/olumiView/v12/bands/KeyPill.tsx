@@ -1,8 +1,8 @@
 /**
  * The key's link lines and marks, drawn inside the ONE key, "How to read this" (ViewLegend), opened from the left foot menu (Paul, 17 Nov: "Shouldn't
  * we just improve the key that's in the left-hand bottom menu?"; the always-on bottom-right pill is gone). Row 1: a line sample for each link role
- * present on the canvas (and "doubted", "not settled" where such a link is drawn), each with core's own words from `model.key` (ids effect, input,
- * size, doubted, unsettled, measures, target); only the items core sends are drawn. Row 2, present-only (panel-visual L1, L2, L4): the dotted reason line, the alert and proposal halos under a line, and the six midpoint direction marks in the registry's ids and words. Row 3: Olumi's mark and a person's mark (fixed notation chrome).
+ * present on the canvas, labelled with Core's words when supplied or with its appearance. Row 2 shows any dotted line, alert or proposal halo, and
+ * midpoint direction marks drawn on the board. Row 3 shows Olumi's mark and a person's mark.
  */
 import { useEffect, useState } from 'react'
 import { ICONS, OkIcon, type IconId } from '../../look/icons'
@@ -21,9 +21,21 @@ type Sample = { stroke: string; dash: string | null; end: 'arrow' | 'dot' | 'non
 const fromStyle = (s: (typeof LINK_STYLES)[keyof typeof LINK_STYLES]): Sample => ({ stroke: s.stroke, dash: s.dash, end: s.end, w: s.width })
 /** An effect's polarity samples: the canvas's effect line in the direction colours it is drawn in (links/styles.ts EFFECT_STROKES). */
 export const EFFECT_POLARITY = [
-  { id: 'increases', word: 'increases', sample: { ...fromStyle(LINK_STYLES.effect), stroke: EFFECT_STROKES.increases } },
-  { id: 'decreases', word: 'decreases', sample: { ...fromStyle(LINK_STYLES.effect), stroke: EFFECT_STROKES.decreases } },
+  { id: 'increases', sample: { ...fromStyle(LINK_STYLES.effect), stroke: EFFECT_STROKES.increases } },
+  { id: 'decreases', sample: { ...fromStyle(LINK_STYLES.effect), stroke: EFFECT_STROKES.decreases } },
 ] as const
+export const KEY_APPEARANCE = {
+  effect: 'line with arrow',
+  input: 'line with dot end',
+  size: 'plain line',
+  measures: 'plain line',
+  target: 'line with arrow',
+  doubted: 'dashed line',
+  unsettled: 'mark: direction not settled',
+  dotted: 'dotted line',
+  'halo-alert': 'orange halo',
+  'halo-proposed': 'blue halo',
+} as const
 const SAMPLES: Readonly<Record<string, Sample>> = {
   effect: fromStyle(LINK_STYLES.effect),
   input: fromStyle(LINK_STYLES.input),
@@ -88,10 +100,14 @@ export function keyExtrasOf(view: View): { underlays: ReadonlySet<KeyUnderlay>; 
   return { underlays, marks }
 }
 
-/** The pill's row-1 items: core's key items (in its order) whose id this pill draws and that stand on the canvas. */
+/** Core's words in its order, followed by appearance labels for the other drawn lines. */
 export const keyLinesOf = (model: ViewModel): { id: KeyLineId; text: string }[] => {
   const present = keyPresent(model)
-  return (model.key ?? []).flatMap((k) => ((KEY_LINE_IDS as readonly string[]).includes(k.id) && present.has(k.id as KeyLineId) ? [{ id: k.id as KeyLineId, text: k.text }] : []))
+  const lines = (model.key ?? []).flatMap((k) => present.has(k.id as KeyLineId) ? [{ id: k.id as KeyLineId, text: k.text }] : [])
+  for (const id of KEY_LINE_IDS) {
+    if (present.has(id) && !lines.some((line) => line.id === id)) lines.push({ id, text: KEY_APPEARANCE[id] })
+  }
+  return lines
 }
 
 function LineSample({ id, sample, doubt = false }: { id: KeyLineId | string; sample?: Sample; doubt?: boolean }) {
@@ -140,21 +156,21 @@ export function KeyLines() {
   if (view === null || model === null) return null
   const lines = keyLinesOf(model)
   const { underlays, marks } = keyExtrasOf(view)
-  // Words are core's key items where core sends one (reason, alert, olumi), else the registry's own (the marks); a sample core has no word for stands without one.
   const coreWord = (id: string) => (model.key ?? []).find((k) => k.id === id)?.text
-  const UNDERLAYS: readonly { kind: KeyUnderlay; word: string | undefined }[] = [
-    { kind: 'dotted', word: coreWord('reason') }, { kind: 'halo-alert', word: coreWord('alert') }, { kind: 'halo-proposed', word: coreWord('olumi') },
+  const UNDERLAYS: readonly { kind: KeyUnderlay; keyId: string }[] = [
+    { kind: 'dotted', keyId: 'reason' }, { kind: 'halo-alert', keyId: 'alert' }, { kind: 'halo-proposed', keyId: 'olumi' },
   ]
-  // The registry's words, said once where marks share them (depends, disputed and unknown all say "Direction not settled").
-  const markWords = [...new Set((Object.keys(KEY_MARK_IDS) as KeyMark[]).filter((m) => marks.has(m)).map((m) => ICONS[KEY_MARK_IDS[m]].hover))]
+  // The registry's words for each typed direction mark, said once where marks share them (depends, disputed and unknown all say "Direction not settled").
+  const markWord = (mark: KeyMark) => ICONS[KEY_MARK_IDS[mark]].hover
+  const drawnMarks = (Object.keys(KEY_MARK_IDS) as KeyMark[]).filter((mark) => marks.has(mark))
+  const markWords = [...new Set(drawnMarks.map(markWord))]
   const item = 'flex items-center gap-1.5'
   return (
     <div role="group" aria-label="Key" data-testid="view-key-lines" className={`flex flex-col items-start gap-y-1.5 ${typography.viewPanelMeta} font-normal text-text-light`}>
       {lines.length === 0 ? null : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-key-row="lines">
           {lines.map((l) => l.id === 'effect'
-            // The effect shows its direction colours: core's own words, then the two fixed notation words (UI chrome) beside their samples.
-            ? <span key={l.id} className={item} data-key-item="effect">{l.text}{EFFECT_POLARITY.map((p) => <span key={p.id} className={item} data-key-polarity={p.id}><LineSample id="effect" sample={p.sample} />{p.word}</span>)}</span>
+            ? <span key={l.id} className={item} data-key-item="effect">{l.text}{EFFECT_POLARITY.map((p) => <span key={p.id} className={item} data-key-polarity={p.id}><LineSample id="effect" sample={p.sample} /></span>)}</span>
             : l.id === 'doubted'
               // A doubted link keeps its direction colour and arrow and only takes the dash, as the canvas draws it (L4).
               ? <span key={l.id} className={item} data-key-item="doubted">{EFFECT_POLARITY.map((p) => <span key={p.id} data-key-polarity={p.id}><LineSample id="effect" sample={p.sample} doubt /></span>)}{l.text}</span>
@@ -163,10 +179,10 @@ export function KeyLines() {
       )}
       {underlays.size === 0 && marks.size === 0 ? null : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-key-row="drawn">
-          {UNDERLAYS.filter((u) => underlays.has(u.kind)).map((u) => <span key={u.kind} className={item} data-key-item={u.kind}><UnderlaySample kind={u.kind} />{u.word}</span>)}
+          {UNDERLAYS.filter((u) => underlays.has(u.kind)).map((u) => <span key={u.kind} className={item} data-key-item={u.kind}><UnderlaySample kind={u.kind} />{coreWord(u.keyId) ?? KEY_APPEARANCE[u.kind]}</span>)}
           {markWords.map((w) => (
             <span key={w} className={item} data-key-item="direction">
-              {(Object.keys(KEY_MARK_IDS) as KeyMark[]).filter((m) => marks.has(m) && ICONS[KEY_MARK_IDS[m]].hover === w).map((m) => <span key={m} data-key-direction={m} className="inline-flex"><OkIcon id={KEY_MARK_IDS[m]} size={14} decorative /></span>)}{w}
+              {drawnMarks.filter((m) => markWord(m) === w).map((m) => <span key={m} data-key-direction={m} className="inline-flex"><OkIcon id={KEY_MARK_IDS[m]} size={14} decorative /></span>)}{w}
             </span>
           ))}
         </div>
