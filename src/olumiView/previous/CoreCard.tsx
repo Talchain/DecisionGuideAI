@@ -368,7 +368,8 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   const cueOnAuthor = editCue !== null && !cueOnLead && olumi
   const personMark = usesSimpleChrome && card !== null && whoseOf(card) === 'person' ? <AuthorGlyph card={card} /> : null
   const chromeEdit = hasChromeEdit ? editCue : null
-  const simpleChrome = chromeEdit !== null || personMark !== null
+  const simpleChromeControls = Number(chromeEdit !== null) + Number(personMark !== null)
+  const simpleChrome = simpleChromeControls > 0
     ? <div className="ok-card-chrome">{chromeEdit}{personMark}</div> : null
   const simpleFootExtra = usesSimpleChrome
     ? (hasDispute || badgeLine !== null ? <>{hasDispute ? <CardDisputeMark card={id} /> : null}{badgeLine}</> : null)
@@ -541,7 +542,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
       } as CSSProperties}>
     <BaseNode {...props} data={data} olumiLook={olumiLook} maxWidth={hosted ? (id === QUESTION ? width : width ?? CARD_WIDTH) : undefined} nodeType={kind} icon={NODE_REGISTRY[kind].icon} incompleteStatedOnCard lodMetric={card === null ? null : farFace === null ? farChanceOf(card) ?? lead ?? (card.figure?.text || null) : farLineOf(card)} lodWords={farFace?.words} lodMetricIsValue={farFace?.isLimit} cornerSlot={(() => { const first = card !== null && card.driver != null ? <ViewDriverBadge card={card} /> : triedMark; return first === null && cornerMarks === null ? undefined : <>{first}{cornerMarks}</> })()}
       lodMark={farFace?.mark == null && farMark === null ? restsFar : <>{restsFar}{farFace?.mark}<Glyph at={`${id}.far.olumi`} mark={farMark} className={`${typography.viewLabel} ok-card-far-mark text-info shrink-0`} /></>}
-      titleOverride={titleOverride} borderClassOverride={frame} simpleChrome={simpleChrome}>
+      titleOverride={titleOverride} borderClassOverride={frame} simpleChrome={simpleChrome} simpleChromeControls={simpleChromeControls}>
       {card === null ? (simple
         // V12 Simple: the question as a slim pill with what core folded behind it (its notes, one line, pressed to open them on the canvas); its
         // date and the chance sentence are the panel's, the date also its hover.

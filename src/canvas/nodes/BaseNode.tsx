@@ -172,6 +172,7 @@ interface BaseNodeProps extends NodeProps {
   headerSlot?: ReactNode
   /** An Olumi Simple face's corner controls, anchored to the frame. */
   simpleChrome?: ReactNode
+  simpleChromeControls?: number
   /**
    * ⭐ GAP 11: this now renders FIRST IN THE CARD'S STATE ROW (under the title),
    * with the state pill — not in the corner stack, which holds only the
@@ -421,7 +422,7 @@ const LOD_BLANKED_BODY_STYLE: CSSProperties = {
   overflow: 'hidden',
 }
 
-const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, simpleChrome, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride }: BaseNodeProps) => {
+const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, simpleChrome, simpleChromeControls = 0, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride }: BaseNodeProps) => {
   const label = typeof data?.label === 'string' && data.label ? data.label : 'Untitled'
   // #2649 r3: read before any early return (rules of hooks); the anchor padding below consumes it.
   const anchorBandHasMarks = useBottomBandHasMarks()
@@ -1685,6 +1686,13 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const cornerHeaderReserve = titleSharesItsLine
     ? cornerMarksHeaderReserveCss(cornerMarkCount, String(liveCardPadding.paddingRight))
     : undefined
+  // Reserve the Simple chrome even at rest so revealing it leaves the heading in place.
+  const chromeHeaderReserve = olumiLook && !bodyReduced && simpleChromeControls > 0
+    ? `calc(${simpleChromeControls} * var(--ok-chrome-control-size) + ${simpleChromeControls + 1} * var(--ok-gap-tight))`
+    : undefined
+  const headerReserve = cornerHeaderReserve !== undefined && chromeHeaderReserve !== undefined
+    ? `max(${cornerHeaderReserve}, ${chromeHeaderReserve})`
+    : cornerHeaderReserve ?? chromeHeaderReserve
   // v3.1 WS1 #17: the yield is decided by THIS title's first word, not the
   // corpus's widest (see `CornerMarksTitleBox.firstWordPx`).
   // Not a hook: this runs after the lens early return. Cached per word inside.
@@ -2640,8 +2648,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
           // The older look shares the layout's header reservation. The Olumi
           // look scales this gap with the card in olumiLook.css.
           ...(!olumiLook ? { gap: `${NODE_HEADER_GAP_PX}px`, marginBottom: NODE_ROW_GAP_SCALED } : {}),
-          // Gap 11: clear of the corner marks when the title shares its line.
-          ...(cornerHeaderReserve !== undefined ? { paddingRight: cornerHeaderReserve } : {}),
+          // Gap 11: clear of the corner marks when the title shares its line, and (C1) of the Simple chrome always: the larger of the two.
+          ...(headerReserve !== undefined ? { paddingRight: headerReserve } : {}),
           // Let the header slot drop below the title rather than squeezing the
           // title's measure below NODE_TITLE_MIN_MEASURE_PX. At normal card
           // widths there is ample room and nothing wraps.

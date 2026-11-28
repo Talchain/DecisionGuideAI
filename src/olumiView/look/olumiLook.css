@@ -25,6 +25,8 @@
   --ok-gap-tight: calc(var(--space-1) * var(--o-s));
   --ok-gap-stack: calc(var(--space-2) * var(--o-s));
   --ok-gap-inset: calc(var(--space-3) * var(--o-s));
+  --ok-chrome-control-size: calc(24px * var(--o-s));
+  --ok-chrome-mark-size: calc(12px * var(--o-s));
   border-radius: var(--radius-md);
   background: var(--bg-panel);
   border-width: 1px;
@@ -44,8 +46,6 @@
 body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) .olumi-look .react-flow__node.selected :is([data-card-action], [data-testid^='node-card-rail-']) { visibility: hidden; }
 
 .olumi-look .ok-card-chrome {
-  --ok-chrome-control-size: calc(24px * var(--o-s));
-  --ok-chrome-mark-size: calc(12px * var(--o-s));
   position: absolute;
   inset-block-start: var(--ok-gap-tight);
   inset-inline-end: var(--ok-gap-tight);
