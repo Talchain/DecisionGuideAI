@@ -140,10 +140,11 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   let state: StateLine | null = null
   let withheldRows: readonly (ViewRow | undefined)[] = []
   if (card.family === 'option') {
+    // P1 (Paul, 28 Nov): on the Olumi look the chance block shares its line with the foot (flex-1, not a full row), so a foot mark adds no line.
     if (h?.state === 'chance' && chance !== null) {
       const row = headlineChanceRow(card)
       visual = (
-        <Hover as="div" focusable={hasQualifier} className={`flex min-w-0 basis-full flex-wrap items-center ${olumiLook ? 'ok-card-gap-chance' : 'gap-x-2 gap-y-1'}`}
+        <Hover as="div" focusable={hasQualifier} className={`flex min-w-0 flex-wrap items-center ${olumiLook ? 'ok-card-gap-chance flex-1' : 'basis-full gap-x-2 gap-y-1'}`}
           data-simple-face="chance" data-simple-qual={hasQualifier ? id : undefined}
           words={hasQualifier ? hoverLines(chance.head, chance.qualifier, h.title, description) : h.title || h.text}>
           <p className={`${typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>
@@ -327,7 +328,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
         </Hover>
       )}
       {/* State marks, counts and the pencil come before authorship. */}
-      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}`} data-simple-foot={id}>
+      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' self-end' : ''}`} data-simple-foot={id}>
         {baseline ? <BaselinePill id={id} /> : null}
         {assumption ? <KindTag id={id} model={model} /> : null}
         {condition ? <ConditionTag id={id} /> : null}
