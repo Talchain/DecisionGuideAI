@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import { CanvasContextMenu } from '../../../../canvas/contextMenu/CanvasContextMenu'
-import { buildLaneMenu, edgeIdOf, type LaneMenuCtx } from '../../../../canvas/contextMenu/laneMenu'
+import { buildLaneMenu, type LaneMenuCtx } from '../../../../canvas/contextMenu/laneMenu'
 import { isMenuItem, type ContextTarget, type MenuItemDef, type MenuEntry } from '../../../../canvas/contextMenu/types'
 import { clearLayoutUndo, chooseRedo, chooseUndo, useLayoutUndo } from '../undo'
 import { AddFigure } from '../../../AddFigure'
@@ -23,7 +23,7 @@ import { useWhatIf } from '../../../whatif'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { useViewStore } from '../../../store'
-import { QUESTION } from '../../../layout'
+import { linkIdOf, QUESTION } from '../../../layout'
 import { BASE, SID, approved, install, uninstall, type Stub } from './harness'
 
 const flat = (es: MenuEntry[]): MenuItemDef[] => es.flatMap((e) => (isMenuItem(e) ? [e, ...(e.submenuItems ? flat(e.submenuItems) : [])] : []))
@@ -249,7 +249,7 @@ describe('mounted on the lane: the real route is called', () => {
     model.links[1] = link
     model.links[2] = { ...model.links[2]!, role: 'measures' }
     stub = install(view)
-    const id = edgeIdOf(link)
+    const id = linkIdOf(model, model.links.indexOf(link))
     render(<Host>{opener === 'Model relationship' ? <LinkDetail model={model} link={link} row="relationship" /> : opener === 'inline edge' ? <LaneLinkRemoveButton edge={id} link={link} /> : null}</Host>)
     if (opener === 'edge menu') {
       context({ kind: 'edge', edgeId: id, edge: { id, data: { link } } as never, isStructural: true, screenPos: { x: 10, y: 10 } })

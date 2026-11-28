@@ -1,4 +1,5 @@
-import { edgeIdOf } from '../../../canvas/contextMenu/laneMenu'
+import { linkIdOf, linkIndexOf } from '../../layout'
+import { useViewStore } from '../../store'
 import type { ViewLink } from '../../client'
 import { dismissMenuFromOpener } from '../../look/menuArbiter'
 import { editGateNow } from './editGate'
@@ -19,6 +20,9 @@ export function openLaneAdd(opener: HTMLElement): boolean {
 export function openLinkRemoval(link: ViewLink, opener?: HTMLElement): boolean {
   const gate = editGateNow()
   if (!gate.ok || link.remove == null) return false
-  return openLaneForm({ ...gate, kind: 'remove-link', remove: link.remove, link }, undefined,
-    { kind: 'link', id: edgeIdOf(link) }, opener)
+  const model = useViewStore.getState().view?.model
+  const i = model == null ? -1 : linkIndexOf(model, link)
+  if (model == null || i === -1) return false
+  // P3: the form posts the link's own Core body, as before; only its drawing id now comes from the one builder.
+  return openLaneForm({ ...gate, kind: 'remove-link', remove: link.remove, link }, undefined, { kind: 'link', id: linkIdOf(model, i) }, opener)
 }

@@ -41,6 +41,9 @@ export type ViewLinkData = { link: ViewLink; i: number }
  * well as by colour. Six states, six registry ids (look/icons.tsx `link-*`); `none` (core's "no effect") keeps its own.
  */
 type LinkMark = 'raises' | 'lowers' | 'depends' | 'disputed' | 'unknown' | 'none'
+let parallelGap: number | undefined
+const parallelGapOf = () => parallelGap ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ok-link-parallel-gap')) || 24
+
 const ICONS_HOVER = (m: LinkMark): string => ICONS[MARK_ID[m]].hover
 const MARK_ID: Readonly<Record<LinkMark, IconId>> = { raises: 'link-raises', lowers: 'link-lowers', depends: 'link-depends', disputed: 'link-disputed', unknown: 'link-unknown', none: 'link-none' }
 export type CardBox = { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
@@ -62,6 +65,20 @@ export const sameBoxes = (a: CardBox[], b: CardBox[]) =>
  */
 export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected = false }: EdgeProps) {
   const { link, i } = data as ViewLinkData
+  // P3: count slots in View order on the unordered pair's shared handle axis.
+  const parallelSlot = useViewStore((s) => {
+    // Matched by its ends and kind, not object identity: an equal re-read keeps the edge's earlier link object (S4 read).
+    const links = s.view?.model?.links, at = links?.[i]
+    if (links === undefined || at === undefined || at.from !== link.from || at.to !== link.to || at.kind !== link.kind) return 0
+    let earlier = 0, count = 0
+    links.forEach((other, j) => {
+      if ((other.from === source && other.to === target) || (other.from === target && other.to === source)) {
+        count++
+        if (j < i) earlier++
+      }
+    })
+    return earlier - (count - 1) / 2
+  })
   const causal = link.causal ?? null
   // D4 (the lead, 17 Nov): a causal belief's direction is core's (`link.direction`, fields.ts linkLook); a line core sends none for keeps its typed
   // sign (`causal.sign`), as before: a calculation line's sign is real and already derived, so adopting the field never strips a colour a line has today.
@@ -143,9 +160,18 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // foot. From the fixed bottom and top handles it ran down, behind both cards and back up, so only two curls showed (Paul's A11 board,
   // 12 Nov). A rail keeps its own ends.
   const up = rail === null && from !== undefined && to !== undefined && to.y + to.h <= from.y ? { from, to } : null
-  const [bezier, midX, midY] = getBezierPath(up !== null
+  const handles = up !== null
     ? { sourceX: up.from.x + up.from.w / 2, sourceY: up.from.y, targetX: up.to.x + up.to.w / 2, targetY: up.to.y + up.to.h, sourcePosition: Position.Top, targetPosition: Position.Bottom }
-    : { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
+    : { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }
+  if (parallelSlot !== 0 && rail === null && sizeAt === null) {
+    // P3: use the sorted pair's axis directly. Reversing the link flips both the local sign and its axis.
+    const alongHandle = parallelSlot * parallelGapOf()
+    if (handles.sourcePosition === Position.Top || handles.sourcePosition === Position.Bottom) handles.sourceX += alongHandle
+    else handles.sourceY += alongHandle
+    if (handles.targetPosition === Position.Top || handles.targetPosition === Position.Bottom) handles.targetX += alongHandle
+    else handles.targetY += alongHandle
+  }
+  const [bezier, midX, midY] = getBezierPath(handles)
   const path = sizeAt !== null ? `M ${sourceX},${sourceY} L ${sizeAt.x},${sizeAt.y}` : rail?.path ?? bezier
   // Placed again only when the path, the cards or the words' size change (the off-path search is the costly part). A rail's path fixes its rail.
   // Clear of the words of the links before this one too (railBoxes.ts useLinkWordsBoxes): opened cards' near links no longer stack words.

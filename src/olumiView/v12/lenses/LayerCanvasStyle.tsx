@@ -5,6 +5,7 @@
  * Mount once inside the canvas: `{hasModel ? <LayerCanvasStyle /> : null}`. The words are the View's (option headings) or the three basis names.
  */
 import { useMemo } from 'react'
+import { linkIdOf } from '../../layout'
 import { useViewStore } from '../../store'
 import { BASIS_LABEL } from './layers'
 import { useLayerMarks } from './store'
@@ -17,7 +18,7 @@ export function layerCss(
 ): string {
   const out: string[] = []
   const node = (id: string) => `.react-flow__node[data-id=${q(id)}]`
-  const edge = (i: number) => { const l = model.links[i]; return l === undefined ? null : `.react-flow__edge[data-id=${q(`${l.from}->${l.to}:${l.kind}`)}]` }
+  const edge = (i: number) => model.links[i] === undefined ? null : `.react-flow__edge[data-id=${q(linkIdOf(model, i))}]`
   if (m.dim) {
     for (const c of model.cards) if (!m.on.has(c.id)) out.push(`${node(c.id)}{opacity:.55;transition:opacity .2s}`)
     model.links.forEach((_, i) => { const e = edge(i); if (e !== null && !m.links.has(i)) out.push(`${e}{opacity:.4;transition:opacity .2s}`) })

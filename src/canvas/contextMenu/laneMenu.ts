@@ -19,6 +19,7 @@ import { REVIEW_CHANGES, REVIEW_PROPOSAL, REVIEW_PROPOSAL_ROW, type EditGate } f
 import { isSizeEdit, type EditSpec } from '../../olumiView/v12/edit/EditForm'
 import type { UndoChoice } from '../../olumiView/v12/edit/undo'
 import { canRenameCard } from '../../olumiView/v12/edit/renameCard'
+import { linkIdOf, linkIndexOf } from '../../olumiView/layout'
 import { plainWords } from '../../olumiView/plainWords'
 import { isMenuItem, type ContextTarget, type MenuEntry, type MenuItemDef } from './types'
 
@@ -75,9 +76,10 @@ function reviewRow(c: LaneMenuCtx): MenuItemDef[] {
 }
 
 /** The row that changes a figure: on the lane it opens the item's Value row (`openFigure`), the one place that is done; the older look opens the small form for it. Drawn by the same gate. */
-function figureRow(c: LaneMenuCtx, id: string, label: string, tooltip: string, at: { readonly kind: 'card' | 'link'; readonly id: string }, spec: (g: Extract<EditGate, { ok: true }>) => EditSpec): MenuItemDef[] {
+function figureRow(c: LaneMenuCtx, id: string, label: string, tooltip: string, at: { readonly kind: 'card' | 'link'; readonly id: string } | null, spec: (g: Extract<EditGate, { ok: true }>) => EditSpec): MenuItemDef[] {
   const open = c.act.openFigure
-  return editRow(c, id, label, 'edit', tooltip, spec, open === undefined ? {} : { action: () => open(at) })
+  if (c.gate.ok && open !== undefined && at === null) return []
+  return editRow(c, id, label, 'edit', tooltip, spec, open === undefined || at === null ? {} : { action: () => open(at) })
 }
 
 /** An edit row, only where core takes an edit now: no row (nothing to read, nothing to press) while it does not, except while a proposal is held,
@@ -200,11 +202,14 @@ export function cardEditRows(card: ViewCard, c: LaneMenuCtx): MenuItemDef[] {
 /** The edits core takes on one link: its strength (`/size`) and taking it off. */
 export function linkEditRows(link: ViewLink | undefined, c: LaneMenuCtx): MenuItemDef[] {
   const size = link?.size?.edit ?? null, remove = link?.remove ?? null, rows: MenuItemDef[] = []
-  if (isSizeEdit(size) && link !== undefined) rows.push(...figureRow(c, 'size', LANE_MENU_WORDS.setStrength, size.prompt, { kind: 'link', id: edgeIdOf(link) }, (g) => ({ kind: 'size', sid: g.sid, base: g.base, edit: size, subject: link.size!.text })))
+  if (isSizeEdit(size) && link !== undefined) {
+    const i = c.model == null ? -1 : linkIndexOf(c.model, link)
+    const target = c.model !== null && i !== -1 ? { kind: 'link' as const, id: linkIdOf(c.model, i) } : null
+    rows.push(...figureRow(c, 'size', LANE_MENU_WORDS.setStrength, size.prompt, target, (g) => ({ kind: 'size', sid: g.sid, base: g.base, edit: size, subject: link.size!.text })))
+  }
   if (remove !== null && remove !== undefined) rows.push(...editRow(c, 'remove-link', LANE_MENU_WORDS.removeLink, 'remove-link', 'Take this link off the model', (g) => ({ kind: 'remove-link', sid: g.sid, base: g.base, remove }), { destructive: true, ...(c.act.openRemove === undefined || link === undefined ? {} : { action: () => c.act.openRemove?.(link) }) }))
   return rows
 }
-export const edgeIdOf = (l: Pick<ViewLink, 'from' | 'to' | 'kind'>): string => `${l.from}->${l.to}:${l.kind}`
 
 function edgeMenu(target: Extract<ContextTarget, { kind: 'edge' }>, c: LaneMenuCtx): MenuEntry[] {
   const link = (target.edge as unknown as { data?: { link?: ViewLink } }).data?.link

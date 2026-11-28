@@ -678,6 +678,7 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 /* LINKS (panel-visual system §4, L1 L2 L4). Every presentation rule of a link is here, built from tokens; the components write classes and two custom properties
    (--link-x, --link-y: where a label-layer part stands, as the Tip's --tip-x/--tip-y), never an inline style.
    A reason link (a premise or an assumption, always drawn at rest) is round dots, never a dash: a dash is doubt. */
+:root { --ok-link-parallel-gap: 24px; }
 .olumi-look .ok-link-tone-positive { --link-tone: var(--edge-positive); }
 .olumi-look .ok-link-tone-negative { --link-tone: var(--edge-negative); }
 .olumi-look .ok-link-tone-neutral { --link-tone: var(--edge-neutral); }
