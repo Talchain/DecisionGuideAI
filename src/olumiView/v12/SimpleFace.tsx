@@ -137,6 +137,8 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const stack = olumiLook ? 'ok-card-gap-stack' : 'gap-2'
   const nameOf = (aid: string | null | undefined, own?: string) => own ?? (aid == null ? '' : model?.cards.find((c) => c.id === aid)?.heading ?? '')
   let visual: ReactNode = null
+  // The face's own author mark (an aim's bound) is the card's authorship: the foot does not repeat it (P1, 28 Nov).
+  let authorOnFace = false
   let state: StateLine | null = null
   let withheldRows: readonly (ViewRow | undefined)[] = []
   if (card.family === 'option') {
@@ -220,6 +222,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     const bar = model === null ? null : barCardOf(model, id)
     const target = model === null || model.edit_base === null ? null : bar !== null ? (bar.figure?.edit != null ? bar : null) : targetCardOf(model, card)
     const mark = bar !== null && whoseOf(bar) !== null ? <AuthorGlyph card={bar} /> : olumi ? <OlumiMark words={card.bound.olumi!.title} /> : null
+    authorOnFace = mark !== null
     const bound = <span className="min-w-0 break-words text-text-header">{card.bound.text}</span>
     const quietBound = <span className="min-w-0 break-words">{card.bound.text}</span>
     const question = waitingMeasureQuestion(card, model)
@@ -308,7 +311,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const condition = card.family === 'condition'
   const limitMark = kind.shape === 'aim' && cardKind(card, model).aim === 'limit'
   const changed = card.change != null && card.change.kind !== 'added'
-  const footAuthor = whoseOf(card) !== null
+  const footAuthor = whoseOf(card) !== null && !authorOnFace
   const hasFoot = !olumiLook || baseline || assumption || condition || limitMark || changed || noted ||
     footAuthor || extra != null || cardMarksOf(card).length > 0
 
