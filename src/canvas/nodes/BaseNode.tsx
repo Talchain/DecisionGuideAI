@@ -2660,8 +2660,9 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
             `min-w-0` is deliberately NOT used here: it permits the flex item to
             collapse below its content, which at compressed card widths left a
             77px measure and made `break-words` split ordinary words mid-word.
-            A real minimum measure keeps wrapping on word boundaries. */}
-        <div className="flex-1" style={{ minWidth: `${titleMinMeasurePx}px` }}>
+            A real minimum measure keeps wrapping on word boundaries.
+            Cap it at the header content width so the title stays clear of reserved chrome. */}
+        <div className="flex-1" style={{ minWidth: olumiLook ? `min(${titleMinMeasurePx}px, 100%)` : `${titleMinMeasurePx}px` }}>
           {/* ⭐ TWO LINES, NOT THREE (1 Sep 2026). A third line was the single
               biggest source of visual noise on a full board: card heights
               varied by up to 50%, so nothing lined up and the eye had no

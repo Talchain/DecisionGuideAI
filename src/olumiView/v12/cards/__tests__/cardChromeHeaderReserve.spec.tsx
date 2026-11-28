@@ -67,6 +67,18 @@ it('reserves two controls when the edit cue and person mark share the corner', (
   expect(header.style.paddingRight).toBe(twoControls)
 })
 
+it('caps the title minimum at the header content width in the Olumi look', () => {
+  const olumi = draw(editOnly, 260)
+  expect(olumi.header.style.paddingRight).toBe(oneControl)
+  const olumiMinWidth = olumi.header.querySelector<HTMLElement>(':scope > .flex-1')?.style.minWidth
+  olumi.unmount()
+
+  const older = draw(editOnly, 260, false)
+  const olderMinWidth = older.header.querySelector<HTMLElement>(':scope > .flex-1')?.style.minWidth
+  expect(olderMinWidth).toMatch(/^\d+px$/)
+  expect(olumiMinWidth).toBe(`min(${olderMinWidth}, 100%)`)
+})
+
 it('leaves the header without a chrome reserve when there are no controls', () => {
   const { container, header } = draw({ ...editOnly, figure: null }, 260)
   expect(container.querySelector('.ok-card-chrome')).toBeNull()
