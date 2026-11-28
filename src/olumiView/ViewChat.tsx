@@ -1265,8 +1265,9 @@ export function restorePendingTurn(): boolean {
   })
   return true
 }
-/** Said when a message put back after a reload was about a card the model no longer holds (Codex 008 P2). */
-export const ABOUT_GONE = 'The card this message was about is no longer in the model. Send asks again with the same message and Olumi answers it once.'
+/** Said when a message put back after a reload was about a card the model no longer holds (Codex 008 P2): a retry under the same op that may recover an
+ *  accepted message; if the first send never arrived, core may refuse the missing card in its own words (PL 15:34). */
+export const ABOUT_GONE = 'The card this message was about is no longer in the model. Send tries the same message again, which may recover it if Olumi already received it.'
 export const ASK_UNRESOLVED = 'This message was started for another person or scenario, so it was not sent from here.'
 /** Try again on a plain message that ended unanswered (failed or lost): the same words, under a new op. A challenge, method question, move
  *  or evidence to consider is asked again from its own control, so it keeps what it was (Codex review 07 #4); it never becomes words. */
@@ -2347,8 +2348,9 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   // The dock's focus channel reaches this composer (review 00065 ledger).
   useEffect(() => registerDockedOlumiFocus(() => box.current?.focus()), [])
   const armed = useArmedChallenge()
-  // Escape clears an untouched prefill (one press, the one Escape rule) or a frozen send together with its binding.
-  useEscapeLayer(text !== '' && (text === prefilled || asked?.tried !== undefined), () => useViewChat.setState({ text: '', prefilled: null, asked: undefined }))
+  // Escape clears an untouched prefill (one press, the one Escape rule) or an unchanged frozen send together with its binding. Words the person
+  // edited are their draft and are never discarded (PL 15:34).
+  useEscapeLayer(text !== '' && (text === prefilled || asked?.tried?.text === text), () => useViewChat.setState({ text: '', prefilled: null, asked: undefined }))
   if (unknown && error === null && waitingBrief === null) return null
   const blocked = analysisAction !== undefined && !analysisAction.canRun && !analysisAction.isRunning
   const sendHeld = held || waitingBrief !== null || answering || text.trim() === ''
