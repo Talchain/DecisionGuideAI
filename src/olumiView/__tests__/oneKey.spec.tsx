@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ViewLegend } from '../ViewLegend'
 import { useEscapeLayer } from '../v12/edit/escapeLayers'
@@ -19,6 +19,28 @@ const src = (f: string) => readFileSync(path.resolve(f), 'utf8')
 afterEach(() => { cleanup(); useViewStore.setState({ sid: null, view: null, status: 'none' } as never) })
 
 describe('one key, in the left foot menu', () => {
+  it('opens with an empty Core key when the board draws a link', () => {
+    const model = view.model!
+    const link = { ...model.links[0]!, direction: 'raises' as const }
+    useViewStore.setState({ sid: view.id, view: { ...view, model: { ...model, key: [], links: [link] } }, status: 'ready' })
+    const onOpenChange = vi.fn()
+    render(<ViewLegend open onOpenChange={onOpenChange} />)
+    const legend = screen.getByRole('dialog', { name: 'How to read this' })
+    expect(legend.querySelector('[data-key-item="effect"]')?.textContent).toBe('line with arrow')
+    expect(legend.querySelector('ul')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.mouseDown(document.body)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('closes with an empty Core key and no drawn links', () => {
+    useViewStore.setState({ sid: view.id, view: { ...view, model: { ...view.model!, key: [], links: [] } }, status: 'ready' })
+    const onOpenChange = vi.fn()
+    render(<ViewLegend open onOpenChange={onOpenChange} />)
+    expect(screen.queryByRole('dialog', { name: 'How to read this' })).toBeNull()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('closes only the newest surface, then closes the key on the next Escape', () => {
     useViewStore.setState({ sid: view.id, view, status: 'ready' } as never)
     function Surfaces() {

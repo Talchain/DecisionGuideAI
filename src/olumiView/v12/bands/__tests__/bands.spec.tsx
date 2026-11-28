@@ -8,7 +8,7 @@ import * as coreLane from '../../../../olumiCore/lane'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { Position, ReactFlow, ReactFlowProvider, type Node } from '@xyflow/react'
 import type { View, ViewCard, ViewModel } from '../../../client'
 import { useViewStore } from '../../../store'
@@ -195,7 +195,7 @@ describe('bands: figures no link touches, and the causal path', () => {
 describe('bands: the key pill', () => {
   const key = (ids: string[]) => ids.map((id) => ({ id, glyph: '·', text: `core says ${id}` }))
   const withKey = (ids: string[], links: unknown[] = model.links as unknown[]): ViewModel => ({ ...model, key: key(ids), links } as ViewModel)
-  it('K1 only the key items core sends are drawn, and only for a role that stands on the canvas', () => {
+  it('K1 Core wording labels the roles drawn on the canvas when supplied', () => {
     // R5 (16 Nov): one predicate with the canvas: a link with a typed `causal` is a modelled effect; one with none stands as its role.
     const m = withKey(['effect', 'input', 'measures', 'olumi'], [{ ...model.links[0]!, causal: { sign: 'increases' } }, { ...model.links[1]!, role: 'measures', causal: null }])
     expect(keyLinesOf(m).map((l) => l.id)).toEqual(['effect', 'measures'])
@@ -206,11 +206,11 @@ describe('bands: the key pill', () => {
     expect(keyLinesOf(withKey(['effect', 'input'], [typed])).map((l) => l.id)).toEqual(['effect'])
     expect(keyLinesOf(withKey(['effect', 'input'], [plain])).map((l) => l.id)).toEqual(['input'])
   })
-  it('K2 doubted and not-settled follow the links; a role core has not sent draws nothing', () => {
+  it('K2 doubted and not-settled follow the links, and a role missing a Core word gets an appearance label', () => {
     const doubted = { ...model.links[0]!, doubt: true }, unsure = { ...model.links[1]!, causal: { sign: 'unknown' } }
-    expect(keyLinesOf(withKey(['doubted', 'unsettled'], [doubted, unsure])).map((l) => l.id)).toEqual(['doubted', 'unsettled'])
+    expect(keyLinesOf(withKey(['doubted', 'unsettled'], [doubted, unsure])).map((l) => l.id)).toEqual(['doubted', 'unsettled', 'effect'])
     expect(keyLinesOf(withKey(['doubted', 'unsettled'], [model.links[0]!])).map((l) => l.id)).toEqual([])
-    expect(keyLinesOf(withKey([], [{ ...model.links[0]!, causal: { sign: 'increases' } }]))).toEqual([])
+    expect(keyLinesOf(withKey([], [{ ...model.links[0]!, causal: { sign: 'increases' } }]))).toEqual([{ id: 'effect', text: 'line with arrow' }])
   })
   it('K3 CHANGED BY DESIGN (Paul 17 Nov: one key, in the left menu): the key\'s lines and marks are two rows, samples then Olumi\'s and a person\'s marks', () => {
     const m = withKey(['effect', 'size'], [{ ...model.links[0]!, causal: { sign: 'increases' } }, { ...model.links[1]!, role: 'size', causal: null }])
@@ -228,7 +228,8 @@ describe('bands: the key pill', () => {
     const stroke = (id: string) => (container.querySelector(`[data-key-polarity="${id}"] path`) as SVGPathElement).getAttribute('stroke')
     expect(stroke('increases')).toBe(EFFECT_STROKES.increases)
     expect(stroke('decreases')).toBe(EFFECT_STROKES.decreases)
-    expect(container.querySelector('[data-key-polarity="decreases"]')).toHaveTextContent('decreases')
+    // P2: the effect row's polarity samples carry no UI words (the typed direction marks keep their registry words, K7).
+    expect(container.querySelector('[data-key-item="effect"]')).not.toHaveTextContent(/increases|decreases/i)
     expect(stroke('decreases')).not.toBe(INK)
     expect(screen.getByTestId('view-key-lines').className).not.toMatch(/text-\[(9|10|11)px\]/)
     expect(screen.getByTestId('view-key-lines').className).toContain('text-[12px]')
@@ -280,12 +281,16 @@ describe('bands: the key pill', () => {
     expect(container.querySelector('[data-key-sample="halo-alert"] path')!.getAttribute('class')).toBe('ok-link-halo ok-link-halo-alert')
     expect(container.querySelector('[data-key-sample="halo-proposed"] path')!.getAttribute('class')).toBe('ok-link-halo ok-link-halo-proposed')
     expect(container.querySelector('[data-key-item="halo-alert"]')).toHaveTextContent('core says alert')
+    act(() => useViewStore.setState({ view: { ...settled, model: { ...settled.model!, key: [] } } }))
+    expect(container.querySelector('[data-key-item="dotted"]')).toHaveTextContent('dotted line')
+    expect(container.querySelector('[data-key-item="halo-alert"]')).toHaveTextContent('orange halo')
+    expect(container.querySelector('[data-key-item="halo-proposed"]')).toHaveTextContent('blue halo')
   })
-  it('K4 with no role in the View, the key still draws its marks and no line sample', () => {
+  it('K4 the key draws a dashed sample for a doubted link and still draws its marks', () => {
     useViewStore.setState({ sid: view.id, view: { ...view, model: { ...model, key: key(['input']) } }, status: 'ready' } as never)
     render(<KeyLines />)
     const pill = screen.getByTestId('view-key-lines')
-    expect(pill.querySelector('[data-key-row="lines"]')).toBeNull()
+    expect(pill.querySelector('[data-key-row="lines"]')).toHaveTextContent('dashed line')
     expect(pill.querySelector('[data-key-item="olumi-mark"]')).not.toBeNull()
   })
 })
