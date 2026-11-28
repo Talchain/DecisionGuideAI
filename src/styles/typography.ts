@@ -303,6 +303,8 @@ export const typography = {
   viewTitle: 'text-[length:calc(14px*var(--canvas-label-scale,1))] tracking-[calc(-0.08px*var(--canvas-label-scale,1))] font-medium font-sans leading-[1.3]',
   viewValue: 'text-[length:calc(14px*var(--canvas-label-scale,1))] font-medium font-sans leading-[1.3] tabular-nums',
   viewLabel: 'text-[length:calc(12px*var(--canvas-label-scale,1))] font-sans leading-[1.5]',
+  viewLabelTight: 'text-[length:calc(12px*var(--canvas-label-scale,1))] font-sans leading-[1.3]',
+  viewBandLabel: 'text-[length:calc(12px*var(--o-s,1))] leading-[1.5]',
   viewHeadline: 'text-[length:calc(18px*var(--canvas-label-scale,1))] font-medium font-sans leading-[1.2] tabular-nums',
   // R25 (Paul 7 Nov, scale A by role; PL 7 Nov: lane-only): the olumi-core lane's panel, chat and tabs. The shared panel*/chat* tokens
   // keep their legacy sizes for the legacy surfaces that read them.

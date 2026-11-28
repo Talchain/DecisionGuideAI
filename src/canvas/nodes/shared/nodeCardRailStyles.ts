@@ -85,4 +85,5 @@ export const NODE_RAIL_AI_GLYPH_CLASSES = CANVAS_GLYPH_SIZE_CLASSES[NODE_RAIL_AI
  * Tailwind scanner emits them.
  */
 export const NODE_RAIL_REST_TONE_CLASS = 'text-[color:rgb(var(--rail-icon-rgb))]'
+export const OLUMI_CARD_RAIL_REST_TONE_CLASS = 'text-rail-icon'
 export const NODE_RAIL_BEHAVIOUR_TONE_CLASS = 'text-[color:rgb(var(--behaviour-icon-rgb))]'

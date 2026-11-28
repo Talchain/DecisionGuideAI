@@ -54,6 +54,7 @@ import {
 } from '../utils/nodeLayoutConstants'
 import { nodeColors } from './colors'
 import { typography } from '../../styles/typography'
+import { transitions } from '../../styles/transitions'
 import { useNodeDisplayMetadata } from '../hooks/useNodeDisplayMetadata'
 import { isFactorNeedsInput } from '../utils/observedStateHelpers'
 import { useAnalysisReadinessAuthority } from '../state/analysisStateSelector'
@@ -110,6 +111,7 @@ import {
   CANVAS_QUICK_ACTION_INSET_PX,
   CANVAS_QUICK_ACTION_BOX_PX,
   CANVAS_CARD_FRAME_PX,
+  CANVAS_KIND_GLYPH_SIZE_CSS,
   cornerMarksHeaderReserveCss,
   cornerMarksTitleSpacerCss,
   titleFirstWordPx,
@@ -2024,7 +2026,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
         }
         ${borderColourClass}
         ${lodKindFillClass}
-        transition-[opacity,box-shadow,border-color,background-color,outline-color,filter] duration-200
+        ${transitions.cardFrame}
         cursor-default
         ${selected && !isHighlighted ? colors.selected : ''}
         ${isHighlighted && !isAttended ? 'ring-4 ring-info/60 ai-highlight-pulse' : ''}
@@ -2178,7 +2180,10 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
          * `maxWidth` is kept beside it so the expanded branch and any caller
          * passing an explicit `maxWidth` still bound the card.
          */
-        ...(olumiLook ? { '--ok-frame-width': `${renderedCardW}px` } : { width: `${renderedCardW}px` }),
+        ...(olumiLook ? {
+          '--ok-frame-width': `${renderedCardW}px`,
+          '--ok-card-kind-size': CANVAS_KIND_GLYPH_SIZE_CSS,
+        } : { width: `${renderedCardW}px` }),
         maxWidth: `${renderedCardW}px`,
         minHeight: isExpanded ? '120px' : undefined,
       }}
@@ -2208,6 +2213,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
           nodeId={id}
           nodeType={nodeType}
           label={label}
+          olumiLook={olumiLook}
           placement={quickActionsInset ? 'inset' : 'below'}
           alwaysVisible={selected === true}
           coaching={coaching}
@@ -2275,7 +2281,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       <Handle
         type="target"
         position={Position.Top}
-        style={TARGET_HANDLE_STYLE}
+        className={olumiLook ? 'ok-card-target' : undefined}
+        style={olumiLook ? undefined : TARGET_HANDLE_STYLE}
         aria-label="Input connection"
         isConnectable={livingOnly === null}
       />
@@ -2594,8 +2601,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       <span
         aria-hidden="true"
         data-testid="node-type-glyph"
-        className="pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 items-center justify-center"
-        style={{
+        className={`pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 items-center justify-center${olumiLook ? ' ok-card-kind-glyph' : ''}`}
+        style={olumiLook ? undefined : {
           top: `calc(${CONNECTOR_GLYPH_PX / 2}px - ${CONNECTOR_GLYPH_PX}px * var(--canvas-label-scale, 1))`,
           width: `calc(${CONNECTOR_GLYPH_PX}px * var(--canvas-label-scale, 1))`,
           height: `calc(${CONNECTOR_GLYPH_PX}px * var(--canvas-label-scale, 1))`,
@@ -2632,19 +2639,22 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       <div
         data-testid="node-header-row"
         className={olumiLook ? 'ok-card-header-row' : undefined}
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          // The older look shares the layout's header reservation. The Olumi
-          // look scales this gap with the card in olumiLook.css.
-          ...(!olumiLook ? { gap: `${NODE_HEADER_GAP_PX}px`, marginBottom: NODE_ROW_GAP_SCALED } : {}),
-          // Gap 11: clear of the corner marks when the title shares its line.
-          ...(cornerHeaderReserve !== undefined ? { paddingRight: cornerHeaderReserve } : {}),
-          // Let the header slot drop below the title rather than squeezing the
-          // title's measure below NODE_TITLE_MIN_MEASURE_PX. At normal card
-          // widths there is ample room and nothing wraps.
-          flexWrap: 'wrap',
-        }}
+        // Gap 11: clear of the corner marks when the title shares its line.
+        style={olumiLook
+          ? ({ '--ok-card-header-reserve': cornerHeaderReserve } as CSSProperties)
+          : {
+              display: 'flex',
+              alignItems: 'flex-start',
+              // The older look shares the layout's header reservation. The Olumi
+              // look scales this gap with the card in olumiLook.css.
+              gap: `${NODE_HEADER_GAP_PX}px`,
+              marginBottom: NODE_ROW_GAP_SCALED,
+              ...(cornerHeaderReserve !== undefined ? { paddingRight: cornerHeaderReserve } : {}),
+              // Let the header slot drop below the title rather than squeezing the
+              // title's measure below NODE_TITLE_MIN_MEASURE_PX. At normal card
+              // widths there is ample room and nothing wraps.
+              flexWrap: 'wrap',
+            }}
       >
         {/* Title + optional badges inline.
             `min-w-0` is deliberately NOT used here: it permits the flex item to
@@ -3086,15 +3096,13 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
              the card's full width and cannot wrap more than they did. The
              width is the rail's reachable extent on this card
              (`anchorRailButtons`), counter-scaled like the rail itself. */
-          className="relative text-left"
+          className={olumiLook && !lodBodyBlanked && anchorRailBeside && compact && railInset ? 'relative text-left ok-card-compact-anchor-body' : 'relative text-left'}
           data-testid={anchorRailBeside ? 'anchor-body-rail-beside' : undefined}
           data-anchor-rail-buttons={anchorRailBeside ? anchorRailButtonsKey(anchorRailButtons) : undefined}
           style={lodBodyBlanked ? LOD_BLANKED_BODY_STYLE : !anchorRailBeside ? undefined : olumiLook
             ? ({
                 minHeight: anchorBodyBox?.minHeight,
                 '--ok-anchor-rail-padding': anchorBodyBox?.paddingRight,
-                // The look's CSS leaves .ok-face at full width. Reserve room on the compact question.
-                ...(compact && railInset ? { paddingRight: anchorBodyBox?.paddingRight } : {}),
               } as CSSProperties)
             : anchorBodyBox}
           {...(lodBodyBlanked ? { [LOD_BLANKED_BODY_ATTR]: 'true' } : {})}

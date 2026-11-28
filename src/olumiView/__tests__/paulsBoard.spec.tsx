@@ -202,7 +202,8 @@ describe('what core folded is content, shown at rest (Codex H07 17:12Z)', () => 
       expect(body.style.minHeight).toBe(reserve.minHeight)
       expect(body.style.getPropertyValue('--ok-anchor-rail-padding')).toBe(reserve.paddingRight)
       if (level === 'simple') {
-        expect(body.style.paddingRight).toBe(reserve.paddingRight)
+        expect(body).toHaveClass('ok-card-compact-anchor-body')
+        expect(body.style.paddingRight).toBe('')
         expect(board.getByTestId(`node-card-rail-${option.id}`)).toHaveAttribute('data-rail-placement', 'below')
         expect(board.getByTestId(`node-card-rail-${goal.id}`)).toHaveAttribute('data-rail-placement', 'below')
       }

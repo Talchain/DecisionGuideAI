@@ -16,7 +16,7 @@ import {
   CANVAS_REPEATED_RAIL_INSET_CLASSES,
 } from './canvasGlyphScale'
 import { COACHING_ICON_GLYPH, NodeCoachingIcon, useCoachingIconChip } from './NodeCoachingIcon'
-import { NODE_RAIL_AI_GLYPH_CLASSES, NODE_RAIL_AI_GLYPH_PX, NODE_RAIL_BUTTON_CLASSES, NODE_RAIL_GLYPH_CLASSES, NODE_RAIL_GLYPH_PX, NODE_RAIL_REST_TONE_CLASS } from './nodeCardRailStyles'
+import { NODE_RAIL_AI_GLYPH_CLASSES, NODE_RAIL_AI_GLYPH_PX, NODE_RAIL_BUTTON_CLASSES, NODE_RAIL_GLYPH_CLASSES, NODE_RAIL_GLYPH_PX, NODE_RAIL_REST_TONE_CLASS, OLUMI_CARD_RAIL_REST_TONE_CLASS } from './nodeCardRailStyles'
 import type { ResolvedCoaching } from '../coaching/resolveNodeCoaching'
 
 /**
@@ -133,13 +133,12 @@ function hasChallengePrompt(nodeType: NodeType): boolean {
  * muted at rest; the box and the slop are the same constants, so the band
  * `BaseNode` reserves is unchanged.
  */
-const BUTTON_CLASSES = `${NODE_RAIL_BUTTON_CLASSES} ${NODE_RAIL_REST_TONE_CLASS}`
-
 export interface NodeQuickActionsProps {
   nodeId: string
   nodeType: NodeType
   /** The node's label, used in the button's accessible name. */
   label: string
+  olumiLook?: boolean
   /** Keep the actions visible regardless of hover — used when the node is
    *  selected, which is what gives a keyboard-only user a way to reach them. */
   alwaysVisible?: boolean
@@ -179,12 +178,14 @@ export const NodeQuickActions = memo(function NodeQuickActions({
   nodeId,
   nodeType,
   label,
+  olumiLook = false,
   alwaysVisible = false,
   restingIcons,
   coaching = null,
   placement = 'inset',
   menu = true,
 }: NodeQuickActionsProps) {
+  const buttonClasses = `${NODE_RAIL_BUTTON_CLASSES} ${olumiLook ? OLUMI_CARD_RAIL_REST_TONE_CLASS : NODE_RAIL_REST_TONE_CLASS}`
   const coachingChip = useCoachingIconChip(nodeId, coaching)
   // v10 (#/canvas2): the Olumi door moves to the card's bottom-right corner (`NodeCornerOlumi`), so the rail does not draw it too.
   const olumiInCorner = usePresentation() === 'v10'
@@ -421,7 +422,7 @@ export const NodeQuickActions = memo(function NodeQuickActions({
 
          The wrapper itself never hit-tests (`pointer-events-none`); the resting
          group opts back in, and the hover group keeps its mirror. */
-      className={`node-card-rail absolute ${placement === 'below' ? 'top-full right-0' : nodeType === 'decision' || nodeType === 'goal' ? CANVAS_CORNER_INSET_CLASSES[CANVAS_QUICK_ACTION_INSET_PX] : CANVAS_REPEATED_RAIL_INSET_CLASSES} z-[2] flex items-center ${CANVAS_GAP_CLASSES[6]} pointer-events-none`}
+      className={`node-card-rail absolute ${placement === 'below' ? 'top-full right-0' : nodeType === 'decision' || nodeType === 'goal' ? CANVAS_CORNER_INSET_CLASSES[CANVAS_QUICK_ACTION_INSET_PX] : CANVAS_REPEATED_RAIL_INSET_CLASSES} ${olumiLook ? 'z-card-rail' : 'z-[2]'} flex items-center ${CANVAS_GAP_CLASSES[6]} pointer-events-none`}
       data-testid={`node-card-rail-${nodeId}`}
       data-rail-placement={placement}
     >
@@ -493,7 +494,7 @@ export const NodeQuickActions = memo(function NodeQuickActions({
             type="button"
             onClick={handleChallenge}
             onPointerDown={stopPointer}
-            className={BUTTON_CLASSES}
+            className={buttonClasses}
             aria-label={`Challenge ${label}`}
             data-testid={`node-action-challenge-${nodeId}`}
           >
@@ -532,7 +533,7 @@ export const NodeQuickActions = memo(function NodeQuickActions({
              shortfall and are left alone" — a correctly-scoped decision then, and
              the rowed work this change closes. See the wrapper's `gap-1.5` for
              why the gap had to move with it. */
-          className={BUTTON_CLASSES}
+          className={buttonClasses}
           aria-label={`More actions for ${label}`}
           /* Announces that a menu follows. `aria-haspopup` is used by five other
              canvas components, so its absence here was a real gap rather than a
@@ -557,7 +558,7 @@ export const NodeQuickActions = memo(function NodeQuickActions({
             type="button"
             onClick={handleAsk}
             onPointerDown={stopPointer}
-            className={BUTTON_CLASSES}
+            className={buttonClasses}
             aria-label={`Ask Olumi about ${label}`}
             data-testid={`node-action-ask-${nodeId}`}
           >

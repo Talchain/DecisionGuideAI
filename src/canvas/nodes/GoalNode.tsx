@@ -92,7 +92,7 @@ import { ACTION_BAR_COPY } from '../conversation/actionBar/ActionBar'
  * "pixel perfect with the design artefact"): the Goal's target is 12px ink, one
  * step above the 11px row-meta. Written out (not interpolated) for Tailwind.
  */
-const GOAL_TARGET_ROW_TYPE = 'text-[length:calc(12px*var(--canvas-label-scale,1))] font-sans leading-[1.3]'
+const GOAL_TARGET_ROW_TYPE = typography.viewLabelTight
 
 /**
  * ⭐ THE TWO STRINGS THIS CARD USES TO STATE ITS TARGET, DECLARED ONCE.

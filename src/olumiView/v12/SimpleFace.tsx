@@ -32,7 +32,7 @@ export type BandRow = { readonly option: string; readonly letter: string; readon
 
 /** The option letters (A, B, ...) in the model's order (cards/letters.ts): a short name for a row, its heading on hover. */
 /** The quiet status's least width on its line (DL BUILD 3, 1232: "n" / "o" beside "4 figures, 3 calculations"): grows from 7rem, never below. */
-export const QUIET_BASIS = 'flex-[1_1_7rem]'
+const LEGACY_QUIET_BASIS = 'flex-[1_1_7rem]'
 export const optionLetterOf =(model: ViewModel | null, id: string): string => optionLetters(model).get(id) ?? '·'
 
 /** The served bands of one card (not the withheld ones) and the axis they share: axisOf / pctOf / unitOf (scale/axis.ts). */
@@ -153,7 +153,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
             {chance.head}
             {row?.olumi == null ? null : <span className={`inline-flex align-middle ${olumiLook ? 'ok-card-mark-after' : 'ml-1'}`}><OlumiMark words={row.olumi.title} /></span>}
           </p>
-          <ChanceDots chance={chanceForDots(row)} />
+          <ChanceDots chance={chanceForDots(row)} olumiLook={olumiLook} />
         </Hover>
       )
     } else if (h?.state === 'fixed') {
@@ -184,12 +184,12 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
       <Hover as="div" focusable={false} className={`grid min-w-0 basis-full ${stack}`} data-simple-face="range" words={bands.length === 0 ? undefined : bands.map((b) => `${b.letter} ${b.heading} · ${b.text}`).join('\n')}>
         {bands.length === 0 ? null : (
           <div className={`relative grid ${olumiLook ? 'ok-card-band-gap' : 'gap-px'}`} data-simple-axis={id}>
-            {axisInfo?.goalAt == null ? null : <i className="pointer-events-none absolute -top-[2px] -bottom-[2px] block w-0 border-l-2 ok-simple-goal-tick" style={{ '--chart-x': `${axisInfo.goalAt}%` } as CSSProperties} data-testid="simple-goal-tick" data-at={axisInfo.goal ?? undefined} />}
+            {axisInfo?.goalAt == null ? null : <i className={`pointer-events-none absolute ${olumiLook ? 'ok-simple-goal-extent' : '-top-[2px] -bottom-[2px]'} block w-0 border-l-2 ok-simple-goal-tick`} style={{ '--chart-x': `${axisInfo.goalAt}%` } as CSSProperties} data-testid="simple-goal-tick" data-at={axisInfo.goal ?? undefined} />}
         {bands.slice(0, 4).map((b) => (
           <Hover as="div" focusable={false} key={b.option} words={`${b.heading} · ${b.text}`} className="flex items-center" data-simple-band={b.option}>
-            <span className="relative block h-[4px] flex-1 rounded-full ok-simple-track" role="img" aria-label={`${b.heading} · ${b.text}`}>
+            <span className={`relative block ${olumiLook ? 'ok-simple-track-size' : 'h-[4px]'} flex-1 rounded-full ok-simple-track`} role="img" aria-label={`${b.heading} · ${b.text}`}>
               {b.hi > b.lo ? <i className={`absolute top-0 block h-full rounded-full ok-simple-band${b.olumi ? ' ok-simple-band-olumi' : ''}`} style={{ '--chart-x': `${b.lo}%`, '--chart-width': `${b.hi - b.lo}%` } as CSSProperties} data-band-from={b.lo.toFixed(1)} data-band-to={b.hi.toFixed(1)} /> : null}
-              {b.mid === null ? null : <i className="absolute -top-[1px] block h-[6px] w-[2px] rounded-sm bg-text-header ok-simple-mid" style={{ '--chart-x': `${b.mid}%` } as CSSProperties} />}
+              {b.mid === null ? null : <i className={`absolute ${olumiLook ? 'ok-simple-mid-size block' : '-top-[1px] block h-[6px] w-[2px]'} rounded-sm bg-text-header ok-simple-mid`} style={{ '--chart-x': `${b.mid}%` } as CSSProperties} />}
             </span>
             {olumiLook && b.olumi ? <span className="ok-band-author"><OlumiMark /></span> : null}
           </Hover>
@@ -324,7 +324,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
       {visual}
       {state === null ? null : (
         <Hover as="p" focusable={state.text === undefined || state.isValue === true}
-          className={state.isValue ? `${typography.viewValue} min-w-0 break-words text-text-header` : state.shape === 'track' ? 'min-w-0 basis-full' : state.shape === undefined ? `ok-quiet ok-two-lines min-w-0 ${QUIET_BASIS}` : 'inline-flex min-w-0 items-center'}
+          className={state.isValue ? `${typography.viewValue} min-w-0 break-words text-text-header` : state.shape === 'track' ? 'min-w-0 basis-full' : state.shape === undefined ? `ok-quiet ok-two-lines min-w-0 ${olumiLook ? 'ok-simple-quiet-basis' : LEGACY_QUIET_BASIS}` : 'inline-flex min-w-0 items-center'}
           words={hoverLines(state.title, description)} {...state.marks}
           {...(blockerIds.length === 0 ? {} : { ...ring.pointer, ...ring.focus })}>
           {state.shape === undefined ? state.text : <FaceMark kind={state.shape} />}

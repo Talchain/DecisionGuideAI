@@ -4044,7 +4044,7 @@
     "v12-button-size": {
       "mode": "ratchet",
       "description": "Explicit button heights and legacy shared Button sizes on lane surfaces",
-      "total": 47,
+      "total": 45,
       "byFile": {
         "src/olumiView/FigureEdit.tsx": 20,
         "src/olumiView/v12/frame/FramePage.tsx": 4,
@@ -4054,7 +4054,6 @@
         "src/canvas/components/OlumiAttentionCard.tsx": 2,
         "src/canvas/components/SelectionPill.tsx": 2,
         "src/olumiView/AddFigure.tsx": 2,
-        "src/olumiView/v12/bands/BandNodes.tsx": 2,
         "src/olumiView/v12/edit/EditForm.tsx": 2,
         "src/canvas/components/OutputsDock.tsx": 1,
         "src/canvas/components/workspaceShell/WorkspaceShellTabStrip.tsx": 1,
@@ -4127,12 +4126,6 @@
           "file": "src/olumiView/RevealDock.tsx",
           "token": "min-h-[44px]",
           "sample": "<Button size=\"chip\" variant=\"primary\" className=\"min-h-[44px]\" data-testid=\"reveal-dock-bring-evidence\" onClick={() => b"
-        },
-        "v12-button-size :: src/olumiView/v12/bands/BandNodes.tsx :: min-h-[var(--band-card-min-height)]": {
-          "count": 2,
-          "file": "src/olumiView/v12/bands/BandNodes.tsx",
-          "token": "min-h-[var(--band-card-min-height)]",
-          "sample": "<>{handles}<HoverButton type=\"button\" data-testid=\"view-group-card\" data-group={group.id} data-group-kind={group.kind} d"
         },
         "v12-button-size :: src/olumiView/v12/edit/EditForm.tsx :: min-h-[44px]": {
           "count": 2,

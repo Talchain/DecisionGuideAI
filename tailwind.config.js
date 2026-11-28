@@ -3,6 +3,9 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      zIndex: {
+        'card-rail': 'var(--z-card-rail)',
+      },
       // Typography - Single font family (Inter) for everything
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
@@ -35,6 +38,7 @@ export default {
           light: 'rgb(var(--text-light-rgb) / <alpha-value>)',
           'on-color': 'var(--text-on-color)',
         },
+        'rail-icon': 'var(--rail-icon)',
 
         // ============================================
         // SURFACES & BACKGROUNDS

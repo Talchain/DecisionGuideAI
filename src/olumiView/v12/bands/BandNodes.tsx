@@ -18,11 +18,12 @@ import { OlumiMark } from '../cards/marks'
 import { setGroupOpen, setInputsOpen } from './foldStore'
 import { ReplyBlocks, replyWordsOf } from '../../EarlyAnswer'
 import type { GroupKind } from './groups'
+import { typography } from '../../../styles/typography'
 
 export const VIEW_IDEA = 'viewIdea', VIEW_FOLD = 'viewFold'
 export const IDEA_H = 60, FOLD_H = 44
 /** The board's own type scale (ViewCanvas sets `--o-s` on every node, layout.ts simpleScaleOf): 12 px at the board's scale, 18 px lines, the idea's whole text and no clamp (R4, R6). */
-const BOARD_TEXT = 'box-border min-h-[var(--band-card-min-height)] text-[length:calc(12px*var(--o-s,1))] leading-[1.5] w-[var(--band-card-width)]'
+const BOARD_TEXT = `ok-band-card-size box-border ${typography.viewBandLabel}`
 /** The product's own count of notes (canvas/nodes/shared/NodeNotesMark). */
 export const notesCount = (n: number): string => `${n} ${n === 1 ? 'note' : 'notes'}`
 /** Fixed notation words: who an idea is from and who kept it. The person's name is core's. */

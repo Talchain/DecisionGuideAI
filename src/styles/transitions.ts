@@ -15,6 +15,7 @@ export const transitions = {
   colors: 'transition-colors duration-200',
   transform: 'transition-transform duration-200',
   opacity: 'transition-opacity duration-200',
+  cardFrame: 'transition-[opacity,box-shadow,border-color,background-color,outline-color,filter] duration-200',
 } as const
 
 export type TransitionKey = keyof typeof transitions

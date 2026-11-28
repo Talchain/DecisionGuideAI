@@ -20,6 +20,34 @@
 .olumi-look .react-flow__node .ok-card-frame {
   width: var(--ok-frame-width);
   min-width: var(--ok-frame-min-width);
+  --ok-card-kind-size: initial;
+  --ok-card-kind-scaled-size: calc(var(--ok-card-kind-size) * var(--canvas-label-scale, 1));
+  --ok-card-target-size: var(--space-3);
+  --ok-simple-track-height: var(--space-1);
+  --ok-simple-tick-overhang: calc(var(--space-1) / 2);
+  --ok-simple-mid-overhang: calc(var(--ok-simple-tick-overhang) / 2);
+  --ok-simple-mid-height: calc(var(--ok-simple-track-height) + 2 * var(--ok-simple-mid-overhang));
+  --ok-simple-mid-width: var(--ok-simple-tick-overhang);
+  --ok-simple-quiet-basis: 7rem;
+}
+.olumi-look .ok-card-frame .ok-card-kind-glyph {
+  top: calc(var(--ok-card-kind-size) / 2 - var(--ok-card-kind-scaled-size));
+  width: var(--ok-card-kind-scaled-size);
+  height: var(--ok-card-kind-scaled-size);
+  filter: drop-shadow(0 0 1px var(--bg-panel));
+}
+.olumi-look .ok-card-frame .react-flow__handle.ok-card-target {
+  top: calc(var(--ok-card-target-size) / 2 + var(--ok-card-kind-size) / 2 - var(--ok-card-kind-scaled-size));
+  width: var(--ok-card-target-size);
+  height: var(--ok-card-target-size);
+  border: 0;
+  background: transparent;
+}
+.olumi-look .ok-band-card-size {
+  --band-card-min-height: auto;
+  --band-card-width: auto;
+  min-height: var(--band-card-min-height);
+  width: var(--band-card-width);
 }
 .olumi-look .react-flow__node [role='group'][aria-label] {
   --ok-gap-tight: calc(var(--space-1) * var(--o-s));
@@ -67,7 +95,14 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 .olumi-look .ok-card-driver-inset { padding-inline: calc(var(--ok-gap-tight) * 1.5); }
 .olumi-look .ok-card-whatif-inset { padding: calc(var(--ok-gap-tight) / 2) var(--ok-gap-stack); }
 .olumi-look .ok-card-inset { padding: var(--ok-gap-inset); }
-.olumi-look .ok-card-header-row { gap: calc(var(--ok-gap-tight) * 1.5); }
+.olumi-look .ok-card-header-row {
+  --ok-card-header-reserve: 0px;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: calc(var(--ok-gap-tight) * 1.5);
+  padding-right: var(--ok-card-header-reserve);
+}
 .olumi-look .ok-card-header-row, .olumi-look .ok-card-state-row { margin-bottom: var(--ok-gap-tight); }
 .olumi-look .ok-card-description-toggle { padding: calc(var(--ok-gap-tight) / 2); }
 .olumi-look .ok-card-description { margin-top: var(--ok-gap-inset); }
@@ -157,7 +192,8 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 .olumi-look .ok-edit button { gap: var(--ok-gap-tight); width: max-content; color: var(--text-light); text-decoration: none; }
 .olumi-look .ok-edit button:hover { color: var(--text-body); }
 
-/* BaseNode reserves the rail in the last row. The core face uses the full row. */
+/* BaseNode reserves the rail in the last row. The core face uses the full row, except on the compact question. */
+.olumi-look .ok-card-frame .ok-card-compact-anchor-body,
 .olumi-look .ok-card-frame [data-testid="anchor-body-rail-beside"]:not(:has(> .ok-face)) { padding-right: var(--ok-anchor-rail-padding); }
 
 /* Worked steps (slice 2): closed by default, so a card's height on the board is unchanged; each step one line of core's words. */
@@ -483,6 +519,18 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 }
 .ok-simple-track { background: var(--border-default); }
 .ok-simple-mid { left: var(--chart-x); }
+.olumi-look .ok-simple-goal-extent {
+  top: calc(-1 * var(--ok-simple-tick-overhang));
+  bottom: calc(-1 * var(--ok-simple-tick-overhang));
+}
+.olumi-look .ok-simple-track-size { height: var(--ok-simple-track-height); }
+.olumi-look .ok-simple-mid-size {
+  top: calc(-1 * var(--ok-simple-mid-overhang));
+  height: var(--ok-simple-mid-height);
+  width: var(--ok-simple-mid-width);
+}
+/* The quiet status grows from 7rem (DL BUILD 3, 1232), leaving room for its words beside the count. */
+.olumi-look .ok-simple-quiet-basis { flex: 1 1 var(--ok-simple-quiet-basis); }
 .olumi-look .ok-tone-info { color: var(--semantic-info); }
 .olumi-look .ok-tone-ink { color: var(--text-header); }
 .olumi-look .ok-tone-goal { color: var(--edge-positive); }

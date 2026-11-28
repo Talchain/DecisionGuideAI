@@ -54,7 +54,7 @@
 
 import type { CSSProperties } from 'react'
 import { MAX_GLYPH_COUNTER_SCALE } from '../../utils/zoomLegibility'
-import { NODE_TITLE_WIDEST_WORD_PX } from '../../utils/nodeLayoutConstants'
+import { KIND_GLYPH_PX, NODE_TITLE_WIDEST_WORD_PX } from '../../utils/nodeLayoutConstants'
 import { CANVAS_TYPE_PX } from '../../../styles/typography'
 
 /**
@@ -513,6 +513,9 @@ export const CANVAS_QUICK_ACTION_SLOP_PX = 2 as const
 export const CANVAS_QUICK_ACTION_BOTTOM_INSET_PX = 5 as const
 /** The repeated card's rail corner (`right:6px;bottom:5px`); the anchors keep `CANVAS_CORNER_INSET_CLASSES[6]`. */
 export const CANVAS_REPEATED_RAIL_INSET_CLASSES = 'bottom-[5px] right-[6px]' as const
+
+/** The kind glyph follows the label scale and shares its base size with layout. */
+export const CANVAS_KIND_GLYPH_SIZE_CSS = `${KIND_GLYPH_PX}px`
 
 /**
  * ⭐⭐⭐ THE BOTTOM BAND A CARD MUST RESERVE SO ITS OWN CONTROLS NEVER COVER ITS
