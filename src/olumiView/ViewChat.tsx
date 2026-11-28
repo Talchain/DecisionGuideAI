@@ -13,7 +13,7 @@ import { create } from 'zustand'
 import { FindingLine } from './FindingLine'
 import { useFindingSurface } from './findingSurface'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { call, newOp, READ_FAILED, TeamApiError, UNCERTAIN_WRITE } from '../olumiCore/team/api'
+import { call, getPagePerson, newOp, READ_FAILED, TeamApiError, UNCERTAIN_WRITE } from '../olumiCore/team/api'
 import { registerDockedOlumiFocus } from '../canvas/conversation/dockedOlumiFocus'
 import { writes, VIEW_SHAPE_CHANGED, type DraftAccepted, type FigureFirstShown, type View, type ViewTurn } from './client'
 import { verdictOf } from './verdict'
@@ -1052,6 +1052,7 @@ type Asked = {
   readonly uuid: string | null
   readonly person: string | null
   readonly version: number | null
+  readonly tried?: { readonly text: string; readonly about: string | null; readonly press: PressKind | null }
 }
 
 export interface ViewChatState {
@@ -1087,8 +1088,8 @@ export interface ViewChatState {
   readonly armed?: ChallengeKind | null
   /** The words a canvas ask put in an EMPTY box (the Frame question's "Ask Olumi to change it"): while the box still holds exactly them nothing of the person's is in it and Escape clears it. Any typing clears this. */
   readonly prefilled?: string | null
-  /** Undefined for an ordinary draft. Null when the ask lost its binding and the draft must go without a subject. */
-  readonly asked?: Asked | null
+  /** The composer draft's binding, once explicitly set or attempted. */
+  readonly asked?: Asked
 }
 
 export const useViewChat = create<ViewChatState>()(() => ({ text: '', ops: new Map(), busy: false, briefSend: null, said: null, held: null, gone: null, sent: 0 }))
@@ -1179,9 +1180,14 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
       // The brief is sent ONCE as the first message, under its op saved above (as any message's), so a reload or a lost acceptance asks core
       // again by that op. If it does not go through, the words go back in this scenario's box with that op and core's
       // own words, so one press sends the same message again; the person never types it again.
+      const person = askPerson()
       try { await writes.message(made.scenario, brief, mop); dropPendingTurn(mop) } catch (e) {
         const said = e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.'
-        if (useViewStore.getState().uuid === derived) useViewChat.setState({ text: brief, said, ops: new Map(useViewChat.getState().ops).set(opKey(derived, 'message', brief), mop) })
+        const here = useViewStore.getState()
+        if (here.uuid === derived) useViewChat.setState({
+          text: brief, said, ops: new Map(useViewChat.getState().ops).set(opKey(derived, 'message', brief), mop),
+          asked: { about: null, sid: made.scenario, uuid: derived, person, version: here.view?.version?.id ?? null, tried: { text: brief, about: null, press: null } },
+        })
         throw e
       }
     }
@@ -1242,22 +1248,26 @@ export function restorePendingTurn(): boolean {
   const p = pendingTurn(me)
   if (p === null || p.sid !== sid) return false
   if (useViewChat.getState().text !== '' || useViewChat.getState().busy) return false
-  // A message about a card comes back about that card (Codex 008, 18 Nov): the card is selected again, so the composer shows its subject and
-  // Send asks core again with the same card and the same op. A card no longer in the model: the words come back alone, under a new op.
+  // A message about a card comes back about that card (Codex 008, 18 Nov): the composer restores its subject and Send uses the same card and op.
   const about = p.about !== null && view.model?.cards.some((c) => c.id === p.about) ? p.about : null
-  if (p.about !== null && about === null) { useViewChat.setState({ text: p.text, said: ABOUT_GONE }); return true }
   // A press comes back as that press (Codex HOLD 03:05:28Z): the same words sent unchanged resend its kind, card and op; changed words are the
   // person's own message, about no card unless they pick one (an edited prefill is their message, typed fields 13b (b)).
   if (p.press !== undefined && about !== null) {
     useViewChat.setState({ text: p.text, pressBack: { text: p.text, about, press: p.press, uuid, person: me }, ops: new Map(useViewChat.getState().ops).set(opKey(uuid, `message:${about}:${p.press}`, p.text), p.op) })
     return true
   }
-  if (about !== null) useCanvasStore.setState({ selection: { nodeIds: new Set([about]), edgeIds: new Set(), anchorPosition: null } })
-  useViewChat.setState({ text: p.text, ops: new Map(useViewChat.getState().ops).set(opKey(uuid, about === null ? 'message' : `message:${about}`, p.text), p.op) })
+  const tried = { text: p.text, about: p.about, press: p.press ?? null }
+  useViewChat.setState({
+    text: p.text,
+    asked: { about: p.about, sid, uuid, person: me, version: view.version?.id ?? null, tried },
+    ops: new Map(useViewChat.getState().ops).set(opKey(uuid, messageKind(tried.about, tried.press), p.text), p.op),
+    ...(p.about !== null && about === null ? { said: ABOUT_GONE } : {}),
+  })
   return true
 }
-/** Said when a message put back after a reload was about a card the model no longer holds (Codex 008 P2): it goes as a new message, about no card. */
-export const ABOUT_GONE = 'The card this message was about is no longer in the model, so it will be sent without it.'
+/** Said when a message put back after a reload was about a card the model no longer holds (Codex 008 P2). */
+export const ABOUT_GONE = 'The card this message was about is no longer in the model. Send asks again with the same message and Olumi answers it once.'
+export const ASK_UNRESOLVED = 'This message was started for another person or scenario, so it was not sent from here.'
 /** Try again on a plain message that ended unanswered (failed or lost): the same words, under a new op. A challenge, method question, move
  *  or evidence to consider is asked again from its own control, so it keeps what it was (Codex review 07 #4); it never becomes words. */
 export function sayAgain(): Promise<boolean> {
@@ -1266,7 +1276,7 @@ export function sayAgain(): Promise<boolean> {
   if (sid === null || t == null || t.status === 'answering' || t.said === null || t.ask !== 'message') return Promise.resolve(false)
   const said = t.said
   // A pressed message is asked again as the same press about the same card (typed fields 13b, Codex ROOT 02:53:03Z): core's `turn.press`;
-  // where core says the card is gone (null), neither goes, and the words are a plain message, as with ABOUT_GONE.
+  // where core says the card is gone (null), neither goes, and the words are a plain message.
   const p = pressFieldOf(t)
   // A plain message sent about a card keeps that card too (typed fields 13b: core's `turn.about`, null where this reader's model lacks it, absent
   // where it was about none or on an older core, which sends it about none as before).
@@ -1279,18 +1289,28 @@ export function sayAgain(): Promise<boolean> {
 /** A brief sent whose answer has not named its scenario yet: kept in this tab (sessionStorage) under the person's id, never another's. */
 const PENDING = (person: string) => `olumi-pending-brief:${person}`
 const pendingPerson = (): string | null => useMe.getState().me?.id ?? null
+const askPerson = (): string | null => pendingPerson() ?? getPagePerson()
 
-function askMatches(asked: Asked, { sid, uuid, view } = useViewStore.getState()): boolean {
-  return asked.sid === sid && asked.uuid === uuid && asked.person === pendingPerson() && asked.version === (view?.version?.id ?? null)
+function askIdentityMatches(asked: Asked, { sid, uuid } = useViewStore.getState()): boolean {
+  const pagePerson = getPagePerson()
+  return asked.sid === sid && asked.uuid === uuid && asked.person === (pendingPerson() ?? pagePerson)
+    && (pagePerson === null || asked.person === pagePerson)
+}
+
+function askMatches(asked: Asked, now = useViewStore.getState()): boolean {
+  return askIdentityMatches(asked, now) && asked.version === (now.view?.version?.id ?? null)
+}
+/** P5H: what a bound draft goes about, for Send and the composer's subject alike: an unchanged attempt keeps its own subject; any other draft
+ *  keeps its card only while scenario, person and version match and the model still holds it, else it goes about none. */
+function boundAbout(asked: Asked, text: string, now = useViewStore.getState()): string | null {
+  if (asked.tried?.text === text) return asked.tried.about
+  return askMatches(asked, now) && now.view?.model?.cards.some((card) => card.id === asked.about) === true ? asked.about : null
 }
 
 useViewStore.subscribe((now, before) => {
   const { asked } = useViewChat.getState()
-  if (asked != null && (now.at !== before.at || !askMatches(asked, now))) useViewChat.setState({ asked: null })
-})
-useMe.subscribe(() => {
-  const { asked } = useViewChat.getState()
-  if (asked != null && asked.person !== pendingPerson()) useViewChat.setState({ asked: null })
+  if (asked?.about != null && asked.tried === undefined && askIdentityMatches(asked, now)
+    && (now.at !== before.at || now.view?.version?.id !== before.view?.version?.id)) useViewChat.setState({ asked: { ...asked, about: null } })
 })
 function keepPending(brief: string, op: string, words = false): void {
   const me = pendingPerson()
@@ -1369,6 +1389,7 @@ export const startedInWords = (view: View | null): boolean => view !== null && (
 export const takesBrief = (sid: string | null, view: View | null) => sid === null || (view !== null && view.version === null && view.proposal === null && !onFloor(view) && !holdsKept(view) && !startedInWords(view))
 
 const opKey = (uuid: string | null, kind: string, text: string) => `${uuid ?? '-'}\u0000${kind}\u0000${text}`
+const messageKind = (about: string | null, press: PressKind | null) => about === null ? 'message' : `message:${about}${press === null ? '' : `:${press}`}`
 
 /** One write of `text`, with its op id kept until core has it; true when it went through. `uuid`: the scenario it belongs to (the page's). */
 async function write(kind: string, text: string, f: (op: string) => Promise<unknown>, changesModel = false, uuid = useViewStore.getState().uuid): Promise<boolean> {
@@ -1381,14 +1402,14 @@ async function write(kind: string, text: string, f: (op: string) => Promise<unkn
 }
 
 /** Words to core: a new brief while it holds no model for this scenario, else a message. */
-function say(text: string, words = false, about: string | null = selectedRecord(), press: PressKind | null = null): Promise<boolean> {
+function say(text: string, words = false, about: string | null = selectedRecord(), press: PressKind | null = null, retryMessage = false): Promise<boolean> {
   const { uuid, sid, view } = useViewStore.getState()
   if (sid !== null) closeUntouchedCommit(sid)
   // A message while its first model drafts is a message to THIS scenario (onFloor), never a second scenario: core answers it, or refuses it in its own words.
-  return takesBrief(sid, view) ? write(words ? 'brief-words' : 'brief', text, (op) => startScenario(text, op, uuid, words))
+  return !retryMessage && takesBrief(sid, view) ? write(words ? 'brief-words' : 'brief', text, (op) => startScenario(text, op, uuid, words))
     // The card the composer shows as "About: <card>" goes with the words, by id (core candidate 8); the same words about another card are another write.
     // A press's kind (typed fields 13b) goes only with its card; the same words pressed differently are another write.
-    : ((about, kind) => write(about === null ? 'message' : `message:${about}${kind === null ? '' : `:${kind}`}`, text, async (op) => { keepPendingTurn(sid!, text, op, about, kind); const r = await writes.message(sid!, text, op, about, kind); dropPendingTurn(op); return r }))(about, about === null ? null : press)
+    : ((about, kind) => write(messageKind(about, kind), text, async (op) => { keepPendingTurn(sid!, text, op, about, kind); const r = await writes.message(sid!, text, op, about, kind); dropPendingTurn(op); return r }))(about, about === null ? null : press)
       // A new message starts a new exchange: the last save's receipt and comparison stand down (they followed the thread's newest line).
       .then((sent) => { if (sent) { useModelNotice.setState({ notice: null }); ownSendAccepted() } return sent })
 }
@@ -1404,27 +1425,35 @@ export function resendOf(held: ViewChatState['held'], text: string, here: string
 }
 
 async function send(pressedWords = false): Promise<void> {
-  const { text, held, wordsBrief, pressBack, asked } = useViewChat.getState()
+  const { text, held, wordsBrief, pressBack, asked, ops } = useViewChat.getState()
   if (text.trim() === '') return
-  const words = pressedWords || (wordsBrief != null && wordsBrief === text)
-  if (asked !== undefined) {
-    const { uuid, view } = useViewStore.getState()
-    const about = asked !== null && askMatches(asked) && view?.model?.cards.some((card) => card.id === asked.about) ? asked.about : null
-    // Keep the subject with an unsent draft so a retry uses the same write key.
-    if (!await say(text, words, about)) return
-    useViewChat.setState((state) => {
-      if (state.asked != null && state.asked !== asked) return state
-      return state.text === text ? { text: '', wordsBrief: null, pressBack: null, held: state.held?.uuid === uuid ? null : state.held, asked: undefined } : { asked: undefined }
-    })
+  const now = useViewStore.getState()
+  const { uuid, sid, view } = now
+  const { again, drop } = resendOf(held, text, uuid)
+  if (again !== null) {
+    if (await challenge(again.kind, again.record, again.text, again) && useViewChat.getState().text === text) {
+      useViewChat.setState({ text: '', wordsBrief: null, pressBack: null })
+    }
     return
   }
+  if (asked !== undefined && !askIdentityMatches(asked, now)) { toComposer(ASK_UNRESOLVED); return }
+
   // A press put back is resent as that press only on its own scenario, for its own person, with its words unchanged (Codex 6afc8c1a); anywhere
   // else the same words are an ordinary message.
-  const back = pressBack != null && pressBack.text === text && pressBack.uuid === useViewStore.getState().uuid && pressBack.person === pendingPerson() ? pressBack : null
-  const { again, drop } = resendOf(held, text, useViewStore.getState().uuid)
-  if (drop) useViewChat.setState({ held: null })
-  if (!(await (again !== null ? challenge(again.kind, again.record, again.text, again) : back !== null ? say(text, words, back.about, back.press) : say(text, words)))) return
-  if (useViewChat.getState().text === text) useViewChat.setState({ text: '', wordsBrief: null, pressBack: null })
+  const back = asked === undefined && pressBack != null && pressBack.text === text && pressBack.uuid === uuid && pressBack.person === pendingPerson() ? pressBack : null
+  const retry = asked?.tried?.text === text ? asked.tried : undefined
+  const about = asked !== undefined ? boundAbout(asked, text, now) : back?.about ?? selectedRecord()
+  const press = retry?.press ?? back?.press ?? null
+  // P5H: an attempted send keeps its payload and op across context changes.
+  const frozen: Asked = { ...(asked ?? { about, sid, uuid, person: askPerson(), version: view?.version?.id ?? null }), tried: { text, about, press } }
+  useViewChat.setState({ asked: frozen, ...(asked === undefined && drop ? { held: null } : {}) })
+  const words = pressedWords || (wordsBrief != null && wordsBrief === text)
+  const retryMessage = sid !== null && (retry !== undefined || back !== null) && ops.has(opKey(uuid, messageKind(about, press), text))
+  if (!await say(text, words, about, press, retryMessage)) return
+  useViewChat.setState((state) => {
+    if (state.asked !== frozen) return state
+    return state.text === text ? { text: '', wordsBrief: null, pressBack: null, held: state.held?.uuid === uuid ? null : state.held, asked: undefined } : { asked: undefined }
+  })
 }
 
 /** The composer's one choice for a new brief (words-start, 17 Nov): build a model from it (Send, the default), or talk it through first. */
@@ -1774,7 +1803,7 @@ export const prefillComposer = (text: string): void => {
 
 export function askAbout(target: string | null, text = ''): void {
   const { sid, uuid, view } = useViewStore.getState()
-  useViewChat.setState({ asked: { about: target, sid, uuid, person: pendingPerson(), version: view?.version?.id ?? null }, armed: null })
+  useViewChat.setState({ asked: { about: target, sid, uuid, person: askPerson(), version: view?.version?.id ?? null }, armed: null })
   if (text === '') revealOlumiSurface()
   else prefillComposer(text)
 }
@@ -2267,7 +2296,8 @@ export function ViewComposer({ analysisAction }: { analysisAction?: AIInputBarPr
 function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps['analysisAction'] }): ReactNode {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), error = useViewStore((s) => s.error), past = useViewStore((s) => s.at)
   const { text, busy, said, prefilled, briefSend, asked } = useViewChat()
-  const askedCard = asked == null ? undefined : view?.model?.cards.find((card) => card.id === asked.about)
+  const askedAbout = asked === undefined ? undefined : boundAbout(asked, text)
+  const askedCard = askedAbout == null ? undefined : view?.model?.cards.find((card) => card.id === askedAbout)
   const popped = useChatFloat((st) => st.floating)
   const drafting = isDrafting(view), answering = isAnswering(view)
   // A scenario whose View is not read yet (its first read failed): what it holds is unknown, so nothing is sent until it is (Codex r1 #4).
@@ -2317,8 +2347,8 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   // The dock's focus channel reaches this composer (review 00065 ledger).
   useEffect(() => registerDockedOlumiFocus(() => box.current?.focus()), [])
   const armed = useArmedChallenge()
-  // An untouched prefill is not a draft: Escape clears it (one press, the one Escape rule). A word edited, added or deleted makes it the person's, and it is never discarded.
-  useEscapeLayer(text !== '' && text === prefilled, () => useViewChat.setState({ text: '', prefilled: null, asked: undefined }))
+  // Escape clears an untouched prefill (one press, the one Escape rule) or a frozen send together with its binding.
+  useEscapeLayer(text !== '' && (text === prefilled || asked?.tried !== undefined), () => useViewChat.setState({ text: '', prefilled: null, asked: undefined }))
   if (unknown && error === null && waitingBrief === null) return null
   const blocked = analysisAction !== undefined && !analysisAction.canRun && !analysisAction.isRunning
   const sendHeld = held || waitingBrief !== null || answering || text.trim() === ''
@@ -2358,7 +2388,7 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
           ? <SelectionPill chip after={selectedRename} mark={selectedKindMark} onAsk={askAboutSelection} useQuiet={useDetailsOpenFor} />
           : askedCard === undefined ? null : <SelectionPill key="bound-subject" chip mark={selectedKindMark}
             subject={{ id: askedCard.id, label: askedCard.heading, kind: 'node' }}
-            onClear={() => { useCanvasStore.getState().clearSelection(); useViewChat.setState({ asked: undefined }) }} />}
+            onClear={asked.tried === undefined ? () => { useCanvasStore.getState().clearSelection(); useViewChat.setState({ asked: undefined }) } : undefined} />}
         {/* A challenge waiting for its card says so here, in words (the pressed icon alone is not enough on touch or by keyboard). */}
         {armed === null || waitingBrief !== null ? null : <p role="status" className={`${typography.viewPanelMeta} m-0 px-3 pt-2 text-text-light`} data-testid="view-composer-armed">{V10_METHODS.find((m) => m.key === armed)!.label}: {PICK_A_CARD}</p>}
         <textarea ref={box} id="view-chat-text" className={`${typography.viewPanelBody} block w-full resize-none bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
