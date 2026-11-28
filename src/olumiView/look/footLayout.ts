@@ -32,9 +32,8 @@ export function useFootLayout() {
       // Read the expanded notice even when folded, so a resize can give the words back.
       // Restore the measured mode in the same frame; the zoom button keeps its DOM identity.
       delete row.dataset.compact
-      const cue = row.querySelector('[data-testid="view-below-cue"]')?.getBoundingClientRect()
       const notice = row.querySelector('[data-foot-zoom]')?.getBoundingClientRect()
-      const fold = notice !== undefined && notice.width + (cue ? cue.width + GAP : 0) > width
+      const fold = notice !== undefined && notice.width > width
       if (fold) row.dataset.compact = 'true'
       setCompact(fold)
     }

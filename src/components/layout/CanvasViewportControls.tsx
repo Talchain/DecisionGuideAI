@@ -66,6 +66,7 @@ import { CanvasToolButton } from './CanvasToolButton'
 import { CanvasLegendPopover } from '../../canvas/components/CanvasLegendPopover'
 import { useCanvasStore } from '../../canvas/store'
 import { coreLaneShowsSurface, isOlumiCoreLane } from '../../olumiCore/lane'
+import { BelowCue } from '../../olumiView/BelowCue'
 import { ViewLegend } from '../../olumiView/ViewLegend'
 import { Menu, MenuItem } from '../../olumiView/look/Menu.tsx'
 import { canvasChromeMenuBoundary } from '../../olumiView/look/menu'
@@ -78,6 +79,7 @@ interface CanvasViewportControlsProps {
   onZoomReset: () => void
   onFitView: () => void
   onAutoArrange: () => void
+  moreCards?: { onPress: () => void; edge: boolean }
 }
 
 export const CanvasViewportControls = memo(function CanvasViewportControls({
@@ -86,6 +88,7 @@ export const CanvasViewportControls = memo(function CanvasViewportControls({
   onZoomReset,
   onFitView,
   onAutoArrange,
+  moreCards,
 }: CanvasViewportControlsProps) {
   const lane = isOlumiCoreLane()
   const roving = useToolbarRovingFocus(lane)
@@ -233,6 +236,8 @@ export const CanvasViewportControls = memo(function CanvasViewportControls({
           )}
         </div>
       </div>
+
+      {lane && moreCards && <BelowCue {...moreCards} />}
 
       {/* The canvas key, opened from the menu and anchored to this toolbar —
           the same component and content the "?" button used to toggle. */}

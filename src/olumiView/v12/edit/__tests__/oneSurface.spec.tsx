@@ -578,13 +578,13 @@ describe('surfaces step 3: details beside their card', () => {
     expect(form.querySelector('[data-testid="lane-edit-save"], button[type="submit"]'), 'Save is drawn').not.toBeNull()
   })
 
-  it('S3-o the panel never covers a foot control (the "N more cards below" cue): it takes a clear alignment and keeps its height', () => {
+  it('S3-o the panel never covers a foot control (the viewport column): it takes a clear alignment and keeps its height', () => {
     const free = { left: 0, top: 0, right: 900, bottom: 700 }, card = { left: 100, top: 300, right: 320, bottom: 420 }
     const cueBox = { left: 340, top: 620, right: 520, bottom: 656 }
     const without = placeBeside(card, null, { width: 280, height: 360 }, free)
-    const cue = document.createElement('div'); cue.setAttribute('data-testid', 'view-below-cue'); const btn = document.createElement('button'); cue.appendChild(btn); document.body.appendChild(cue)
+    const cue = document.createElement('nav'); cue.setAttribute('aria-label', 'Viewport controls'); document.body.appendChild(cue)
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return (this === btn ? { ...cueBox, x: cueBox.left, y: cueBox.top, width: 180, height: 36, toJSON: () => ({}) } : { left: 0, top: 0, right: 0, bottom: 0, x: 0, y: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
+      return (this === cue ? { ...cueBox, x: cueBox.left, y: cueBox.top, width: 180, height: 36, toJSON: () => ({}) } : { left: 0, top: 0, right: 0, bottom: 0, x: 0, y: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
     })
     try {
       const p = placeBeside(card, null, { width: 280, height: 360 }, free)
@@ -601,9 +601,9 @@ describe('surfaces step 3: details beside their card', () => {
   it('S3-p (Codex 30422 hold) lifting the panel off a foot control never puts it on its own card: with a clear place above the card, that place is chosen', () => {
     const free = { left: 0, top: 0, right: 600, bottom: 400 }, card = { left: 180, top: 80, right: 420, bottom: 300 }
     const cueBox = { left: 190, top: 340, right: 470, bottom: 376 }
-    const cue = document.createElement('div'); cue.setAttribute('data-testid', 'view-below-cue'); const btn = document.createElement('button'); cue.appendChild(btn); document.body.appendChild(cue)
+    const cue = document.createElement('nav'); cue.setAttribute('aria-label', 'Viewport controls'); document.body.appendChild(cue)
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return (this === btn ? { ...cueBox, x: cueBox.left, y: cueBox.top, width: 280, height: 36, toJSON: () => ({}) } : { left: 0, top: 0, right: 0, bottom: 0, x: 0, y: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
+      return (this === cue ? { ...cueBox, x: cueBox.left, y: cueBox.top, width: 280, height: 36, toJSON: () => ({}) } : { left: 0, top: 0, right: 0, bottom: 0, x: 0, y: 0, width: 0, height: 0, toJSON: () => ({}) }) as DOMRect
     })
     try {
       const p = placeBeside(card, null, { width: 280, height: 360 }, free)

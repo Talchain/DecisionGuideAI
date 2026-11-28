@@ -18,7 +18,6 @@ import path from 'node:path'
 import type { Node } from '@xyflow/react'
 import type { View } from '../../client'
 import { SIMPLE_FIT_FLOOR } from '../../camera'
-import { FOOT_GUTTER } from '../../footClear'
 import { allOptionCards, causalPlaces, QUESTION, questionBarWidth, SIMPLE_CARD_MAX_W, simpleCardW, simpleScaleOf, simpleStageRow, stageRow } from '../../layout'
 import { labelCounterScale, LABEL_COUNTER_SCALE_CAP } from '../../../canvas/utils/zoomLegibility'
 import { REPEATED_CARD_W } from '../../../canvas/utils/nodeLayoutConstants'
@@ -48,7 +47,7 @@ type Free = { top: number; right: number; bottom: number; left: number }
 function framed(boxes: Box[], pane: { width: number; height: number }, free: Free) {
   const nodes: Node[] = boxes.map((b) => ({ id: b.id, position: { x: b.x, y: b.y }, data: {}, measured: { width: b.w, height: b.h } }))
   const v = cameraFrame({ full: { zoom: 1, nodes } }, pane, free, null, true)!
-  const outside = boxes.filter((b) => b.x * v.zoom + v.x < free.left - 0.5 || b.y * v.zoom + v.y < free.top - 0.5 || (b.x + b.w) * v.zoom + v.x > pane.width - free.right + 0.5 || (b.y + b.h) * v.zoom + v.y > pane.height - Math.max(free.bottom, FOOT_GUTTER) + 0.5)
+  const outside = boxes.filter((b) => b.x * v.zoom + v.x < free.left - 0.5 || b.y * v.zoom + v.y < free.top - 0.5 || (b.x + b.w) * v.zoom + v.x > pane.width - free.right + 0.5 || (b.y + b.h) * v.zoom + v.y > pane.height - free.bottom + 0.5)
   return { v, outside: outside.map((b) => b.id) }
 }
 const report = (name: string, boxes: Box[], v: { zoom: number }) =>
@@ -58,7 +57,7 @@ const report = (name: string, boxes: Box[], v: { zoom: number }) =>
 /**
  * THE FIT PREDICATE ON HEIGHTS MEASURED IN THE BROWSER (D3, 17 Nov), not invented ones: the flow boxes the l1 build drew at 1232 x 704 with the panel open
  * (the fit probe: each node's place and its measured size, the board's type scale 1.64), ids invented (the scenarios are private). The free canvas is
- * the real one: the lens bar's foot at 98 plus 16, the tool column's edge at 54 plus 16, the panel from 885 plus 16, the foot gutter below.
+ * the real one: the lens bar's foot at 98 plus 16, the tool column's edge at 54 plus 16, the panel from 885 plus 16, the pane foot below.
  *  - A seeded first draft, after D1 to D3 (8 nodes): it fits whole, its 12 px type drawn at 11 px or more.
  *  - The owner's approved 19-card model, after D1 to D3 (14 nodes, five card rows, 1300 flow units tall): it does NOT fit; its outcome and both aims
  *    stay below (the lead's priority not met on this model; recorded, never asserted as met).

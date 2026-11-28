@@ -1,81 +1,100 @@
 /**
  * DL 07:48Z (3), by layout: at rest no card's label or figure line is under the foot controls; (camera) after the first approval the
  * primary aim is in view. Boxes are the served twin's (engine 4352bfa3, cut13, approved) as drawn at 1232x704 (14 Nov): cards 248 x 180 in
- * rows 285 px apart, the foot gutter (FOOT_GUTTER, the drawn foot band) the bottom 96 px of the 704 px window (v10d; was 88).
+ * rows 285 px apart. The zoom column keeps a gutter within its horizontal span.
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Node } from '@xyflow/react'
 import { FOOT_GUTTER, LABEL_FIGURE_H, restClearOfFoot, zoomClearOfFoot } from '../footClear'
-import { aimAfterFirstApproval, boardSeenOf, primaryAimOf } from '../ViewCanvas'
+import { aimAfterFirstApproval, boardSeenOf, frameFor, primaryAimOf } from '../ViewCanvas'
 import type { View } from '../client'
 
 const box = (id: string, x: number, y: number, h = 180): Node => ({ id, position: { x, y }, data: {}, measured: { width: 248, height: h } })
 const H = 704, TOP = 104, G = H - FOOT_GUTTER
+const column = { left: 13, right: 53 }
 const board = [box('page:question', 0, 0, 90), ...[0, 1, 2, 3].map((i) => box(`opt${i}`, i * 300, 150)), ...[0, 1, 2, 3].map((i) => box(`fig${i}`, i * 300, 435)), ...[0, 1, 2, 3].map((i) => box(`low${i}`, i * 300, 720)), box('aim', 300, 1005)]
-const drawn = (v: { y: number; zoom: number }) => board.map((n) => ({ id: n.id, top: n.position.y * v.zoom + v.y, lf: Math.min(n.measured!.height!, LABEL_FIGURE_H) * v.zoom, h: n.measured!.height! * v.zoom }))
-const clearOfGutter = (v: { y: number; zoom: number }) => drawn(v).every((c) => c.top >= H || c.top + c.lf <= G)
+const drawn = (v: { y: number; zoom: number }) => board.map((n) => ({ id: n.id, top: n.position.y * v.zoom + v.y, lf: Math.min(n.measured!.height!, LABEL_FIGURE_H) * v.zoom, h: n.measured!.height! * v.zoom, foot: n.position.x === 0 ? G : H }))
+const clearOfGutter = (v: { y: number; zoom: number }) => drawn(v).every((c) => c.top >= H || c.top + c.lf <= c.foot)
 
 describe('at rest the board keeps every card\'s label and figure clear of the foot controls', () => {
   it('FC1 a row whose label and figure would fall in the gutter moves the least it must (here: wholly below the fold), the board\'s top kept', () => {
     const v0 = { x: 0, y: TOP, zoom: 1 }
     expect(clearOfGutter(v0), 'precondition: the "fig" row\'s labels sit in the gutter at rest').toBe(false)
-    const v = restClearOfFoot(v0, board, H, TOP)
+    const v = restClearOfFoot(v0, board, H, TOP, column)
     expect([clearOfGutter(v), v.y >= TOP]).toEqual([true, true])
     expect(v.y - TOP).toBe(H - (435 + TOP)) // the fig row pushed just below the fold: 165 px
   })
   it('FC1 CONTRAST: a board with nothing near the foot (the question and the options) does not move', () => {
     const top = board.slice(0, 5)
-    expect(restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, top, H, TOP)).toEqual({ x: 0, y: TOP, zoom: 1 })
+    expect(restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, top, H, TOP, column)).toEqual({ x: 0, y: TOP, zoom: 1 })
   })
-  it('FC2 after the first approval the anchor (the primary aim) is wholly in view above the gutter, and the rest still clear', () => {
-    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, board, H, TOP, 'aim')
+  it('FC2 after the first approval the anchor (the primary aim) is wholly in view, and the rest still clear', () => {
+    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, board, H, TOP, column, 'aim')
     const a = drawn(v).find((c) => c.id === 'aim')!
-    expect([a.top >= TOP, a.top + a.h <= G, clearOfGutter(v)]).toEqual([true, true, true])
+    expect([a.top >= TOP, a.top + a.h <= H, clearOfGutter(v)]).toEqual([true, true, true])
   })
 })
 
 describe('the free region\'s top: no card is left half under the top chrome (Codex 019a, funding at 1232: top-row options partly behind the workspace toolbar)', () => {
   // The board taller than FC2's: the aim at 900, so bringing it wholly into view lifts the "fig" row up to the free region's top.
   const tall = [...board.filter((n) => n.id !== 'aim'), box('aim', 300, 900)]
-  const at = (v: { y: number; zoom: number }) => tall.map((n) => ({ id: n.id, top: n.position.y * v.zoom + v.y, bottom: (n.position.y + n.measured!.height!) * v.zoom + v.y }))
+  const at = (v: { y: number; zoom: number }) => tall.map((n) => ({ id: n.id, foot: n.position.x === 0 ? G : H, top: n.position.y * v.zoom + v.y, bottom: (n.position.y + n.measured!.height!) * v.zoom + v.y }))
   const half = (v: { y: number; zoom: number }) => at(v).filter((c) => c.top < TOP - 0.5 && c.bottom > TOP + 0.5).map((c) => c.id)
   it('FC8 after the first approval the aim is brought into view and every card is wholly in the free region or wholly above its top, never half under the toolbar', () => {
-    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, tall, H, TOP, 'aim')
+    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, tall, H, TOP, column, 'aim')
     const a = at(v).find((c) => c.id === 'aim')!
     expect(half(v), `cards half under the top chrome at y ${v.y}`).toEqual([])
-    expect([a.top >= TOP, a.bottom <= G], 'the aim wholly in view').toEqual([true, true])
-    expect(at(v).every((c) => c.top >= H || c.top + Math.min(c.bottom - c.top, LABEL_FIGURE_H) <= G), 'and nothing\'s label in the foot gutter').toBe(true)
+    expect([a.top >= TOP, a.bottom <= H], 'the aim wholly in view').toEqual([true, true])
+    expect(at(v).every((c) => c.top >= H || c.top + Math.min(c.bottom - c.top, LABEL_FIGURE_H) <= c.foot), 'and nothing\'s label in the foot gutter').toBe(true)
   })
   it('FC8 CONTRAST: with no anchor the board\'s top stays at the free region\'s top, so nothing is above it at all', () => {
-    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, tall, H, TOP)
+    const v = restClearOfFoot({ x: 0, y: TOP, zoom: 1 }, tall, H, TOP, column)
     expect([half(v), Math.min(...at(v).map((c) => c.top)) >= TOP - 0.5]).toEqual([[], true])
   })
 })
 
 describe('V12 Simple: no card is cut by the foot gutter (R1 priority 1, 16 Nov: controls never cover card text)', () => {
-  // Boxes in flow units, the board's top at TOP; a card is cut when the gutter's line crosses it.
-  const cards = [{ y: 0, h: 100 }, { y: 150, h: 300 }, { y: 560, h: 100 }, { y: 800, h: 200 }]
-  const line = H - FOOT_GUTTER
-  const cutBy = (z: number) => cards.filter((c) => TOP + c.y * z < line - 0.5 && TOP + (c.y + c.h) * z > line + 0.5).length
-  const z0cut = 0.8
-  it('FC7 from a zoom at which the gutter cuts a card, the nearest SMALLER zoom (down to the given floor) that cuts none; it never zooms in', () => {
-    const z0 = 0.8
-    expect(cutBy(z0), 'precondition: at 0.8 the gutter cuts a card').toBeGreaterThan(0)
-    const z = zoomClearOfFoot(cards, 0, TOP, H, z0, 0.6)
-    expect([cutBy(z), z < z0, z >= 0.6 - 1e-9]).toEqual([0, true, true])
+  const cards = [box('top', 0, 0, 100), box('mid', 0, 150, 300), box('cut', 0, 560, 100), box('low', 0, 800, 200)]
+  const atZoom = (zoom: number) => ({ x: 0, y: TOP, zoom })
+  const search = (nodes: Node[], zoom: number, floor: number) => zoomClearOfFoot(nodes, atZoom, H, zoom, floor, column)
+  const cutBy = (z: number) => cards.filter((c) => {
+    const top = TOP + c.position.y * z
+    return top < H - 0.5 && top + c.measured!.height! * z > G + 0.5
   })
-  it('FC7 CONTRAST: a zoom already clear is returned as it is; where nothing down to the floor clears it, the zoom is returned unchanged (nothing is pushed out of view)', () => {
-    const clear = zoomClearOfFoot(cards, 0, TOP, H, 0.8, 0.6)
-    expect(zoomClearOfFoot(cards, 0, TOP, H, clear, 0.6)).toBe(clear)
-    const wall = [{ y: 0, h: 10000 }]
-    expect(zoomClearOfFoot(wall, 0, TOP, H, 0.6, 0.5), 'one card as tall as the board: no zoom clears it').toBe(0.6)
-    expect(zoomClearOfFoot([], 0, TOP, H, 0.6, 0.5)).toBe(0.6)
-    expect(zoomClearOfFoot(cards, 0, TOP, H, z0cut, z0cut), 'a floor equal to the zoom leaves it').toBe(z0cut)
+  it('FC7 searches down to the floor for the nearest zoom that clears every card', () => {
+    expect(cutBy(0.8)).toHaveLength(1)
+    const z = search(cards, 0.8, 0.6)!
+    expect([cutBy(z).length, z < 0.8, z >= 0.6]).toEqual([0, true, true])
+    expect(search(cards, z, 0.6)).toBe(z)
+    expect(search([box('wall', 0, 0, 10000)], 0.6, 0.5)).toBeNull()
+    expect(search([], 0.6, 0.5)).toBe(0.6)
+    expect(search(cards, 0.8, 0.8)).toBeNull()
   })
-  it('FC7 the zoom is never raised: every answer is at or under the zoom given (a wider board would run under the panel)', () => {
-    for (const z0 of [0.55, 0.6, 0.7, 0.8, 0.95]) expect(zoomClearOfFoot(cards, 0, TOP, H, z0, 0.5)).toBeLessThanOrEqual(z0)
+
+  it('rechecks horizontal overlap at each candidate zoom', () => {
+    const card = box('low', 0, 560, 100)
+    const frame = (zoom: number) => ({ x: 1000 * (1 - zoom), y: TOP, zoom })
+    expect(zoomClearOfFoot([card], frame, H, 0.885, 0.8, { left: 110, right: 150 })).toBeCloseTo(0.835)
+  })
+})
+
+describe('foot clearance follows the measured column', () => {
+  const v = { x: 0, y: TOP, zoom: 1 }
+  const low = (x: number) => [box('low', x, H - TOP - 96, 96)]
+  const head = box('head', 300, 0, 90)
+  it('lets a card outside the column end at the pane foot in both views', () => {
+    expect(restClearOfFoot(v, [head, ...low(300)], H, TOP, column)).toBe(v)
+    expect(zoomClearOfFoot(low(300), () => v, H, 1, 1, column)).toBe(1)
+    expect(frameFor([head, ...low(300)], { width: 1000, height: H },
+      { left: 0, top: TOP, bottom: 0, right: 0 })?.zoom).toBe(1)
+  })
+
+  it('keeps the gutter where a card overlaps the column or its gap', () => {
+    const overlap = low(column.right + 1)
+    expect(restClearOfFoot(v, [head, ...overlap], H, TOP, column).y).toBe(TOP + 96)
+    expect(zoomClearOfFoot(overlap, () => v, H, 1, 1, column)).toBeNull()
   })
 })
 
@@ -91,8 +110,8 @@ describe('the primary aim is the goal the options are read against', () => {
 describe('a fractional card top (zoom 0.92, as at 1232 after an edit, 14 Nov) still lets the row go wholly below the fold', () => {
   it('FC6 the row at 567.6 px is pushed to the fold, not half a pixel short of it', () => {
     const z = 0.920507, rows = [box('q', 0, 0, 98), ...[0, 1, 2, 3].map((i) => box(`o${i}`, i * 223, 162, 267)), ...[0, 1, 2, 3].map((i) => box(`f${i}}`, i * 223, 493.6, 177))]
-    const v = restClearOfFoot({ x: 0, y: 113.2, zoom: z }, rows, H, TOP)
-    expect(rows.every((n) => n.position.y * z + v.y >= H - 0.5 || n.position.y * z + v.y + Math.min(n.measured!.height!, LABEL_FIGURE_H) * z <= G + 0.5)).toBe(true)
+    const v = restClearOfFoot({ x: 0, y: 113.2, zoom: z }, rows, H, TOP, column)
+    expect(rows.every((n) => n.position.y * z + v.y >= H - 0.5 || n.position.y * z + v.y + Math.min(n.measured!.height!, LABEL_FIGURE_H) * z <= (n.position.x === 0 ? G : H) + 0.5)).toBe(true)
     expect(v.y).toBeGreaterThan(113.2)
   })
 })
@@ -102,7 +121,7 @@ describe('at rest nothing is pushed out of view to pass the rule', () => {
     // A board whose rows are 60 px apart: every move that clears one row puts the next in the gutter, until all are below the fold.
     const dense = Array.from({ length: 12 }, (_, i) => box(`r${i}`, 0, i * 60, 180))
     const v0 = { x: 0, y: TOP, zoom: 1 }
-    const v = restClearOfFoot(v0, dense, H, TOP)
+    const v = restClearOfFoot(v0, dense, H, TOP, column)
     expect(Math.abs(v.y - v0.y)).toBeLessThanOrEqual(FOOT_GUTTER + LABEL_FIGURE_H)
     expect(dense.some((n) => n.position.y + v.y < G)).toBe(true)
   })

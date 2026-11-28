@@ -41,7 +41,7 @@ import { drawnHeightsKey, measuredOf, QUESTION, settleIdsOf, viewDrawnNodes } fr
 import { useViewStore } from './store'
 import type { View, ViewCard } from './client'
 import { whoseOf } from './v12/cards/marks'
-import { FOOT_GUTTER, restClearOfFoot, zoomClearOfFoot } from './footClear'
+import { restClearOfFoot, zoomClearOfFoot } from './footClear'
 import { CoreCard } from './previous/CoreCard'
 import { useReplyInView, type Activity } from './replyInView'
 import { RootLinkEdge } from './previous/RootLinkEdge'
@@ -59,7 +59,7 @@ import { lanePlaceHost } from './look/placeReaders'
 import { LaneHelp } from './v12/LaneHelp'
 import { useLaneInspector } from './v12/edit/inspectorStore'
 import { useSettingsStore } from '../canvas/settingsStore'
-import { frameTop, useCardClearOfRegions } from './regions'
+import { frameTop, useCardClearOfRegions, viewportColumn } from './regions'
 import { DraftingBoard, LayingBoard } from './DraftingBoard'
 import { ViewWelcome } from './ViewWelcome'
 import { useOpenInView, useRevealInView, useTryInView } from './revealCamera'
@@ -137,12 +137,18 @@ const viewNodes = (nodes: readonly Node[]) => viewDrawnNodes(nodes, [VIEW_CARD, 
 export function frameFor(nodes: readonly Node[], pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, maxZoom = FRAME_MAX_ZOOM): Viewport | null {
   if (nodes.length === 0 || pane.width === 0) return null
   const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
-  // The frame's top is never above the head band (regions.ts frameTop), however early the padding was read.
-  // DL 07:48Z (3): the whole board fits above the foot controls' gutter, never under them.
-  const insets = { ...raw, top: frameTop(raw.top), bottom: Math.max(raw.bottom, FOOT_GUTTER) }
-  const whole = wholeAtTopViewport(bounds, pane, insets, Math.min(maxZoom, FRAME_MAX_ZOOM), CORE_LANE_FIT_FLOOR)
-  // Zoomed out the notice shares the foot row. The board's fit leaves room at the foot.
-  return reducedFaceSize(whole.zoom) === 0 ? whole : wholeAtTopViewport(bounds, pane, { ...insets, bottom: Math.max(insets.bottom, NOTICE_CLEAR_BOTTOM) }, Math.min(maxZoom, FRAME_MAX_ZOOM), CORE_LANE_FIT_FLOOR)
+  const insets = { ...raw, top: frameTop(raw.top) }
+  const limit = Math.min(maxZoom, FRAME_MAX_ZOOM)
+  const column = viewportColumn()
+  const fit = (bottom: number) => {
+    const frame = wholeAtTopViewport(bounds, pane, { ...insets, bottom }, limit, CORE_LANE_FIT_FLOOR)
+    const frameAt = (zoom: number) => wholeAtTopViewport(bounds, pane, { ...insets, bottom }, zoom, zoom)
+    const zoom = zoomClearOfFoot(nodes, frameAt, pane.height, frame.zoom, CORE_LANE_FIT_FLOOR, column, true)
+    return zoom === frame.zoom ? frame : frameAt(zoom ?? CORE_LANE_FIT_FLOOR)
+  }
+  const whole = fit(insets.bottom)
+  // The reduced-face notice has its own clearance.
+  return reducedFaceSize(whole.zoom) === 0 ? whole : fit(Math.max(insets.bottom, NOTICE_CLEAR_BOTTOM))
 }
 
 /** The three faces a card draws by zoom, each with its own heights (live v4 at 1128x707, 13 Nov: 12 cards summed 2075 flow px with full
@@ -186,10 +192,10 @@ export function cameraFrame(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: 
   const v = frameOf(snaps, pane, free, simple)
   // DL 07:48Z (3): at rest no card's label or figure is under the foot controls (footClear.ts); after the first approval, the aim in view.
   const nodes = (snaps.full ?? snaps.body ?? snaps.line)?.nodes
-  // V12 Simple frames itself (simpleFrame): the whole board above the foot gutter where it fits at the floor or above; else from its top, as wide as the
-  // room and no wider, at a zoom at which no card is cut by the foot (zoomClearOfFoot), and the cue counts what is below. restClearOfFoot is Detailed's.
+  // V12 Simple frames itself (simpleFrame): the whole board clear of the foot controls where it fits at the floor or above; else from its top, as wide as the
+  // room and no wider, at a zoom at which no card is cut by the foot (zoomClearOfFoot), and the cue counts what is below.
   if (v === null || nodes === undefined || simple) return v
-  return restClearOfFoot(v, nodes, pane.height, frameTop((free ?? paddingToInsets(computeFitPadding())).top), anchor)
+  return restClearOfFoot(v, nodes, pane.height, frameTop((free ?? paddingToInsets(computeFitPadding())).top), viewportColumn(), anchor)
 }
 
 function frameOf(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, simple = false): Viewport | null {
@@ -216,21 +222,21 @@ function frameOf(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: { width: nu
 function simpleFrame(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined): Viewport | null {
   if (nodes.length === 0 || pane.width === 0) return null
   const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
-  const top = frameTop(raw.top), bottom = Math.max(raw.bottom, FOOT_GUTTER)
-  const freeW = Math.max(1, pane.width - raw.left - raw.right), freeH = Math.max(1, pane.height - top - bottom)
-  const across = freeW / Math.max(1, bounds.width), whole = Math.min(across, freeH / Math.max(1, bounds.height))
-  // R1 priority 2 over 3: the whole model where it fits at the floor or above (type then draws as the zoom allows). Where it cannot fit even at the
-  // floor (a 20-card model of long sentences, at 1232 x 704 with the panel open: the board is about 2.6 times the room), priority 2 is already lost,
-  // so priority 3 holds: the board opens at the zoom its own type draws 11 px, top in view, and the cue counts what is below.
-  if (whole >= SIMPLE_FIT_FLOOR) return atZoom(nodes, pane, free, Math.min(FRAME_MAX_ZOOM, whole))
+  const insets = { ...raw, top: frameTop(raw.top) }
+  const freeW = Math.max(1, pane.width - raw.left - raw.right)
+  const across = freeW / Math.max(1, bounds.width)
+  const frameAt = (zoom: number) => topAlignedFrame(bounds, insets, freeW, zoom)
+  const column = viewportColumn()
+  const whole = wholeAtTopViewport(bounds, pane, insets, FRAME_MAX_ZOOM)
+  const wholeZoom = zoomClearOfFoot(nodes, frameAt, pane.height, whole.zoom, SIMPLE_FIT_FLOOR, column, true)
+  if (wholeZoom !== null) return frameAt(wholeZoom)
+  // When the whole model cannot fit at the floor, preserve readable text and count the cards below.
   const scale = (nodes.find((n) => (n.data as { scale?: number } | undefined)?.scale !== undefined)?.data as { scale?: number } | undefined)?.scale ?? 1
   const readable = Math.min(FRAME_MAX_ZOOM, MIN_CARD_TEXT_PX / (12 * Math.max(scale, 1e-6)))
-  // Never wider than the room: the board's width fits across (or the floor, where even that is too wide), and the foot-clear search only zooms OUT from
-  // there, and only while the type still draws 11 px, so no card is put under the panel and no text is shrunk to clear the foot. Where no such zoom
-  // clears it, the foot edge (BelowCue) covers what is below the line and the cue counts it.
   const base = Math.max(SIMPLE_FIT_FLOOR, Math.min(readable, across))
-  const z = zoomClearOfFoot(nodes.map((n) => ({ y: n.position.y, h: n.measured?.height ?? n.height ?? 0 })), bounds.y, top, pane.height, base, Math.max(SIMPLE_FIT_FLOOR, Math.min(base, readable)))
-  return atZoom(nodes, pane, free, z)
+  const floor = Math.max(SIMPLE_FIT_FLOOR, Math.min(base, readable))
+  const zoom = zoomClearOfFoot(nodes, frameAt, pane.height, base, floor, column) ?? base
+  return frameAt(zoom)
 }
 
 /** The zoom at which the board's width fills the free canvas across (its height not considered: what is below is panned to). */
@@ -246,6 +252,10 @@ function atZoom(nodes: readonly Node[], pane: { width: number; height: number },
   zoom = Math.min(zoom, FRAME_MAX_ZOOM)
   const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
   const insets = { ...raw, top: frameTop(raw.top) }, freeW = Math.max(1, pane.width - insets.left - insets.right)
+  return topAlignedFrame(bounds, insets, freeW, zoom)
+}
+
+function topAlignedFrame(bounds: ReturnType<typeof getNodesBounds>, insets: { left: number; top: number }, freeW: number, zoom: number): Viewport {
   // DL-538: a board wider than the free canvas at this zoom starts at its left edge (the question bar and the first option readable; the
   // rest is panned to), never centred with its first card under the left toolbar.
   const x = bounds.width * zoom > freeW ? insets.left - bounds.x * zoom : insets.left + freeW / 2 - (bounds.x + bounds.width / 2) * zoom
@@ -579,6 +589,7 @@ function ViewFlow() {
         // Bumping movedAt also releases any reveal, open-in-view or try-in-view pan still pending (revealCamera.ts), so none of them moves the camera after Fit: deliberate.
         // Bound by fitHandler.spec.tsx (this handler, on the real canvas) and replyInView.spec.tsx F1, F2 and F4 (what the refs it writes cancel).
         onFitView={() => { userMoved.current = false; hand(); fit() }}
+        moreCards={hasModel ? { onPress: hand, edge: level === 'simple' } : undefined}
         onAutoArrange={() => { const model = useViewStore.getState().view?.model; clearLayoutUndo(); if (model) void placeViewCards(model) }}
       />
       {/* While a brief drafts, the empty board says so (plan v3 drafting state). */}
@@ -597,7 +608,7 @@ function ViewFlow() {
       <LaneEditingLayer />
       {/* The six lenses in the previous bar's place, every word and count core's (Paul 11 Nov withdrew Model · Explore · Team). */}
       {hasModel ? <ViewLensBar extra={<ViewsToggle view={view} marks={level !== 'simple'} />} /> : null}
-      {hasModel ? <FootRow onPress={hand} onZoom={() => { userMoved.current = true; hand() }} edge={level === 'simple'} /> : null}
+      {hasModel ? <FootRow onZoom={() => { userMoved.current = true; hand() }} /> : null}
       {menu === null ? null : <CanvasContextMenu target={menu} onClose={closeMenu} screenToFlowPosition={screenToFlowPosition} interactionMode={tool} onSetInteractionMode={setTool} />}
       {/* The keyboard legend is LaneHelp's (above): one legend, one "?" listener. A second one here opened a second dialog under the first (surfaces step B). */}
       {/* V12: in Simple, Olumi's note is a badge on its card and its words are in the panel; the floating note card is Detailed's. */}

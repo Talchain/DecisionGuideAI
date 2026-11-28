@@ -4,7 +4,7 @@
  *
  *   HEAD  the band along the canvas's top, from the window's top to just below its lowest head control (Model · Explore · Team),
  *         across the free canvas. Measured only (no band is drawn for it).
- *   FOOT  the viewport controls, more-cards cue and zoom notice. Reserved where they stand (not a full-width band: the
+ *   FOOT  the viewport controls (including the more-cards cue) and zoom notice. Reserved where they stand (not a full-width band: the
  *         canvas keeps the columns beside them).
  *   DOCK  the dock's column on the right (measureDockInset).
  *   FREE  what is left: where cards are read.
@@ -13,7 +13,7 @@
  * stacking context), so no z-index can lift a card above a fixed control. The mechanism is the camera: when a card is opened or focus enters
  * it (its editor included), the board moves by just enough that the card clears HEAD, FOOT and DOCK (`clearOf`). The composer is the dock's
  * own (its footer stack, round 5). The z scale, low to high: canvas 0 · HEAD band 4 · FOOT controls 5 · left toolbar and its add form
- * 1100 · more-below cue 1200 · lens chips 1250 (they sit on the band).
+ * 1100 · lens chips 1250 (they sit on the band).
  *
  * FIRST-PAINT RULE: the board opens on the question, its aims and the options, and at least the person's first figure row; where that
  * cannot fit at zoom 1 (the 12/14/18 type rule forbids zooming out), the more-below cue says how many cards are below (BelowCue).
@@ -46,7 +46,6 @@ export const BAND_GAP = 8
 export const HEAD_CONTROLS = [`[data-testid="${LENS_BAR_TESTID}"]`] as const
 export const FOOT_CONTROLS = [
   'nav[aria-label="Viewport controls"]',
-  '[data-testid="view-below-cue"] button',
   '[data-foot-zoom]',
 ] as const
 /** The active tray above the foot row also sets a floor for menus and editors. */
@@ -70,6 +69,15 @@ export function frameTop(top: number): number {
 }
 
 const rectsOf = (sels: readonly string[]) => sels.flatMap((s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()))
+
+/** The measured viewport controls in pane coordinates. */
+export function viewportColumn(): Pick<Rect, 'left' | 'right'> | undefined {
+  if (typeof document === 'undefined') return
+  const box = rectsOf([FOOT_CONTROLS[0]])[0]
+  if (!box || box.width <= 0 || box.height <= 0) return
+  const paneLeft = document.querySelector('.react-flow')?.getBoundingClientRect().left ?? 0
+  return { left: box.left - paneLeft, right: box.right - paneLeft }
+}
 
 /** The regions as the window draws them now. */
 export function regionsOf(): Regions {
