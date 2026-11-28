@@ -35,10 +35,9 @@ describe("the look's recipes, each written once", () => {
     const greys = rules.filter((r) => r.selectors.some((x) => x.includes(":has([data-simple-set-aside]) [data-testid='node-title']")))
     expect(greys.map((r) => [r.selectors.map((x) => /data-(simple|detailed)-set-aside/.exec(x)?.[1] ?? null), r.body.trim()])).toEqual([[['simple', 'detailed'], 'color: var(--text-light);']])
     expect(bodyOf('[data-simple-foot] .ok-am svg')).toEqual(['width: calc(12px * var(--o-s)); height: calc(12px * var(--o-s));'])
-    expect(bodyOf('.ok-card-chrome .ok-am svg')).toEqual(['width: var(--ok-chrome-mark-size);\n  height: var(--ok-chrome-mark-size);'])
     // A live card keeps the header ink, and Simple marks have their own size recipe.
     expect(rules.filter((r) => r.selectors.includes(".olumi-look .react-flow__node [data-testid='node-title']") && /color:/.test(r.body)).map((r) => /color: var\(--text-header\)/.test(r.body))).toEqual([true])
-    expect(rules.filter((r) => /\.ok-am svg/.test(r.selectors.join(',')) && !r.selectors.every((x) => x.includes('[data-simple-foot]') || x.includes('.ok-card-chrome')))).toEqual([])
+    expect(rules.filter((r) => /\.ok-am svg/.test(r.selectors.join(',')) && !r.selectors.every((x) => x.includes('[data-simple-foot]')))).toEqual([])
   })
   it('the Detailed card\'s floor is never wider than its layout slot (--ok-slot): at 1232 a 228.8 px floor drew cards over their neighbours', () => {
     const r = rules.filter((x) => x.selectors.some((y) => y.includes(':has([data-ok-detailed])') && y.includes("[role='group'][aria-label]")))
@@ -63,12 +62,11 @@ describe("the look's recipes, each written once", () => {
     expect([...new Set(css.match(/--o-[a-z-]+/g) ?? [])]).toEqual(['--o-s'])
     expect(css.match(/rgba?\(|#[0-9a-fA-F]{3,8}\b/g)).toBeNull()
   })
-  it('uses DS kind hues and preserves the Detailed pencil and pinned action rules alongside Simple chrome', () => {
+  it('uses DS kind hues and keeps figure edit cues visible at rest and hides pinned card actions', () => {
     expect(rules.find((r) => r.selectors.some((x) => x.includes("[data-ok-kind='factor']")))?.body.trim()).toBe('--ok-kc: var(--factor);')
     expect(rules.some((r) => r.selectors.some((x) => x.includes('[data-ok-condition]')))).toBe(false)
     const hide = rules.find((r) => r.selectors.some((x) => x.includes('[data-card-action]:not(')))!
-    expect(hide.selectors.some((x) => x.includes('[data-card-edit-cue]'))).toBe(true)
-    expect(hide.selectors.some((x) => x.includes('.ok-card-chrome *'))).toBe(true)
+    expect(hide.selectors.join(', ')).toContain('[data-card-action]:not([data-card-edit-cue], [data-card-edit-cue] *)')
     expect(hide.body).toMatch(/visibility: hidden/)
     const pinned = rules.find((r) => r.selectors.some((x) => x.includes("data-state='pinned'") && x.includes('[data-card-action]')))!
     expect(pinned.body).toMatch(/visibility: hidden/)

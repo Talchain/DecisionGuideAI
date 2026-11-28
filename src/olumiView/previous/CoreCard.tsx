@@ -42,7 +42,7 @@ import { StatedFigure } from '../StatedFigure'
 import { nodeColors } from '../../canvas/nodes/colors'
 import { isWorkedOut, WorkedSteps } from '../look/WorkedSteps'
 import { targetCardOf } from '../model/targets'
-import { AuthorGlyph, FaceMark, SimpleFace, noResultWords, sharedResultWords, waitingFigureWords } from '../v12/SimpleFace'
+import { FaceMark, SimpleFace, noResultWords, sharedResultWords, waitingFigureWords } from '../v12/SimpleFace'
 import { GoalMeasureLine, waitingMeasureQuestion } from '../v12/cards/GoalMeasureLine'
 import { CardDisputeMark, CardSplit, useFigureDiffers, usePeopleOnCard } from '../../olumiCore/team/CardDispute'
 import { CommittedMark } from '../v12/team/CommittedMark'
@@ -329,8 +329,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   // The reading of this aim over its window (R19, DL P1 10 Nov: said once, on the aim's own card), and the core marks on the face.
   const reading = card === null || model === null ? null : readingOf(model, id)
   const edit = card === null || card.figure === null ? null : card.figure.edit ?? keptEdit
-  const usesSimpleChrome = simple && olumiLook
-  const hasChromeEdit = useViewStore(({ view, sid, at }) => usesSimpleChrome && (edit !== null
+  const canEditHere = useViewStore(({ view, sid, at }) => simple && olumiLook && (edit !== null
     ? canOfferFigureEdit(view, sid, me, edit)
     : heldEditProposal(view, sid, at, me) !== null))
   const restsInk = restsOn === null ? '' : restsOn.olumi ? 'border-info text-info' : 'border-text-light text-text-body'
@@ -363,16 +362,13 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   const editCue = card === null || card.figure === null ? null : edit !== null
     ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue=""><FigureEdit id={id} edit={edit} glyph label={estimate ? 'Give yours' : 'Change figure'} words={false} /></span>
     : card.change?.kind !== 'added' && kind !== 'outcome'
-      ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action=""><HeldEditOffer id={id} label={estimate ? 'Give yours' : 'Change figure'} inChrome={usesSimpleChrome} /></span> : null
+      ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue={simple ? '' : undefined}><HeldEditOffer id={id} label={estimate ? 'Give yours' : 'Change figure'} guarded={olumiLook} /></span> : null
   const cueOnLead = editCue !== null && card !== null && lead !== null && lead === card.figure?.text
   const cueOnAuthor = editCue !== null && !cueOnLead && olumi
-  const personMark = usesSimpleChrome && card !== null && whoseOf(card) === 'person' ? <AuthorGlyph card={card} /> : null
-  const chromeEdit = hasChromeEdit ? editCue : null
-  const simpleChrome = chromeEdit !== null || personMark !== null
-    ? <div className="ok-card-chrome">{chromeEdit}{personMark}</div> : null
-  const simpleFootExtra = usesSimpleChrome
-    ? (hasDispute || badgeLine !== null ? <>{hasDispute ? <CardDisputeMark card={id} /> : null}{badgeLine}</> : null)
-    : <><CardDisputeMark card={id} />{badgeLine}{editCue}</>
+  // P1 (Paul, 28 Nov): the Olumi look's pencil is in the foot, offered only where the person may edit; the older look keeps its foot cue unchanged.
+  const simpleFootExtra = !olumiLook ? <><CardDisputeMark card={id} />{badgeLine}{editCue}</>
+    : hasDispute || badgeLine !== null || canEditHere
+      ? <>{hasDispute ? <CardDisputeMark card={id} /> : null}{badgeLine}{canEditHere ? editCue : null}</> : null
   // TWO MARKS, TOLD APART (C4, 20 Nov; Codex BLOCK): the RING is Olumi's alone and means "Olumi asks about this card": the step core puts beside it (`answer.next.at`),
   // named by core's label (`notedLabel`). The NUMBER is the question core ties to this card (`trial_questions[].id`), by its place in the panel's list. Different marks on
   // purpose, so a card where both apply wears both. Focus, selection and commitment keep their own marks.
@@ -541,7 +537,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
       } as CSSProperties}>
     <BaseNode {...props} data={data} olumiLook={olumiLook} maxWidth={hosted ? (id === QUESTION ? width : width ?? CARD_WIDTH) : undefined} nodeType={kind} icon={NODE_REGISTRY[kind].icon} incompleteStatedOnCard lodMetric={card === null ? null : farFace === null ? farChanceOf(card) ?? lead ?? (card.figure?.text || null) : farLineOf(card)} lodWords={farFace?.words} lodMetricIsValue={farFace?.isLimit} cornerSlot={(() => { const first = card !== null && card.driver != null ? <ViewDriverBadge card={card} /> : triedMark; return first === null && cornerMarks === null ? undefined : <>{first}{cornerMarks}</> })()}
       lodMark={farFace?.mark == null && farMark === null ? restsFar : <>{restsFar}{farFace?.mark}<Glyph at={`${id}.far.olumi`} mark={farMark} className={`${typography.viewLabel} ok-card-far-mark text-info shrink-0`} /></>}
-      titleOverride={titleOverride} borderClassOverride={frame} simpleChrome={simpleChrome}>
+      titleOverride={titleOverride} borderClassOverride={frame}>
       {card === null ? (simple
         // V12 Simple: the question as a slim pill with what core folded behind it (its notes, one line, pressed to open them on the canvas); its
         // date and the chance sentence are the panel's, the date also its hover.

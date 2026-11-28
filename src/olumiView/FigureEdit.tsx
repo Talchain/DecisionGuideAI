@@ -66,7 +66,7 @@ export function heldEditProposal(view: View | null, sid: string | null, at: numb
   return proposal
 }
 
-export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figure', inChrome = false }: { id: string; label?: string; place?: string; inChrome?: boolean }): JSX.Element | null {
+export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figure', guarded = false }: { id: string; label?: string; place?: string; guarded?: boolean }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const view = useViewStore((s) => s.view)
   const at = useViewStore((s) => s.at)
@@ -79,7 +79,7 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   const p = heldEditProposal(view, sid, at, me)
   if (p === null) return null
   const close = () => {
-    if (inChrome) setRestoreFocus(true)
+    if (guarded) setRestoreFocus(true)
     setOpen(false)
     setError(null)
   }
@@ -104,15 +104,15 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
     </>
   )
   return (
-    <div className={`nodrag nopan grid ${inChrome ? 'ok-card-gap-stack' : 'gap-2'}`} role="group" aria-label={ASIDE_WORDS.offer} data-testid={`${place}-aside-${id}`} data-chrome-confirm={inChrome ? '' : undefined} data-figure-edit-panel={inChrome ? id : undefined}
+    <div className="nodrag nopan grid gap-2" role="group" aria-label={ASIDE_WORDS.offer} data-testid={`${place}-aside-${id}`}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' && !busy) close() }}>
       <p className={typography.viewLabel}>{ASIDE_WORDS.first}</p>
       <p className={`${typography.viewLabel} text-text-light`}><span data-view="proposal.heading">{p.heading}</span> · <span data-view="proposal.on">{p.on}</span></p>
       {error && <p role="alert" data-testid={`${place}-aside-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
-      <div className={`flex ${inChrome ? 'ok-card-gap-stack' : 'gap-2'}`}>
-        <button type="button" autoFocus disabled={!inChrome && busy} aria-disabled={inChrome && busy ? true : undefined} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
+      <div className="flex gap-2">
+        <button type="button" autoFocus disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
           className={isOlumiCoreLane() ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS}>{ASIDE_WORDS.confirm}</button>
-        <button type="button" disabled={!inChrome && busy} aria-disabled={inChrome && busy ? true : undefined} onClick={() => { if (!busy) close() }}
+        <button type="button" disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => { if (!busy) close() }}
           className={(isOlumiCoreLane() ? `${controls.chipText} cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
       </div>
     </div>
@@ -181,7 +181,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   if (!edit || sid === null || view === null || !isForThisPage(view, me)) return opener ?? null
   // A RISK's chance and size, or a link's strength, is core's `…/size` route, never `…/edit` (which refuses it: a risk is not a figure). Core
   // says so with `route: 'size'`; the lane's own size form takes it, in core's field words. A plain figure edit keeps this editor.
-  // C1: the pencil is a card action (hidden at rest by the look); `contents` takes no box and `visibility` inherits to the button.
+  // The pencil uses the card action hook. The contents wrapper takes no box.
   if (isSizeEdit(edit)) return <span className="contents" {...(glyph !== undefined ? { 'data-card-action': '' } : {})}><SizeEditButton edit={edit} subject={label} label={label} glyph={glyph} className={glyph === undefined ? (lane ? `${controls.chipText} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`) : (lane ? `${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>{opener}</SizeEditButton></span>
   // No version to edit (a proposal is held): nothing is offered, but an editor already open stays, with its typing (row 6).
   if (live === null && !open) return opener ?? null
