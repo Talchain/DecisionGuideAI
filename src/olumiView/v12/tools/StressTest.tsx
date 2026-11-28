@@ -19,6 +19,7 @@ import { RangeBar } from '../scale/RangeBar'
 import { useFocusSubject } from '../../focus/subject'
 import { stressTrialKey, tryStressValue, useStressTrials, type TrialStep } from './stressTrials'
 import { WhatIfSlider, useWhatIfBase, whatIfInputOf } from './WhatIfSlider'
+import { AskAbout } from '../ask/AskAbout'
 
 export const STRESS_STEPS = { low: 'Lower values', saved: 'As saved', high: 'Higher values' } as const
 
@@ -216,8 +217,10 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
     stepButtons.current.get(next)?.focus()
   }
 
+  const figureCard = selected !== undefined && selected.record === selected.card.id ? selected.card : undefined
+  const ask = <AskAbout target={selectedTrial === undefined && model.edit_base != null ? figureCard?.id ?? null : null} />
   if (selected === undefined) {
-    if (held && figures.length > 0) return <div className={META}>{STRESS_WORDS.held}</div>
+    if (held && figures.length > 0) return <div className="grid gap-3"><div className={META}>{STRESS_WORDS.held}</div>{ask}</div>
     const resultFigures = resultFigureCardsOf(model, view)
     const focusedCard = model.cards.find((card) => card.id === focusedInput)
     if (focusedCard !== undefined && whatIfBase !== null && !resultFigures.includes(focusedCard)) resultFigures.push(focusedCard)
@@ -252,11 +255,11 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
             })}
           </ul>}
         {chosenFigure !== undefined && <WhatIfSlider view={view} quantity={chosenFigure.id} />}
+        {ask}
       </div>
     )
   }
 
-  const figureCard = selected.record === selected.card.id ? selected.card : undefined
   return (
     <div data-form="TT-stress" data-testid="tool-stress" data-stress-unlabelled={unlabelled} className="grid min-w-0 gap-3">
       <div role="group" aria-label={STRESS_WORDS.figure} className="flex flex-wrap gap-1">
@@ -358,6 +361,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
           ))}
         </div>
       </details>
+      {ask}
     </div>
   )
 }

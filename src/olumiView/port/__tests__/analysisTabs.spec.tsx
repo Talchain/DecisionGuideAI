@@ -179,6 +179,8 @@ describe('every option’s line is reachable from Results or Check', () => {
     }
     fireEvent.click(ask)
     expect(useViewChat.getState().text).toBe(`Existing draft\n${view.model!.run!.lead}`)
+    expect(useViewChat.getState().asked).toMatchObject({ about: null, version: view.version?.id ?? null })
+    useViewChat.setState({ asked: undefined })
     expect(useUIStore.getState().activeOutputTab).toBe('olumi')
   })
 

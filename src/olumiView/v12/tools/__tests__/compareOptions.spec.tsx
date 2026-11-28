@@ -16,6 +16,8 @@ import { COMPARE_OPTIONS_CHROME as CHROME, CompareOptions } from '../CompareOpti
 import { useCompareSelection } from '../compareSelection'
 import { installCanvasFocus } from '../../../focus/canvas'
 import { useStoredFocusSubject } from '../../../focus/state'
+import { useViewChat } from '../../../ViewChat'
+import { CHECK_WORDS } from '../../../check/words'
 
 vi.mock('../../../reasoning/tabRing', () => ({ ringFrom: vi.fn(), pressCard: vi.fn() }))
 
@@ -52,6 +54,7 @@ afterEach(() => {
   setTeamFetch(null)
   useCompareSelection.setState({ byScenario: new Map() })
   useViewStore.setState({ sid: null, view: null, at: null, stale: false, error: null })
+  useViewChat.setState({ asked: undefined, text: '' })
 })
 
 describe('Compare options', () => {
@@ -67,6 +70,9 @@ describe('Compare options', () => {
 
     press(carryOn!)
     expect(pressed()).toEqual([chip(evening!), chip(carryOn!)])
+    const ask = within(tool()).getByRole('button', { name: CHECK_WORDS.ask })
+    fireEvent.click(ask)
+    expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: null } })
     expect(headings(takings.aim_id)).toEqual([`A${evening!.heading}`, `C${carryOn!.heading}`])
     press(carryOn!)
     expect(headings(takings.aim_id)).toEqual([`A${evening!.heading}`, `C${carryOn!.heading}`])
@@ -91,6 +97,9 @@ describe('Compare options', () => {
       expect(headings(takings.aim_id)).toEqual([`A${evening!.heading}`, `C${carryOn!.heading}`])
       expect(chip(carryOn!)).toHaveFocus()
       expect(pressCard).not.toHaveBeenCalled()
+      const ask = within(tool()).getByRole('button', { name: CHECK_WORDS.ask })
+      fireEvent.click(ask)
+      expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: carryOn!.id } })
 
       chip(evening!).focus()
       select(weekend!.id)
@@ -98,6 +107,8 @@ describe('Compare options', () => {
       expect(chip(evening!)).toHaveFocus()
       select(membersAim.id)
       expect(pressed()).toEqual([chip(evening!), chip(weekend!)])
+      fireEvent.click(ask)
+      expect(useViewChat.getState().asked?.about).toBeNull()
     } finally {
       cleanup()
       useCanvasStore.setState({ selection: previous })
@@ -270,7 +281,7 @@ describe('Compare options', () => {
     const chanceFold = `${CHROME.more}C${carryChance.outcome!.text}A${takings.outcome!.text}`
     const gapFold = `${CHROME.more}C${carryGap.title}A${members.title}`
     expect(tool().textContent).toBe([
-      picks, takings.aim, ...chanceRows, chanceFold, membersAim.heading, ...gapRows, gapFold,
+      picks, takings.aim, ...chanceRows, chanceFold, membersAim.heading, ...gapRows, gapFold, CHECK_WORDS.ask,
     ].join(''))
     expect(tool()).toHaveAttribute('data-paired', 'false')
   })
@@ -322,6 +333,7 @@ describe('Compare tab integration', () => {
     const legacy = screen.getByRole('heading', { name: CHROME.versions })
     expect(tool().compareDocumentPosition(legacy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await screen.findByTestId(n === null ? 'core-compare-none' : n === 1 ? 'core-compare-one' : 'core-compare-out')
+    expect(screen.getByRole('button', { name: CHECK_WORDS.ask })).toBe(within(tool()).getByRole('button', { name: CHECK_WORDS.ask }))
   })
 
   it('shows the option comparison when the first model is held for approval', () => {

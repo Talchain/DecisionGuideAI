@@ -30,7 +30,7 @@ export const CHECK_FILL = 'Put this in the message box'
 export const CHECK_SHOW = 'Show in the workspace'
 const HOVER_RING = 'check-tab-hover'
 const AT_REST = { needs: 4, find: 2, examine: 1 }
-const QUIET = `${controls.chipText} inline-flex items-center gap-1 border border-panel-border text-text-header hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
+const QUIET = controls.quietAction
 const MORE = `${controls.chipText} text-text-light underline underline-offset-2 hover:text-text-header`
 const ITEM = `w-full min-w-0 rounded-sm text-left text-text-header hover:bg-panel-hover aria-expanded:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${transitions.colors} motion-reduce:transition-none`
 
