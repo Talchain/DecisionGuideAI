@@ -9,7 +9,7 @@ import { create } from 'zustand'
 import { useCanvasStore } from '../canvas/store'
 import { ROW_BUDGET_W } from '../canvas/utils/nodeLayoutConstants'
 import type { View, ViewModel } from './client'
-import { allOptionCards, addedSince, appliedSince, cardsOfRecords, CARD_WIDTH, GAP_Y, causalPlaces, drawKindOf, stageRow, simpleStageRow, questionBarWidth, drawnModelOf, barsOf, cardLinks, drawnHeights, holdsViewNodes, ideasOnlyPlaces, QUESTION } from './layout'
+import { allOptionCards, addedSince, appliedSince, cardsOfRecords, CARD_WIDTH, GAP_Y, causalPlaces, drawKindOf, stageRow, simpleStageRow, questionBarWidth, drawnModelOf, barsOf, cardLinks, linkIdOf, drawnHeights, holdsViewNodes, ideasOnlyPlaces, QUESTION } from './layout'
 import { useViewStore } from './store'
 import { levelOf, useSimpleLevel } from './v12/simpleStore'
 import { useLayoutStore } from '../canvas/layoutStore'
@@ -144,7 +144,7 @@ async function causalFor(model: ViewModel, extras: readonly BandExtra[] = []): P
  * Put the View's model on the canvas at `places` (the question's and every card's). True when the canvas changed. A card (or the
  * question) the person moved stays where they put it; the canvas's measurements are kept, so a re-draw never forgets a card's height.
  */
-export function drawViewCanvas(model: ViewModel, places: ReadonlyMap<string, Placed>, extras: readonly BandExtra[] = [], groupLinks: readonly GroupLink[] = []): boolean {
+export function drawViewCanvas(model: ViewModel, places: ReadonlyMap<string, Placed>, extras: readonly BandExtra[] = [], groupLinks: readonly GroupLink[] = [], viewModel = model): boolean {
   const store = useCanvasStore.getState()
   const held = new Map(store.nodes.map((n) => [n.id, n]))
   if (row.cardW === 0) row = levelOf(useViewStore.getState().sid) === 'simple' ? simpleStageRow(roomOf().w) : stageRow(model, roomOf().w)
@@ -182,7 +182,8 @@ export function drawViewCanvas(model: ViewModel, places: ReadonlyMap<string, Pla
     ...extras.map((e) => ({ id: e.id, type: e.type, data: { ...e.data, width: widthOf(e.id), ...(scale === undefined ? {} : { scale }) }, position: placeOf(e.id), ...kept(e.id) })),
   ]
   // Each link keeps its meaning (00057 #3): its kind, sign, doubt, challenge and proposal, drawn by the View link edge.
-  const edges = cardLinks(model).map(({ link, i }) => ({ id: `${link.from}->${link.to}:${link.kind}`, source: link.from, target: link.to, type: VIEW_LINK, data: { link, i }, ariaLabel: link.title,
+  // P3: visible cards can be a subset, but their links keep the original View indexes.
+  const edges = cardLinks({ ...viewModel, cards: model.cards }).map(({ link, i }) => ({ id: linkIdOf(viewModel, i), source: link.from, target: link.to, type: VIEW_LINK, data: { link, i }, ariaLabel: link.title,
     // Its words describe it (React Flow's own description speaks of deleting a link, which this canvas never does).
     domAttributes: { 'aria-describedby': linkWordsIdOf(i) } }))
   // V12 Simple (D1): the links of a row's grouped cards run to its group card, one neutral connector per pair of ends (never a link's own edge).
@@ -197,11 +198,12 @@ export function drawViewCanvas(model: ViewModel, places: ReadonlyMap<string, Pla
   })
   // V12 Simple: the question draws no wires to the options.
   const roots = levelOf(useViewStore.getState().sid) === 'simple' ? [] : allOptionCards(model).map((c) => ({ id: `root:${c.id}`, source: QUESTION, target: c.id, type: ROOT_LINK, data: {}, focusable: false, selectable: false }))
-  if (same(store.nodes.map((n) => [n.id, n.type, n.data, n.position]), nodes.map((n) => [n.id, n.type, n.data, n.position])) && same(store.edges.map((e) => [e.id, e.data]), [...roots, ...edges, ...grouped].map((e) => [e.id, e.data]))) return false
+  const nextEdges = [...roots, ...edges, ...grouped]
+  if (same(store.nodes.map((n) => [n.id, n.type, n.data, n.position]), nodes.map((n) => [n.id, n.type, n.data, n.position])) && same(store.edges.map((e) => [e.id, e.data]), nextEdges.map((e) => [e.id, e.data]))) return false
   store.beginExternalGraphMutation?.('envelope_apply')
   try {
     // Every card is placed already: a layout begun on the canvas this replaces is stale, and none is asked for.
-    useCanvasStore.setState({ nodes: nodes as never, edges: [...roots, ...edges, ...grouped] as never, pendingLayout: false, layoutRequestId: store.layoutRequestId + 1 })
+    useCanvasStore.setState({ nodes: nodes as never, edges: nextEdges as never, pendingLayout: false, layoutRequestId: store.layoutRequestId + 1 })
   } finally {
     useCanvasStore.getState().endExternalGraphMutation?.()
   }
@@ -211,7 +213,7 @@ export function drawViewCanvas(model: ViewModel, places: ReadonlyMap<string, Pla
 /** Lay the model out as DGAI's causal graph and draw it. True when the canvas changed. */
 export async function layViewCanvas(core: ViewModel): Promise<boolean> {
   const { model, extras, links } = boardOf(core)
-  return drawViewCanvas(model, await causalFor(model, extras), extras, links)
+  return drawViewCanvas(model, await causalFor(model, extras), extras, links, core)
 }
 
 /** What the board draws for core's model: its drawn model, less (on Simple) each row's grouped cards (D1, v12/bands/groups.ts: Olumi's unreviewed
@@ -339,7 +341,8 @@ export function useViewCanvas(on: boolean): void {
   useEffect(() => {
     if (!on) return
     // No View for the scenario on screen (a new scenario, or one core holds no model for): the last one's cards leave (review 00003 #1).
-    if (view === null || model === null) { firstDraw('idle'); if (ideasOnly.length > 0) layIdeasOnly(ideasOnly); else withdrawViewCanvas(); return }
+    const viewModel = view?.model
+    if (view === null || viewModel == null || model === null) { firstDraw('idle'); if (ideasOnly.length > 0) layIdeasOnly(ideasOnly); else withdrawViewCanvas(); return }
     const before = useCanvasStore.getState().nodes
     const had = holdsViewNodes(before, [VIEW_CARD, VIEW_QUESTION]) ? new Set(before.map((n) => n.id)) : null
     // An empty canvas waiting for its first layout says so (DraftingBoard.tsx LayingBoard); a board already drawn keeps its cards meanwhile.
@@ -350,7 +353,7 @@ export function useViewCanvas(on: boolean): void {
       if (!live) return
       const last = drew, sid = useViewStore.getState().sid, n = view.version?.n ?? null
       drew = { sid, n, model }
-      const changed = drawViewCanvas(model, places, board?.extras ?? [], board?.links ?? [])
+      const changed = drawViewCanvas(model, places, board?.extras ?? [], board?.links ?? [], viewModel)
       firstDraw('idle')
       if (!changed || had === null) return
       const arrived: string[] = []

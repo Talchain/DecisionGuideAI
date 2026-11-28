@@ -150,6 +150,29 @@ export const cardLinks = (model: ViewModel): { link: ViewModel['links'][number];
   return model.links.map((link, i) => ({ link, i })).filter(({ link }) => ids.has(link.from) && ids.has(link.to))
 }
 
+// P3: View-local IDs keep the original triple and count any earlier exact repeats.
+export function linkIdOf(model: { readonly links: readonly { from: string; to: string; kind: string }[] }, i: number): string {
+  const { from, to, kind } = model.links[i]!
+  let repeat = 0
+  for (let j = 0; j < i; j++) {
+    const earlier = model.links[j]!
+    if (earlier.from === from && earlier.to === to && earlier.kind === kind) repeat++
+  }
+  return `${from}->${to}:${kind}${repeat === 0 ? '' : `#${repeat}`}`
+}
+
+// P3 (S4 read): a link's View index: the same object, else the same ends and kind (an equal re-read can hand an edge an earlier copy of its link).
+export function linkIndexOf(model: { readonly links: readonly { from: string; to: string; kind: string }[] }, link: { from: string; to: string; kind: string }): number {
+  const at = model.links.indexOf(link)
+  return at !== -1 ? at : model.links.findIndex((l) => l.from === link.from && l.to === link.to && l.kind === link.kind)
+}
+
+// P3: resolve the drawing ID to the exact View index and its Core edit bodies.
+export function linkAtId(model: ViewModel, id: string): { link: ViewModel['links'][number]; i: number } | null {
+  const i = model.links.findIndex((_, index) => linkIdOf(model, index) === id)
+  return i === -1 ? null : { link: model.links[i]!, i }
+}
+
 /** Whether the canvas holds any node the View drew (of one of the View's node types). */
 export const holdsViewNodes = (nodes: readonly { type?: string }[], types: readonly string[]): boolean => nodes.some((n) => types.includes(n.type ?? ''))
 

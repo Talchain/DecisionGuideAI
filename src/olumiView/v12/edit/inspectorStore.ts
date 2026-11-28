@@ -18,7 +18,7 @@ import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { useViewStore } from '../../store'
 import { dismissMenuForSurface } from '../../look/menuArbiter'
 import type { EditSpec } from './EditForm'
-import { edgeIdOf } from '../../../canvas/contextMenu/laneMenu'
+import { linkAtId } from '../../layout'
 import type { OutputTab } from '../../../stores/uiStore'
 
 /** What the details panel is showing: a card (by its record id) or a link (by its canvas edge id, `from->to:kind`). */
@@ -70,7 +70,7 @@ const detailsKeys = (sid: string, t: DetailsTarget): string[] => {
     const e = m?.cards.find((c) => c.id === t.id)?.figure?.edit as { route?: string; record?: unknown } | null | undefined // EditForm's `isSizeEdit`, which this module cannot import (it imports this one)
     return [`${sid}:edit:${t.id}`, `${sid}:rename:${t.id}`, ...(e != null && e.route === 'size' && typeof e.record === 'string' ? [`${sid}:size:${e.record}`] : [])]
   }
-  const l = m?.links.find((x) => edgeIdOf(x) === t.id)
+  const l = m == null ? null : linkAtId(m, t.id)?.link
   const r = (l?.size?.edit as { record?: unknown } | null | undefined)?.record
   return typeof r === 'string' ? [`${sid}:size:${r}`] : []
 }
