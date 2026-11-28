@@ -77,7 +77,7 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
       <div className="olumi-look react-flow__node">
         <ReactFlowProvider>
           <CoreCard {...({ id: card.id, type: 'viewCard', data: { card: held.model!.cards.find((c) => c.id === card.id)! }, selected: false,
-            dragging: false, zIndex: 0, isConnectable: false, positionAbsoluteX: 0, positionAbsoluteY: 0 } as NodeProps)} />
+            dragging: false, zIndex: 0, isConnectable: false, positionAbsoluteX: 0, positionAbsoluteY: 0 } as unknown as NodeProps)} />
         </ReactFlowProvider>
       </div>,
     )
