@@ -3,7 +3,7 @@
  * the canvas control's own (route, body, write key, base rule): add a figure card in the person's words (`AddFigure.tsx`, `POST …/figures`)
  * and remove a link core marks removable (`LinkRemove.tsx`, `POST …/links/remove`, its `remove` object posted verbatim). Everything else
  * structural (an option, a risk, a link) is Olumi's to propose and the person's to approve, so the tab hands it to the chat with a draft
- * the person can change before sending (`requestAsk`, the inspector's hand-off), and says it goes there.
+ * the person can change before sending.
  */
 import { useEffect, useRef, useState } from 'react'
 import { TeamApiError } from '../../olumiCore/team/api'
@@ -15,6 +15,7 @@ import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { openLaneAdd, openLinkRemoval } from '../v12/edit/structuralEdits'
 import { focusWhenDrawn } from '../AddFigure'
+import { askAbout } from '../ViewChat'
 import { OkIcon } from '../look/icons'
 import type { ViewLink } from '../client'
 import { writes } from '../client'
@@ -203,11 +204,16 @@ function OlderRemoveLink({ link, row }: { link: ViewLink; row: string }): JSX.El
 }
 
 /** Hand a structural change to the chat: a draft in the composer the person can change before sending; Olumi proposes, they approve. */
-export function AskOlumi({ draft, label, at }: { draft: string; label: string; at: string }): JSX.Element | null {
+export function AskOlumi({ draft, label, at, target }: { draft: string; label: string; at: string; target?: null }): JSX.Element | null {
   const can = useGuidanceStore((s) => s._prefillChat !== null || s._sendMessage !== null || s._dispatchAction !== null)
-  if (!can) return null
+  const bound = target === null && isOlumiCoreLane()
+  if (!bound && !can) return null
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); requestAsk({ text: draft, label, source: 'model-tab' }) }}
+    <button type="button" onClick={(e) => {
+      e.stopPropagation()
+      if (bound) askAbout(null, draft)
+      else requestAsk({ text: draft, label, source: 'model-tab' })
+    }}
       className={RECIPE.olumi} data-model-ask={at}>
       <OkIcon id="talk-first" size={14} decorative inherit className="flex-none" /><span>{label}</span>
     </button>

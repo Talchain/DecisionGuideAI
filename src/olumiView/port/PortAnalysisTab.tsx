@@ -16,7 +16,7 @@ import { WhatMovesIt } from './WhatMovesIt'
 import { FoldChevron } from '../look/FoldChevron'
 import { checkItemsOf } from '../check/items'
 import { CHECK_WORDS } from '../check/words'
-import { prefillComposer } from '../ViewChat'
+import { AskAbout } from '../v12/ask/AskAbout'
 import { OptionRow } from './OptionRow'
 import { COMMITMENT_WORDS } from '../reasoning/TowardsCommitment'
 import { displayedDissent } from '../reasoning/dissent'
@@ -204,10 +204,6 @@ function ChanceResults({ model }: { model: ViewModel }) {
       <LikelyOutcome model={model} group={group} />
       <WhatMovesIt model={model} />
       <TippingPerOption model={model} />
-      {lead == null || lead === '' ? null : (
-        <button type="button" className={`${controls.chipText} border border-panel-border text-text-header hover:bg-panel-hover`}
-          onClick={() => prefillComposer(lead)}>{CHECK_WORDS.ask}</button>
-      )}
     </>
   )
 }
@@ -216,6 +212,7 @@ function ChanceResults({ model }: { model: ViewModel }) {
 export function PortAnalysis({ model, stated = false }: { model: ViewModel; stated?: boolean }) {
   const state = tabStateOf(model)
   const sid = useViewStore((s) => s.sid)
+  const lead = model.run?.lead
   // The dock's wrapper keeps a 16px gutter; the tab takes the panel's 12px.
   return (
     <div className={`${TYPE.body} -mx-1 space-y-5`} data-testid="port-analysis-tab" data-analysis-state={state}>
@@ -225,6 +222,7 @@ export function PortAnalysis({ model, stated = false }: { model: ViewModel; stat
       {state === 'chance' ? <FailureAfterYours model={model} /> : null}
       <ToReasoning model={model} />
       <WhyThisReading key={sid} model={model} />
+      {state === 'chance' && lead ? <AskAbout target={null} draft={lead} /> : null}
     </div>
   )
 }

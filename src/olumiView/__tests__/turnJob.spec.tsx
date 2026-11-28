@@ -9,14 +9,16 @@ import { useCanvasStore } from '../../canvas/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 import { useMe } from '../../olumiCore/me'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { DRAFT_POLL_MS, POLL_MS, useViewPoll } from '../poll'
-import { TurnInFlight, ViewConversation, retriedAt, turnAlreadyShown, ViewComposer, isAnswering, pendingTurn, useViewChat, ABOUT_GONE } from '../ViewChat'
+import { askAbout, TurnInFlight, ViewConversation, retriedAt, turnAlreadyShown, ViewComposer, isAnswering, pendingTurn, useViewChat, ABOUT_GONE } from '../ViewChat'
+import { ViewModelTab } from '../ViewModelTab'
+import { CHECK_WORDS } from '../check/words'
 
 const DIR = path.resolve('src/olumiView')
 const golden = (n: string): View => JSON.parse(readFileSync(path.join(DIR, 'golden', `${n}.view.json`), 'utf8'))
@@ -48,11 +50,113 @@ beforeEach(() => {
 afterEach(() => {
   cleanup(); vi.useRealTimers(); setTeamFetch(null); setPagePerson(null)
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null })
-  useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null })
+  useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, asked: undefined })
   useMe.setState({ me: null } as never)
 })
 const tick = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
 const on = (view: View) => useViewStore.setState({ uuid: UUID, sid: SID, view, status: 'ready', error: null, stale: false, at: null })
+
+describe('tool asks in the composer', () => {
+  const [bound, live] = viewWith(null).model!.cards
+  const select = (id: string) => act(() => useCanvasStore.setState({ selection: { nodeIds: new Set([id]), edgeIds: new Set(), anchorPosition: null } }))
+  const type = (value = 'What does this depend on?') => fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+  const send = async () => { await act(async () => { fireEvent.click(screen.getByTestId('view-composer-send')) }); await tick(0) }
+
+  beforeEach(() => { on(viewWith(null)); select(live!.id) })
+  afterEach(() => useCanvasStore.getState().clearSelection())
+
+  it('shows and sends the bound heading and card after the canvas selection moves', async () => {
+    select(bound!.id)
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('')
+    select(live!.id)
+    expect(screen.getByTestId('selection-chip-label').textContent).toBe(`About: ${bound!.heading}`)
+    type()
+    await send()
+    expect(posts.map(({ body }) => body.about)).toEqual([bound!.id])
+    expect(useViewChat.getState().asked).toBeUndefined()
+  })
+
+  it('keeps explicit none even with a card selected and uses selection for the next ordinary draft', async () => {
+    render(<ViewComposer />)
+    type()
+    act(() => askAbout(null))
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    await send()
+    type('An ordinary question')
+    await send()
+    expect(posts.map(({ body }) => body.about)).toEqual([undefined, live!.id])
+  })
+
+  it.each(['scenario id', 'page id', 'person', 'version'] as const)('drops the binding after a change of %s', async (change) => {
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    act(() => {
+      if (change === 'scenario id') useViewStore.setState({ sid: 's_00000000000b' })
+      if (change === 'page id') useViewStore.setState({ uuid: '00000000-0000-4000-8000-00000000000b' })
+      if (change === 'person') useMe.setState({ me: { id: '9', name: 'Sam' } })
+      if (change === 'version') useViewStore.setState({ view: { ...viewWith(null), version: { ...viewWith(null).version!, id: 999 } } })
+    })
+    expect(useViewChat.getState().asked).toBeNull()
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    await send()
+    expect(posts.map(({ body }) => body.about)).toEqual([undefined])
+  })
+
+  it('sends without a subject when the bound card was removed', async () => {
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    const v = viewWith(null)
+    act(() => on({ ...v, model: { ...v.model!, cards: v.model!.cards.filter((c) => c.id !== bound!.id) } }))
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    type()
+    await send()
+    expect(posts.map(({ body }) => body.about)).toEqual([undefined])
+  })
+
+  it('keeps the same subject and operation when an unsent draft is retried', async () => {
+    const accept = post
+    post = () => new Response(JSON.stringify({ error: BUSY }), { status: 409 })
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    await send()
+    expect(useViewChat.getState().asked?.about).toBe(bound!.id)
+    post = accept
+    await send()
+    expect(posts).toHaveLength(2)
+    expect(posts[1]).toEqual(posts[0])
+    expect(useViewChat.getState().asked).toBeUndefined()
+  })
+
+  it('clears the bound subject from the chip', async () => {
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the subject' }))
+    expect(useViewChat.getState().asked).toBeUndefined()
+    expect(screen.queryByTestId('selection-chip-label')).toBeNull()
+    type()
+    await send()
+    expect(posts.map(({ body }) => body.about)).toEqual([undefined])
+  })
+
+  it('offers one neutral Model Ask and sends each editable group ask without the selected card', async () => {
+    render(<><ViewModelTab model={viewWith(null).model} /><ViewComposer /></>)
+    fireEvent.click(screen.getByRole('button', { name: CHECK_WORDS.ask }))
+    expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: null } })
+    fireEvent.click(screen.getByTestId('view-model-toggle-all'))
+    const words = viewWith(null).model_words
+    for (const [label, draft] of [[words.askOption, words.askOptionDraft], [words.askRisk, words.askRiskDraft], [words.askLink, words.askLinkDraft]]) {
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      expect((document.getElementById('view-chat-text') as HTMLTextAreaElement).value).toBe(draft)
+      expect(posts).toHaveLength(0)
+      await send()
+      expect(posts.splice(0).map(({ body }) => [body.text, body.about])).toEqual([[draft, undefined]])
+    }
+  })
+})
 
 describe('the waiting seconds are per job (Codex panel round 2: core\'s `started` once accepted; job-scoped before)', () => {
   const secs = (c: HTMLElement) => c.querySelector('[data-testid="view-chat-turn-seconds"]')?.textContent

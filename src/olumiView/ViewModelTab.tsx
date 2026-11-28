@@ -20,6 +20,7 @@ import { typography } from '../styles/typography'
 import { ACTION_FOCUS } from '../components/results/analysisNew/panelSurfaces'
 import { MODEL_GROUP_TITLE } from '../canvas/domain/vocabulary'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
+import { isOlumiCoreLane } from '../olumiCore/lane'
 import { OkIcon } from './look/icons'
 import { FoldChevron } from './look/FoldChevron'
 import { Hover } from './look/Hover'
@@ -30,6 +31,7 @@ import { ModelCardRow } from './model/ModelCardRow'
 import { LinkRow } from './model/LinkRow'
 import { HeldNotice } from './model/detail'
 import { AddFigureRow, AskOlumi } from './model/structure'
+import { AskAbout } from './v12/ask/AskAbout'
 import { useModelWords } from './model/editing'
 import { authorKeyOf } from './model/premises'
 import { groupRow, useModelTab, type Receipt } from './model/state'
@@ -237,8 +239,8 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
               ) : null}
               {g.rows.map((c) => <ModelCardRow key={c.id} card={c} number={numbers.get(c.id) ?? null} kind={drawKindOf(c, model)} model={model} />)}
               {searching ? null : g.id === 'factors' ? <AddFigureRow />
-                : g.id === 'options' ? <li className="px-2 pt-1"><AskOlumi at="options" label={W.askOption} draft={W.askOptionDraft} /></li>
-                  : g.id === 'outcomes-risks' ? <li className="px-2 pt-1"><AskOlumi at="risks" label={W.askRisk} draft={W.askRiskDraft} /></li> : null}
+                : g.id === 'options' ? <li className="px-2 pt-1"><AskOlumi at="options" label={W.askOption} draft={W.askOptionDraft} target={null} /></li>
+                  : g.id === 'outcomes-risks' ? <li className="px-2 pt-1"><AskOlumi at="risks" label={W.askRisk} draft={W.askRiskDraft} target={null} /></li> : null}
             </Group>
           )
         })}
@@ -247,7 +249,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
             open={isOpen('relationships', linkCount)} onToggle={() => toggle('relationships')} mark={<KindMark id="relationships" cards={[]} model={model} />}
             note={<GroupNote said={linksSaid} />}>
             {links.map(({ l, i, from, to }) => { const row = linkRowOf(model, i); return <LinkRow key={row} model={model} link={l} i={i} row={row} from={from} to={to} /> })}
-            {searching ? null : <li className="px-2 pt-1"><AskOlumi at="links" label={W.askLink} draft={W.askLinkDraft} /></li>}
+            {searching ? null : <li className="px-2 pt-1"><AskOlumi at="links" label={W.askLink} draft={W.askLinkDraft} target={null} /></li>}
           </Group>
         )}
       </div>
@@ -260,6 +262,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
       )}
       {/* The previous tab's sections under its outline (DL brief A4): Limits, structural issues, the model card, the audit, from the View. */}
       {searching ? null : <ModelSections model={model} version={view?.version ?? null} />}
+      {isOlumiCoreLane() ? <div><AskAbout target={null} /></div> : null}
     </div>
   )
 }

@@ -18,6 +18,8 @@ import { useStressTrials } from '../stressTrials'
 import { WHAT_IF_SLIDER_WORDS } from '../WhatIfSlider'
 import { installCanvasFocus } from '../../../focus/canvas'
 import { useStoredFocusSubject } from '../../../focus/state'
+import { useViewChat } from '../../../ViewChat'
+import { CHECK_WORDS } from '../../../check/words'
 
 // The canvas mounts the shared focus subject in the app (ViewCanvas); these specs mount it the same way.
 let uninstallFocus: () => void = () => {}
@@ -61,6 +63,7 @@ const view: View = {
 const draw = (fixture = view) => render(<StressTest model={fixture.model!} view={fixture} />)
 const radio = (step: keyof typeof STRESS_STEPS) => screen.getByRole('radio', { name: STRESS_STEPS[step] })
 const picker = () => screen.getByRole('group', { name: STRESS_WORDS.figure })
+const ask = () => fireEvent.click(screen.getByRole('button', { name: CHECK_WORDS.ask }))
 const figureChoice = (name: string) => within(picker()).getByRole('button', { name })
 const optionRows = (heading: string) => screen.getAllByRole('button', { name: (name) => name.startsWith(heading) })
 const aimGroups = (name: string) => screen.getAllByRole('group', { name }).filter((group) => group.closest('details') === null)
@@ -87,6 +90,7 @@ beforeEach(() => { vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('U
 afterEach(() => {
   cleanup()
   useViewStore.setState({ view: null, sid: null, status: 'none', stale: false, error: null })
+  useViewChat.setState({ asked: undefined, text: '' })
   useCanvasStore.setState({ selection: { nodeIds: new Set(), edgeIds: new Set(), anchorPosition: null } })
   useLaneInspector.setState({ current: null })
   useStressTrials.setState({ histories: new Map() })
@@ -179,7 +183,7 @@ describe('Stress-test', () => {
       ...Object.values(STRESS_STEPS), ...Object.values(STRESS_WORDS), ...Object.values(WHAT_IF_SLIDER_WORDS),
       cups.heading, target.heading, cups.figure!.text, cups.author!.title, raise.heading, keep.heading,
       raiseRow.aim, secondAim.aim, raiseRow.value, raiseSecond.value, keepFirst.value, keepSecond.value,
-      raiseRow.title, raiseSecond.title, 'A', 'B',
+      raiseRow.title, raiseSecond.title, 'A', 'B', CHECK_WORDS.ask,
     ])
     function expectOnlyViewAndChrome() {
       const walker = document.createTreeWalker(screen.getByTestId('tool-stress'), NodeFilter.SHOW_TEXT)
@@ -261,6 +265,8 @@ describe('Stress-test', () => {
       },
     }
     const { rerender } = draw(folded)
+    ask()
+    expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: null } })
     const firstChoice = figureChoice(`${cups.heading} 1`)
     const secondChoice = figureChoice(`${cups.heading} 2`)
     expect(within(picker()).getAllByRole('button')).toEqual([firstChoice, secondChoice])
@@ -412,7 +418,7 @@ describe('Stress-test', () => {
     act(() => value.focus())
     expect((await screen.findByRole('tooltip')).textContent).toBe('Plausible range: 10 to 30 tickets/week/specialist, most likely 20 tickets/week/specialist')
     expect(dashedTrack(unsized)).toBeEmptyDOMElement()
-    expect(within(tool).queryByRole('button')).toBeNull()
+    expect(within(tool).getAllByRole('button')).toEqual([within(tool).getByRole('button', { name: CHECK_WORDS.ask })])
     expect(tool).not.toHaveTextContent(STRESS_WORDS.empty)
   })
 
@@ -470,7 +476,7 @@ describe('Stress-test', () => {
 
   it('shows the empty line when the capture has only untyped links and no other typed figure source', () => {
     draw(revealedView)
-    expect(screen.getByTestId('tool-stress').textContent).toBe(STRESS_WORDS.empty)
+    expect(screen.getByTestId('tool-stress').textContent).toBe(STRESS_WORDS.empty + CHECK_WORDS.ask)
   })
 
   it('retargets to the selected canvas figure and returns keyboard focus to the computed points', () => {
@@ -515,6 +521,8 @@ describe('Stress-test', () => {
     const { rerender } = draw()
     const [profit, annual] = optionRows(raise.heading)
     const [other] = optionRows(keep.heading)
+    ask()
+    expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: cups.id } })
     const field = screen.getByRole('textbox', { name: STRESS_WORDS.tryValue })
     const submit = () => fireEvent.click(screen.getByRole('button', { name: STRESS_WORDS.try }))
     expect(screen.getAllByRole('radio')).toHaveLength(3)
@@ -522,6 +530,8 @@ describe('Stress-test', () => {
     fireEvent.change(field, { target: { value: typed } })
     submit()
     const point = await screen.findByRole('radio', { name: pointWords })
+    ask()
+    expect(useViewChat.getState().asked?.about).toBeNull()
     expect(call).toHaveBeenNthCalledWith(1, 'POST', `/api/scenarios/${view.id}/whatif`, {
       base: view.model!.edit_base, variants: [{ edits: [{ quantity: cups.id, typed }] }],
     })
@@ -635,6 +645,8 @@ describe('Stress-test', () => {
     act(() => useViewStore.setState({ view: { ...view, proposal } }))
     expect(tab).toHaveTextContent(STRESS_WORDS.held)
     expect(within(tab).queryByRole('radio')).toBeNull()
+    ask()
+    expect(useViewChat.getState().asked?.about).toBeNull()
     act(() => useViewStore.setState({ view }))
     expect(within(tab).getByRole('radiogroup')).toBeVisible()
     act(() => useViewStore.setState({ stale: true }))

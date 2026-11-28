@@ -24,7 +24,7 @@ export function followAddress(route: string | null | undefined): boolean {
   // A refused move (`gone`) is keyed by its scenario already.
   if (shown !== route) {
     const held = useViewChat.getState().held
-    useViewChat.setState({ text: held !== null && held.uuid === route ? held.text : '', said: null })
+    useViewChat.setState({ text: held !== null && held.uuid === route ? held.text : '', said: null, asked: undefined })
   }
   if (now !== route) {
     useCanvasStore.setState(scenarioIdWrite(now, route))

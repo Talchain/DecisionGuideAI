@@ -1046,6 +1046,14 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
 /** A write core saved whose View could not then be read: it is not lost, and it is not shown yet (review 00052 #7). */
 export const SAVED_NOT_SHOWN = 'Saved, but Olumi could not show it just now. Reload the page to see it.'
 
+type Asked = {
+  readonly about: string | null
+  readonly sid: string | null
+  readonly uuid: string | null
+  readonly person: string | null
+  readonly version: number | null
+}
+
 export interface ViewChatState {
   /** What is typed in the composer. */
   readonly text: string
@@ -1079,6 +1087,8 @@ export interface ViewChatState {
   readonly armed?: ChallengeKind | null
   /** The words a canvas ask put in an EMPTY box (the Frame question's "Ask Olumi to change it"): while the box still holds exactly them nothing of the person's is in it and Escape clears it. Any typing clears this. */
   readonly prefilled?: string | null
+  /** Undefined for an ordinary draft. Null when the ask lost its binding and the draft must go without a subject. */
+  readonly asked?: Asked | null
 }
 
 export const useViewChat = create<ViewChatState>()(() => ({ text: '', ops: new Map(), busy: false, briefSend: null, said: null, held: null, gone: null, sent: 0 }))
@@ -1269,6 +1279,19 @@ export function sayAgain(): Promise<boolean> {
 /** A brief sent whose answer has not named its scenario yet: kept in this tab (sessionStorage) under the person's id, never another's. */
 const PENDING = (person: string) => `olumi-pending-brief:${person}`
 const pendingPerson = (): string | null => useMe.getState().me?.id ?? null
+
+function askMatches(asked: Asked, { sid, uuid, view } = useViewStore.getState()): boolean {
+  return asked.sid === sid && asked.uuid === uuid && asked.person === pendingPerson() && asked.version === (view?.version?.id ?? null)
+}
+
+useViewStore.subscribe((now, before) => {
+  const { asked } = useViewChat.getState()
+  if (asked != null && (now.at !== before.at || !askMatches(asked, now))) useViewChat.setState({ asked: null })
+})
+useMe.subscribe(() => {
+  const { asked } = useViewChat.getState()
+  if (asked != null && asked.person !== pendingPerson()) useViewChat.setState({ asked: null })
+})
 function keepPending(brief: string, op: string, words = false): void {
   const me = pendingPerson()
   if (me === null) return
@@ -1381,9 +1404,20 @@ export function resendOf(held: ViewChatState['held'], text: string, here: string
 }
 
 async function send(pressedWords = false): Promise<void> {
-  const { text, held, wordsBrief, pressBack } = useViewChat.getState()
+  const { text, held, wordsBrief, pressBack, asked } = useViewChat.getState()
   if (text.trim() === '') return
   const words = pressedWords || (wordsBrief != null && wordsBrief === text)
+  if (asked !== undefined) {
+    const { uuid, view } = useViewStore.getState()
+    const about = asked !== null && askMatches(asked) && view?.model?.cards.some((card) => card.id === asked.about) ? asked.about : null
+    // Keep the subject with an unsent draft so a retry uses the same write key.
+    if (!await say(text, words, about)) return
+    useViewChat.setState((state) => {
+      if (state.asked != null && state.asked !== asked) return state
+      return state.text === text ? { text: '', wordsBrief: null, pressBack: null, held: state.held?.uuid === uuid ? null : state.held, asked: undefined } : { asked: undefined }
+    })
+    return
+  }
   // A press put back is resent as that press only on its own scenario, for its own person, with its words unchanged (Codex 6afc8c1a); anywhere
   // else the same words are an ordinary message.
   const back = pressBack != null && pressBack.text === text && pressBack.uuid === useViewStore.getState().uuid && pressBack.person === pendingPerson() ? pressBack : null
@@ -1736,6 +1770,13 @@ export const prefillComposer = (text: string): void => {
   const f = useGuidanceStore.getState()._prefillChat
   if (f !== null) f(text)
   else { keep(text); revealOlumiSurface() }
+}
+
+export function askAbout(target: string | null, text = ''): void {
+  const { sid, uuid, view } = useViewStore.getState()
+  useViewChat.setState({ asked: { about: target, sid, uuid, person: pendingPerson(), version: view?.version?.id ?? null }, armed: null })
+  if (text === '') revealOlumiSurface()
+  else prefillComposer(text)
 }
 let holders = 0
 
@@ -2225,7 +2266,8 @@ export function ViewComposer({ analysisAction }: { analysisAction?: AIInputBarPr
 // The same composer in either surface (A2 stop/float, DL 10 Nov).
 function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps['analysisAction'] }): ReactNode {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), error = useViewStore((s) => s.error), past = useViewStore((s) => s.at)
-  const { text, busy, said, prefilled, briefSend } = useViewChat()
+  const { text, busy, said, prefilled, briefSend, asked } = useViewChat()
+  const askedCard = asked == null ? undefined : view?.model?.cards.find((card) => card.id === asked.about)
   const popped = useChatFloat((st) => st.floating)
   const drafting = isDrafting(view), answering = isAnswering(view)
   // A scenario whose View is not read yet (its first read failed): what it holds is unknown, so nothing is sent until it is (Codex r1 #4).
@@ -2276,7 +2318,7 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   useEffect(() => registerDockedOlumiFocus(() => box.current?.focus()), [])
   const armed = useArmedChallenge()
   // An untouched prefill is not a draft: Escape clears it (one press, the one Escape rule). A word edited, added or deleted makes it the person's, and it is never discarded.
-  useEscapeLayer(text !== '' && text === prefilled, () => useViewChat.setState({ text: '', prefilled: null }))
+  useEscapeLayer(text !== '' && text === prefilled, () => useViewChat.setState({ text: '', prefilled: null, asked: undefined }))
   if (unknown && error === null && waitingBrief === null) return null
   const blocked = analysisAction !== undefined && !analysisAction.canRun && !analysisAction.isRunning
   const sendHeld = held || waitingBrief !== null || answering || text.trim() === ''
@@ -2312,7 +2354,11 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
       {/* Keep the first line compact as the brief or message grows (pre-screen 4b92d394 row 13). */}
       <div className="relative bg-panel border border-panel-border rounded-md transition-colors focus-within:border-text-light">
         {/* 17 Nov (the calm panel): the selected card is a chip inside the composer, "About: <card heading>" with an X to clear it. */}
-        {waitingBrief === null ? <SelectionPill chip after={selectedRename} mark={selectedKindMark} onAsk={askAboutSelection} useQuiet={useDetailsOpenFor} /> : null}
+        {waitingBrief !== null ? null : asked === undefined
+          ? <SelectionPill chip after={selectedRename} mark={selectedKindMark} onAsk={askAboutSelection} useQuiet={useDetailsOpenFor} />
+          : askedCard === undefined ? null : <SelectionPill key="bound-subject" chip mark={selectedKindMark}
+            subject={{ id: askedCard.id, label: askedCard.heading, kind: 'node' }}
+            onClear={() => { useCanvasStore.getState().clearSelection(); useViewChat.setState({ asked: undefined }) }} />}
         {/* A challenge waiting for its card says so here, in words (the pressed icon alone is not enough on touch or by keyboard). */}
         {armed === null || waitingBrief !== null ? null : <p role="status" className={`${typography.viewPanelMeta} m-0 px-3 pt-2 text-text-light`} data-testid="view-composer-armed">{V10_METHODS.find((m) => m.key === armed)!.label}: {PICK_A_CARD}</p>}
         <textarea ref={box} id="view-chat-text" className={`${typography.viewPanelBody} block w-full resize-none bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
