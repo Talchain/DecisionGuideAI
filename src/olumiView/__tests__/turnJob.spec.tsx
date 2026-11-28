@@ -232,6 +232,18 @@ describe('tool asks in the composer', () => {
     expect(posts).toHaveLength(1)
   })
 
+  it('CONTRAST: Escape keeps words edited after a frozen send (PL 15:34)', async () => {
+    post = () => { throw new TypeError('network down') }
+    render(<ViewComposer />)
+    act(() => askAbout(bound!.id))
+    type()
+    await send()
+    act(() => useViewChat.setState({ text: 'What else does this depend on?' }))
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+    expect(useViewChat.getState().text).toBe('What else does this depend on?')
+    expect(posts).toHaveLength(1)
+  })
+
   it('clears the bound subject from the chip', async () => {
     render(<ViewComposer />)
     act(() => askAbout(bound!.id))
