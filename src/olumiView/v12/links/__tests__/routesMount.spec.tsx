@@ -1,21 +1,23 @@
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { useContext, useLayoutEffect } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getBezierPath, Position, type ReactFlowProps, type useStoreApi } from '@xyflow/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCanvasStore } from '../../../../canvas/store'
 import { boardOf, drawViewCanvas, GROUP_LINK, ROOT_LINK } from '../../../canvas'
 import type { View, ViewLink } from '../../../client'
-import { ViewCanvas, cameraFrame } from '../../../ViewCanvas'
+import { REVEAL_MS, ViewCanvas, cameraFrame } from '../../../ViewCanvas'
+import { notesCount } from '../../bands/BandNodes'
 import { useBandLabelBoxes } from '../../bands/bandLabelBoxes'
 import { useFocusPath } from '../../bands/focusPath'
 import { install, uninstall } from '../../edit/__tests__/harness'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { setDefaultLevel } from '../../simpleStore'
 import { BoardRoutesContext, type BoardRoutes } from '../BoardRoutesContext'
-import { routeBoard, type BoardInput, type Box, type EdgeIn, type Point } from '../router'
+import { routeBoard, type Blocked, type BoardInput, type Box, type EdgeIn, type Point } from '../router'
+import { effectMidpoint } from '../geometry'
 import { drawLinkEdge } from './drawEdge'
 
 let flow: ReturnType<typeof useStoreApi>
@@ -40,12 +42,12 @@ vi.mock('../../../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttent
 vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: 'u1', accessToken: null }), supabase: {} }))
 vi.mock('../../../../canvas/nodes/shared/savedGraph', () => ({ useSavedGraphRead: () => ({ status: 'none' }), useSavedGraph: () => null }))
-const forcedBlocked = vi.hoisted(() => new Set<string>())
+const forcedBlocked = vi.hoisted(() => new Map<string, Blocked['reason']>())
 vi.mock('../router', async (importOriginal) => {
   const real = await importOriginal<typeof import('../router')>()
   return { ...real, routeBoard: (input: BoardInput) => {
     const result = real.routeBoard(input)
-    for (const id of forcedBlocked) if (result.has(id)) result.set(id, { kind: 'blocked', reason: 'no-route' })
+    for (const [id, reason] of forcedBlocked) if (result.has(id)) result.set(id, { kind: 'blocked', reason })
     return result
   } }
 })
@@ -78,18 +80,18 @@ afterEach(() => {
 })
 
 const pathOf = (id: string) => screen.getByTestId(`rf__edge-${id}`).querySelector('.react-flow__edge-path')?.getAttribute('d')
-function showLaunch(simple: boolean, dump = wide) {
+function showLaunch(simple: boolean, dump = wide, scenario = view) {
   const boxById = new Map(dump.cards.map((box) => [box.id, box]))
   const dumpEdgeById = new Map(dump.edges.map((edge) => [edge.id, edge]))
-  install(view)
+  install(scenario)
   setDefaultLevel(simple ? 'simple' : 'working')
-  const board = boardOf(view.model!)
+  const board = boardOf(scenario.model!)
   const measured = new Map(dump.cards.map(({ id, x, y, w }) => [id, { x, y, w }]))
   // Detailed includes the group members themselves. Give them their own row.
   board.model.cards.filter(({ id }) => !measured.has(id)).forEach(({ id }, i) => {
     measured.set(id, { x: i * 320, y: 1000, w: 296 })
   })
-  drawViewCanvas(board.model, measured, board.extras, board.links, view.model!)
+  drawViewCanvas(board.model, measured, board.extras, board.links, scenario.model!)
   const { nodes, edges } = useCanvasStore.getState()
   const cards = nodes.map(({ id, position }) => {
     const { w, h } = boxById.get(id) ?? { w: 296, h: 120 }
@@ -102,7 +104,7 @@ function showLaunch(simple: boolean, dump = wide) {
       const recorded = dumpEdgeById.get(id)
       const a = cards.find((box) => box.id === from)!, b = cards.find((box) => box.id === to)!
       const i = (data?.i as number | undefined) ?? -1
-      const link = view.model!.links[i]
+      const link = scenario.model!.links[i]
       return {
         id, type: type!, from, to,
         viewIndex: i, kind: link?.kind ?? null, role: link?.role ?? null,
@@ -173,27 +175,126 @@ it('renders the 1232 Simple witness routes against the recorded baseline board',
   expect(baseline.edges.some(({ id, d }) => pathOf(id) !== d)).toBe(true)
 })
 
-it('draws no line, halo or hit path for a blocked size wire', () => {
-  const input = showLaunch(true)
-  const { id } = input.edges.find(({ id }) => id === 'option_isolate->protect_user_trust:plain')!
-  act(() => useCanvasStore.setState((s) => ({
-    edges: s.edges.map((edge) => edge.id === id ? {
-      ...edge,
-      data: { ...edge.data, link: {
-        ...(edge.data?.link as ViewLink),
-        role: 'size', alert: true, sizes: { from: 'negative_reviews', to: 'option_delay' },
-      } },
-    } : edge),
-  })))
-  expect(routes?.get(id)).toEqual({ kind: 'blocked', reason: 'missing' })
-  const wrapper = screen.getByTestId(`rf__edge-${id}`)
+const sizeWireId = 'repair_duration->readiness_margin:through'
+const effectEnds = { from: 'option_isolate', to: 'protect_user_trust' }
+const cardHeading = (id: string | null) => view.model!.cards.find((card) => card.id === id)!.heading
+const markersOf = (id: string) => document.querySelectorAll<HTMLButtonElement>(`[data-link-blocked-end][data-link-id="${id}"]`)
+const nodeOf = (id: string) => screen.getByTestId(`rf__node-${id}`)
+
+function showSizeWire(sizes = effectEnds) {
+  const model = view.model!
+  const links = model.links.map((link, i): ViewLink => i === 0 ? { ...link, role: 'size', alert: true, sizes } : link)
+  return showLaunch(true, wide, { ...view, model: { ...model, links } })
+}
+
+it.each(['group', 'root'] as const)('gives both ends of a blocked %s connector markers that inspect the opposite end', (kind) => {
+  const group = kind === 'group'
+  const from = group ? 'group:notes:points' : 'page:question'
+  const to = 'option_isolate'
+  const id = `${kind}:${group ? `${from}->` : ''}${to}`
+  forcedBlocked.set(id, 'no-route')
+  showLaunch(group)
+  const fromHeading = group
+    ? notesCount(Number(within(nodeOf(from)).getByTestId('view-group-card').getAttribute('data-group-count')))
+    : view.model!.question.text
+  expect(pathOf(id)).toBeUndefined()
+  expect(markersOf(id)).toHaveLength(2)
+  for (const [end, name, other, heading] of [
+    [from, `${fromHeading} · ${cardHeading(to)}`, to, cardHeading(to)],
+    [to, fromHeading, from, fromHeading],
+  ] as const) {
+    const marker = within(nodeOf(end)).getByRole('button', { name })
+    expect(marker).toHaveAttribute('data-link-id', id)
+    fireEvent.click(marker)
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: other } })
+    expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(heading)
+  }
+})
+
+it('draws a size wire to its legacy effect midpoint while measurements are unavailable or a card is dragged', () => {
+  const input = showSizeWire()
+  const wire = input.edges.find(({ id }) => id === sizeWireId)!
+  const boxOf = (id: string) => input.cards.find((box) => box.id === id)!
+  const midpoint = effectMidpoint(boxOf(effectEnds.from), boxOf(effectEnds.to))
+  const legacy = [wire.source.x, wire.source.y, midpoint.x, midpoint.y]
+  const { w, h } = boxOf('page:question')
+  const changeQuestion = (change: { measured?: { width?: number; height?: number }; dragging?: boolean }) => {
+    act(() => useCanvasStore.setState((s) => ({
+      nodes: s.nodes.map((node) => node.id === 'page:question' ? { ...node, ...change } : node),
+    })))
+  }
+  const measuredPath = pathOf(sizeWireId)
+  expect(routes).not.toBeNull()
+  for (const [unavailable, restored] of [
+    [{ measured: { width: w } }, { measured: { width: w, height: h } }],
+    [{ dragging: true }, { dragging: false }],
+  ] as const) {
+    changeQuestion(unavailable)
+    expect(routes).toBeNull()
+    const path = pathOf(sizeWireId)
+    expect(path).toMatch(/^M [^ ]+ L [^ ]+$/)
+    const coordinates = path!.match(/-?\d+(?:\.\d+)?/g)!.map(Number)
+    legacy.forEach((value, index) => expect(coordinates[index]).toBeCloseTo(value, 8))
+    expect(markersOf(sizeWireId)).toHaveLength(0)
+    changeQuestion(restored)
+    expect(routes).not.toBeNull()
+    expect(pathOf(sizeWireId)).toBe(measuredPath)
+  }
+})
+
+it('puts a resolved but unroutable wire marker only on its figure and opens the size link', () => {
+  forcedBlocked.set(sizeWireId, 'no-route')
+  showSizeWire()
+  expect(routes?.get('option_isolate->protect_user_trust:plain')?.kind).not.toBe('blocked')
+  const title = view.model!.links[0]!.title
+  const name = `${title} · ${cardHeading(effectEnds.from)} · ${cardHeading(effectEnds.to)}`
+  expect(pathOf(sizeWireId)).toBeUndefined()
+  expect(markersOf(sizeWireId)).toHaveLength(1)
+  const marker = within(nodeOf('repair_duration')).getByRole('button', { name })
+  expect(marker).toHaveAttribute('data-link-blocked-end', 'out')
+  fireEvent.click(marker)
+  expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'link', id: sizeWireId } })
+  expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(title)
+})
+
+it.each(['missing', 'ambiguous', 'effect-blocked'] as const)('draws no line, halo, hit path or marker for a %s size wire', (reason) => {
+  if (reason === 'missing') showSizeWire({ from: 'negative_reviews', to: 'option_delay' })
+  else {
+    forcedBlocked.set(sizeWireId, reason)
+    showSizeWire()
+  }
+  expect(routes?.get(sizeWireId)).toEqual({ kind: 'blocked', reason })
+  const wrapper = screen.getByTestId(`rf__edge-${sizeWireId}`)
   expect(wrapper.querySelector('.react-flow__edge-path, .react-flow__edge-interaction, [data-link-halo-path]')).toBeNull()
-  expect(document.querySelector(`[data-link-blocked-end][data-link-id="${id}"]`)).toBeNull()
+  expect(markersOf(sizeWireId)).toHaveLength(0)
+})
+
+it('shows the marker’s words through the lane Tip with no native title', async () => {
+  const id = 'option_isolate->protect_user_trust:plain'
+  forcedBlocked.set(id, 'no-route')
+  showLaunch(true)
+  const marker = markersOf(id)[0]!
+  expect(marker).not.toHaveAttribute('title')
+  fireEvent.pointerEnter(marker)
+  await waitFor(() => {
+    const tip = document.getElementById(marker.getAttribute('aria-describedby') ?? '')
+    expect(tip).toHaveAttribute('role', 'tooltip')
+    expect(tip).toHaveTextContent(marker.getAttribute('aria-label')!)
+  })
+})
+
+it('renders the grouped authorship mark and a blocked marker together on the Detailed card', () => {
+  const id = 'option_isolate->protect_user_trust:plain'
+  forcedBlocked.set(id, 'no-route')
+  showLaunch(false)
+  const node = nodeOf('option_isolate')
+  expect(node.querySelectorAll('.ok-dt-foot [data-card-author-mark]')).toHaveLength(1)
+  expect(node.querySelector(`[data-link-blocked-end="out"][data-link-id="${id}"]`)).toBeInTheDocument()
 })
 
 it('puts only the two Core-named controls on a blocked link and opens that link from either with Enter', async () => {
   const id = 'option_isolate->protect_user_trust:plain'
-  forcedBlocked.add(id)
+  forcedBlocked.set(id, 'no-route')
   const input = showLaunch(true)
   const { viewIndex, from, to } = input.edges.find((edge) => edge.id === id)!
   const link = view.model!.links[viewIndex]!
@@ -211,9 +312,16 @@ it('puts only the two Core-named controls on a blocked link and opens that link 
   }
   expect(document.querySelectorAll(`[data-link-blocked-end][data-link-id="${id}"]`)).toHaveLength(2)
 
+  await waitFor(() => expect(screen.getByTestId('view-canvas')).not.toHaveClass('ok-board-unframed'), { timeout: REVEAL_MS + 500 })
   const user = userEvent.setup({ delay: null })
-  for (const button of [out, incoming]) {
-    for (let tabs = 0; tabs <= 150 && document.activeElement !== button; tabs++) await user.tab()
+  for (const [button, card] of [[out, from], [incoming, to]] as const) {
+    const node = nodeOf(card!)
+    act(() => node.focus())
+    expect(node).toHaveFocus()
+    expect(button).toHaveAttribute('tabindex', '0')
+    do {
+      await user.tab()
+    } while (document.activeElement !== button && node.contains(document.activeElement))
     expect(button).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'link', id } })
@@ -223,7 +331,7 @@ it('puts only the two Core-named controls on a blocked link and opens that link 
 
 it('keeps both blocked consideration markers quiet until the consideration is revealed', () => {
   const id = 'option_scheduled->protect_user_trust:reason'
-  forcedBlocked.add(id)
+  forcedBlocked.set(id, 'no-route')
   const input = showLaunch(true)
   const edge = input.edges.find((edge) => edge.id === id)!
   const markers = () => document.querySelectorAll(`[data-link-blocked-end][data-link-id="${id}"]`)
@@ -238,8 +346,9 @@ it('keeps both blocked consideration markers quiet until the consideration is re
 it('uses the routed path for the line, halo and automatic arrow orientation', () => {
   showLaunch(true)
   const id = 'option_isolate->protect_user_trust:plain'
-  act(() => useCanvasStore.setState((s) => ({ edges: s.edges.map((edge) => edge.id === id
-    ? { ...edge, data: { ...edge.data, link: { ...(edge.data?.link as ViewLink), alert: true } } } : edge) })))
+  type CanvasEdge = ReturnType<typeof useCanvasStore.getState>['edges'][number]
+  act(() => useCanvasStore.setState((s) => ({ edges: s.edges.map((edge): CanvasEdge => edge.id === id
+    ? { ...edge, data: { ...edge.data!, link: { ...(edge.data?.link as ViewLink), alert: true } } } : edge) })))
   const wrapper = screen.getByTestId(`rf__edge-${id}`)
   const line = wrapper.querySelector('.react-flow__edge-path')!
   const route = routes?.get(id)

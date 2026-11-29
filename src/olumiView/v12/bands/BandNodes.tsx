@@ -18,6 +18,7 @@ import { OlumiMark } from '../cards/marks'
 import { setGroupOpen, setInputsOpen } from './foldStore'
 import { ReplyBlocks, replyWordsOf } from '../../EarlyAnswer'
 import type { GroupKind } from './groups'
+import { BlockedLinkEnds } from '../links/BlockedLinkEnds'
 
 export const VIEW_IDEA = 'viewIdea', VIEW_FOLD = 'viewFold'
 export const IDEA_H = 60, FOLD_H = 44
@@ -80,13 +81,13 @@ export function FoldCard({ id, data }: NodeProps) {
         <span className="ml-auto flex flex-none items-center gap-1" aria-hidden="true" data-group-kinds={group.kinds.join(' ')}>
           {group.marks.map(({ kind, dashed }) => <span key={`${kind}:${dashed}`} className="inline-flex h-[calc(10px*var(--o-s,1))] w-[calc(10px*var(--o-s,1))]"><NodeShapeIndicator nodeKind={kind} dashedOutline={dashed} size={12} className="h-full w-full" /></span>)}
         </span>
-      </HoverButton></>
+      </HoverButton><BlockedLinkEnds card={id} inGroup /></>
     )
   }
   return (
     <>{handles}<HoverButton type="button" data-testid="view-inputs-fold" data-group-count={count} aria-expanded={false} onClick={() => { if (sid !== null) setInputsOpen(sid, true) }}
       words="Show these inputs in place" className={`${BOARD_TEXT} inline-flex items-center justify-center gap-1.5 rounded-md border border-panel-border bg-panel text-text-light hover:text-text-body`} style={{ '--band-card-width': `${width}px`, '--band-card-min-height': `${FOLD_H}px` } as CSSProperties}>
       <NodeShapeIndicator nodeKind="factor" size={12} />{heading}
-    </HoverButton></>
+    </HoverButton><BlockedLinkEnds card={id} inGroup /></>
   )
 }

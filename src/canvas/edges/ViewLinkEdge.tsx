@@ -20,7 +20,7 @@ import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { LinkRemove, useRemovingLink } from '../../olumiView/LinkRemove'
 import { linkByOlumi, resolveLinkControl } from '../../olumiView/layout'
 import { useViewStore } from '../../olumiView/store'
-import { linkWordsIdOf, useViewFocusCard, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
+import { VIEW_LINK, linkWordsIdOf, useViewFocusCard, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
 import { useDriverLink } from '../../olumiView/lens'
 import { LinkMarkChip } from '../../olumiView/LinkMarkChip'
 import { linkRole, sizedLink } from '../../olumiView/v12/contract'
@@ -173,9 +173,18 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
   const removing = useRemovingLink(canRemove ? link.remove : null)
   // A size wire runs from its figure to the midpoint of the effect link it sizes (never to a card, never as a cause).
-  const drawLine = route?.kind !== 'blocked' && (!lane || boardRoutes === undefined || role !== 'size' || routed !== undefined)
   const sFrom = sizes === null ? undefined : cards.find((c) => c.id === sizes.from), sTo = sizes === null ? undefined : cards.find((c) => c.id === sizes.to)
   const sizeAt = sFrom && sTo ? effectMidpoint(sFrom, sTo) : null
+  // During a drag or pending measurement, retain the legacy path for a wire with a unique effect.
+  const legacyWire = lane && boardRoutes === null && sizes !== null && sizeAt !== null
+    && edges?.filter((edge) => {
+      if (edge.type !== VIEW_LINK || edge.source !== sizes.from || edge.target !== sizes.to) return false
+      const effect = (edge.data as ViewLinkData | undefined)?.link
+      return effect != null && sizedLink(effect) === null && linkRole(effect) !== 'size'
+        && (effect.causal != null || linkRole(effect) === 'effect')
+    }).length === 1
+  const drawLine = route?.kind !== 'blocked' && (!lane || boardRoutes === undefined || role !== 'size'
+    || routed !== undefined || legacyWire)
   const rail = route === undefined && sizeAt === null && from && to ? railOf(from, to, cards, slot) : null
   // A link into a card wholly above its source (a claim under the option it argues about) leaves the source's top and enters the target's
   // foot. From the fixed bottom and top handles it ran down, behind both cards and back up, so only two curls showed (Paul's A11 board,

@@ -40,7 +40,8 @@ import { isOlumis } from '../lenses/layers'
 import { kindWordsOf } from '../chat/CardMenuHeader'
 import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
-import { drawKindOf, linkAtId, linkEndHeading, linkWriteAuthority, triableCards, type LinkControl } from '../../layout'
+import { QUESTION, drawKindOf, linkAtId, linkEndHeading, linkWriteAuthority, triableCards, type LinkControl } from '../../layout'
+import { VIEW_FOLD, foldHeadingOf, type FoldCardData } from '../bands/BandNodes'
 import { isDashedCardKind } from '../cards/kind'
 import { coreHoverValueOf, leadLineOf } from '../../previous/CoreCard'
 import { isSizeEdit, type EditSpec } from './EditForm'
@@ -156,9 +157,16 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const card = target?.kind === 'card' ? model?.cards.find((c) => c.id === target.id) ?? null : null
   const line = target?.kind === 'link' && model !== null ? linkAtId(model, target.id) : null
   const link = line?.link ?? null
+  const fold = useCanvasStore((s) => {
+    if (target?.kind !== 'card' || card !== null) return null
+    const node = s.nodes.find(({ id }) => id === target.id)
+    return node?.type === VIEW_FOLD ? node.data as FoldCardData : null
+  })
+  const endpointHeading = fold !== null ? foldHeadingOf(fold).join(' ')
+    : target?.kind === 'card' && target.id === QUESTION ? model?.question.text ?? null : null
   const shared = line !== null && model !== null && !linkWriteAuthority(model, line.i).ok
   // The item gone from the model: pinned details close rather than show what is not there (another scenario closes them in LaneEditingLayer).
-  useEffect(() => { if (pinnedOn !== null && card === null && link === null) close() }, [pinnedOn, card, link, close])
+  useEffect(() => { if (pinnedOn !== null && card === null && link === null && endpointHeading === null) close() }, [pinnedOn, card, link, endpointHeading, close])
   // The Value row is the one place a figure, a risk's size or a link's strength is changed (surfaces step 5), so no button here opens a form for them.
   const linkId = target?.id
   const rows = useMemo(() => (card !== null ? cardEditRows(card, ctx) : link !== null && linkId !== undefined ? linkEditRows({ id: linkId, link }, ctx) : []).filter((r) => r.id !== 'size' && r.id !== 'change-figure'), [card, link, linkId, ctx])
@@ -167,7 +175,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const drives = useDriverOf(target?.kind === 'card' ? target.id : '')
   // BESIDE ITS ITEM, AND IT FOLLOWS (surfaces step 3): placed before paint, then re-placed whenever the item, the box or the free canvas moves. The preview
   // and the pinned box are one element under one placement, so a press on a previewed card changes what the box holds and never where it stands.
-  const shown = target !== null && (card !== null || link !== null)
+  const shown = target !== null && (card !== null || link !== null || endpointHeading !== null)
   const box = useRef<HTMLElement>(null)
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at, pinned])
@@ -177,7 +185,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       () => box.current?.dataset.state === 'peek' ? PEEK_RESERVE : 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at])
-  if (target === null || (card === null && link === null)) return null
+  if (target === null || !shown) return null
   const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${typography.viewPanelBody} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col overflow-hidden`
   const closeX = <button type="button" aria-label="Close details" onClick={() => close()} className={`${controls.chipIcon} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
   const chip = (r: (typeof rows)[number]) => {
@@ -185,6 +193,16 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     return <HoverButton key={r.id} type="button" disabled={!r.enabled} words={r.enabled ? r.tooltip : (r.disabledReason ?? r.tooltip)} data-testid={`lane-inspector-${r.id}`} onClick={() => { if (!r.enabled) return; setMore(false); r.action() }}
       className={VIEW_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
   }
+
+  if (endpointHeading !== null) return (
+    <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind="card" className={frame}>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{endpointHeading}</h2>
+        {closeX}
+      </div>
+      {fold?.group?.hover ? <p className="m-0 min-h-0 overflow-y-auto whitespace-pre-line text-text-body">{fold.group.hover}</p> : null}
+    </aside>
+  )
 
   if (link !== null && model !== null) return (
     <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind="link" className={frame}>
