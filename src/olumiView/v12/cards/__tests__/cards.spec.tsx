@@ -28,7 +28,8 @@ import { cardKindOf, dsKindOf } from '../kind'
 import { letterAt, optionLetters } from '../letters'
 import { TIP_DELAY } from '../../../look/Tip'
 import { ICONS } from '../../../look/icons'
-import { AuthorMark, cardMarksOf, QuestionMark, LIMIT_MEANS, MARK_CAP, MORE_MARKS, OLUMI_ASKS, WORTH_ICON, worthCheckingOf, worthMarksOf } from '../marks'
+import { AuthorMark, cardMarksOf, OlumiAsksMark, QuestionMark, LIMIT_MEANS, MARK_CAP, MORE_MARKS, OLUMI_ASKS, WORTH_ICON, worthCheckingOf, worthMarksOf } from '../marks'
+import { tipOnFocus } from '../../../__tests__/tipHelpers'
 import { chanceParts, headlineChanceRow, onceWords, sharedNoChanceOf, unsizedWords } from '../words'
 import { authorFactsOf } from '../authorFacts'
 import { needsOf } from '../../fields/fields'
@@ -464,15 +465,15 @@ describe('chance qualifiers and Olumi’s mark', () => {
   })
 })
 
-describe('"Olumi has a question about this" is Olumi\'s mark, named by core\'s own label', () => {
+describe('"Olumi has a question about this" uses the question bubble', () => {
   const next = CAPACITY.chat.find((t) => t.answer?.next.newest === true)!.answer!.next
 
-  it('A1 Simple: the card core puts its step beside wears Olumi\'s mark in a ring, named by core\'s label; never a speech bubble', () => {
+  it('A1 Simple: the card named by Core\'s step wears the question bubble with Core\'s label', () => {
     expect([next.at !== null, next.label !== ''], 'precondition: core names a card and a label').toEqual([true, true])
     const mark = draw(CAPACITY, next.at!, 'simple').querySelector<HTMLElement>(`[data-olumi-asks="${next.at}"]`)!
     expect([mark.getAttribute('aria-label'), mark.hasAttribute('title'), hover(mark), mark.getAttribute('data-simple-note')]).toEqual([next.label, false, next.label, next.at])
-    expect(mark.querySelector('[data-icon="olumi-ai"]')).not.toBeNull()
-    expect(mark.querySelector('.lucide-message-circle')).toBeNull()
+    expect(mark.querySelector('svg.lucide-message-circle-question')).not.toBeNull()
+    expect(mark.querySelector('[data-icon="olumi-ai"]')).toBeNull()
   })
 
   it('A2 CONTRAST: another card of the same View wears none; where core sends no label the mark has its fixed name', () => {
@@ -480,6 +481,12 @@ describe('"Olumi has a question about this" is Olumi\'s mark, named by core\'s o
     expect(draw(CAPACITY, other.id, 'simple').querySelector('[data-olumi-asks]')).toBeNull(); cleanup()
     const el = render(<SimpleFace card={other} model={CAPACITY.model} noted notedWords="" />).container
     expect(el.querySelector(`[data-olumi-asks="${other.id}"]`)?.getAttribute('aria-label')).toBe(OLUMI_ASKS)
+  })
+
+  it('A3 keyboard focus on the containing card opens the mark\'s name', async () => {
+    const { container } = render(<div className="react-flow__node" tabIndex={0}><OlumiAsksMark id={next.at!} words={next.label} /></div>)
+    const host = container.querySelector<HTMLElement>('.react-flow__node')!
+    expect(await tipOnFocus(host)).toBe(next.label)
   })
 })
 

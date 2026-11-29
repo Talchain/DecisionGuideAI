@@ -44,6 +44,12 @@ afterEach(() => {
 })
 
 describe('coaching on its card: the newest reply\'s next step keeps the cards it names lit', () => {
+  it('draws the next-step outline flush with the card frame', () => {
+    const css = readFileSync(path.resolve('src/index.css'), 'utf8')
+    const rule = css.match(/\[data-presentation="v10"\] \.react-flow__node\.v10-lit\s*\{([^}]*)\}/)?.[1]
+    expect(rule).toMatch(/\boutline-offset:\s*0px\s*;/)
+  })
+
   it('catch: at rest, with no pointer or focus, exactly the cards core\'s newest next step names are lit; the line is core\'s', () => {
     expect(NAMED.length).toBeGreaterThan(1)
     const { container } = render(<><ViewConversation chat={golden.chat} /><ViewComposer /></>)

@@ -103,10 +103,10 @@ export const LimitTag = ({ id, model }: { id: string; model: KeyModel }): JSX.El
 
 /** Fixed UI chrome: the name of Olumi's question mark where core sends no label for its next step. */
 export const OLUMI_ASKS = 'Olumi has a question about this: see the chat'
-/** "Olumi has a question about this": a ring holding Olumi's mark, named by core's own label for the step where it sends one. */
+/** "Olumi has a question about this": the question bubble, named by Core's label for the step where it sends one. */
 export const OlumiAsksMark = ({ id, words }: { id: string; words?: string | null }): JSX.Element => {
   const name = words != null && words !== '' ? words : OLUMI_ASKS
-  return <Named words={name} className="ok-asks" attrs={{ 'data-olumi-asks': id, 'data-simple-note': id }}><OkIcon id="olumi-mark" size={MARK_SIZE} decorative inherit /></Named>
+  return <Named words={name} className="ok-asks" attrs={{ 'data-olumi-asks': id, 'data-simple-note': id }}><OkIcon id="ask-about-this" size={MARK_SIZE} decorative inherit /></Named>
 }
 
 /** A listed question's number on the card it is about (C4, restored 20 Nov): the number the question has in the panel's list (layout.ts chatQuestionsOf), the question's words its
