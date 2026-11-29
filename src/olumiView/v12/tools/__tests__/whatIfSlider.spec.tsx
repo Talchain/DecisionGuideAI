@@ -310,7 +310,7 @@ describe('V-4 · What-if slider from the approved View', () => {
     expect(screen.queryByText(aLine)).toBeNull()
     expect(numberField()).toHaveValue(raise.value)
     expect(useViewStore.getState().view).toBe(view)
-    expect(screen.getAllByText(row.value).some((line) => line.closest('button'))).toBe(true)
+    expect(screen.getAllByText(row.value).some((line) => line.closest('[data-stress-computed]'))).toBe(true)
     expect(route).toHaveBeenCalledOnce()
   })
 })

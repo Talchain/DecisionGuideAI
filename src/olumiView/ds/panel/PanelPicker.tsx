@@ -6,10 +6,11 @@ export interface PanelPickerProps {
   items: { key: string; lead?: ReactNode; text: string }[]
   pressed: string[]
   onPress: (key: string) => void
+  buttonRef?: (key: string, el: HTMLButtonElement | null) => void
   kind: 'multi' | 'single' | 'segmented'
 }
 
-export function PanelPicker({ label, items, pressed, onPress, kind }: PanelPickerProps) {
+export function PanelPicker({ label, items, pressed, onPress, buttonRef, kind }: PanelPickerProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const segmented = kind === 'segmented'
   const selectedIndex = items.findIndex(({ key }) => pressed.includes(key))
@@ -34,7 +35,10 @@ export function PanelPicker({ label, items, pressed, onPress, kind }: PanelPicke
       {items.map(({ key, lead, text }, index) => {
         const active = kind === 'multi' ? pressed.includes(key) : index === selectedIndex
         return (
-          <button key={key} type="button" ref={(button) => { buttons.current[index] = button }}
+          <button key={key} type="button" ref={(button) => {
+            buttons.current[index] = button
+            buttonRef?.(key, button)
+          }}
             role={segmented ? 'radio' : undefined} aria-checked={segmented ? active : undefined}
             aria-pressed={segmented ? undefined : active}
             tabIndex={segmented ? (index === Math.max(0, selectedIndex) ? 0 : -1) : undefined}

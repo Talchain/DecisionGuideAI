@@ -19,7 +19,7 @@ export function PanelRow({ lead, label, value, action, words, onPress, selected 
       className={`${typography.viewPanelBody} grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-sm px-1 py-1 text-left text-text-body hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${selected ? ' bg-panel-hover' : ''}`}>
       <span>{lead}</span>
       <span className="min-w-0 break-words">{label}</span>
-      <span className="flex items-center justify-end gap-1">
+      <span className="flex min-w-0 max-w-40 items-center justify-end gap-1 break-words">
         {value != null && <span className={`${typography.viewPanelTabular} text-right`}>{value}</span>}
         {action}
       </span>

@@ -1,9 +1,8 @@
 import { controls } from '../../../styles/controls'
-import { useEffect, useId, useRef } from 'react'
-import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
+import { useEffect, useRef } from 'react'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
+import { PanelEmpty, PanelPicker, PanelSection, PanelTable } from '../../ds/panel'
 import { optionCards } from '../../layout'
-import { FOLD_SUMMARY, FoldChevron } from '../../look/FoldChevron'
 import { GlyphMark, Hover } from '../../look/Hover'
 import { colourClass, OkIcon } from '../../look/icons'
 import '../../look/olumiLook.css'
@@ -19,7 +18,6 @@ import { ChanceDots } from '../scale/ChanceDots'
 import { useCompareSelection, type Pair } from './compareSelection'
 import { useFocusSubject } from '../../focus/subject'
 import { AskAbout } from '../ask/AskAbout'
-import './compareOptions.css'
 
 export const COMPARE_OPTIONS_CHROME = {
   title: 'Compare options',
@@ -29,11 +27,9 @@ export const COMPARE_OPTIONS_CHROME = {
 } as const
 
 const RING = 'tool-compare-options'
-const PICK = `${controls.chipText} inline-flex min-w-0 max-w-full flex-none items-center gap-1 border border-panel-border text-left text-text-header hover:bg-panel-hover aria-pressed:border-text-header aria-pressed:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
 type OptionEntry = { card: ViewCard; letter: string; row: ViewRow | undefined }
 
-function dotsOf(card: ViewCard, row: ViewRow | undefined): number | null {
-  if (row?.kind !== 'chance') return null
+function dotsOf(card: ViewCard, row: Extract<ViewRow, { kind: 'chance' }>): number | null {
   const headline = card.headline
   if (headline?.aim_id === row.aim_id &&
     (headline.state === 'none' || (headline.state === 'fixed' && row.chance === 0))) return null
@@ -41,49 +37,28 @@ function dotsOf(card: ViewCard, row: ViewRow | undefined): number | null {
   return chanceForDots(row)
 }
 
-function OptionRow({ card, letter, row }: OptionEntry) {
-  const result = row?.kind === 'none' ? undefined : row
-  const words = row?.kind === 'none' ? row.text : row?.title
-  const likely = result?.kind === 'chance' ? result.likely : null
-  const ifApproved = result?.kind === 'chance' ? result.if_approved : null
+function readingOf({ card, row }: OptionEntry) {
+  if (row === undefined) return null
+  if (row.kind === 'none') return <PanelEmpty scope="cell" reason={row.text} />
 
+  const likely = row.kind === 'chance' ? row.likely : null
+  const ifApproved = row.kind === 'chance' ? row.if_approved : null
   return (
-    <div data-compare-row={row?.kind ?? 'absent'} className="compare-option-row col-span-full grid min-w-0 grid-cols-subgrid items-start rounded-sm py-1 transition-[transform,opacity] duration-fast ease-out hover:bg-panel-hover motion-reduce:transition-none">
-      <button type="button" onClick={() => pressCard(card.id)}
-        className={`${controls.chipText} min-w-0 text-left text-text-header`}>
-        <span className="olumi-look contents"><LetterChip letter={letter} /></span><wbr />
-        <span>{card.heading}</span>
-      </button>
-      <Hover words={words} focusable={result === undefined} data-compare-result={result === undefined ? '' : undefined}
-        className="ok-face-mark-chance flex min-h-4 items-center">
-        <span className="contents" aria-hidden="true">
-          {result === undefined
-            ? <span className="ok-face-mark ok-face-mark-track" />
-            : <ChanceDots chance={dotsOf(card, result)} />}
-        </span>
-      </Hover>
-      <Hover words={result?.title} data-compare-result={result === undefined ? undefined : ''}
-        className={`${TYPE.meta} min-w-0 text-text-body`}>
-        {result === undefined ? null : (
-          <>
-            {likely == null ? null : <><GlyphMark mark={likely} className="text-text-header" />{' '}</>}
-            {result.olumi == null ? null : <><GlyphMark mark={result.olumi} className={colourClass('--info')} />{' '}</>}
-            {ifApproved == null ? null : <><GlyphMark mark={ifApproved} className={colourClass('--info')} />{' '}</>}
-            <span>{result.value}</span>
-          </>
-        )}
-      </Hover>
-    </div>
+    <Hover words={row.title} className={`${TYPE.meta} grid justify-items-start gap-1 text-text-body`}>
+      {row.kind === 'chance' && <ChanceDots chance={dotsOf(card, row)} />}
+      <span>
+        {likely == null ? null : <><GlyphMark mark={likely} className="text-text-header" />{' '}</>}
+        {row.olumi == null ? null : <><GlyphMark mark={row.olumi} className={colourClass('--info')} />{' '}</>}
+        {ifApproved == null ? null : <><GlyphMark mark={ifApproved} className={colourClass('--info')} />{' '}</>}
+        <span>{row.value}</span>
+      </span>
+    </Hover>
   )
 }
 
-function AimDetails({ model, entries, headingId }: {
-  model: ViewModel
-  entries: readonly OptionEntry[]
-  headingId: string | undefined
-}) {
+function AimDetails({ model, entries }: { model: ViewModel; entries: readonly OptionEntry[] }) {
   const details = entries.map(({ card, letter, row }) => {
-    if (row?.kind === 'none') return { card, letter, explanation: row.title }
+    if (row?.kind === 'none') return row.title === '' ? null : { card, letter, explanation: row.title }
     if (row?.kind !== 'chance') return null
     const figure = row.driver == null ? undefined : cardOfRecord(model, row.driver.figure)
     if (row.outcome == null && row.tail == null && figure == null) return null
@@ -92,10 +67,7 @@ function AimDetails({ model, entries, headingId }: {
   if (details.length === 0) return null
 
   return (
-    <details className="col-span-full min-w-0">
-      <summary aria-describedby={headingId} className={`${FOLD_SUMMARY} ${TYPE.meta} cursor-pointer py-1 text-text-body`}>
-        <FoldChevron />{COMPARE_OPTIONS_CHROME.more}
-      </summary>
+    <PanelSection fold="closed" title={COMPARE_OPTIONS_CHROME.more}>
       <div className={`${TYPE.meta} grid gap-2 py-1 text-text-light`}>
         {details.map(({ card, letter, explanation, outcome, tail, figure }) => (
           <div key={card.id} className="flex min-w-0 items-baseline">
@@ -114,24 +86,58 @@ function AimDetails({ model, entries, headingId }: {
           </div>
         ))}
       </div>
-    </details>
+    </PanelSection>
   )
 }
 
-function AimGroup({ model, aimId, aim, entries }: {
+const COLUMNS = [
+  { key: 'option', label: null },
+  { key: 'reading', label: null },
+]
+
+function AimGroup({ model, aimId, entries }: {
   model: ViewModel
   aimId: string | null
-  aim: string | undefined
   entries: readonly OptionEntry[]
 }) {
-  const id = useId()
-  const headingId = aim === undefined ? undefined : id
+  const aim = entries.map(({ row }) => row).find((row) => row !== undefined && row.kind !== 'none')?.aim
+    ?? cardOf(model, aimId)?.heading ?? ''
+  const groups: [OptionEntry, ...OptionEntry[]][] = []
+  const noneGroups = new Map<string, [OptionEntry, ...OptionEntry[]]>()
+  for (const entry of entries) {
+    const { row } = entry
+    const group = row?.kind === 'none' ? noneGroups.get(row.text) : undefined
+    if (group !== undefined) {
+      group.push(entry)
+      continue
+    }
+    const next: [OptionEntry] = [entry]
+    groups.push(next)
+    if (row?.kind === 'none') noneGroups.set(row.text, next)
+  }
+
+  const rows = groups.map(([first, ...rest]) => {
+    const group = [first, ...rest]
+    return {
+      key: rest.length === 0 ? first.card.id : `none|${aimId}|${first.card.id}`,
+      lead: <span className="olumi-look inline-flex flex-wrap gap-1">{group.map(({ card, letter }) => <LetterChip key={card.id} letter={letter} />)}</span>,
+      cells: {
+        option: <div className="grid justify-items-start">{group.map(({ card }) => (
+          <button key={card.id} type="button" onClick={() => pressCard(card.id)}
+            className={`${controls.chipText} min-w-0 text-left text-text-header`}>
+            {card.heading}
+          </button>
+        ))}</div>,
+        reading: readingOf(first),
+      },
+    }
+  })
+
   return (
-    <div role="group" aria-labelledby={headingId} data-compare-aim={aimId ?? ''} className="compare-aim-grid grid min-w-0 gap-1 border-t border-panel-border pt-2">
-      {aim === undefined ? null : <Hover as="h3" id={headingId} words={aim} className={`${TYPE.meta} col-span-full m-0 truncate text-text-light`}>{aim}</Hover>}
-      {entries.map((entry, i) => <OptionRow key={`${i}:${entry.card.id}`} {...entry} />)}
-      {entries.length > 1 ? <AimDetails model={model} entries={entries} headingId={headingId} /> : null}
-    </div>
+    <PanelSection title={aim}>
+      <PanelTable caption={aim} columns={COLUMNS} rows={rows} />
+      <AimDetails model={model} entries={entries} />
+    </PanelSection>
   )
 }
 
@@ -148,19 +154,18 @@ function OptionComparison({ model, options, a, b, setPair }: {
   const subjectId = subject?.source === 'canvas' && (subject.kind === 'option' || subject.kind === 'card') && options.some((card) => card.id === subject.id) ? subject.id : null
   const handledSubject = useRef<string | null>(null)
   const tool = useRef<HTMLElement>(null)
-  const chips = useRef(new Map<string, HTMLButtonElement>())
 
   useEffect(() => {
     if (handledSubject.current === subjectId) return
     handledSubject.current = subjectId
     if (subjectId === null || bId === undefined || subjectId === aId || subjectId === bId) return
     setPair([aId, subjectId])
-    // Keep focus on a stable picker button if the canvas has it or the old row may disappear.
-    const active = document.activeElement
-    if (!tool.current?.contains(active) || active?.closest('[data-compare-option]') === null) {
-      chips.current.get(subjectId)?.focus()
+    // Retarget focus to the new chip unless a picker button already has it.
+    const pickerButtons = tool.current?.querySelectorAll<HTMLButtonElement>('[data-ds="panel-picker"] > button')
+    if (pickerButtons !== undefined && !Array.from(pickerButtons).some((button) => button === document.activeElement)) {
+      pickerButtons[options.findIndex((card) => card.id === subjectId)]?.focus()
     }
-  }, [aId, bId, setPair, subjectId])
+  }, [aId, bId, options, setPair, subjectId])
 
   useEffect(() => {
     // Canvas emphasis is card-only in this slice. Links stay unlit.
@@ -170,43 +175,34 @@ function OptionComparison({ model, options, a, b, setPair }: {
   useEffect(() => () => ringFrom(RING, []), [])
 
   const letters = optionLetters(model)
-  // Lane B's Check gaps replace this one-option fallback at the join.
-  const aRows = new Map(a.rows.filter((row) => b !== undefined || row.kind === 'none').map((row) => [row.aim_id, row]))
-  const bRows = new Map(b?.rows.map((row) => [row.aim_id, row]))
-  const aims = new Set([...chartGroupsOf(model).map((group) => group.aimId), ...aRows.keys(), ...bRows.keys()])
+  const optionRows = options.map((card) => ({
+    card,
+    letter: letters.get(card.id)!,
+    rows: new Map(card.rows.map((row) => [row.aim_id, row])),
+  }))
+  const aims = new Set<string | null>(chartGroupsOf(model).map((group) => group.aimId))
+  for (const { rows } of optionRows) {
+    for (const aimId of rows.keys()) aims.add(aimId)
+  }
 
   return (
-    <section ref={tool} aria-label={COMPARE_OPTIONS_CHROME.title} className="min-w-0 space-y-2" data-form="TT-compare" data-testid={RING} data-paired="false">
-      <div role="group" aria-label={COMPARE_OPTIONS_CHROME.picker} className="flex flex-row flex-wrap gap-2">
-        {options.map((card) => (
-          <button type="button" key={card.id} data-compare-option={card.id} aria-pressed={card.id === aId || card.id === bId} className={PICK}
-            ref={(button) => { if (button === null) chips.current.delete(card.id); else chips.current.set(card.id, button) }}
-            onClick={() => {
-              if (bId === undefined || card.id === bId) return
-              setPair(card.id === aId ? [bId, aId] : [aId, card.id])
-            }}>
-            <span className="olumi-look contents"><LetterChip letter={letters.get(card.id)!} /></span>
-            <NodeShapeIndicator nodeKind="option" />
-            <span className="min-w-0 break-words">{card.heading}</span>
-          </button>
-        ))}
-      </div>
-      <div className="grid min-w-0 grid-cols-1 gap-2">
-        {[...aims].map((aimId) => {
-          const aRow = aRows.get(aimId)
-          const bRow = bRows.get(aimId)
-          if (aRow === undefined && bRow === undefined) return null
-          const aim = (aRow?.kind === 'none' ? undefined : aRow?.aim)
-            ?? (bRow?.kind === 'none' ? undefined : bRow?.aim)
-            ?? cardOf(model, aimId)?.heading
-          const entries: OptionEntry[] = [{ card: a, letter: letters.get(aId)!, row: aRow }]
-          if (b !== undefined) entries.push({ card: b, letter: letters.get(b.id)!, row: bRow })
-
-          return (
-            <AimGroup key={aimId} model={model} aimId={aimId} aim={aim} entries={entries} />
-          )
-        })}
-      </div>
+    <section ref={tool} aria-label={COMPARE_OPTIONS_CHROME.title} className="grid min-w-0 gap-5"
+      data-form="TT-compare" data-testid={RING} data-paired="false">
+      <PanelPicker kind="multi" label={COMPARE_OPTIONS_CHROME.picker}
+        items={optionRows.map(({ card, letter }) => ({
+          key: card.id,
+          lead: <span className="olumi-look contents"><LetterChip letter={letter} /></span>,
+          text: card.heading,
+        }))}
+        pressed={bId === undefined ? [aId] : [aId, bId]}
+        onPress={(id) => {
+          if (bId === undefined || id === bId) return
+          setPair(id === aId ? [bId, aId] : [aId, id])
+        }} />
+      {[...aims].map((aimId) => (
+        <AimGroup key={aimId} model={model} aimId={aimId}
+          entries={optionRows.map(({ card, letter, rows }) => ({ card, letter, row: rows.get(aimId) }))} />
+      ))}
       <AskAbout target={subjectId} />
     </section>
   )

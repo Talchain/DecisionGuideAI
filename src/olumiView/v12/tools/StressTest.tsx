@@ -1,10 +1,10 @@
 import { controls } from '../../../styles/controls'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { typography } from '../../../styles/typography'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import type { View, ViewCard, ViewModel, ViewRow } from '../../client'
 import { FigureEdit } from '../../FigureEdit'
-import { FoldChevron, FOLD_SUMMARY } from '../../look/FoldChevron'
+import { PanelEmpty, PanelField, PanelPicker, PanelRow, PanelSection, PanelTable, PanelTool } from '../../ds/panel'
 import { Hover } from '../../look/Hover'
 import { resultFigureCardsOf } from './stressFigures'
 import { pressCard, ringFrom } from '../../reasoning/tabRing'
@@ -59,7 +59,6 @@ function TrialForm({ scope, pending, isCurrent, onTrial }: {
 }) {
   const [typed, setTyped] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
-  const id = useId()
 
   async function submit() {
     if (pending || typed.trim() === '') return
@@ -78,10 +77,9 @@ function TrialForm({ scope, pending, isCurrent, onTrial }: {
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void submit() }} className="grid gap-1">
-      <label htmlFor={id} className={META}>{STRESS_WORDS.tryValue}</label>
-      <div className="flex gap-1">
-        <input id={id} value={typed} readOnly={pending} onChange={(event) => setTyped(event.target.value)}
-          className={`${typography.viewPanelBody} ${FOCUS} min-h-7 min-w-0 grow rounded-sm border border-panel-border bg-panel px-2 text-text-body`} />
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1">
+        <PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={pending}
+          onChange={(event) => setTyped(event.target.value)} />
         <button type="submit" disabled={pending || typed.trim() === ''}
           className={`${controls.chipText} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`}>
           {pending ? STRESS_WORDS.trying : STRESS_WORDS.try}
@@ -154,7 +152,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
   const [fallbackRecord, setFallbackRecord] = useState<string>()
   const [choice, setChoice] = useState<{ step: Step; scope?: string }>({ step: 'saved' })
   const aimHeading = useId()
-  const stepButtons = useRef(new Map<Step, HTMLButtonElement>())
+  const stepButtons = useRef(new Map<string, HTMLButtonElement>())
   const subjectObserved = useRef(false)
   const held = view.proposal != null
   const selected = held ? undefined : figures.find((figure) => figure.record === record) ?? figures[0]
@@ -206,21 +204,10 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
     setChoice((current) => current.step === value && current.scope === scope ? current : { step: value, scope })
   }
 
-  function moveStep(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const { key } = event
-    const direction = key === 'ArrowRight' || key === 'ArrowDown' ? 1
-      : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0
-    if (direction === 0) return
-    event.preventDefault()
-    const next = points[(index + direction + points.length) % points.length].step
-    chooseStep(next)
-    stepButtons.current.get(next)?.focus()
-  }
-
   const figureCard = selected !== undefined && selected.record === selected.card.id ? selected.card : undefined
   const ask = <AskAbout target={selectedTrial === undefined && model.edit_base != null ? figureCard?.id ?? null : null} />
   if (selected === undefined) {
-    if (held && figures.length > 0) return <div className="grid gap-3"><div className={META}>{STRESS_WORDS.held}</div>{ask}</div>
+    if (held && figures.length > 0) return <div className="grid gap-3"><PanelEmpty scope="tool" reason={STRESS_WORDS.held} />{ask}</div>
     const resultFigures = resultFigureCardsOf(model, view)
     const focusedCard = model.cards.find((card) => card.id === focusedInput)
     if (focusedCard !== undefined && whatIfBase !== null && !resultFigures.includes(focusedCard)) resultFigures.push(focusedCard)
@@ -228,32 +215,34 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
     const chosenFigure = canTry ? resultFigures.find((card) => card.id === fallbackRecord) : undefined
     return (
       <div data-form="TT-stress" data-testid="tool-stress" data-stress-unlabelled={unlabelled}>
-        {resultFigures.length === 0 ? <span className={META}>{STRESS_WORDS.empty}</span>
-          : <ul role="list" className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+        {resultFigures.length === 0 ? <PanelEmpty scope="tool" reason={STRESS_WORDS.empty} />
+          : <div role="list" className="grid gap-2">
             {resultFigures.map((card) => {
               const { figure } = card
               const range = figureRange(card)
               const unknown = figure == null || figure.state === 'waits' || (figure.text === '' && range === null)
+              const showSlider = chosenFigure?.id === card.id && hasControl(card.id)
               return (
-                <li key={card.id} className="col-span-3 grid grid-cols-subgrid items-center"
+                <div key={card.id} role="listitem"
                   onMouseEnter={() => ringFrom(RING_SOURCE, [card.id])} onMouseLeave={() => ringFrom(RING_SOURCE, [])}
                   onFocus={() => ringFrom(RING_SOURCE, [card.id])} onBlur={() => ringFrom(RING_SOURCE, [])}>
-                  {canTry && card.family === 'quantity'
-                    ? <button type="button" aria-pressed={chosenFigure?.id === card.id}
-                        className={`${typography.viewPanelHeading} ${FOCUS} break-words text-left text-text-header hover:bg-panel-hover`}
-                        onClick={() => { setFallbackRecord(card.id); pressCard(card.id) }}>{card.heading}</button>
-                    : <span className={`${typography.viewPanelHeading} break-words text-text-header`}>{card.heading}</span>}
-                  {chosenFigure?.id === card.id && hasControl(card.id) ? null : unknown ? (
-                    <>
-                      <span aria-hidden="true" className="ok-face-mark ok-face-mark-track" />
-                      {figure?.edit != null && <FigureEdit id={card.id} edit={figure.edit} label={STRESS_WORDS.fill} place="tool-stress" />}
-                    </>
-                  ) : range !== null ? <RangeBar card={card} view={model} showFlat />
-                    : <Hover words={figure.title} className={`${META} col-start-3 min-w-0 break-words`}>{figure.text}</Hover>}
-                </li>
+                  <PanelRow
+                    label={canTry && card.family === 'quantity'
+                      ? <button type="button" aria-pressed={chosenFigure?.id === card.id}
+                          className={`${typography.viewPanelHeading} ${FOCUS} break-words text-left text-text-header hover:bg-panel-hover`}
+                          onClick={() => { setFallbackRecord(card.id); pressCard(card.id) }}>{card.heading}</button>
+                      : <span className={`${typography.viewPanelHeading} break-words text-text-header`}>{card.heading}</span>}
+                    value={showSlider ? undefined : unknown ? <PanelEmpty scope="cell" reason={figure?.title ?? ''} />
+                      : range !== null ? <span className="inline-block w-24"><RangeBar card={card} view={model} showFlat /></span>
+                      : <Hover words={figure.title} className={`${META} break-words`}>{figure.text}</Hover>}
+                    action={!showSlider && unknown && figure?.edit != null
+                      ? <FigureEdit id={card.id} edit={figure.edit} label={STRESS_WORDS.fill} place="tool-stress" />
+                      : undefined}
+                  />
+                </div>
               )
             })}
-          </ul>}
+          </div>}
         {chosenFigure !== undefined && <WhatIfSlider view={view} quantity={chosenFigure.id} />}
         {ask}
       </div>
@@ -262,26 +251,21 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
 
   return (
     <div data-form="TT-stress" data-testid="tool-stress" data-stress-unlabelled={unlabelled} className="grid min-w-0 gap-3">
-      <div role="group" aria-label={STRESS_WORDS.figure} className="flex flex-wrap gap-1">
-        {figures.map(({ record, label, ordinal }) => (
-          <button key={record} type="button" aria-pressed={selected.record === record} onClick={() => setRecord(record)}
-            className={`${controls.chipText} ${FOCUS} ${MOTION} inline-flex min-w-0 items-center gap-1 border border-panel-border text-left text-text-header hover:bg-panel-hover aria-pressed:bg-panel-hover aria-pressed:border-text-header`}>
-            <span className="min-w-0 break-words">{label}</span>
-            {ordinal !== undefined && <span data-stress-ordinal="" className={`${META} shrink-0 rounded-full border border-panel-border px-1`}>{ordinal}</span>}
-          </button>
-        ))}
-      </div>
+      <PanelPicker kind="single" label={STRESS_WORDS.figure} pressed={[selected.record]} onPress={setRecord}
+        items={figures.map(({ record, label, ordinal }) => ({
+          key: record,
+          text: label,
+          lead: ordinal === undefined ? undefined
+            : <span data-stress-ordinal="" className={`${META} shrink-0 rounded-full border border-panel-border px-1`}>{ordinal}</span>,
+        }))} />
 
-      <div role="radiogroup" aria-label={STRESS_WORDS.values} className="grid grid-cols-3 gap-1 rounded-md border border-panel-border p-1">
-        {points.map(({ step: value, words }, index) => (
-          <button key={value} type="button" role="radio" aria-checked={step === value} tabIndex={step === value ? 0 : -1}
-            ref={(button) => { if (button === null) stepButtons.current.delete(value); else stepButtons.current.set(value, button) }}
-            onClick={() => chooseStep(value)} onKeyDown={(event) => moveStep(event, index)}
-            className={`${controls.chipText} ${FOCUS} ${MOTION} font-medium cursor-pointer break-words border border-transparent text-text-body hover:bg-panel-hover aria-checked:border-panel-border aria-checked:bg-panel-hover aria-checked:text-text-header`}>
-            {words}
-          </button>
-        ))}
-      </div>
+      <PanelPicker kind="segmented" label={STRESS_WORDS.values} pressed={[step]}
+        items={points.map(({ step, words }) => ({ key: step, text: words }))}
+        onPress={(key) => chooseStep(key as Step)}
+        buttonRef={(key, button) => {
+          if (button === null) stepButtons.current.delete(key)
+          else stepButtons.current.set(key, button)
+        }} />
       {scope !== null && model.edit_base != null && moving.length > 0 && (
         <TrialForm key={scopeKey} scope={scope} pending={history?.pending === true}
           isCurrent={() => activeScope.current === scopeKey}
@@ -296,11 +280,11 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
       )}
       <WhatIfSlider view={view} quantity={selected.record} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)_max-content_minmax(0,1fr)] gap-x-2 gap-y-1">
-        {[...aims].map(([aimId, readings], index) => (
-          <div key={aimId} role="group" aria-labelledby={`${aimHeading}-${index}`} className="col-span-3 grid grid-cols-subgrid gap-y-1">
-            <h3 id={`${aimHeading}-${index}`} className={`${typography.viewPanelHeading} col-span-3 m-0 mt-2 text-text-header`}>{readings[0].row.aim}</h3>
-            {readings.map(({ option, row }) => {
+      {[...aims].map(([aimId, readings]) => (
+        <PanelSection key={aimId} title={readings[0].row.aim}>
+          <PanelTable caption={readings[0].row.aim}
+            columns={[{ key: 'option', label: '' }, { key: 'reading', label: '' }]}
+            rows={readings.map(({ option, row }) => {
               const driver = row.driver
               const computed = driver == null ? 'none' : driver.figure === selected.record ? 'true' : 'other'
               const saved = chanceForDots(row)
@@ -310,18 +294,17 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
                 : step === 'saved' ? saved
                 : step === 'low' || step === 'high' ? driver[step]
                 : fact?.about?.chance ?? null
-              return (
-                <Hover key={option.id} as="button" type="button"
-                  words={computed === 'true' ? undefined : STRESS_WORDS[computed]}
-                  onClick={() => pressCard(option.id)}
-                  data-stress-computed={computed} data-stress-chance={chance ?? undefined}
-                  className={`${controls.chipText} ${FOCUS} ${MOTION} col-span-3 grid cursor-pointer grid-cols-subgrid items-center text-left hover:bg-panel-hover`}>
-                  <span className="flex min-w-0 items-center gap-1 text-text-header">
-                    <span className="olumi-look contents" aria-hidden="true"><LetterChip letter={letters.get(option.id)!} /></span>
-                    <span className="min-w-0 break-words">{option.heading}</span>
-                  </span>
-                  {computed === 'true' ? (
-                    <span className={`col-span-2 col-start-2 grid grid-cols-subgrid items-center gap-y-1 ${DOT_MOTION}`}>
+              return {
+                key: option.id,
+                lead: <span className="olumi-look contents" aria-hidden="true"><LetterChip letter={letters.get(option.id)!} /></span>,
+                cells: {
+                  option: <button type="button" onClick={() => pressCard(option.id)}
+                    className={`${controls.chipText} ${FOCUS} ${MOTION} cursor-pointer break-words text-left text-text-header hover:bg-panel-hover`}>
+                    {option.heading}
+                  </button>,
+                  reading: computed === 'true' ? (
+                    <span data-stress-computed={computed} data-stress-chance={chance ?? undefined}
+                      className={`grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-1 ${DOT_MOTION}`}>
                       {step !== 'saved' && <>
                         <span data-stress-reading="saved"><ChanceDots chance={saved} /></span>
                         <span className={META}>{STRESS_WORDS.savedLabel}</span>
@@ -330,19 +313,16 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
                       {step === 'saved' && <span className="break-words text-text-body">{row.value}</span>}
                     </span>
                   ) : (
-                    <span className="col-start-3 break-words text-text-light">{row.value}</span>
-                  )}
-                </Hover>
-              )
-            })}
-          </div>
-        ))}
-      </div>
+                    <Hover words={STRESS_WORDS[computed]} data-stress-computed={computed}
+                      className="break-words text-text-light">{row.value}</Hover>
+                  ),
+                },
+              }
+            })} />
+        </PanelSection>
+      ))}
 
-      <details className="border-t border-panel-border">
-        <summary className={`${FOLD_SUMMARY} ${typography.viewPanelMeta} ${FOCUS} cursor-pointer py-2.5 text-text-body`}>
-          <FoldChevron />{STRESS_WORDS.details}
-        </summary>
+      <PanelSection title={STRESS_WORDS.details} fold="closed">
         <div className="grid gap-2">
           {moving.map(({ id, aim, rows }, index) => (
             <div key={id} role="group" aria-labelledby={`${aimHeading}-details-${index}`} className="grid gap-1">
@@ -360,7 +340,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
             </div>
           ))}
         </div>
-      </details>
+      </PanelSection>
       {ask}
     </div>
   )
@@ -375,10 +355,10 @@ export function StressTestTab() {
     : held ? STRESS_WORDS.held
     : view === null ? STRESS_WORDS.empty : STRESS_WORDS.unavailable
   return (
-    <div data-testid="core-stress-tab" className="mx-auto grid w-full max-w-[440px] grid-cols-1 gap-4 p-3">
+    <PanelTool testId="core-stress-tab">
       {model !== null && view !== null && !failed
         ? <StressTest model={model} view={view} />
-        : <div className={META}>{fallback}</div>}
-    </div>
+        : <PanelEmpty scope="tool" reason={fallback} />}
+    </PanelTool>
   )
 }

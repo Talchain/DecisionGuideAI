@@ -65,14 +65,16 @@ const radio = (step: keyof typeof STRESS_STEPS) => screen.getByRole('radio', { n
 const picker = () => screen.getByRole('group', { name: STRESS_WORDS.figure })
 const ask = () => fireEvent.click(screen.getByRole('button', { name: CHECK_WORDS.ask }))
 const figureChoice = (name: string) => within(picker()).getByRole('button', { name })
-const optionRows = (heading: string) => screen.getAllByRole('button', { name: (name) => name.startsWith(heading) })
-const aimGroups = (name: string) => screen.getAllByRole('group', { name }).filter((group) => group.closest('details') === null)
-const dashedTrack = (row: HTMLElement) => row.querySelector('.ok-face-mark.ok-face-mark-track')
-const figureHeadings = (tool: HTMLElement) => within(tool).getAllByRole('listitem').map((row) => row.firstElementChild?.textContent)
+const optionButtons = (name: string) => screen.getAllByRole('button', { name })
+const optionRows = (heading: string) => optionButtons(heading).map((button) => button.closest<HTMLElement>('[role="row"]')!)
+const aimTables = (name: string) => screen.getAllByRole('table', { name })
+const reading = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-stress-computed]')!
+const figureHeadings = (tool: HTMLElement) => within(tool).getAllByRole('listitem')
+  .map((item) => item.querySelector('[data-ds="panel-row"]')?.children[1]?.textContent)
 
 function expectChart(row: HTMLElement, chance: number) {
-  expect(row).toHaveAttribute('data-stress-computed', 'true')
-  expect(row).toHaveAttribute('data-stress-chance', String(chance))
+  expect(reading(row)).toHaveAttribute('data-stress-computed', 'true')
+  expect(reading(row)).toHaveAttribute('data-stress-chance', String(chance))
   const current = row.querySelector('[data-stress-reading="step"]')!
   expect(current.querySelectorAll('[data-chance-dot="filled"]')).toHaveLength(Math.round(chance * 10))
   expect(current.querySelectorAll('[data-chance-dot]')).toHaveLength(10)
@@ -108,10 +110,20 @@ describe('Stress-test', () => {
     expect(screen.getByTestId('tool-stress')).toHaveAttribute('data-stress-unlabelled', '0')
     expect(figureChoice(cups.heading)).toHaveAttribute('aria-pressed', 'true')
     expect(within(picker()).getAllByRole('button').map((option) => option.textContent)).toEqual([cups.heading, target.heading])
-    for (const name of [raiseRow.aim, secondAim.aim]) {
-      const [group] = aimGroups(name)
-      expect(group).toHaveAttribute('aria-labelledby', within(group).getByRole('heading', { name }).id)
-      expect(within(group).getAllByRole('button')).toHaveLength(2)
+    expect(screen.getByTestId('tool-stress').querySelector('.ok-face-mark-track')).toBeNull()
+    const aimNames = [raiseRow.aim, secondAim.aim]
+    expect(screen.getAllByRole('table')).toHaveLength(aimNames.length)
+    for (const name of aimNames) {
+      const [table] = aimTables(name)
+      expect(table).toHaveAttribute('data-ds', 'panel-table')
+      const section = table.closest<HTMLElement>('[data-ds="panel-section"]')!
+      expect(within(section).getByRole('heading', { name })).toBeVisible()
+      const rows = within(table).getAllByRole('row').filter((row) => within(row).queryAllByRole('cell').length > 0)
+      expect(rows).toHaveLength(2)
+      for (const row of rows) {
+        expect(within(row).getByRole('button')).toBeVisible()
+        expect(reading(row)).toBeInTheDocument()
+      }
     }
     expect(screen.getByText(cups.figure!.text)).toBeVisible()
 
@@ -136,8 +148,8 @@ describe('Stress-test', () => {
       expect(slider).toHaveAttribute('max', String(high))
       expect(screen.queryByTestId('range-tried')).toBeNull()
       for (const [row, value, kind] of [[keepProfit, keepFirst.value, 'other'], [keepAnnual, keepSecond.value, 'none']] as const) {
-        expect(row).toHaveAttribute('data-stress-computed', kind)
-        expect(row).not.toHaveAttribute('data-stress-chance')
+        expect(reading(row)).toHaveAttribute('data-stress-computed', kind)
+        expect(reading(row)).not.toHaveAttribute('data-stress-chance')
         expect(row.querySelector('[data-chance-dots]')).toBeNull()
         expect(within(row).getByText(value)).toHaveClass('text-text-light')
       }
@@ -151,8 +163,8 @@ describe('Stress-test', () => {
       expectChart(keepProfit, step === 'saved' ? keepFirst.chance! : keepFirst.driver![step])
       if (step !== 'saved') expect(within(keepProfit).queryByText(keepFirst.value)).toBeNull()
     }
-    expect(raiseProfit).toHaveAttribute('data-stress-computed', 'other')
-    expect(raiseAnnual).toHaveAttribute('data-stress-computed', 'other')
+    expect(reading(raiseProfit)).toHaveAttribute('data-stress-computed', 'other')
+    expect(reading(raiseAnnual)).toHaveAttribute('data-stress-computed', 'other')
     expect(raiseProfit.querySelector('[data-chance-dots]')).toBeNull()
   })
 
@@ -160,14 +172,15 @@ describe('Stress-test', () => {
     draw()
     const [row, annualRow] = optionRows(raise.heading)
     expect(within(row).getByText(raiseRow.value)).toBeVisible()
-    const details = screen.getByText(STRESS_WORDS.details).closest('details')!
-    expect(details).not.toHaveAttribute('open')
+    const toggle = screen.getByRole('button', { name: STRESS_WORDS.details })
+    const details = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     fireEvent.click(radio('low'))
     expect(within(row).queryByText(raiseRow.value)).toBeNull()
     expect(row).toHaveTextContent(raise.heading)
     expect(within(details).getByText(raiseRow.value)).not.toBeVisible()
-    fireEvent.click(screen.getByText(STRESS_WORDS.details))
+    fireEvent.click(toggle)
     expect(within(details).getByText(raiseRow.value)).toBeVisible()
     expect(within(details).getAllByText(STRESS_WORDS.savedLabel)).toHaveLength(2)
     expect(within(details).getAllByText(cups.heading)).toHaveLength(2)
@@ -191,7 +204,7 @@ describe('Stress-test', () => {
     }
     for (const step of ['low', 'saved', 'high'] as const) {
       fireEvent.click(radio(step))
-      expect(details).toHaveAttribute('open')
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
       if (step !== 'saved') {
         expect(within(row).queryByText(raiseRow.value)).toBeNull()
         expect(within(annualRow).queryByText(raiseSecond.value)).toBeNull()
@@ -199,16 +212,16 @@ describe('Stress-test', () => {
         expect(within(details).getByText(raiseSecond.value)).toBeVisible()
       }
       expectOnlyViewAndChrome()
-      fireEvent.click(screen.getByText(STRESS_WORDS.details))
-      expect(details).not.toHaveAttribute('open')
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
       expectOnlyViewAndChrome()
-      fireEvent.click(screen.getByText(STRESS_WORDS.details))
+      fireEvent.click(toggle)
     }
 
     const [other, none] = optionRows(keep.heading)
-    act(() => other.focus())
+    act(() => reading(other).focus())
     expect((await screen.findByRole('tooltip')).textContent).toBe(STRESS_WORDS.other)
-    act(() => none.focus())
+    act(() => reading(none).focus())
     expect(STRESS_WORDS.none).toBe('Olumi names no figure for this option here')
     expect((await screen.findByRole('tooltip')).textContent).toBe(STRESS_WORDS.none)
     act(() => screen.getByText(cups.figure!.text).focus())
@@ -231,7 +244,7 @@ describe('Stress-test', () => {
 
     fireEvent.click(figureChoice(target.heading))
     expect(ringFrom).toHaveBeenLastCalledWith('tool-stress', [target.id, keep.id])
-    fireEvent.click(optionRows(keep.heading)[0])
+    fireEvent.click(optionButtons(keep.heading)[0])
     expect(pressCard).toHaveBeenCalledWith(keep.id)
     unmount()
     expect(ringFrom).toHaveBeenLastCalledWith('tool-stress', [])
@@ -267,40 +280,41 @@ describe('Stress-test', () => {
     const { rerender } = draw(folded)
     ask()
     expect(useViewChat.getState()).toMatchObject({ text: '', asked: { about: null } })
-    const firstChoice = figureChoice(`${cups.heading} 1`)
-    const secondChoice = figureChoice(`${cups.heading} 2`)
+    const firstChoice = figureChoice(`1 ${cups.heading}`)
+    const secondChoice = figureChoice(`2 ${cups.heading}`)
     expect(within(picker()).getAllByRole('button')).toEqual([firstChoice, secondChoice])
     for (const [choice, ordinal] of [[firstChoice, '1'], [secondChoice, '2']] as const) {
-      expect(within(choice).getByText(cups.heading).textContent).toBe(cups.heading)
+      expect(choice).toHaveTextContent(cups.heading)
       expect(choice.querySelector('[data-stress-ordinal]')?.textContent).toBe(ordinal)
     }
     expect(screen.getByTestId('tool-stress')).toHaveAttribute('data-stress-unlabelled', '2')
-    const groups = aimGroups(raiseRow.aim)
-    expect(new Set(groups.map((group) => group.getAttribute('aria-labelledby'))).size).toBe(2)
+    const tables = aimTables(raiseRow.aim)
+    expect(new Set(tables.map((table) => table.getAttribute('aria-labelledby'))).size).toBe(2)
     expect(screen.queryByText(cups.figure!.text)).toBeNull()
     expect(screen.queryByTestId('range-bar')).toBeNull()
     const [first, second] = optionRows(raise.heading)
     const [keepProfit] = optionRows(keep.heading)
     expect(firstChoice).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(radio('low'))
-    expect(first).toHaveAttribute('data-stress-computed', 'other')
+    expect(reading(first)).toHaveAttribute('data-stress-computed', 'other')
     expectChart(second, raiseSecond.driver!.low)
     expectChart(keepProfit, keepFirst.driver!.low)
     expect(ringFrom).toHaveBeenLastCalledWith('tool-stress', [cups.id, keep.id, raise.id])
 
     fireEvent.click(secondChoice)
     expectChart(first, raiseRow.driver!.low)
-    expect(second).toHaveAttribute('data-stress-computed', 'other')
-    expect(keepProfit).toHaveAttribute('data-stress-computed', 'other')
+    expect(reading(second)).toHaveAttribute('data-stress-computed', 'other')
+    expect(reading(keepProfit)).toHaveAttribute('data-stress-computed', 'other')
     expect(ringFrom).toHaveBeenLastCalledWith('tool-stress', [cups.id, raise.id])
 
     const labelled = { ...folded.model!, run: { ...folded.model!.run!, rests: [{ ...rest, figures: [firstFigure] }] } }
     rerender(<StressTest model={labelled} view={{ ...folded, model: labelled }} />)
-    expect(figureChoice(`${cups.heading} 1`)).toBeVisible()
-    expect(figureChoice(`${firstFigure.label} 2`)).toHaveAttribute('aria-pressed', 'true')
+    expect(figureChoice(`1 ${cups.heading}`)).toBeVisible()
+    expect(figureChoice(`2 ${firstFigure.label}`)).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('tool-stress')).toHaveAttribute('data-stress-unlabelled', '1')
-    fireEvent.click(screen.getByText(STRESS_WORDS.details))
-    const details = screen.getByText(STRESS_WORDS.details).closest('details')!
+    const toggle = screen.getByRole('button', { name: STRESS_WORDS.details })
+    fireEvent.click(toggle)
+    const details = document.getElementById(toggle.getAttribute('aria-controls')!)!
     expect(within(details).getByText(firstFigure.label)).toBeVisible()
     expect(within(details).queryByText(cups.heading)).toBeNull()
   })
@@ -332,8 +346,10 @@ describe('Stress-test', () => {
     useViewStore.setState({ view: fixture, sid: fixture.id, status: 'ready' })
     render(<StressTestTab />)
     const tool = screen.getByTestId('tool-stress')
-    const row = within(tool).getByText('Stop taking e-bike jobs: how many Average mechanic time per job taken').closest('li')!
-    expect(dashedTrack(row)).toBeEmptyDOMElement()
+    const figure = fixture.model!.cards.find((card) => card.id === 'average_mechanic_time_per_job_taken_changed_stop_taking_e_bike_j')!
+    const row = within(tool).getByText(figure.heading).closest<HTMLElement>('[data-ds="panel-row"]')!
+    expect(within(row).getByText(figure.figure!.title)).toBeVisible()
+    expect(tool.querySelector('.ok-face-mark-track')).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: STRESS_WORDS.fill }))
     expect(useLaneInspector.getState().current).toMatchObject({
       kind: 'details', edit: 'value', target: { kind: 'card', id: 'average_mechanic_time_per_job_taken_changed_stop_taking_e_bike_j' },
@@ -361,10 +377,9 @@ describe('Stress-test', () => {
     expect(figureHeadings(tool)).toEqual(['existing capacity', 'per specialist'])
     const [unsized, sized] = within(tool).getAllByRole('listitem')
     expect(within(sized).getByTestId('range-point')).toBeVisible()
-    expect(dashedTrack(sized)).toBeNull()
     expect(within(sized).queryByRole('button', { name: STRESS_WORDS.fill })).toBeNull()
 
-    expect(dashedTrack(unsized)).toBeEmptyDOMElement()
+    expect(within(unsized).getByText('80 tickets/week')).toBeVisible()
     expect(within(unsized).queryByTestId('range-bar')).toBeNull()
     const fill = within(unsized).getByRole('button', { name: STRESS_WORDS.fill })
     act(() => fill.focus())
@@ -373,7 +388,7 @@ describe('Stress-test', () => {
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', edit: 'value', target: { kind: 'card', id: 'existing_capacity' } })
   })
 
-  it('excludes calculated Spend and keeps the dashed waiting state when Core declares it an input', () => {
+  it('excludes calculated Spend and shows the waiting reason when Core declares it an input', () => {
     const fixture = bakery as unknown as View
     const { rerender } = draw(fixture)
     const tool = screen.getByTestId('tool-stress')
@@ -383,8 +398,9 @@ describe('Stress-test', () => {
       cards: fixture.model!.cards.map((card) => card.id === 'spend' ? { ...card, kind: 'driver' as const } : card),
     }
     rerender(<StressTest view={{ ...fixture, model }} model={model} />)
-    const spend = within(tool).getByText('Spend', { exact: true }).closest('li')!
-    expect(dashedTrack(spend)).toBeEmptyDOMElement()
+    const spend = within(tool).getByText('Spend', { exact: true }).closest<HTMLElement>('[data-ds="panel-row"]')!
+    const waiting = model.cards.find((card) => card.id === 'spend')!.figure!
+    expect(within(spend).getByText(waiting.title)).toBeVisible()
     expect(within(spend).queryByText('waits on: oven price')).toBeNull()
     expect(within(spend).queryByRole('button', { name: STRESS_WORDS.fill })).toBeNull()
     fireEvent.click(within(spend).getByRole('button', { name: 'Spend' }))
@@ -417,7 +433,8 @@ describe('Stress-test', () => {
     const value = within(sized).getByText('10 to 30 tickets/week/specialist')
     act(() => value.focus())
     expect((await screen.findByRole('tooltip')).textContent).toBe('Plausible range: 10 to 30 tickets/week/specialist, most likely 20 tickets/week/specialist')
-    expect(dashedTrack(unsized)).toBeEmptyDOMElement()
+    expect(unsized.querySelector('[data-ds="panel-empty"]')).toBeNull()
+    expect(unsized).toHaveTextContent(/^one specialist$/)
     expect(within(tool).getAllByRole('button')).toEqual([within(tool).getByRole('button', { name: CHECK_WORDS.ask })])
     expect(tool).not.toHaveTextContent(STRESS_WORDS.empty)
   })

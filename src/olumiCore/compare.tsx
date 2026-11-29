@@ -2,6 +2,7 @@ import { controls } from '../styles/controls'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
 import type { ViewRun } from '../olumiView/client'
+import { PanelSection, PanelTool } from '../olumiView/ds/panel'
 import { shownModel, useViewStore } from '../olumiView/store'
 import { call, TeamApiError } from './team/api'
 import { BODY, CARD, ERR, H, META, QUIET } from './team/ui'
@@ -260,27 +261,25 @@ function PeopleViewsPress(): JSX.Element | null {
   return <div><button type="button" className={QUIET} data-testid="core-compare-people" onClick={() => useCompare.getState().show()}><OkIcon id="compare-views" size={14} decorative />{COMPARE_WORDS.control}</button></div>
 }
 
-const TAB = 'mx-auto grid w-full max-w-[440px] grid-cols-1 gap-4 p-3'
-
 export function CoreCompareTab(): JSX.Element {
   const sid = useViewStore((s) => s.sid)
   const model = useViewStore(shownModel)
   const held = useViewStore((s) => s.view?.proposal != null)
   const latest = useLatestApproved()
   return (
-    // The Compare row pads itself (`padding: 'self'` in the shell contract): the shell's own measure, as the Team tab gets it.
-    <div data-testid="core-compare-tab" className={TAB}>
+    <PanelTool testId="core-compare-tab">
       {model === null ? null : <CompareOptions key={`options:${sid}`} model={model} />}
-      <h3 className={H}>{COMPARE_OPTIONS_CHROME.versions}</h3>
-      {sid && latest === undefined
-        ? <p className={META} data-testid="core-compare-loading">Reading the versions…</p>
-        : !sid || latest == null
-          // A first model still held as Olumi's proposal is on the canvas, so "start a model" was wrong there (Paul's A11 board, 12 Nov).
-          ? <><p className={META} data-testid="core-compare-none">{sid && held ? COMPARE_HELD : COMPARE_NONE}</p><PeopleViewsPress /></>
-          // Keyed by the scenario: another scenario starts afresh, with none of this one's pick or answer. Two approved versions are needed
-          // only for version against version: with one, a saved what-if or another scenario can still be compared (Codex live read P1).
-          : <ComparePicked key={sid} sid={sid} latest={latest} />}
-    </div>
+      <PanelSection title={COMPARE_OPTIONS_CHROME.versions}>
+        {sid && latest === undefined
+          ? <p className={META} data-testid="core-compare-loading">Reading the versions…</p>
+          : !sid || latest == null
+            // A first model still held as Olumi's proposal is on the canvas, so "start a model" was wrong there (Paul's A11 board, 12 Nov).
+            ? <><p className={META} data-testid="core-compare-none">{sid && held ? COMPARE_HELD : COMPARE_NONE}</p><PeopleViewsPress /></>
+            // Keyed by the scenario: another scenario starts afresh, with none of this one's pick or answer. Two approved versions are needed
+            // only for version against version: with one, a saved what-if or another scenario can still be compared (Codex live read P1).
+            : <ComparePicked key={sid} sid={sid} latest={latest} />}
+      </PanelSection>
+    </PanelTool>
   )
 }
 

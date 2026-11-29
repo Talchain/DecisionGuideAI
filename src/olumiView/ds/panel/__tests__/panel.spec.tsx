@@ -156,6 +156,20 @@ describe('shared panel parts', () => {
     expect(expert).toHaveAttribute('aria-checked', 'false')
   })
 
+  it('reports each picker button and clears its ref when removed', () => {
+    const buttonRef = vi.fn()
+    const onPress = vi.fn()
+    const { unmount } = render(<PanelPicker label="Model detail" items={items} pressed={['a']}
+      kind="segmented" onPress={onPress} buttonRef={buttonRef} />)
+    expect(buttonRef).toHaveBeenCalledWith('a', screen.getByRole('radio', { name: 'Plain' }))
+    expect(buttonRef).toHaveBeenCalledWith('b', screen.getByRole('radio', { name: 'Expert' }))
+
+    buttonRef.mockClear()
+    unmount()
+    expect(buttonRef).toHaveBeenCalledWith('a', null)
+    expect(buttonRef).toHaveBeenCalledWith('b', null)
+  })
+
   it('chooses an option with the lane menu keyboard controls and returns focus on Escape', async () => {
     function Example() {
       const [value, setValue] = useState('a')
