@@ -212,4 +212,18 @@ describe('shared panel parts', () => {
     fireEvent.change(input, { target: { value: '12' } })
     expect(onChange).toHaveBeenCalledOnce()
   })
+  it('passes data hooks through and lets the caller own a fold', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<PanelSection title="Needs" fold="closed" open={false} onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
+    const section = screen.getByRole('heading', { name: /Needs/ }).closest('section')!
+    expect(section).toHaveAttribute('data-check-group', 'needs')
+    const toggle = within(section).getByRole('button')
+    fireEvent.click(toggle)
+    expect(onToggle).toHaveBeenCalledOnce()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    rerender(<PanelSection title="Needs" fold="closed" open onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
+    expect(screen.getByRole('button', { name: /Needs/ })).toHaveAttribute('aria-expanded', 'true')
+    rerender(<PanelTile title="Demand" data-check-item="k1" tabIndex={-1} />)
+    expect(screen.getByRole('button', { name: /Demand/ })).toHaveAttribute('data-check-item', 'k1')
+  })
 })

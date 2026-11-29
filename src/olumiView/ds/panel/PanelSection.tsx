@@ -1,19 +1,24 @@
 import { useId, useState, type ReactNode } from 'react'
 import { typography } from '../../../styles/typography'
 import { FoldChevron } from '../../look/FoldChevron'
+import type { PanelPass } from './pass'
 
-export interface PanelSectionProps {
+export interface PanelSectionProps extends PanelPass {
   title: ReactNode
   count?: number
   fold?: 'none' | 'open' | 'closed'
   marker?: ReactNode
   meta?: ReactNode
+  /** Controlled fold: the caller owns the state. */
+  open?: boolean
+  onToggle?: () => void
   children: ReactNode
 }
 
-export function PanelSection({ title, count, fold = 'none', marker, meta, children }: PanelSectionProps) {
+export function PanelSection({ title, count, fold = 'none', marker, meta, open: controlled, onToggle, children, ...pass }: PanelSectionProps) {
   const bodyId = useId()
-  const [open, setOpen] = useState(fold === 'open')
+  const [own, setOwn] = useState(fold === 'open')
+  const open = controlled ?? own
   const foldable = fold !== 'none'
   const expanded = !foldable || open
   const heading = (
@@ -27,13 +32,13 @@ export function PanelSection({ title, count, fold = 'none', marker, meta, childr
   )
 
   return (
-    <section data-ds="panel-section" className="grid min-w-0 gap-2">
+    <section {...pass} data-ds="panel-section" className="grid min-w-0 gap-2">
       <div className="flex items-start justify-between gap-2">
         <h3 className={`${typography.viewPanelHeading} flex min-w-0 items-center gap-1 text-text-header`}>
           {foldable ? (
             <button type="button" aria-expanded={open} aria-controls={bodyId}
               className="flex min-w-0 items-center gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header"
-              onClick={() => setOpen((wasOpen) => !wasOpen)}>
+              onClick={() => { if (onToggle) onToggle(); if (controlled === undefined) setOwn((wasOpen) => !wasOpen) }}>
               <FoldChevron open={open} />
               {heading}
             </button>

@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react'
+import type { PanelPass } from './pass'
 
-export interface PanelToolProps {
+export interface PanelToolProps extends PanelPass {
   picker?: ReactNode
   actions?: ReactNode
   children: ReactNode
   testId?: string
+  /** The tab sits in a wrapper that already pads it (a `padding: 'shell'` surface, or a padded body): no padding of its own. */
+  flush?: boolean
 }
 
-export function PanelTool({ picker, actions, children, testId }: PanelToolProps) {
+export function PanelTool({ picker, actions, children, testId, flush = false, ...pass }: PanelToolProps) {
   return (
-    <div data-ds="panel-tool" data-testid={testId} className="mx-auto grid w-full min-w-0 max-w-[440px] gap-5 px-4 py-3">
+    <div {...pass} data-ds="panel-tool" data-testid={testId} className={`mx-auto grid w-full min-w-0 max-w-[440px] gap-5${flush ? '' : ' p-3'}`}>
       {(picker != null || actions != null) && (
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">{picker}</div>

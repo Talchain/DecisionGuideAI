@@ -6,7 +6,7 @@ Use these shared parts for the right-hand panel in the Olumi lane. Import them f
 
 | Part | Props | Use |
 |---|---|---|
-| `PanelTool` | `picker?`, `actions?`, `children` | The tab body. Inset top and bottom, Gutter sides and Section gaps. Either header slot adds a row with the picker on the left and actions on the right. |
+| `PanelTool` | `picker?`, `actions?`, `children` | The tab body: the panel measure, Inset padding all round (the shell gutter, 12px; `flush` when a wrapper already pads it) and Section gaps. Either header slot adds a row with the picker on the left and actions on the right. |
 | `PanelSection` | `title`, `count?`, `fold?`, `marker?`, `meta?`, `children` | An h3 and a body with Stack gaps. A marker leads the title, the count follows it and meta sits to the side. Set `fold` to `open` or `closed` for a fold with that initial state. |
 | `PanelRow` | `lead?`, `label`, `value?`, `action?`, `words?`, `onPress?`, `selected?` | A single item with a leading mark, label and right-aligned tabular value. Supply `words` for Hover. With `onPress`, the whole row is a button and its slots take non-interactive content. Put a separate action in a static row. |
 | `PanelTable` | `caption`, `columns` with `key`, `label` and `align?`, `rows` with `key`, `lead?` and `cells` | Compare the same fields across items. Name the table with its caption and key each row's cells by column key. A lead adds a shared first column. Use `align="end"` for figures. |
@@ -20,3 +20,10 @@ Use these shared parts for the right-hand panel in the Olumi lane. Import them f
 ## Unknowns
 
 **In the panel, an unknown is its reason in words, never a dashed box.** This amends [principle 5](../README.md#principles) for the panel only. Pass the reason from the caller.
+
+## Wiring
+
+- `PanelTool`, `PanelSection`, `PanelRow` and `PanelTile` pass DOM attributes through to their root: handlers, aria, `tabIndex` and `data-*` hooks. They never take a class or a style.
+- `PanelSection` takes `open` and `onToggle` when the caller owns the fold state.
+- `PanelTileGrid as="ul"` holds list items.
+- `PanelPicker buttonRef` hands each button to the caller for focus moves.
