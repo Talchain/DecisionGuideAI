@@ -3,7 +3,7 @@
  * proposal are on the path (`data-kind`, `data-alert`, `data-proposed`), a link core doubts is dashed, its hover is core's `title`, and
  * its sign (`label`), when it has one, sits on the line in the canvas's edge-label token, carrying `data-view`, and its strength in core's
  * words (`effect.text`, its hover core's `effect.title`) when core sizes it; both in React Flow's label layer, above resting cards.
- * Every View link is drawn at rest (panel-visual system §4, L1): a reason link (a premise or an assumption) is a distinct DOTTED line, so a dash
+ * In Simple, a consideration link draws a short stub at rest. A full reason link is a distinct DOTTED line, so a dash
  * still means doubt and only doubt. A modelled effect carries a small midpoint icon from its typed direction (L2). Polarity (colour), doubt (dash),
  * alert (orange) and proposal (blue) are four channels (L4): on a line that has a direction, alert and proposal are a halo under it, never its colour.
  */
@@ -29,6 +29,8 @@ import { useAnchoredTip } from '../../olumiView/look/Tip'
 import { useEscapeLayer } from '../../olumiView/v12/edit/escapeLayers'
 import { ICONS, OkIcon, type IconId } from '../../olumiView/look/icons'
 import { EDGE_NEUTRAL, PLAIN_WIDTH, effectStroke, linkStyle, DOUBT_DASH, toneOf } from '../../olumiView/v12/links/styles'
+import { isConsiderationLink } from '../../olumiView/v12/links/consideration'
+import { useLevel } from '../../olumiView/v12/simpleStore'
 import { placeAt } from '../../olumiView/v12/links/place'
 import { useFocusPath } from '../../olumiView/v12/bands/focusPath'
 import { effectMidpoint } from '../../olumiView/v12/links/geometry'
@@ -65,6 +67,9 @@ export const sameBoxes = (a: CardBox[], b: CardBox[]) =>
  */
 export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected = false }: EdgeProps) {
   const { link, i } = data as ViewLinkData
+  const lane = isOlumiCoreLane()
+  const level = useLevel()
+  const model = useViewStore((s) => s.view?.model)
   // P3: count slots in View order on the unordered pair's shared handle axis.
   const parallelSlot = useViewStore((s) => {
     // Matched by its ends and kind, not object identity: an equal re-read keeps the edge's earlier link object (S4 read).
@@ -149,6 +154,8 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   }, [])
   // A link with keyboard focus (links are focusable) is drawn and says its words, as a selected one does (DL 7 Nov: focus alone).
   const focused = useViewFocusLink((f) => f.id === id)
+  const atRest = lane && level === 'simple' && model != null && isConsiderationLink(model, link)
+    && !selected && !focused && !onPath && !active.has(source) && !active.has(target)
   // A removal on its way keeps the link and its ask drawn, whatever focus does (Codex delta 4960db98).
   const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
   const removing = useRemovingLink(canRemove ? link.remove : null)
@@ -206,7 +213,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const hidden = farAtRest && !markShown
   // This link's words, while drawn, are a box the later links keep clear of.
   const putWords = useLinkWordsBoxes((s) => s.put), dropWords = useLinkWordsBoxes((s) => s.drop)
-  const shown = words && !hidden && size.w > 0
+  const shown = !atRest && words && !hidden && size.w > 0
   useLayoutEffect(() => { if (shown) putWords(i, { id: '', x: placed.x - size.w / 2, y: placed.y - size.h / 2, w: size.w, h: size.h }); else dropWords(i) }, [shown, i, placed.x, placed.y, size.w, size.h, putWords, dropWords])
   useLayoutEffect(() => () => dropWords(i), [i, dropWords])
   // The remove control (R25 slice 2b) goes by the words' own rule: at the point nearest the link where its measured box touches no card
@@ -235,8 +242,6 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   useLayoutEffect(() => { placeAt(ctlRef.current, ctlStand.current.x, ctlStand.current.y) })
   const markCards = useMemo(() => (words && !hidden ? [...clearOf, { id: '', x: x - size.w / 2, y: y - size.h / 2, w: size.w, h: size.h }] : clearOf), [words, hidden, clearOf, x, y, size])
   const markVisible = markShown && !hidden
-  // L1: every View link is drawn at rest (the old fold of reason links and route rails to hover and selection is gone); only `focusPath` fades a link, and
-  // only while a path is lit.
   // R5 (Paul, 16 Nov): a modelled effect (`causal`) takes its direction's colour; structural and reason links use neutral ink by default. EVERY line is one width (L3).
   // A dash means doubt and nothing else; a reason link is DOTTED (L1, a round-dot recipe, never a dash).
   // L4: polarity is the colour, doubt the dash, and alert and proposal each have a halo. On a reason link, alert colours the stroke instead.
@@ -288,8 +293,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     return () => tipNow.current.handlers.onBlur()
   }, [focused]) // eslint-disable-line react-hooks/exhaustive-deps -- `anchored` and the hook's handlers are read fresh through refs; focus opening is the only trigger
   // Escape closes it whichever way it opened, the pointer's or the focus's.
-  const tipOpen = linkTip.describedBy !== undefined
-  const lane = isOlumiCoreLane()
+  const tipOpen = !atRest && linkTip.describedBy !== undefined
   useEscapeLayer(lane && tipOpen, linkTip.dismiss)
   // The focus target is React Flow's `.react-flow__edge` wrapper (canvas.ts gives it `aria-describedby` = the words id), so while the Tip is open under focus its id
   // is appended there, and the previous value comes back on close or blur (the same host rule as look/icons.tsx LabelledIcon).
@@ -311,6 +315,11 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // The Tip keeps its first measure, so the board moving under it (pan, zoom) closes it, as a scroll does; a focused link then opens it again at its new place.
   // The viewport is read only while the pointer is on this link or it has focus, so a pan never re-renders every link.
   const [hot, setHot] = useState(false)
+  useEffect(() => {
+    if (!atRest) return
+    setHot(false)
+    tipNow.current.dismiss()
+  }, [atRest])
   const viewport = useStore((st) => (focused || hot ? st.transform : null))
   const lastViewport = useRef<typeof viewport>(null)
   useEffect(() => {
@@ -320,6 +329,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     tipNow.current.dismiss()
     if (focused) tipNow.current.handlers.onFocus(anchored({} as SyntheticEvent, 'focus'))
   }, [viewport]) // eslint-disable-line react-hooks/exhaustive-deps -- a new viewport is the only trigger
+  if (atRest) return <path d={path} pathLength={100} className="ok-link-line ok-link-stub" data-link-stub={`links.${i}`} />
   const name = title !== '' ? title : mark === null ? '' : ICONS_HOVER(mark)
   const arrow = `view-link-arrow-${i}`
   return (

@@ -17,7 +17,8 @@ A link between two cards on the board. Its colour says which way the link pushes
 - **Dashes**:
   - in doubt: `5 4`;
   - a reason link: dotted, `0.1 6` round;
-  - a leader: `2 3` at 1px.
+  - a leader: `2 3` at 1px;
+  - a consideration link on Simple at rest: an `edge-neutral` stub, the first 8% of the path from the option (`ok-link-stub`). The full dotted line, with its words, appears when either end card is hovered or selected, when the link has keyboard focus, or on Detailed. These are the "considered against this aim" lines Core derives for an option with no drawn path or chance to an aim (Core `view/layout.ts`, 16 Nov). Recognised by typed fields only (`isConsiderationLink`).
 - **Halos** (35% opacity):
   - alert: orange, 10px;
   - proposed by Olumi: `info`, 8px.
