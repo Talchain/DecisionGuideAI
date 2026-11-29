@@ -83,7 +83,7 @@ export const controls = {
   chipIcon: `min-h-7 min-w-7 shrink-0 rounded-control p-0 ${typography.viewPanelMeta}`,
   /** The panel's one quiet text action ("Ask Olumi about this" and Check's row actions): one recipe from the theme, used by every tool (P5, 28 Nov). */
   quietAction: `min-h-7 rounded-control px-2 py-0 ${typography.viewPanelMeta} inline-flex items-center gap-1 border border-panel-border text-text-header hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`,
-  toolbarButton: `h-[30px] min-w-[30px] rounded-control py-0 ${typography.viewPanelBody}`,
+  toolbarButtonChrome: `rounded-control py-0 ${typography.viewPanelBody}`,
 
   /**
    * A control that accepts typed input.

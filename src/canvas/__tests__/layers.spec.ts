@@ -36,9 +36,12 @@ describe('canvas stacking order', () => {
     expect(L.hoverPreview).toBeGreaterThan(L.modalBackdrop)
   })
 
-  it('the dock mirror equals the dock\'s own literal (OutputsDock is Panel-owned; read, not edited)', () => {
+  it('both dock frames take their layer from the registry', () => {
     const src = readFileSync(resolve(__dirname, '../components/OutputsDock.tsx'), 'utf8')
-    expect(src).toMatch(new RegExp(`zIndex:\\s*${CANVAS_LAYER.dock}\\b`))
+    const css = readFileSync(resolve(__dirname, '../../olumiView/look/dock.css'), 'utf8')
+    expect(src.match(/zIndex:\s*CANVAS_LAYER\.dock\b/g)).toHaveLength(2)
+    expect(src).not.toMatch(/zIndex:\s*\d+/)
+    expect(css).not.toMatch(/z-index\s*:/)
   })
 
   it('RATCHET: the migrated overlay files carry no literal z-index of their own', () => {

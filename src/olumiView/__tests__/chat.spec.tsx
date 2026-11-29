@@ -34,7 +34,7 @@ const accepted = (sid: string) => ({ scenario: sid, proposal: null, status_url: 
   job: { id: 2, kind: 'draft', scenario: sid, status: 'running', stage: 'reading', words: 'Reading the brief', reason: null, proposal: null, started: '2026-11-08T15:00:00.000Z', at: '2026-11-08T15:00:00.000Z' } })
 const at = (v: unknown, p: string): unknown => p.split('.').reduce<unknown>((x, k) => (x === null || x === undefined ? undefined : (x as Record<string, unknown>)[k]), v)
 
-function expectBriefOnceInOpenDock(container: HTMLElement, brief: string): void {
+function expectBriefOnBoardAndInDock(container: HTMLElement, brief: string): void {
   const bubble = container.querySelector('[data-testid="view-chat-sent-brief"] [data-view="brief"]')
   const fold = container.querySelector('[data-testid="view-draft-brief"]')
   const foldedBrief = fold?.querySelector('p')
@@ -43,10 +43,10 @@ function expectBriefOnceInOpenDock(container: HTMLElement, brief: string): void 
   for (let node = textNodes.nextNode(); node !== null; node = textNodes.nextNode()) {
     if (node.textContent === brief) matches.push(node.parentElement)
   }
-  // Every matching text node is accounted for, and exactly one is visible.
+  // The drafting board and the open thread both show the saved brief.
   expect(matches).toEqual([foldedBrief, bubble])
-  expect(fold?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
-  expect(foldedBrief).not.toBeVisible()
+  expect(fold?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
+  expect(foldedBrief).toBeVisible()
   expect(bubble).toBeVisible()
 }
 
@@ -402,7 +402,7 @@ describe('the writes go straight to core, and the View is read again', () => {
       return { tab, finishFirstRead, draftResponse }
     }
 
-    it('keeps the accepted brief read-only through the first View read, then shows it once in the thread', async () => {
+    it('keeps the accepted brief read-only through the first View read, then shows it on the board and in the thread', async () => {
       const brief = 'Should we raise the price of our pastries?'
       const { tab, finishFirstRead, draftResponse } = await openWithFirstReadHeld(brief)
       try {
@@ -421,7 +421,7 @@ describe('the writes go straight to core, and the View is read again', () => {
       expect(await tab.findByTestId('view-drafting-board')).toBeVisible()
       expect(tab.queryByRole('textbox', { name: 'Your brief' })).toBeNull()
       expect(tab.getByRole('textbox', { name: 'Message Olumi' })).toHaveValue('')
-      expectBriefOnceInOpenDock(tab.container, brief)
+      expectBriefOnBoardAndInDock(tab.container, brief)
     })
 
     it('leaves the thread quiet during the first accepted View read, then shows the drafting stage on the board', async () => {
@@ -524,7 +524,7 @@ describe('the writes go straight to core, and the View is read again', () => {
       expect(localStorage.getItem(`olumi-core-sc:${uuid}`)).toBeNull()
     })
 
-    it('while a brief drafts (core API v1.26), the board says so once in core\'s words with the seconds since core accepted it; the composer holds the sent brief without its instructions and stays usable (a Send is a message, not a second scenario); a message shows the answering line in the thread (PL 4 Nov; Paul 7 Nov)', async () => {
+    it('while a brief drafts (core API v1.26), the board says so once in core\'s words with a static mark; the composer holds the sent brief without its instructions and stays usable (a Send is a message, not a second scenario); a message shows the answering line in the thread', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
       vi.setSystemTime(Date.parse('2026-11-08T15:00:05.000Z'))
       try {
@@ -536,10 +536,12 @@ describe('the writes go straight to core, and the View is read again', () => {
         const board = c.querySelector('[data-testid="view-drafting-board"] [role="status"]')!
         expect(board.getAttribute('aria-live')).toBe('polite')
         expect(c.querySelector('[data-view="draft.words"]')?.textContent).toBe('Building the model') // core's words, verbatim
-        expect(board.querySelector('[data-testid="view-drafting-loader"] [data-testid="thinking-indicator"]')).not.toBeNull()
-        expect([c.querySelector('[data-testid="view-drafting-words"]')?.textContent, c.querySelector('[data-testid="view-drafting-seconds"]')?.textContent]).toEqual(['Building the model', '5 s'])
+        expect(board.querySelector('[data-testid="view-drafting-mark"]')).not.toBeNull()
+        expect(board.querySelector('[data-testid="thinking-indicator"]')).toBeNull()
+        expect(c.querySelector('[data-testid="view-drafting-words"]')?.textContent).toBe('Building the model')
+        expect(c.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
         await act(async () => { vi.advanceTimersByTime(3000) })
-        expect(c.querySelector('[data-testid="view-drafting-seconds"]')?.textContent).toBe('8 s')
+        expect(c.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
         expect(c.querySelector('[data-testid="view-chat-turn-wait"]')).toBeNull() // said once, on the board
         expect(c.querySelector('[data-testid="view-brief-intro"]')).toBeNull()
         expect(c.querySelector('#view-chat-text')?.hasAttribute('aria-describedby')).toBe(false)
@@ -654,7 +656,8 @@ describe('the writes go straight to core, and the View is read again', () => {
         await act(async () => { accept(new Response(JSON.stringify(accepted(MADE)), { status: 202 })) })
         await waitFor(() => expect(container.querySelector('[data-testid="view-drafting-words"]')?.textContent).toBe(draft.words))
         expect(cues()).toHaveLength(0)
-        expect(container.querySelectorAll('[data-testid="thinking-indicator"]')).toHaveLength(1)
+        expect(container.querySelectorAll('[data-testid="view-drafting-mark"]')).toHaveLength(1)
+        expect(container.querySelectorAll('[data-testid="thinking-indicator"]')).toHaveLength(0)
       } finally { vi.useRealTimers() }
     })
   })
@@ -741,10 +744,10 @@ describe('the saved brief before the first model', () => {
     useViewStore.setState({ view: null, sid: null })
   })
 
-  it('shows the brief once with the dock open while running, then only the thread row in view on hand-off', () => {
+  it('shows the brief on the board and in the open dock while running, then only the thread row in view on hand-off', () => {
     show({ ...associated, chat: [] })
     const { container, getAllByText } = render(surfaces())
-    expectBriefOnceInOpenDock(container, brief)
+    expectBriefOnBoardAndInDock(container, brief)
     expect(container.querySelector('[data-view="chat.0.said"]')).toBeNull()
 
     act(() => show({ ...base, brief, chat: [row] }))
@@ -755,10 +758,10 @@ describe('the saved brief before the first model', () => {
     expect(fold(container)).toBeNull()
   })
 
-  it('cold-mounts a running View with no conversation array and shows the brief once', () => {
+  it('cold-mounts a running View with no conversation array and shows the brief on the board and in the thread', () => {
     show(first)
     const { container } = render(surfaces())
-    expectBriefOnceInOpenDock(container, brief)
+    expectBriefOnBoardAndInDock(container, brief)
   })
 
   it('shows the brief once in the bubble after failure and keeps the board fold closed', () => {

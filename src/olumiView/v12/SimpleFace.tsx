@@ -1,8 +1,11 @@
-import type { ReactNode, CSSProperties } from 'react'
+import { Fragment, type ReactNode, type CSSProperties } from 'react'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { useAnchoredTip } from '../look/Tip'
 import { Hover } from '../look/Hover'
+import { ICONS } from '../look/icons'
 import type { ViewCard, ViewModel, ViewRow } from '../client'
+import { badgeFace } from '../Badge'
+import { measureQuestionOf } from '../reasoning/answer'
 import { typography } from '../../styles/typography'
 import { chanceForDots } from '../resultRange'
 import { ChanceDots } from './scale/ChanceDots'
@@ -14,7 +17,7 @@ import { figureRange, isBaseline, limitLeadOf, withheldValues } from './contract
 import { cardKindOf, type CardKind } from './cards/kind'
 import { GoalMeasureLine, waitingMeasureQuestion } from './cards/GoalMeasureLine'
 import { optionLetters } from './cards/letters'
-import { AuthorMark, BaselinePill, CardMarks, ChangeGlyph, ConditionTag, KindTag, LetterChip, LimitTag, OlumiAsksMark, OlumiMark, cardMarksOf, whoseOf } from './cards/marks'
+import { AuthorMark, BaselinePill, CardMarks, ChangeGlyph, ConditionTag, KindTag, LetterChip, LimitTag, OlumiAsksMark, OlumiMark, StateMark, assumptionWords, cardMarksOf, limitWords, whoseOf } from './cards/marks'
 import { chanceParts, headlineChanceRow, headlineWithheldRowIndex, noChanceLineOf, sharedNoChanceOf, tipsLineOf, unsizedWords, withheldCardIds } from './cards/words'
 import { useWithheldRing } from './detailed/marks'
 import { cardKind, cardTitle, needsOf } from './fields/fields'
@@ -131,6 +134,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const shared = card.family === 'option' ? null : sharedNoChanceOf(model, id, 'typed')
   const bands = card.family === 'option' ? [] : bandRowsOf(card, model)
   const axisInfo = card.family === 'option' ? null : bandAxisOf(card, model)
+  const axisUnit = axisInfo?.unit ?? (olumiLook && axisInfo !== null ? figureRange(card)?.unit || null : null)
   const held = card.family === 'option' ? [] : withheldValues(card)
   const hasFigure = card.figure != null && card.figure.text !== ''
   const tight = olumiLook ? 'ok-card-gap-tight' : 'gap-1'
@@ -139,8 +143,13 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   let visual: ReactNode = null
   // The face's own author mark (an aim's bound) is the card's authorship: the foot does not repeat it (P1, 28 Nov).
   let authorOnFace = false
+  let foldedTargetCue: ReactNode = null
+  let targetWords: string | null = null
   let state: StateLine | null = null
   let withheldRows: readonly (ViewRow | undefined)[] = []
+  const bound = card.bound
+  const unmeasuredAim = olumiLook && (kind.shape === 'aim' || card.family === 'goal' || card.family === 'limit') &&
+    (bound == null || bound.measured === false || bound.text === '')
   if (card.family === 'option') {
     // P1 (Paul, 28 Nov): on the Olumi look the chance block shares its line with the foot (flex-1, not a full row), so a foot mark adds no line.
     if (h?.state === 'chance' && chance !== null) {
@@ -197,9 +206,9 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
           </div>
         )}
         {axisInfo === null || bands.length === 0 ? null : (
-          <div className={`${typography.viewLabel} flex justify-between ${stack} whitespace-nowrap text-text-light`} data-testid="simple-axis-ends">
+          <div className={`${typography.viewLabel} flex justify-between ${stack} ${olumiLook ? '' : 'whitespace-nowrap'} text-text-light`} data-testid="simple-axis-ends">
             <span data-testid="simple-axis-min">{axisInfo.min}</span>
-            <span data-testid="simple-axis-max">{axisInfo.max}{axisInfo.unit === null ? '' : ` ${axisInfo.unit}`}</span>
+            <span className={olumiLook ? 'min-w-0 break-words text-right' : undefined} data-testid="simple-axis-max">{axisInfo.max}{axisUnit === null ? '' : ` ${axisUnit}`}</span>
           </div>
         )}
         {held.length === 0 ? null : (
@@ -213,37 +222,50 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
         )}
       </Hover>
     )
-  } else if (card.bound != null) {
-    const olumi = card.bound.olumi != null
+  } else if (unmeasuredAim || bound != null) {
     // The aim's bar (core's `bar_of`, layout.ts barsOf) has no card of its own on this face: the bound is its place, and the author mark beside it is the bar figure's
     // (core's author words), not the aim's own.
     // One source: the bar is the card layout.ts barsOf names for this aim; its editor and its author mark are that card's. Where core names no bar, the
     // aim's target line (targets.ts) is the editor and the mark is bound.olumi's. The mark is decided on data (whoseOf), never on an element existing.
     const bar = model === null ? null : barCardOf(model, id)
     const target = model === null || model.edit_base === null ? null : bar !== null ? (bar.figure?.edit != null ? bar : null) : targetCardOf(model, card)
-    const mark = bar !== null && whoseOf(bar) !== null ? <AuthorGlyph card={bar} /> : olumi ? <OlumiMark words={card.bound.olumi!.title} /> : null
+    const mark = bar !== null && whoseOf(bar) !== null ? <AuthorGlyph card={bar} /> : bound?.olumi == null ? null : <OlumiMark words={bound.olumi.title} />
     authorOnFace = mark !== null
-    const bound = <span className="min-w-0 break-words text-text-header">{card.bound.text}</span>
-    const quietBound = <span className="min-w-0 break-words">{card.bound.text}</span>
-    const question = waitingMeasureQuestion(card, model)
-    if (card.bound.measured === false || shared !== null) {
+    const editor = target === null ? null : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" glyph words={false} />
+    const question = unmeasuredAim ? (model === null ? null : measureQuestionOf(model, id)) : waitingMeasureQuestion(card, model)
+    if (unmeasuredAim) {
+      if (question === null) {
+        foldedTargetCue = editor === null && mark === null ? null : <>{editor}{mark}</>
+        if (shared === null) targetWords = hoverLines(bound?.text, bound?.title)
+      } else {
+        visual = (
+          <div className={`flex min-w-0 basis-full items-center ${tight}`} data-simple-face="target" data-simple-bound-state={id}>
+            <GoalMeasureLine question={question} className={`${typography.viewLabel} ok-quiet min-w-0 flex-1 break-words`} full />
+            {editor}
+            {mark}
+          </div>
+        )
+      }
+    } else if (bound != null && (bound.measured === false || shared !== null)) {
       visual = (
         <div className={`flex min-w-0 basis-full items-center ${tight}`} data-simple-face="target" data-simple-bound-state={id}>
-          {shared !== null ? null : <Hover words={hoverLines(card.bound.text, card.bound.title)} className="inline-flex items-center">
+          {shared !== null ? null : <Hover words={hoverLines(bound.text, bound.title)} className="inline-flex items-center">
             <FaceMark kind="bound" />
           </Hover>}
-          {target === null || (question !== null && bar === null) ? null : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" glyph words={false} />}
+          {question !== null && bar === null ? null : editor}
           {question === null ? null : <GoalMeasureLine question={question} className="ok-quiet min-w-0 flex-1 break-words" />}
           {mark}
         </div>
       )
-    } else {
+    } else if (bound != null) {
+      const boundText = <span className="min-w-0 break-words text-text-header">{bound.text}</span>
+      const quietBound = <span className="min-w-0 break-words">{bound.text}</span>
       visual = (
-        <Hover focusable={false} as="p" words={card.bound.title || card.bound.text}
-          className={card.bound.measured ? `${typography.viewValue} ok-tone-goal flex min-w-0 basis-full items-center ${tight}` : `ok-quiet flex min-w-0 basis-full items-center ${tight}`}
-          data-simple-face="target" data-simple-bound-state={card.bound.measured ? undefined : id}>
-          {card.bound.measured ? <span className="ok-pill ok-bound min-w-0">
-            {target === null ? bound : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={bound} />}
+        <Hover focusable={false} as="p" words={bound.title || bound.text}
+          className={bound.measured ? `${typography.viewValue} ok-tone-goal flex min-w-0 basis-full items-center ${tight}` : `ok-quiet flex min-w-0 basis-full items-center ${tight}`}
+          data-simple-face="target" data-simple-bound-state={bound.measured ? undefined : id}>
+          {bound.measured ? <span className="ok-pill ok-bound min-w-0">
+            {target === null ? boundText : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={boundText} />}
             {mark}
           </span> : <>
             {target === null ? quietBound : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={quietBound} />}
@@ -262,7 +284,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     visual = (
       <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
         {words === '' ? null : <p className={`${FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{words}</p>}
-        <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} />
+        <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
       </Hover>
     )
   } else if (hasFigure) {
@@ -296,8 +318,28 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
       return [short, row.title != null && row.title !== '' && row.title !== short ? row.title : null].filter((x) => x != null && x !== '').join('\n')
     })
     .filter((t) => t !== '')
-  // The card's other results, one per line, on the one Tip (150 ms, keyboard focus too): the card holds a stop only where there are words to reach.
-  const cardWords = hoverLines(state === null && !hasQualifier ? description : null, ...more)
+  const baseline = card.family === 'option' && isBaseline(card)
+  const assumption = kind.shape === 'assumption'
+  const condition = card.family === 'condition'
+  const limitMark = kind.shape === 'aim' && cardKind(card, model).aim === 'limit'
+  const changed = card.change != null && card.change.kind !== 'added'
+  const kindMeta = [
+    ...(baseline ? [{ key: 'baseline', node: <BaselinePill id={id} />, words: ICONS['baseline-tag'].hover }] : []),
+    ...(assumption ? [{ key: 'assumption', node: <KindTag id={id} model={model} />, words: assumptionWords(model) }] : []),
+    ...(condition ? [{ key: 'condition', node: <ConditionTag id={id} />, words: ICONS['condition-tag'].hover }] : []),
+    ...(limitMark ? [{ key: 'limit', node: <LimitTag id={id} model={model} />, words: limitWords(model) }] : []),
+  ]
+  const changeMeta = changed ? <ChangeGlyph card={card} /> : null
+  const meta = olumiLook ? [
+    ...kindMeta,
+    ...cardMarksOf(card).map((m) => ({ key: `${m.id}${m.code ?? ''}`, node: <StateMark m={m} card={card} />, words: m.words })),
+    ...(changeMeta === null ? [] : [{ key: 'change', node: changeMeta, words: card.change?.title }]),
+  ] : []
+  const badge = extra == null ? null : card.badge
+  const badgeWords = badge == null || meta.length === 0 ? null : hoverLines(badgeFace(badge) === null ? null : badge.words, badge.title) || badge.text
+  // The card Tip holds the other results and the metadata hidden at rest.
+  const cardWords = hoverLines(state === null && !hasQualifier ? description : null, targetWords, ...more,
+    ...(olumiLook ? [...meta.slice(1).map((m) => m.words), badgeWords] : []))
   const moreTip = useAnchoredTip(cardWords || undefined)
   const blockerIds = isOlumiCoreLane() ? withheldCardIds(model, withheldRows) : []
   const ring = useWithheldRing(blockerIds)
@@ -306,14 +348,8 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     onFocus: (e: Parameters<typeof ring.focus.onFocus>[0]) => { if (e.target === e.currentTarget) moreTip.handlers.onFocus(e); ring.focus.onFocus(e) },
     onBlur: (e: Parameters<typeof ring.focus.onBlur>[0]) => { moreTip.handlers.onBlur(); ring.focus.onBlur(e) },
   }
-  const baseline = card.family === 'option' && isBaseline(card)
-  const assumption = kind.shape === 'assumption'
-  const condition = card.family === 'condition'
-  const limitMark = kind.shape === 'aim' && cardKind(card, model).aim === 'limit'
-  const changed = card.change != null && card.change.kind !== 'added'
   const footAuthor = whoseOf(card) !== null && !authorOnFace
-  const hasFoot = !olumiLook || baseline || assumption || condition || limitMark || changed || noted ||
-    footAuthor || extra != null || cardMarksOf(card).length > 0
+  const hasFoot = !olumiLook || meta.length > 0 || noted || footAuthor || extra != null || foldedTargetCue !== null
 
   // A card core no longer holds as live (`status`, e.g. "ruled out") is marked for the look: its name draws in the light ink (olumiLook.css).
   return (
@@ -331,17 +367,17 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
         </Hover>
       )}
       {/* State marks, counts and the pencil come before authorship. */}
-      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' self-end' : ''}`} data-simple-foot={id}>
-        {baseline ? <BaselinePill id={id} /> : null}
-        {assumption ? <KindTag id={id} model={model} /> : null}
-        {condition ? <ConditionTag id={id} /> : null}
-        {limitMark ? <LimitTag id={id} model={model} /> : null}
-        {/* The card's state marks, capped (cards/marks.tsx): an option's corner driver badge takes one of the three places. */}
-        <CardMarks card={card} taken={card.driver != null ? 1 : 0} />
-        {/* An added card's "+" repeats its proposed frame: shown only for a change the frame does not say (16 Nov, Paul: less noise). */}
-        {changed ? <ChangeGlyph card={card} /> : null}
+      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' max-w-full flex-wrap justify-end self-end' : ''}`} data-simple-foot={id}>
+        {olumiLook ? meta.map(({ key, node }, index) => (
+          <span key={key} className="contents" data-simple-meta={index === 0 ? 'first' : 'more'}>{node}</span>
+        )) : <>
+          {kindMeta.map(({ key, node }) => <Fragment key={key}>{node}</Fragment>)}
+          <CardMarks card={card} taken={card.driver != null ? 1 : 0} />
+          {changeMeta}
+        </>}
         {noted ? <OlumiAsksMark id={id} words={notedWords} /> : null}
         {extra}
+        {foldedTargetCue}
         {footAuthor ? <AuthorGlyph card={card} /> : null}
       </div> : null}
       {below == null ? null : <div className="min-w-0 basis-full" data-simple-below={id}>{below}</div>}

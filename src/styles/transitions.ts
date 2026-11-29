@@ -15,6 +15,7 @@ export const transitions = {
   colors: 'transition-colors duration-200',
   transform: 'transition-transform duration-200',
   opacity: 'transition-opacity duration-200',
+  widthAndOpacity: 'transition-[width,opacity] duration-200 ease-in-out',
 } as const
 
 export type TransitionKey = keyof typeof transitions

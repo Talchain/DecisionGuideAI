@@ -71,10 +71,10 @@ const KindMark = ({ attrs, children }: { attrs: Readonly<Record<string, string>>
 export const BaselinePill = ({ id }: { id: string }): JSX.Element => <KindMark attrs={{ 'data-option-baseline': id }}><OkIcon id="baseline-tag" size={MARK_SIZE} decorative={false} /></KindMark>
 
 /** A card's assumption mark (core's `assumption` family: a premise taken as given); its words are the key's own word for it (core's `model.key` item `assumption`), else the registry's. */
-export const KindTag = ({ id, model }: { id: string; model: { key?: readonly { id: string; text: string }[] } | null }): JSX.Element => {
-  const word = model?.key?.find((k) => k.id === 'assumption')?.text
-  return <KindMark attrs={{ 'data-kind-tag': 'assumption', 'data-kind-tag-of': id }}><OkIcon id="assumption-tag" size={MARK_SIZE} words={word} decorative={false} /></KindMark>
-}
+type KeyModel = { key?: readonly { id: string; text: string }[] } | null
+export const assumptionWords = (model: KeyModel): string => model?.key?.find((k) => k.id === 'assumption')?.text ?? ICONS['assumption-tag'].hover
+export const KindTag = ({ id, model }: { id: string; model: KeyModel }): JSX.Element =>
+  <KindMark attrs={{ 'data-kind-tag': 'assumption', 'data-kind-tag-of': id }}><OkIcon id="assumption-tag" size={MARK_SIZE} words={assumptionWords(model)} decorative={false} /></KindMark>
 
 /** A condition card's own mark (C5): neutral, the registry's, drawn for the `condition` family only. */
 export const ConditionTag = ({ id }: { id: string }): JSX.Element => <KindMark attrs={{ 'data-kind-tag': 'condition', 'data-kind-tag-of': id }}><OkIcon id="condition-tag" size={MARK_SIZE} decorative={false} /></KindMark>
@@ -82,10 +82,9 @@ export const ConditionTag = ({ id }: { id: string }): JSX.Element => <KindMark a
 /** What a limit is, said on its mark's hover (DL from Paul's test, 17 Nov: three turns asking why a limit looked like a goal). Page chrome. */
 export const LIMIT_MEANS = 'A line to stay within, not a goal to reach'
 /** A limit's mark: the registry's limit shape; its words are the key's own word for a limit (core's `model.key` item `limit`, else "limit"), then what a limit means. */
-export const LimitTag = ({ id, model }: { id: string; model: { key?: readonly { id: string; text: string }[] } | null }): JSX.Element => {
-  const word = model?.key?.find((k) => k.id === 'limit')?.text ?? 'limit'
-  return <KindMark attrs={{ 'data-kind-tag': 'limit', 'data-kind-tag-of': id }}><OkIcon id="limit-tag" size={MARK_SIZE} words={`${word}\n${LIMIT_MEANS}`} decorative={false} /></KindMark>
-}
+export const limitWords = (model: KeyModel): string => `${model?.key?.find((k) => k.id === 'limit')?.text ?? 'limit'}\n${LIMIT_MEANS}`
+export const LimitTag = ({ id, model }: { id: string; model: KeyModel }): JSX.Element =>
+  <KindMark attrs={{ 'data-kind-tag': 'limit', 'data-kind-tag-of': id }}><OkIcon id="limit-tag" size={MARK_SIZE} words={limitWords(model)} decorative={false} /></KindMark>
 
 /** Fixed UI chrome: the name of Olumi's question mark where core sends no label for its next step. */
 export const OLUMI_ASKS = 'Olumi has a question about this: see the chat'

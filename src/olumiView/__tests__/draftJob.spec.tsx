@@ -65,18 +65,18 @@ const tick = async (ms: number) => { await act(async () => { await vi.advanceTim
 const on = (sid: string, uuid: string, view: View) => useViewStore.setState({ uuid, sid, view, status: 'ready', error: null, stale: false, at: null })
 
 describe('the drafting board', () => {
-  it('shows a closed Your brief fold while drafting with the dock closed', () => {
+  it('shows Your brief open by default while drafting with the dock closed', () => {
     const brief = 'Should we raise the price of our pastries?'
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
     const { getByTestId, getByText } = render(<DraftingBoard />)
     const details = getByTestId('view-draft-brief')
     const toggle = details.querySelector('button[aria-expanded]')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle?.textContent).toBe('Your brief')
     expect(toggle).toBeVisible()
     const words = getByText(brief)
     expect(details).toContainElement(words)
-    expect(words).not.toBeVisible()
+    expect(words).toBeVisible()
   })
 
   it('uses the panel meta type for the Your brief toggle', () => {
@@ -85,17 +85,17 @@ describe('the drafting board', () => {
     expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta)
   })
 
-  it('U1 draws core\'s words verbatim as an accessible status, with the seconds since core accepted the brief, so a reload counts from the same moment', async () => {
+  it('U1 draws core\'s words verbatim as an accessible status without a seconds counter, including after reload', async () => {
     on(SID_A, UUID_A, drafting(SID_A, 'building'))
     const first = render(<DraftingBoard />).container
     const status = first.querySelector('[data-testid="view-drafting-board"] [role="status"]')!
     expect(status.getAttribute('aria-live')).toBe('polite')
     expect(first.querySelector('[data-view="draft.words"]')?.textContent).toBe('Building the model')
-    expect(first.querySelector('[data-testid="view-drafting-seconds"]')?.textContent).toBe('4 s')
+    expect(first.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
     cleanup()
-    vi.setSystemTime(Date.parse('2026-11-08T15:00:30.000Z')) // a reload later: the count is core's, not reset by the page
+    vi.setSystemTime(Date.parse('2026-11-08T15:00:30.000Z'))
     const again = render(<DraftingBoard />).container
-    expect(again.querySelector('[data-testid="view-drafting-seconds"]')?.textContent).toBe('30 s')
+    expect(again.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
     // A failed draft shows its plain reason, verbatim, and Try again; a View with a model or a proposal shows no board.
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), draft: { status: 'failed', reason: 'Olumi could not finish this turn. Please try again in a moment.', at: STARTED, job: 7, stage: 'building', words: 'Olumi could not finish this turn. Please try again in a moment.', started: STARTED } } as unknown as View)
     await tick(0)
@@ -117,6 +117,28 @@ describe('the drafting board', () => {
   // Stop (core c94d6bd5, API v1.34; DL 9 Nov): core's words, verbatim (src/words/draft.ts STOP_CONTROL and stoppedWords).
   const STOP = { label: 'Stop', title: 'Stop drafting this first model. Your brief is kept.' }
   const STOPPED = 'You stopped this draft, so Olumi will not finish it. Your brief is kept: Try again drafts it afresh.'
+
+  it("a running draft shows Core's words with one static mark and Stop, and nothing on the board changes with time", async () => {
+    const view = drafting(SID_A, 'building')
+    const draft = { ...view.draft!, stop: STOP }
+    on(SID_A, UUID_A, { ...view, draft })
+    const { getByTestId } = render(<DraftingBoard />)
+    const board = getByTestId('view-drafting-board')
+    const marks = board.querySelectorAll('[data-testid="view-drafting-mark"]')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]).toHaveAttribute('aria-hidden', 'true')
+    expect(marks[0]?.className).not.toContain('animate-')
+    expect(getByTestId('view-drafting-stop')).toBeVisible()
+    expect(board.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
+    expect(board.querySelector('[data-testid="thinking-indicator"]')).toBeNull()
+    const before = board.innerHTML
+    await tick(10_000)
+    expect(board.innerHTML).toBe(before)
+    act(() => on(SID_A, UUID_A, { ...view, draft: { ...draft, status: 'failed' } }))
+    expect(board).toHaveAttribute('data-draft', 'failed')
+    expect(board.querySelector('[data-testid="view-drafting-mark"]')).toBeNull()
+  })
+
   it('U1c its author sees core\'s Stop while it drafts; pressing it posts …/jobs/7/stop with {} and reads the View again; anyone else sees none', async () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), draft: { ...drafting(SID_A, 'building').draft!, stop: STOP } } as unknown as View)
     const stopped = { ...drafting(SID_A, 'building'), draft: { status: 'stopped', reason: null, at: STARTED, job: 7, stage: 'building', words: STOPPED, started: STARTED, by: 'Paul', by_id: '7', stop: null } } as unknown as View

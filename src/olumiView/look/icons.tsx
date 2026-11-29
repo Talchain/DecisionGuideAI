@@ -65,6 +65,8 @@ import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
 export type IconGroup = 'olumi-ask' | 'person-action' | 'state' | 'kind' | 'navigate' | 'chrome'
 export type IconMode = 'icon-only' | 'icon-plus-word'
 
+export const TOOLBAR_ICON_SIZE = 'h-[30px] w-[30px] min-w-[30px]'
+
 export interface IconDrawProps {
   size?: number | string
   strokeWidth?: number | string

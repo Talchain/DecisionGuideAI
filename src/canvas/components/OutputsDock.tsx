@@ -24,13 +24,16 @@
  */
 
 import { controls } from '../../styles/controls'
+import { transitions } from '../../styles/transitions'
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import { AlertTriangle, CheckCircle, HelpCircle } from 'lucide-react'
 import { HoverButton } from '../../olumiView/look/Hover'
 import { OkIcon } from '../../olumiView/look/icons'
+import '../../olumiView/look/dock.css'
 import { useShallow } from 'zustand/react/shallow'
 import { useUIStore, type OutputTab } from '../../stores/uiStore'
 import { useDockState } from '../hooks/useDockState'
+import { CANVAS_LAYER } from '../layers'
 import { AnalysisRunningBanner } from './AnalysisRunningBanner'
 import { AnalysisRunAnnouncer } from './AnalysisRunAnnouncer'
 import { AnalysisRunStateCover } from './AnalysisRunStateCover'
@@ -2846,7 +2849,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     // store state again, the dependency has to come back, and that is exactly
     // the moment the mounted independence pin should stop it.
   }, [])
-  const transitionClass = prefersReducedMotion ? '' : 'transition-[width,opacity] duration-200 ease-in-out'
+  const transitionClass = prefersReducedMotion ? '' : transitions.widthAndOpacity
 
   // OUTPUT_TABS computed per render so a localStorage flag flip is picked
   // up on the next re-render without requiring a module reload.
@@ -3182,8 +3185,9 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   // right, full height, its own width; collapsed, its icon rail). The inset card is no longer drawn; its branches below are to be removed
   // once Paul has judged the pair (output/ui-restore-20261111/IMPROVEMENTS.md A6).
   const insetDock: boolean = false
-  const asideStyle: React.CSSProperties = {
-    position: 'fixed',
+  const useDockFrameClass = isOlumiCoreLane()
+  const bodySurface = surfaceFor(effectiveActiveTab, useDockFrameClass)
+  const dockGeometry = {
     width: insetDock ? 300 : effectiveIsOpen
       ? 'var(--dock-right-expanded, 22.5rem)'
       : 'var(--dock-right-collapsed, 2.5rem)',
@@ -3191,12 +3195,16 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     top: insetDock ? 'calc(var(--topbar-h, 0px) + 8px)' : 'var(--topbar-h, 0px)',
     // V11 rehearsal (DL 9 Nov): flush to the window's foot, no gap under the dock.
     bottom: insetDock ? 8 : 'var(--bottombar-h)',
+  }
+  const asideStyle: React.CSSProperties = useDockFrameClass ? { ...dockGeometry, zIndex: CANVAS_LAYER.dock } : {
+    position: 'fixed',
+    ...dockGeometry,
     background: insetDock ? 'var(--bg-panel)' : 'rgb(var(--bg-panel-rgb) / 0.95)',
     backdropFilter: 'blur(8px)',
     borderRadius: insetDock ? 16 : 0,
     border: insetDock ? '1px solid var(--border-emphasis)' : undefined,
     boxShadow: insetDock ? 'var(--shadow-3)' : 'none',
-    zIndex: 900,
+    zIndex: CANVAS_LAYER.dock,
     overflow: 'hidden',
     // ⭐ THE MECHANISM THAT MAKES THE ORIGINAL DEFECT IMPOSSIBLE, NOT MERELY
     // FIXED. The dock lost 35% of its width and not one of ~450 panel
@@ -3228,7 +3236,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     // ⚠⚠ AND A SECOND FINDING THE ISOLATED PROBE MISSED, WHICH MATTERS MORE:
     // in the REAL dock a fixed descendant IS dock-scoped — measured
     // [853,13,414,770] at 1280x800, not the viewport. The cause is
-    // `backdropFilter: 'blur(8px)'` two lines above, which creates a
+    // the dock's 8px backdrop blur, which creates a
     // containing block for fixed descendants and has been on this element
     // since long before any of this:
     //
@@ -3279,7 +3287,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
       />
     <aside
       ref={shellRef}
-      className={`${transitionClass} flex flex-col transition-shadow pointer-events-auto${isOverlayPanelActive ? ' hidden' : ''}`}
+      className={`${transitionClass} flex flex-col transition-shadow pointer-events-auto${useDockFrameClass ? ' ok-dock-frame' : ''}${isOverlayPanelActive ? ' hidden' : ''}`}
       style={asideStyle}
       aria-label="Outputs dock"
       data-testid="outputs-dock"
@@ -3344,7 +3352,8 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
         className="sticky top-0 z-10"
         // The contract's `.panel-tabs` bottom rule is retired (DS v5 §6): the
         // tab strip sits on the panel's own background, set apart by its height.
-        style={{ background: 'rgb(var(--bg-panel-rgb) / 0.95)' }}
+        data-dock-header={useDockFrameClass ? '' : undefined}
+        style={useDockFrameClass ? undefined : { background: 'rgb(var(--bg-panel-rgb) / 0.95)' }}
       >
         {!effectiveIsOpen && <WorkspaceShellCollapsedStrip onToggleOpen={toggleOpen} />}
 
@@ -3508,10 +3517,10 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
           id={DOCK_PANEL_DOM_ID}
           role="tabpanel"
           aria-labelledby={tabDomId(effectiveActiveTab)}
-          className={`${shellBodyClassName(surfaceFor(effectiveActiveTab))} ${typography.panelBody} text-text-header`}
+          className={`${shellBodyClassName(bodySurface)} ${typography.panelBody} text-text-header`}
           data-testid="outputs-dock-body"
-          data-shell-scroll-owner={surfaceFor(effectiveActiveTab).scroll}
-          data-shell-padding-owner={surfaceFor(effectiveActiveTab).padding}
+          data-shell-scroll-owner={bodySurface.scroll}
+          data-shell-padding-owner={bodySurface.padding}
         >
             {effectiveActiveTab === 'results' && (
               <div className="flex-1 min-h-0 flex flex-col">

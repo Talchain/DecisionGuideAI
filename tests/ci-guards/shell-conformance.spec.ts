@@ -946,13 +946,16 @@ describe('the shell contract itself holds together', () => {
     // explicit `contain: layout` collapses a fixed descendant. The browser
     // half of this assertion lives in e2e/visual/shellLayout.visual.spec.ts.
     const dock = readFileSync(path.join(REPO, SHELL_HOST), 'utf8')
+    const laneDock = readFileSync(path.join(REPO, 'src/olumiView/look/dock.css'), 'utf8')
     const code = stripComments(dock).join('\n')
     expect(code).toContain("containerType: 'inline-size'")
     expect(code).toContain('containerName: SHELL_CONTAINER_NAME')
     // …and the token resolves to the name children will write in their rules.
     expect(SHELL_CONTAINER_NAME).toBe('workspace-shell')
+    expect(laneDock).toContain(`container: ${SHELL_CONTAINER_NAME} / inline-size;`)
     // The one thing that WOULD break the fixed descendants must stay absent.
     expect(code).not.toMatch(/contain:\s*['"`]layout/)
+    expect(laneDock).not.toMatch(/contain:\s*layout/)
   })
 
   it('the strip never has to lay out more than the recorded maximum', () => {
@@ -962,8 +965,8 @@ describe('the shell contract itself holds together', () => {
   })
 
   it('the body class list is derived from the declaration, not from tab id', () => {
-    // A `self` surface gets space and nothing else; a `shell` surface gets the
-    // scroller and the gutter. Bound to the two surfaces by name.
+    // Olumi owns both scroll and padding. Model uses the shell's scroller
+    // and supplies its own padding.
     const olumi = shellBodyClassName(WORKSPACE_SURFACES.olumi)
     expect(olumi).toContain('overflow-hidden')
     expect(olumi).not.toContain('overflow-y-auto')
@@ -971,7 +974,8 @@ describe('the shell contract itself holds together', () => {
 
     const model = shellBodyClassName(WORKSPACE_SURFACES.diagnostics)
     expect(model).toContain('overflow-y-auto')
-    expect(model).toContain('px-3')
+    expect(model).not.toContain('px-3')
+    expect(model).not.toContain('py-3')
     expect(model).not.toContain('overflow-hidden')
   })
 

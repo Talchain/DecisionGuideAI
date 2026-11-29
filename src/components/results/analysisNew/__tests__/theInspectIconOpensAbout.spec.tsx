@@ -52,7 +52,7 @@ const vm = (isPreRun = false) =>
   })
 
 const REASONING: WorkspaceSurfaceDescriptor = { id: 'analysisNew', label: 'Reasoning', scroll: 'self', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'none' }
-const MODEL: WorkspaceSurfaceDescriptor = { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'shell', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' }
+const MODEL: WorkspaceSurfaceDescriptor = { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' }
 
 const strip = (over: { width?: number; surfaces?: WorkspaceSurfaceDescriptor[]; ran?: boolean; onInspect?: (() => void) | null } = {}) => {
   const onInspect = over.onInspect === undefined ? vi.fn() : over.onInspect

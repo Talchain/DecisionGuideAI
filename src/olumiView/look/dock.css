@@ -1,0 +1,13 @@
+.ok-dock-frame,
+.ok-dock-frame > [data-dock-header] {
+  background: rgb(var(--bg-panel-rgb) / 0.95);
+}
+
+.ok-dock-frame {
+  position: fixed;
+  backdrop-filter: blur(8px);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  container: workspace-shell / inline-size;
+}

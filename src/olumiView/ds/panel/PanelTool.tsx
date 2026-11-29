@@ -14,7 +14,7 @@ export interface PanelToolProps extends PanelPass {
 
 export function PanelTool({ picker, actions, children, testId, flush = false, ...pass }: PanelToolProps) {
   return (
-    <div {...pass} data-ds="panel-tool" data-testid={testId} className={`mx-auto grid w-full min-w-0 ${PANEL_MEASURE} gap-5${flush ? '' : ' px-4 py-3'}`}>
+    <div {...pass} data-ds="panel-tool" data-testid={testId} className={`mx-auto grid grid-cols-1 w-full min-w-0 ${PANEL_MEASURE} gap-5${flush ? '' : ' px-4 py-3'}`}>
       {(picker != null || actions != null) && (
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">{picker}</div>

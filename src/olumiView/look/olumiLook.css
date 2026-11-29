@@ -211,6 +211,8 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 }
 /* A card's one quiet line (its state, basis or what it waits on) takes two lines, never one cut with an ellipsis at 1232/1128 (S4 details, 19 Nov); the whole words stay the hover. */
 .olumi-look .ok-two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.olumi-look .react-flow__node:not(:hover):not(:focus-within):not(.selected) [data-simple-meta='more'],
+.olumi-look .react-flow__node:not(:hover):not(:focus-within):not(.selected) [data-simple-meta='first'] ~ [data-core-badge] { display: none; }
 /* v10 review item 2: the "Saved results" pill is quiet: light ink, hover shows core's sentence. */
 .olumi-look .ok-pill.ok-saved { color: var(--text-light); align-self: flex-start; }
 
@@ -734,6 +736,12 @@ button.ok-team-quiet[aria-disabled='true'] { cursor: not-allowed; text-decoratio
 .ok-scale-range { margin: var(--space-1) 0; }
 .ok-scale-share-olumi { fill: var(--info); }
 .olumi-look .ok-card-frame .ok-scale-range { margin-block: var(--ok-gap-tight); }
+.ok-scale-card-ends { display: none; }
+.olumi-look :is([data-simple-scale], [data-ok-detailed]) .ok-scale-card-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ok-gap-tight);
+}
 .ok-scale-track { position: relative; height: 16px; background: var(--border-default); border-radius: calc(var(--radius-control) / 2); }
 .ok-scale-range-band, .ok-scale-conditional-span, .ok-scale-outcome-band, .ok-scale-untested {
   position: absolute; left: var(--scale-x); width: var(--scale-width);

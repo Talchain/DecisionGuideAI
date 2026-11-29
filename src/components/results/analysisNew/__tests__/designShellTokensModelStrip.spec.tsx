@@ -144,7 +144,7 @@ describe('gap ACTION-2: panelSurfaces declares the text-button tier', () => {
 describe('gap ACTION-1 (superseded 26 Sep; underline retired 18 Oct): the selected tab is ink + tint (blue retired 8 Nov), not an outline or an underline', () => {
   const surfaces: WorkspaceSurfaceDescriptor[] = [
     { id: 'results', label: 'Analysis', scroll: 'self', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'none' },
-    { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'shell', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' },
+    { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' },
   ]
 
   const draw = (activeTab: 'results' | 'diagnostics') =>

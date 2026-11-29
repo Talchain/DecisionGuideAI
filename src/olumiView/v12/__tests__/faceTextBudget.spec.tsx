@@ -142,11 +142,12 @@ function drawCard({ view, id, card }: CardCase) {
 }
 
 // Vitest disables stylesheets. Mirror olumiLook.css's resting visibility rules
-// for card actions and the quick-action rail.
+// for card actions, the quick-action rail and secondary metadata.
 const excludedAtRest = [
   '[hidden]', '[aria-hidden="true"]', '.sr-only', '.hidden', '.invisible', '.opacity-0',
   '[data-card-action]:not([data-card-edit-cue], [data-card-edit-cue] *)',
   '[data-testid^="node-card-rail-"]',
+  "[data-simple-meta='more']", "[data-simple-meta='first'] ~ [data-core-badge]",
 ].join(', ')
 
 // With stylesheets disabled, the computed display covers native elements and
@@ -176,6 +177,7 @@ function measureCard(sample: CardCase, witness?: string): Measurement {
     const title = rendered.getByTestId('node-title')
     expect(root).toHaveAttribute('data-simple-compact')
     if (witness !== undefined) expect(root.querySelector(witness)).not.toBeNull()
+    if (sample.row === 'notcounted') expect(root.querySelector('.ok-face-mark-track, [data-face-mark="bound"], .ok-pill.ok-bound')).toBeNull()
     // The option letter is drawn by CSS, outside the DOM text.
     const optionLetter = sample.family === 'option' ? root.querySelector('[data-option-letter]')?.getAttribute('data-option-letter') ?? '' : ''
     return { ...sample, faceWords: words(visibleText(root, title)) + words(optionLetter), titleWords: words(visibleText(title)) }
@@ -204,7 +206,7 @@ function assertWithinBudget(card: Measurement): void {
   }
 }
 
-const witnesses: Record<Face['row'], string> = {
+const witnesses: Record<Exclude<Face['row'], 'notcounted'>, string> = {
   chance: '[data-simple-chance]',
   fixed: '[data-simple-face="fixed"]',
   noresult: '[data-simple-state] [data-face-mark="chance"]',
@@ -215,11 +217,10 @@ const witnesses: Record<Face['row'], string> = {
   unsized: '[data-unsized] [data-face-mark="track"]',
   waits: '[data-simple-pending] [data-face-mark="track"]',
   bound: '.ok-bound',
-  notcounted: '[data-simple-bound-state] [data-face-mark="bound"]',
   question: '[data-ok-family="question"]',
 }
 
-const witnessCases: Record<Face['row'], string> = {
+const witnessCases: Record<keyof typeof witnesses, string> = {
   chance: 'cardface studio',
   fixed: 'cardface studio',
   noresult: 'studio withheld',
@@ -230,7 +231,6 @@ const witnessCases: Record<Face['row'], string> = {
   unsized: 'studio unsized fee',
   waits: 'studio fee waits',
   bound: 'cardface studio',
-  notcounted: 'studio unmeasured bound',
   question: 'cardface studio',
 }
 
@@ -262,7 +262,7 @@ it('keeps all fixture cards within budget and ratchets each budget to the measur
   const maxima = new Map<string, number>()
   let titleMax = 0
   for (const sample of [...cases, ...variantCases()]) {
-    const witness = !witnessed.has(sample.row) && sample.fixture === witnessCases[sample.row] ? witnesses[sample.row] : undefined
+    const witness = sample.row !== 'notcounted' && !witnessed.has(sample.row) && sample.fixture === witnessCases[sample.row] ? witnesses[sample.row] : undefined
     const measured = measureCard(sample, witness)
     if (witness !== undefined) witnessed.add(sample.row)
     assertWithinBudget(measured)

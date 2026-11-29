@@ -12,9 +12,7 @@
  *   · sheet (60)          — the lane's one box beside a card (its preview and its pinned details, `olumiView/v12/edit/LaneInspector`):
  *                           over the board, under the dock and every menu and dialog (it is placed inside the free canvas).
  *   · chatFloat (300)     — the floating Olumi conversation.
- *   · dock (900)          — the right-hand dock (`OutputsDock`, Panel-owned; its
- *                           literal stays in that file and is mirrored here so
- *                           the order is readable in one place).
+ *   · dock (900)          — the right-hand dock (`OutputsDock`, Panel-owned).
  *   · overlayBand (1050)  — status chips over the board (focus chip, notices).
  *   · chromeMenu (1200)   — a menu opened from the canvas's own chrome (the left rail's Lenses): above the band and the box.
  *   · summaryPage (1600)  — above the chrome menu and below the edge popover, with the dock visible beside it.

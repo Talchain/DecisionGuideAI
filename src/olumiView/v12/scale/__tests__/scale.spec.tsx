@@ -22,10 +22,25 @@ describe('RangeBar', () => {
     let r = withRange('olumi'); const a = render(<RangeBar card={r.c} view={r.mm} />)
     expect(screen.getByTestId('range-band').getAttribute('data-style')).toBe('dotted')
     expect(screen.getByTestId('range-likely')).toBeTruthy()
-    expect(screen.queryByTestId('range-min')).toBeNull()
-    expect(screen.queryByTestId('range-max')).toBeNull()
     a.unmount(); r = withRange('person'); render(<RangeBar card={r.c} view={r.mm} />)
     expect(screen.getByTestId('range-band').getAttribute('data-style')).toBe('solid')
+  })
+  it('draws axis ends only when requested, with the unit after the high end', () => {
+    const { mm, c } = withRange('person')
+    const { rerender } = render(<RangeBar card={c} view={mm} />)
+    expect(screen.getByTestId('range-band')).toBeTruthy()
+    expect(screen.queryByTestId('range-ends')).toBeNull()
+
+    rerender(<RangeBar card={c} view={mm} ends />)
+    expect(screen.getByTestId('range-min').textContent).toBe('0')
+    expect(screen.getByTestId('range-max').textContent).toBe('100 loaf/week')
+    expect(screen.getByTestId('range-ends').textContent?.match(/loaf\/week/g)).toHaveLength(1)
+  })
+  it('keeps a unitless track without an axis label row', () => {
+    const { mm, c } = withRange('person', '')
+    render(<RangeBar card={c} view={mm} ends />)
+    expect(screen.getByTestId('range-band')).toBeTruthy()
+    expect(screen.queryByTestId('range-ends')).toBeNull()
   })
   it('R4 draws one point for a flat range and preserves the older Simple look', () => {
     const { mm, c } = withRange('person')

@@ -72,7 +72,7 @@ function Limits({ model }: { model: ViewModel }) {
   const groups = limitGroupsOf(model)
   if (groups.length === 0) return null
   return (
-    <div className="grid gap-5" data-testid="analysis-limits">
+    <div className="grid grid-cols-1 gap-5" data-testid="analysis-limits">
       {groups.map((g) => (
         <PanelSection key={g.aimId} heading={<span data-view={g.aim.at}>{g.aim.text}</span>} data-limit-aim={g.aimId}>
           <ul className="m-0 list-none p-0">
@@ -104,7 +104,7 @@ function Limits({ model }: { model: ViewModel }) {
  */
 function ComparedLines({ groups }: { groups: ReturnType<typeof comparedGroupsOf> }) {
   return groups.length === 0 ? null : (
-    <div data-testid="view-run-compared" className="grid gap-3">
+    <div data-testid="view-run-compared" className="grid grid-cols-1 gap-3">
       {groups.map(({ group, heading, lines }) => (
         <PanelSection key={group} heading={<span data-view={`run.compared_headings.${group}`}>{heading}</span>}
           data-testid={`view-run-compared-${group}`} aria-label={heading}>

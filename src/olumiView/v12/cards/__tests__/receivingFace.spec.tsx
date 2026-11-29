@@ -11,7 +11,9 @@ import { useMe } from '../../../../olumiCore/me'
 import { boardOf } from '../../../canvas'
 import type { View, ViewCard, ViewModel } from '../../../client'
 import { CoreCard } from '../../../previous/CoreCard'
+import { useReasoningFocus } from '../../../reasoning/focusRequest'
 import { useViewStore } from '../../../store'
+import { useUIStore } from '../../../../stores/uiStore'
 import { detailsOf, useLaneInspector } from '../../edit/inspectorStore'
 import { SimpleFace } from '../../SimpleFace'
 import { setLevel, useSimpleLevel, type Level } from '../../simpleStore'
@@ -70,6 +72,37 @@ afterEach(() => {
 })
 
 describe('Simple receiving face', () => {
+  it.each([bound, null])('shows and opens the targeted measure question when the aim is unmeasured (%#)', async (servedBound) => {
+    const model = modelOf(false)
+    const card = { ...aimOf(model), bound: servedBound === null ? null : { ...servedBound, measured: false }, doubt: false }
+    board(model, 'simple')
+    const previousFocus = useReasoningFocus.getState()
+    const previousUI = useUIStore.getState()
+    try {
+      const face = render(<SimpleFace card={card} model={model} olumiLook noted={false} />)
+      const line = face.getByRole('button', { name: question.text })
+      expect(line.querySelector('.ok-two-lines')).toHaveTextContent(question.text)
+      expect(await tipOf(line)).toBe(question.text)
+      fireEvent.click(line)
+      expect(useReasoningFocus.getState().request).toEqual({ sid: BASE.id, key: `q:${question.id}` })
+    } finally {
+      useReasoningFocus.setState(previousFocus)
+      useUIStore.setState(previousUI)
+    }
+  })
+
+  it.each([bound, null])('omits the target slot when Core serves no measure question for this aim (%#)', (servedBound) => {
+    const model = { ...modelOf(false), questions: [{ ...question, about: BAR }, { ...question, id: 'other-role', role: 'value' as const }] }
+    const card = {
+      ...aimOf(model),
+      bound: servedBound === null ? null : { ...servedBound, measured: false },
+      figure: { text: '', title: bound.title, edit: null, state: 'waits' as const },
+    }
+    const face = render(<SimpleFace card={card} model={model} olumiLook noted={false} />)
+    expect(face.queryByText(question.text)).toBeNull()
+    expect(face.container.querySelector('[data-simple-face="target"], .ok-face-mark-track, [data-face-mark="bound"], .ok-pill.ok-bound')).toBeNull()
+  })
+
   it('S1 shows the empty bound mark before the measure question and opens the folded bar’s details', () => {
     const model = modelOf(true)
     const drawn = board(model, 'simple')

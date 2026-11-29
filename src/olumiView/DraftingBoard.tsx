@@ -2,8 +2,8 @@
  * WHILE A BRIEF IS DRAFTING, THE BOARD SAYS SO, IN CORE'S WORDS (plan v3: the drafting state checked in a real browser; AI jobs, core API
  * v1.26, 8 Nov). Core accepts a brief at once and drafts it in the server; the View's `draft` carries the job's state. The empty board shows
  * `draft.words` verbatim (the stage while it runs, "Reading the brief" → "Building the model" → "Running the analysis and guidance"; the
- * plain reason when it failed or was lost), announced as a status, with the seconds since the brief was ACCEPTED (core's `started`, so a
- * reload or another device counts from the same moment; a line that never moves reads as stuck, PL 4 Nov). Nothing streams, nothing is
+ * plain reason when it failed or was lost), announced as a status. The board shows Core's stage words and Stop with no clock or stepping
+ * shape (LP-1, reversing PL 4 Nov's seconds count). Nothing streams, nothing is
  * estimated, and no word here is the page's own but the Try again control. A failed or lost draft offers Try again: a new attempt on the
  * saved brief (a new op); so does a stopped one, whose words core says ('You stopped this draft…'). While it drafts, its author sees core's
  * Stop (`draft.stop`, label and hover verbatim; core API v1.34): it stops the job and the View is read again. The poller reads the View about every 1.5 s while it drafts (poll.ts).
@@ -18,13 +18,11 @@ import { PanelSection } from './ds/panel'
 import { controls } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { HoverButton } from './look/Hover'
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { typography } from '../styles/typography'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { Button } from '../components/ui/Button'
 import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
-import { ThinkingIndicator } from '../canvas/conversation/zones/ThinkingIndicator'
-import { boardKindsOf } from './boardKindsOf'
 import { useBesideZoom } from './BelowCue'
 import { buildModel, buildOfferOf, stopDraft, tryAgain, useViewChat } from './ViewChat'
 import { OkIcon } from './look/icons'
@@ -105,37 +103,30 @@ function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): J
   const brief = view?.brief ?? null
   const running = draft.status === 'drafting'
   const busy = useViewChat((s) => s.busy)
-  const [now, setNow] = useState(() => Date.now())
   const right = useDockInset(), left = useBesideZoom()
-  useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [running])
   const early = earlyOf(draft)
-  const from = draft.started === undefined ? Number.NaN : Date.parse(draft.started)
-  const s = Number.isFinite(from) ? Math.max(0, Math.floor((now - from) / 1000)) : null
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
       <div role="status" aria-live="polite" className={`pointer-events-auto space-y-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px] overflow-y-auto' : early === null ? 'max-w-[420px]' : 'max-h-[80vh] max-w-[560px] overflow-y-auto'}`}>
         <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
-          {running ? <span aria-hidden="true" data-testid="view-drafting-loader"><ThinkingIndicator kinds={boardKindsOf(view)} /></span> : null}
+          {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
           <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
         </p>
         {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
         {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
         {running
-          ? (s === null && draft.stop == null ? null : (
-            <div className="flex items-center justify-center gap-1">
-              {s === null ? null : <p className={`${typography.viewPanelMeta} text-text-light tabular-nums`} aria-hidden="true" data-testid="view-drafting-seconds">{s} s</p>}
-              {draft.stop == null ? null : (
+          ? (draft.stop == null ? null : (
+              <div className="flex items-center justify-center gap-1">
                 <HoverButton type="button" disabled={busy} words={draft.stop.title} aria-label={draft.stop.label} data-view="draft.stop.label" data-testid="view-drafting-stop" onClick={() => void stopDraft()}
                   className={VIEW_CHIP_CLASS}>
                   <OkIcon id="stop" size={14} decorative />{draft.stop.label}
                 </HoverButton>
-              )}
-            </div>
+              </div>
           ))
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
               className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
-          <PanelSection variant="quiet" fold="closed" heading="Your brief" data-testid="view-draft-brief">
+          <PanelSection key={running ? 'running' : 'ended'} variant="quiet" fold={running ? 'open' : 'closed'} heading="Your brief" data-testid="view-draft-brief">
             <p className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left text-sm leading-relaxed">{brief}</p>
           </PanelSection>
         )}

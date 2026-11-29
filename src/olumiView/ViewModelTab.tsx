@@ -155,7 +155,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   const groupSaid = useModelTab((s) => (s.receipt !== null && s.receipt.row.startsWith('group:') ? s.receipt : null))
   const heading = <h3 className={`${typography.panelHeader} m-0 text-text-header`}>{MODEL_OUTLINE_LABELS.title}</h3>
   if (model === null || outline === null) return (
-    <PanelTool flush testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
+    <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
       <NotCurrent />
     </PanelTool>
   )
@@ -176,7 +176,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   // The lists Expand all answers for: each open group's (Relationships' too, where it is drawn).
   const openLists = [...groups.flatMap((x) => (x.open ? [listId(x.g.id)] : [])), ...(model.links.length === 0 && linksSaid === null || !isOpen('relationships', linkCount) ? [] : [listId('relationships')])]
   return (
-    <PanelTool flush testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
+    <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
       <div className="grid gap-2">
         <PanelField type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={MODEL_OUTLINE_LABELS.filter}
           label={MODEL_OUTLINE_LABELS.filterName} hideLabel data-testid="view-model-filter" />

@@ -28,6 +28,7 @@ export const COMPARE_OPTIONS_CHROME = {
 
 const RING = 'tool-compare-options'
 type OptionEntry = { card: ViewCard; letter: string; row: ViewRow | undefined }
+const noneReason = (row: Extract<ViewRow, { kind: 'none' }>) => row.text || row.title
 
 function dotsOf(card: ViewCard, row: Extract<ViewRow, { kind: 'chance' }>): number | null {
   const headline = card.headline
@@ -39,7 +40,7 @@ function dotsOf(card: ViewCard, row: Extract<ViewRow, { kind: 'chance' }>): numb
 
 function readingOf({ card, row }: OptionEntry) {
   if (row === undefined) return null
-  if (row.kind === 'none') return <PanelEmpty scope="cell" reason={row.text} />
+  if (row.kind === 'none') return <PanelEmpty scope="cell" reason={noneReason(row)} />
 
   const likely = row.kind === 'chance' ? row.likely : null
   const ifApproved = row.kind === 'chance' ? row.if_approved : null
@@ -107,14 +108,15 @@ function AimGroup({ model, aimId, entries }: {
   const noneGroups = new Map<string, [OptionEntry, ...OptionEntry[]]>()
   for (const entry of entries) {
     const { row } = entry
-    const group = row?.kind === 'none' ? noneGroups.get(row.text) : undefined
+    const reason = row?.kind === 'none' ? noneReason(row) : undefined
+    const group = reason === undefined ? undefined : noneGroups.get(reason)
     if (group !== undefined) {
       group.push(entry)
       continue
     }
     const next: [OptionEntry] = [entry]
     groups.push(next)
-    if (row?.kind === 'none') noneGroups.set(row.text, next)
+    if (reason !== undefined) noneGroups.set(reason, next)
   }
 
   const rows = groups.map(([first, ...rest]) => {

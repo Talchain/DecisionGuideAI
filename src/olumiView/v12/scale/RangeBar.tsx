@@ -6,10 +6,11 @@
 import type { CSSProperties } from 'react'
 import '../../look/olumiLook.css'
 import type { View, ViewCard, ViewModel } from '../../client'
+import { typography } from '../../../styles/typography'
 import { figureRange, linkRole } from '../contract'
-import { aimOf, axisOf, modelOf, pctOf } from './axis'
+import { aimOf, axisOf, fmt, modelOf, pctOf } from './axis'
 
-export function RangeBar({ card, view, tried, showFlat = false, byOlumi }: { card: ViewCard; view: { model?: ViewModel | null } | ViewModel | View; tried?: number | null; showFlat?: boolean; byOlumi?: boolean }) {
+export function RangeBar({ card, view, tried, showFlat = false, byOlumi, ends = false }: { card: ViewCard; view: { model?: ViewModel | null } | ViewModel | View; tried?: number | null; showFlat?: boolean; byOlumi?: boolean; ends?: boolean }) {
   const range = figureRange(card)
   if (range === null) return null
   const model = modelOf(view as { model?: ViewModel | null })
@@ -36,6 +37,12 @@ export function RangeBar({ card, view, tried, showFlat = false, byOlumi }: { car
         {deadline !== null && <span data-testid="range-deadline" className="ok-scale-deadline" style={{ '--scale-x': `${pctOf(axis, deadline)}%` } as CSSProperties} />}
         {t !== null && <span data-testid="range-tried" data-at={t} className="ok-scale-tried" style={{ '--scale-x': `${pctOf(axis, t)}%` } as CSSProperties} />}
       </div>
+      {ends && range.unit !== '' && (
+        <div className={`ok-scale-card-ends ${typography.viewLabel} text-text-light tabular-nums`} data-testid="range-ends">
+          <span data-testid="range-min">{fmt(axis.min)}</span>
+          <span className="min-w-0 break-words text-right" data-testid="range-max">{fmt(axis.max)} {range.unit}</span>
+        </div>
+      )}
     </div>
   )
 }

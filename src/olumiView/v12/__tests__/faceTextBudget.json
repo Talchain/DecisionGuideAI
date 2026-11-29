@@ -9,7 +9,7 @@
     },
     "quantity": {
       "value": 5,
-      "range": 7,
+      "range": 8,
       "bands": 9,
       "unsized": 4,
       "waits": 4

@@ -219,6 +219,23 @@ describe('Compare options', () => {
     expect(dots(row)).toHaveLength(0)
   })
 
+  it('shows the title when none text is empty and merges only matching displayed reasons', () => {
+    const first = { ...members, text: '', title: 'Membership was not modelled for Evening' }
+    const second = { ...members, text: '', title: 'Membership was not modelled for Weekend' }
+    render(<CompareOptions model={withRows({
+      [evening!.id]: [first],
+      [weekend!.id]: [second],
+      [carryOn!.id]: [{ ...members, text: first.title }],
+    })} />)
+
+    const table = tableOf(membersAim.heading)
+    const eveningRow = rowOf(table, evening!.heading)
+    const weekendRow = rowOf(table, weekend!.heading)
+    expect(within(readingCell(eveningRow)).getByText(first.title)).toBeVisible()
+    expect(within(readingCell(weekendRow)).getByText(second.title)).toBeVisible()
+    expect(rowOf(table, carryOn!.heading)).toBe(eveningRow)
+  })
+
   it('merges only exact none text within an aim and shows every option once per table', () => {
     const workshop = readView('src/olumiView/port/__tests__/fixtures/ui9-a10-workshop.view3.json').model!
     const options = optionCards(workshop)

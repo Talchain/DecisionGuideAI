@@ -12,7 +12,7 @@ export function waitingMeasureQuestion(card: ViewCard, model: ViewModel | null):
   return model === null ? null : measureQuestionOf(model, card.id)
 }
 
-export function GoalMeasureLine({ question, className }: { question: Question; className: string }): JSX.Element {
+export function GoalMeasureLine({ question, className, full = false }: { question: Question; className: string; full?: boolean }): JSX.Element {
   return (
     <HoverButton type="button" className={`${controls.chipText} ${className} nodrag nopan cursor-pointer text-left`} words={question.text}
       onPointerDown={(e) => e.stopPropagation()}
@@ -23,7 +23,7 @@ export function GoalMeasureLine({ question, className }: { question: Question; c
         if (sid !== null) useReasoningFocus.setState({ request: { sid, key: `q:${question.id}` } })
         useUIStore.getState().forceActivateOutputTab('analysisNew')
       }}>
-      {NOT_COUNTED_YET}
+      {full ? <span className="ok-two-lines">{question.text}</span> : NOT_COUNTED_YET}
     </HoverButton>
   )
 }

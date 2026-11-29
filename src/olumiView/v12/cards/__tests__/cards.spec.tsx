@@ -522,15 +522,24 @@ describe('an assumption wears its tag', () => {
 })
 
 describe('figure values at rest', () => {
-  it('Simple CoreCard draws the ranged figure in Core\'s words without axis end labels', () => {
+  it.each([false, true])('Simple CoreCard keeps Core\'s figure words and opts into axis ends in the Olumi look (%s)', (olumiLook) => {
+    const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
     const base = cardOf(ASKED, 'extra_hours_sold')
     const figure = { ...base.figure!, text: '40 to 80 loaves/week', range: { low: 40, likely: null, high: 80, unit: 'loaf/week' } }
-    const el = draw(withCard(ASKED, { ...base, figure }), base.id, 'simple')
-    expect(el.querySelector(`[data-simple-figure-text="${base.id}"]`)).toHaveTextContent(figure.text)
-    const card = within(el)
-    expect(card.getByTestId('range-bar')).toBeVisible()
-    expect(card.queryByTestId('range-min')).toBeNull()
-    expect(card.queryByTestId('range-max')).toBeNull()
+    try {
+      const el = draw(withCard(ASKED, { ...base, figure }), base.id, 'simple')
+      expect(el.querySelector(`[data-simple-figure-text="${base.id}"]`)).toHaveTextContent(figure.text)
+      const card = within(el)
+      expect(card.getByTestId('range-bar')).toBeVisible()
+      if (olumiLook) {
+        expect(card.getByTestId('range-min')).toHaveTextContent('0')
+        expect(card.getByTestId('range-max')).toHaveTextContent('100 loaf/week')
+      } else {
+        expect(card.queryByTestId('range-ends')).toBeNull()
+      }
+    } finally {
+      lane.mockRestore()
+    }
   })
 
   it('Detailed strips draw Core\'s value words for every option without an axis row', () => {
@@ -547,6 +556,14 @@ describe('figure values at rest', () => {
     const { getByTestId } = render(<SimpleFace card={cardOf(EU, 'customers')} model={EU.model} noted={false} />)
     expect(getByTestId('simple-axis-min').textContent).toBe('0')
     expect(getByTestId('simple-axis-max').textContent).toBe('2,000 customer')
+  })
+
+  it('uses a served figure range unit if the band axis has no unit of its own', () => {
+    const view = load('../v12/__tests__/fixtures/issue7-e499eff6-app-launch.view3.json')
+    const card = cardOf(view, 'release_offset')
+    const face = render(<SimpleFace card={card} model={view.model} olumiLook noted={false} />)
+    expect(face.getByTestId('simple-axis-max').textContent).toMatch(/ week$/)
+    expect(face.getByTestId('simple-axis-ends').textContent?.match(/week/g)).toHaveLength(1)
   })
 })
 
@@ -732,14 +749,41 @@ describe('the Simple foot\'s state marks (Paul, 17 Nov: the author mark, at most
   })
   it('K3 the cap: the corner driver badge takes one of the three places, so three states draw two marks and "+1" naming the third', () => {
     expect([driven.driver != null, cardMarksOf(crowded).map((m) => m.id), MARK_CAP]).toEqual([true, ['set-aside', 'challenged', 'unused'], 3])
-    const el = draw(withCard(CAPACITY, crowded), crowded.id, 'simple'), more = el.querySelector<HTMLButtonElement>('[data-card-more]')!
-    expect(idsIn(el)).toEqual(['set-aside', 'challenged'])
+    const { container } = render(<SimpleFace card={crowded} model={withCard(CAPACITY, crowded).model} olumiLook={false} noted={false} />)
+    const more = container.querySelector<HTMLButtonElement>('[data-card-more]')!
+    expect(idsIn(container)).toEqual(['set-aside', 'challenged'])
     expect([more.getAttribute('data-card-more'), more.textContent, more.getAttribute('aria-expanded'), more.hasAttribute('title'), hover(more), more.getAttribute('aria-label')])
       .toEqual(['1', '+1', 'false', false, `${MORE_MARKS.lead}:\n${UNUSED}`, `${MORE_MARKS.lead}: ${UNUSED}`])
   })
   it('K3b CONTRAST: the same three states on a card with no driver badge all draw, and there is no "+N"', () => {
     const el = draw(withCard(CAPACITY, { ...crowded, driver: null } as unknown as ViewCard), crowded.id, 'simple')
     expect([idsIn(el), el.querySelector('[data-card-more]')]).toEqual([['set-aside', 'challenged', 'unused'], null])
+  })
+  it('shows one chip at rest in the Olumi look and all three on hover or selection', () => {
+    const card = { ...crowded, baseline: false, badge: null, change: null } as unknown as ViewCard
+    const model = withCard(CAPACITY, card).model
+    const { container } = render(
+      <div className="olumi-look"><div className="react-flow__node">
+        <SimpleFace card={card} model={model} olumiLook noted={false} />
+      </div></div>,
+    )
+    // Vitest disables stylesheets. Apply the shipped rest selector to the rendered marks.
+    const css = readFileSync(path.resolve('src/olumiView/look/olumiLook.css'), 'utf8')
+    const rest = css.match(/^([^\n]+\[data-simple-meta='more'\]),\n[^\n]+\{ display: none; \}/m)?.[1]
+    expect(rest).toBeDefined()
+    expect(rest).toContain(':not(:focus-within)')
+    const node = container.querySelector<HTMLElement>('.react-flow__node')!
+    const face = container.querySelector<HTMLElement>('[data-simple-card]')!
+    const chipsShown = () => marksIn(face).filter((mark) => !mark.closest(rest!)).map((mark) => mark.dataset.cardMark)
+    expect(chipsShown()).toEqual(['set-aside'])
+    expect(hover(face)?.split('\n').slice(-2)).toEqual(cardMarksOf(card).slice(1).map((mark) => mark.words))
+    fireEvent.mouseOver(node)
+    expect(chipsShown()).toEqual(['set-aside', 'challenged', 'unused'])
+    fireEvent.mouseOut(node)
+    expect(chipsShown()).toEqual(['set-aside'])
+    node.classList.add('selected')
+    expect(chipsShown()).toEqual(['set-aside', 'challenged', 'unused'])
+    expect(face.querySelector('[data-card-more]')).toBeNull()
   })
   it('K4b once nothing is past the cap the control and its open state go: marks that return later start folded, not as the person left an earlier set', () => {
     const { container, rerender } = render(<SimpleFace card={crowded} model={withCard(CAPACITY, crowded).model} noted={false} />)
@@ -806,8 +850,9 @@ describe('the Simple foot\'s state marks (Paul, 17 Nov: the author mark, at most
     const four = { ...crowded, driver: null, worth_checking: WORTH } as unknown as ViewCard
     // Two different worth-checking codes are two marks (C3), so this card has five states: three drawn and "+2" naming the other two.
     expect(cardMarksOf(four).map((m) => m.id)).toEqual(['set-aside', 'challenged', 'worth-checking', 'worth-checking', 'unused'])
-    const el = draw(withCard(CAPACITY, four), four.id, 'simple'), more = el.querySelector<HTMLButtonElement>('[data-card-more]')!
-    expect([idsIn(el), more.textContent, more.getAttribute('aria-label')]).toEqual([['set-aside', 'challenged', 'worth-checking'], '+2', `${MORE_MARKS.lead}: ${WORTH[1]!.title}\n${WORTH[1]!.text}; ${UNUSED}`])
+    const { container } = render(<SimpleFace card={four} model={withCard(CAPACITY, four).model} olumiLook={false} noted={false} />)
+    const more = container.querySelector<HTMLButtonElement>('[data-card-more]')!
+    expect([idsIn(container), more.textContent, more.getAttribute('aria-label')]).toEqual([['set-aside', 'challenged', 'worth-checking'], '+2', `${MORE_MARKS.lead}: ${WORTH[1]!.title}\n${WORTH[1]!.text}; ${UNUSED}`])
   })
   it('K4 "+N" is a button: a press draws the hidden mark in the row and a second press folds it; the press never reaches the card', () => {
     const onCard = vi.fn()
@@ -905,6 +950,31 @@ describe('C5 a condition is neutral and has its own icon; orange only from core\
 })
 
 describe('C7 the figure pencil follows the View edit contract', () => {
+  it.each([false, true])('C3 keeps the linked target pencil on an unmeasured aim (measure question: %s)', (withQuestion) => {
+    const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(true)
+    const goal = cardOf(ASKED, 'sell_360')
+    const olumi = { glyph: '◆', title: 'Olumi’s proposal, for you to vet' }
+    const card = { ...goal, bound: { ...goal.bound!, measured: false, olumi } }
+    const view = withCard(ASKED, card)
+    const question = { id: 'goal-measure', role: 'measure' as const, about: goal.id, text: 'What should we count to track bakery sales?', unit: null }
+    const model = { ...view.model!, questions: withQuestion ? [question] : [] }
+    try {
+      expect(model.cards.some((c) => c.bar_of === goal.id)).toBe(false)
+      useViewStore.setState({ sid: view.id, view: { ...view, model } })
+      const face = render(<SimpleFace card={card} model={model} noted={false} olumiLook />)
+      expect(face.getByTestId('view-aim-edit-sales_target')).toBeVisible()
+      expect(face.getByRole('img', { name: olumi.title })).toBeVisible()
+      if (withQuestion) {
+        expect(face.getByRole('button', { name: question.text })).toBeVisible()
+      } else {
+        expect(face.queryByRole('button', { name: question.text })).toBeNull()
+        expect(face.container.querySelector('[data-simple-face="target"]')).toBeNull()
+      }
+    } finally {
+      lane.mockRestore()
+    }
+  })
+
   it.each([false, true])('E1 places the editable figure pencil in the Simple footer (Olumi look: %s)', (olumiLook) => {
     const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
     const editable = EU.model!.cards.find((c) => c.figure?.edit != null)

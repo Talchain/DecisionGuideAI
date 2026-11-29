@@ -28,7 +28,7 @@ afterEach(cleanup)
 
 const surfaces: WorkspaceSurfaceDescriptor[] = [
   { id: 'results', label: 'Analysis', scroll: 'self', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'none' },
-  { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'shell', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' },
+  { id: 'diagnostics', label: 'Model', scroll: 'shell', padding: 'self', presentedAsTab: true, hiddenReason: '', footerBar: 'reanalyse' },
 ]
 
 const draw = (width: number, expertMode = false, onToggleExpertMode = vi.fn()) =>

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -15,6 +16,23 @@ afterEach(() => {
 })
 
 describe('shared panel parts', () => {
+  it('uses one shrinkable track for the tool grid', () => {
+    const { container } = render(<PanelTool>Model factors</PanelTool>)
+    expect(container.firstElementChild).toHaveClass('grid', 'grid-cols-1')
+  })
+
+  it.each(['section', 'quiet'] as const)('uses one shrinkable track on every %s grid', (variant) => {
+    const { container, rerender } = render(<PanelSection heading="Factors" variant={variant} fold="closed" open={false}>Demand</PanelSection>)
+    const expectTracks = (count: number) => {
+      const grids = container.querySelectorAll('.grid')
+      expect(grids).toHaveLength(count)
+      for (const grid of grids) expect(grid).toHaveClass('grid-cols-1')
+    }
+    expectTracks(1)
+    rerender(<PanelSection heading="Factors" variant={variant} fold="closed" open>Demand</PanelSection>)
+    expectTracks(2)
+  })
+
   it('renders the tool header only when a slot is supplied', () => {
     const { container, rerender } = render(<PanelTool><p>Model factors</p></PanelTool>)
     const tool = container.querySelector('[data-ds="panel-tool"]')!
@@ -76,12 +94,28 @@ describe('shared panel parts', () => {
       ]} />)
     const table = screen.getByRole('table', { name: 'Chances in this model' })
     expect(table).toHaveAttribute('data-ds', 'panel-table')
+    expect(table).toHaveAttribute('data-cols', '3')
     expect(within(table).getByText('Chances in this model')).toHaveClass('sr-only')
     const [header, first, second] = within(table).getAllByRole('row')
     expect(within(header).getByRole('columnheader', { name: 'Option' })).toBeInTheDocument()
     expect(within(header).getByRole('columnheader', { name: 'Chance' })).toHaveClass('text-end')
     expect(within(first).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['A', 'Expand', '40%'])
     expect(within(second).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['', 'Wait', '35%'])
+  })
+
+  it('counts only the drawn columns when there is no lead', () => {
+    render(<PanelTable caption="Factors" columns={[{ key: 'factor', label: 'Factor' }]}
+      rows={[{ key: 'demand', cells: { factor: 'Demand' } }]} />)
+    const table = screen.getByRole('table', { name: 'Factors' })
+    expect(table).toHaveAttribute('data-cols', '1')
+    expect(table).not.toHaveAttribute('data-lead')
+  })
+
+  it('shares grid tracks across rows and wraps words as space requires', () => {
+    const css = readFileSync('src/olumiView/ds/panel/panel-table.css', 'utf8')
+    expect(css).toMatch(/\.panel-table > \[role='row'\] \{\s*display: grid;\s*grid-column: 1 \/ -1;\s*grid-template-columns: subgrid;/)
+    expect(css).toMatch(/overflow-wrap:\s*anywhere\s*;/)
+    expect(css).not.toMatch(/display:\s*table\b/)
   })
 
   it('renders selectable tiles and their subject letters in a two-column grid', () => {

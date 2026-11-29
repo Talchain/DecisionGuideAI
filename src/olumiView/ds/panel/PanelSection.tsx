@@ -47,15 +47,15 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
     </button>
   )
   if (quiet) return (
-    <div {...pass} data-ds="panel-section" data-variant="quiet" className="grid min-w-0 gap-1">
+    <div {...pass} data-ds="panel-section" data-variant="quiet" className="grid grid-cols-1 min-w-0 gap-1">
       {press}
       {note}
-      <div id={bodyId} hidden={!open} className={open ? 'grid gap-1' : 'hidden'}>{children}</div>
+      <div id={bodyId} hidden={!open} className={open ? 'grid grid-cols-1 gap-1' : 'hidden'}>{children}</div>
     </div>
   )
 
   return (
-    <section {...pass} data-ds="panel-section" className="grid min-w-0 gap-2">
+    <section {...pass} data-ds="panel-section" className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex items-start justify-between gap-2">
         <h3 className={`${typography.viewPanelHeading} flex min-w-0 items-center gap-1 text-text-header`}>
           {foldable ? press : heading}
@@ -63,7 +63,7 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
         {meta != null && <div className={`${typography.viewPanelMeta} text-text-light`}>{meta}</div>}
       </div>
       {note}
-      <div id={foldable ? bodyId : undefined} hidden={!expanded} className={expanded ? 'grid gap-2' : 'hidden'}>
+      <div id={foldable ? bodyId : undefined} hidden={!expanded} className={expanded ? 'grid grid-cols-1 gap-2' : 'hidden'}>
         {children}
       </div>
     </section>

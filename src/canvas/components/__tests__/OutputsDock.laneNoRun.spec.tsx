@@ -64,6 +64,18 @@ const dockOn = async (tab: string) => {
   return r
 }
 
+describe('Model tab gutter', () => {
+  it('uses the shell gutter for the older Model body', async () => {
+    lane.on = false
+    const { getByTestId } = await dockOn('diagnostics')
+    const body = getByTestId('outputs-dock-body')
+    expect(body).toContainElement(getByTestId('model-tab'))
+    expect(body).toHaveAttribute('data-shell-padding-owner', 'shell')
+    expect(body).toHaveClass('px-3', 'py-3', 'space-y-4')
+  })
+
+})
+
 describe('no Run control on the lane (DL ruling, lane audit 12)', () => {
   for (const tab of ['olumi', 'results', 'diagnostics', 'team']) {
     it(`the ${tab} tab offers no Run control`, async () => {

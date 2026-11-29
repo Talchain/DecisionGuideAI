@@ -522,14 +522,14 @@ export const WORKSPACE_SURFACES: Record<OutputTab, WorkspaceSurfaceDescriptor> =
     // nothing else here offers a Rerun.
     footerBar: 'reanalyse',
     scroll: 'shell',
-    padding: 'shell',
+    padding: 'self',
     presentedAsTab: true,
     hiddenReason: '',
   },
   /**
    * THE TEAM TAB (olumi-core lane only; design plan TEAM-PANELS-PLAN r2, 1 Nov 2026). The team journey in one place: who is here,
    * your private view, the reveal, where you differ, evidence, the commitment and its outcome. `laneOnly`: no other build has it.
-   * `shell` scroll and padding like Model: a column of panels in the shell's own gutter.
+   * A column of panels in the shell's scroller and gutter.
    */
   team: {
     id: 'team',
@@ -750,8 +750,10 @@ export function presentedSurfacesWithLane(): WorkspaceSurfaceDescriptor[] {
  * and a render-time throw in the shell takes the whole dock down. One line
  * removes the class of failure rather than arguing about its reachability.
  */
-export function surfaceFor(tab: OutputTab | string): WorkspaceSurfaceDescriptor {
-  return WORKSPACE_SURFACES[tab as OutputTab] ?? WORKSPACE_SURFACES.results
+export function surfaceFor(tab: OutputTab | string, coreLane = false): WorkspaceSurfaceDescriptor {
+  const surface = WORKSPACE_SURFACES[tab as OutputTab] ?? WORKSPACE_SURFACES.results
+  // The View Model tab has its own gutter. The older Model body uses the shell's.
+  return surface.id === 'diagnostics' && !coreLane ? { ...surface, padding: 'shell' } : surface
 }
 
 // ───────────────────────────────────────────────────────────────────────────
