@@ -1,0 +1,186 @@
+{
+ "zoom": 1,
+ "cards": [
+  {
+   "id": "page:question",
+   "type": "viewQuestion",
+   "x": 320,
+   "y": 0,
+   "w": 616,
+   "h": 76.2
+  },
+  {
+   "id": "tip_gain",
+   "type": "viewCard",
+   "x": 480,
+   "y": 232,
+   "w": 296,
+   "h": 100.2
+  },
+  {
+   "id": "aim_tips",
+   "type": "viewCard",
+   "x": 480,
+   "y": 380,
+   "w": 296,
+   "h": 96.2
+  },
+  {
+   "id": "opt_a",
+   "type": "viewCard",
+   "x": 0,
+   "y": 124,
+   "w": 296,
+   "h": 60.2
+  },
+  {
+   "id": "opt_b",
+   "type": "viewCard",
+   "x": 320,
+   "y": 124,
+   "w": 296,
+   "h": 60.2
+  },
+  {
+   "id": "opt_c",
+   "type": "viewCard",
+   "x": 640,
+   "y": 124,
+   "w": 296,
+   "h": 60.2
+  },
+  {
+   "id": "opt_d",
+   "type": "viewCard",
+   "x": 960,
+   "y": 124,
+   "w": 296,
+   "h": 60.2
+  }
+ ],
+ "labels": [
+  {
+   "id": "label:outcomes",
+   "x": 480,
+   "y": 197.4,
+   "w": 184.5,
+   "h": 15
+  },
+  {
+   "id": "label:aims",
+   "x": 480,
+   "y": 345.4,
+   "w": 52.6,
+   "h": 15
+  },
+  {
+   "id": "label:options",
+   "x": 0,
+   "y": 89.4,
+   "w": 156.7,
+   "h": 15
+  }
+ ],
+ "edges": [
+  {
+   "id": "tip_gain->aim_tips:plain",
+   "type": "viewLink",
+   "viewIndex": 0,
+   "from": "tip_gain",
+   "to": "aim_tips",
+   "kind": "plain",
+   "role": "measures",
+   "sizes": null,
+   "causal": false,
+   "d": "M628,337.1875 C628,354.296875 628,354.296875 628,371.40625",
+   "source": {
+    "x": 628,
+    "y": 337.2
+   },
+   "target": {
+    "x": 628,
+    "y": 371.4
+   }
+  },
+  {
+   "id": "opt_a->aim_tips:reason",
+   "type": "viewLink",
+   "viewIndex": 2,
+   "from": "opt_a",
+   "to": "aim_tips",
+   "kind": "reason",
+   "role": "reason",
+   "sizes": null,
+   "causal": false,
+   "d": "M148,189.1875 C148,280.296875 628,280.296875 628,371.40625",
+   "source": {
+    "x": 148,
+    "y": 189.2
+   },
+   "target": {
+    "x": 628,
+    "y": 371.4
+   }
+  },
+  {
+   "id": "opt_b->aim_tips:reason",
+   "type": "viewLink",
+   "viewIndex": 3,
+   "from": "opt_b",
+   "to": "aim_tips",
+   "kind": "reason",
+   "role": "reason",
+   "sizes": null,
+   "causal": false,
+   "d": "M468,189.1875 C468,280.296875 628,280.296875 628,371.40625",
+   "source": {
+    "x": 468,
+    "y": 189.2
+   },
+   "target": {
+    "x": 628,
+    "y": 371.4
+   }
+  },
+  {
+   "id": "opt_c->aim_tips:reason",
+   "type": "viewLink",
+   "viewIndex": 4,
+   "from": "opt_c",
+   "to": "aim_tips",
+   "kind": "reason",
+   "role": "reason",
+   "sizes": null,
+   "causal": false,
+   "d": "M788,189.1875 C788,280.296875 628,280.296875 628,371.40625",
+   "source": {
+    "x": 788,
+    "y": 189.2
+   },
+   "target": {
+    "x": 628,
+    "y": 371.4
+   }
+  },
+  {
+   "id": "opt_d->aim_tips:reason",
+   "type": "viewLink",
+   "viewIndex": 5,
+   "from": "opt_d",
+   "to": "aim_tips",
+   "kind": "reason",
+   "role": "reason",
+   "sizes": null,
+   "causal": false,
+   "d": "M1108,189.1875 C1108,280.296875 628,280.296875 628,371.40625",
+   "source": {
+    "x": 1108,
+    "y": 189.2
+   },
+   "target": {
+    "x": 628,
+    "y": 371.4
+   }
+  }
+ ]
+}
