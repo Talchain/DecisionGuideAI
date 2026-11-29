@@ -1,5 +1,6 @@
 /** Supporting material stays out of the conversation: one quiet row, one bounded panel opened by a press. */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { focusDockedOlumi } from '../../../canvas/conversation/dockedOlumiFocus'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import { HoverButton } from '../../look/Hover'
 import { OkIcon, type IconId } from '../../look/icons'
@@ -12,7 +13,7 @@ interface Source {
   readonly labelView?: string
   readonly icon: IconId
   readonly count: number
-  readonly content: ReactNode
+  readonly content: ReactNode | ((open: boolean) => ReactNode)
 }
 
 export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
@@ -28,7 +29,10 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
   const panelId = useId()
   const close = useCallback(() => {
     setOpen(null)
-    if (open !== null) row.current?.querySelector<HTMLButtonElement>(`[data-testid="view-chat-foot-${open}"]`)?.focus()
+    if (open === null) return
+    const chip = row.current?.querySelector<HTMLButtonElement>(`[data-testid="view-chat-foot-${open}"]`)
+    if (chip) chip.focus()
+    else focusDockedOlumi()
   }, [open])
   useEscapeLayer(open !== null, close)
 
@@ -72,7 +76,7 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
       {entries.map((source) => (
         <div key={source.id} data-foot-source={source.id} hidden={open !== source.id}
           {...(source.id === 'note' ? { [VIEW_NOTE_SLOT]: '' } : {})}>
-          {source.content}
+          {typeof source.content === 'function' ? source.content(open === source.id) : source.content}
         </div>
       ))}
     </div>

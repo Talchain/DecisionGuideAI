@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forgetThisPerson } from '../../olumiCore/signout'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
@@ -8,7 +8,7 @@ import { DraftingBoard } from '../DraftingBoard'
 import golden from '../golden/pricing.view.json'
 import { forgetReviewChecks, useReviewCheck } from '../reviewCheck'
 import { useViewStore } from '../store'
-import { ViewChat } from '../ViewChat'
+import { ViewChat, ViewComposer } from '../ViewChat'
 
 const base = golden as unknown as View
 const sid = base.id
@@ -19,6 +19,7 @@ const copy = {
   remove: 'Remove check', save_failed: 'The check could not be kept. Try again.', max_chars: 593,
 }
 const note = { id: 12, text: 'I would revisit this if fewer than half the customers renew.' }
+const opPattern = /^[A-Za-z0-9-]{8,64}$/
 const drafting = (stage: 'reading' | 'building' | 'analysing' = 'building'): View => ({
   ...base, version: null, proposal: null, model: null, chat: [],
   draft: { status: 'drafting', stage, at, started: at, job: 7, reason: null,
@@ -41,6 +42,7 @@ const field = () => screen.getByTestId('view-check-text')
 const type = (value: string) => fireEvent.change(field(), { target: { value } })
 const saveButton = () => screen.getByTestId('view-check-save')
 const receipt = () => screen.queryByTestId('view-check-receipt')
+const receiptStatus = () => within(screen.getByTestId('view-check')).getByRole('status')
 const chip = () => screen.findByTestId('view-chat-foot-check')
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -120,17 +122,21 @@ describe('the private review check', () => {
 
   it('writes text and its own op and shows the saved words only after the matching answer', async () => {
     surfaces()
+    const status = receiptStatus()
+    expect(status).toBeEmptyDOMElement()
     const answer = holdWrite()
     served = withNote(drafting())
     const typed = ` ${note.text} `
     type(typed)
     fireEvent.click(saveButton())
-    await waitFor(() => expect(writes).toEqual([{ url: `/api/scenarios/${sid}/check`, body: { text: typed, op: expect.stringMatching(new RegExp(`^check:${sid}:\\d+$`)) } }]))
+    await waitFor(() => expect(writes).toEqual([{ url: `/api/scenarios/${sid}/check`, body: { text: typed, op: expect.stringMatching(opPattern) } }]))
     expect(saveButton()).toBeDisabled()
     expect(receipt()).toBeNull()
     await answer({ review_check: note })
     expect(reads).toEqual([`/api/scenarios/${sid}/view?schema=3`])
     expect(receipt()).toHaveTextContent(copy.saved)
+    expect(receiptStatus()).toBe(status)
+    expect(status).toContainElement(receipt())
     expect(screen.getByTestId('view-check-note')).toHaveTextContent(note.text)
   })
 
@@ -168,11 +174,15 @@ describe('the private review check', () => {
 
   it('shows Core’s failure words and keeps the typed text after a failed save', async () => {
     surfaces()
+    const status = receiptStatus()
     const answer = holdWrite()
     type(note.text)
     fireEvent.click(saveButton())
     await answer({ error: 'Write failed' }, 500)
-    expect(await screen.findByTestId('view-check-failed')).toHaveTextContent(copy.save_failed)
+    const failure = await screen.findByTestId('view-check-failed')
+    expect(failure).toHaveTextContent(copy.save_failed)
+    expect(receiptStatus()).toBe(status)
+    expect(status).toContainElement(failure)
     expect(field()).toHaveValue(note.text)
     expect(saveButton()).toBeEnabled()
     expect(receipt()).toBeNull()
@@ -254,6 +264,7 @@ describe('the private review check', () => {
     const button = await chip()
     expect(button).toHaveAccessibleName(copy.heading)
     expect(button).toHaveAttribute('data-view', 'review_check.copy.heading')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(button)
     expect(screen.getByTestId('view-check-note')).toBeVisible()
     expect(screen.getByTestId('view-check-edit')).toHaveTextContent(copy.edit)
@@ -272,15 +283,20 @@ describe('the private review check', () => {
     expect(document.activeElement).toBe(field())
   })
 
-  it('sends a typed removal and drops the foot chip once the View has no note', async () => {
-    surfaces(landed(note))
+  it('sends a typed removal and focuses the composer when the foot chip disappears', async () => {
+    show(landed(note))
+    render(<><ViewChat /><ViewComposer /></>)
+    const composer = screen.getByLabelText('Message Olumi')
     const answer = holdWrite()
     served = landed(null)
     fireEvent.click(await chip())
-    fireEvent.click(screen.getByTestId('view-check-remove'))
-    await waitFor(() => expect(writes).toEqual([{ url: `/api/scenarios/${sid}/check`, body: { remove: true, op: expect.any(String) } }]))
+    const removeButton = screen.getByTestId('view-check-remove')
+    removeButton.focus()
+    fireEvent.click(removeButton)
+    await waitFor(() => expect(writes).toEqual([{ url: `/api/scenarios/${sid}/check`, body: { remove: true, op: expect.stringMatching(opPattern) } }]))
     await answer({ review_check: null })
     expect(screen.queryByTestId('view-chat-foot-check')).toBeNull()
+    await waitFor(() => expect(composer).toHaveFocus())
   })
 
   it('moves an unsaved draft to the foot at landing and opens the textarea there', async () => {
@@ -288,9 +304,31 @@ describe('the private review check', () => {
     type(note.text)
     act(() => show(landed(null)))
     expect(screen.queryByTestId('view-drafting-board')).toBeNull()
-    fireEvent.click(await chip())
+    const button = await chip()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
     expect(field()).toBeVisible()
     expect(field()).toHaveValue(note.text)
+  })
+
+  it('opens the foot and restores the focused board draft at the end of its text on landing', async () => {
+    surfaces()
+    const boardEditor = screen.getByTestId<HTMLTextAreaElement>('view-check-text')
+    boardEditor.focus()
+    type(note.text)
+    boardEditor.setSelectionRange(2, 2)
+    act(() => show(landed(null)))
+
+    const button = await chip()
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'true'))
+    const footEditor = screen.getByTestId<HTMLTextAreaElement>('view-check-text')
+    expect(footEditor).not.toBe(boardEditor)
+    expect(footEditor).toHaveFocus()
+    expect(footEditor).toHaveValue(note.text)
+    expect([footEditor.selectionStart, footEditor.selectionEnd]).toEqual([note.text.length, note.text.length])
+    expect(useReviewCheck.getState().handoff).toBeNull()
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('keeps the footer chip and editor open after clearing the unsaved text', async () => {

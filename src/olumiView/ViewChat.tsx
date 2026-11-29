@@ -2048,6 +2048,7 @@ export function ViewChat() {
   const view = useViewStore((s) => s.view), error = useViewStore((s) => s.error)
   const check = view?.review_check
   const checkPlace = useReviewCheck(() => placeOf(view))
+  const checkHandoff = useReviewCheck((s) => s.handoff?.sid === view?.id ? s.handoff : null)
   const { id: askedProposal, n: askNumber } = useProposalAsk()
   const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
   const busy = useViewChat((s) => s.busy), past = useViewStore((s) => s.at), sid = useViewStore((s) => s.sid)
@@ -2197,8 +2198,11 @@ export function ViewChat() {
   useEffect(() => {
     if (askedVersion !== null && askedVersion !== reviewVersion) clearVersionAsk()
   }, [askedVersion, reviewVersion])
-  const footAsk = pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
+  const footAsk = past === null && checkPlace === 'foot' && checkHandoff !== null ? { source: 'check', n: checkHandoff.n }
+    : pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
     : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber } : null
+  const onFootAskOpened = footAsk?.source === 'check' ? () => { clearProposalAsk(); clearVersionAsk() }
+    : footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk
   const questions = chatQuestionsAllOf(view?.model)
   const editBase = view?.model?.edit_base
   const chat = (
@@ -2240,13 +2244,14 @@ export function ViewChat() {
       {/* CatchUp only opens the history panel, with no inline open area. Use the permitted foot-row fallback
           for kept ideas and intake rather than rewriting CatchUp and its history-panel contract. */}
       <ChatFootRow key={view?.id ?? ''} ask={footAsk}
-        onAskOpened={footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk} sources={[
+        onAskOpened={onFootAskOpened} sources={[
         { id: 'proposal', label: 'Olumi’s proposal', icon: 'olumi-mark', count: pinned ? 1 : 0,
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
         ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1,
           content: <VersionReview key={savedReview.version.id} review={savedReview} /> }]),
         ...(past === null && view !== null && check != null && checkPlace === 'foot' ? [{ id: 'check', label: check.copy.heading,
-          labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1, content: <ReviewCheck sid={view.id} check={check} /> }] : []),
+          labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1,
+          content: (open: boolean) => <ReviewCheck sid={view.id} check={check} footOpen={open} /> }] : []),
         { id: 'asks', label: 'Olumi asks', icon: 'ask-about-this', count: questions.length + (pinned || view === null ? 0 : checkFirstCount(view, 'asks')),
           content: <>{pinned || view === null ? null : <CheckFirst view={view} place="asks" />}<OlumiAsks
               key={view?.id ?? ''}

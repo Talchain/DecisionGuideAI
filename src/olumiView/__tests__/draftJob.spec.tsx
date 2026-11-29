@@ -123,10 +123,11 @@ describe('the drafting board', () => {
 
   it('draws the Stop chip with Core’s label and no icon', () => {
     const view = drafting(SID_A, 'building')
-    on(SID_A, UUID_A, { ...view, draft: { ...view.draft!, stop: STOP } })
+    const stopCopy = { ...STOP, label: 'Halt drafting' }
+    on(SID_A, UUID_A, { ...view, draft: { ...view.draft!, stop: stopCopy } })
     const { getByTestId } = render(<DraftingBoard />)
     const stop = getByTestId('view-drafting-stop')
-    expect(stop).toHaveTextContent(STOP.label)
+    expect(stop).toHaveTextContent(stopCopy.label)
     expect(stop.querySelector('svg')).toBeNull()
   })
 
