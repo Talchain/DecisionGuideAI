@@ -77,9 +77,9 @@ function TrialForm({ scope, pending, isCurrent, onTrial }: {
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void submit() }} className="grid gap-1">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1">
-        <PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={pending}
-          onChange={(event) => setTyped(event.target.value)} />
+      <div className="flex items-end gap-1">
+        <div className="min-w-0 flex-1"><PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={pending}
+          onChange={(event) => setTyped(event.target.value)} /></div>
         <button type="submit" disabled={pending || typed.trim() === ''}
           className={`${controls.chipText} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`}>
           {pending ? STRESS_WORDS.trying : STRESS_WORDS.try}
@@ -304,13 +304,15 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
                   </button>,
                   reading: computed === 'true' ? (
                     <span data-stress-computed={computed} data-stress-chance={chance ?? undefined}
-                      className={`grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-1 ${DOT_MOTION}`}>
-                      {step !== 'saved' && <>
+                      className={`grid gap-1 ${DOT_MOTION}`}>
+                      {step !== 'saved' && <span className="flex items-center gap-2">
                         <span data-stress-reading="saved"><ChanceDots chance={saved} /></span>
                         <span className={META}>{STRESS_WORDS.savedLabel}</span>
-                      </>}
-                      <span data-stress-reading="step" className="col-start-1"><ChanceDots chance={chance} /></span>
-                      {step === 'saved' && <span className="break-words text-text-body">{row.value}</span>}
+                      </span>}
+                      <span className="flex items-center gap-2">
+                        <span data-stress-reading="step"><ChanceDots chance={chance} /></span>
+                        {step === 'saved' && <span className="min-w-0 break-words text-text-body">{row.value}</span>}
+                      </span>
                     </span>
                   ) : (
                     <Hover words={STRESS_WORDS[computed]} data-stress-computed={computed}
