@@ -2165,6 +2165,24 @@ export type View = {
       state: "building" | "applied" | "checked" | "not_in_model" | "given" | null
     }>
   } | null
+  review_check?: {
+    copy: {
+      heading: string
+      question: string
+      hint: string
+      privacy: string
+      save: string
+      saved: string
+      edit: string
+      remove: string
+      save_failed: string
+      max_chars: number
+    }
+    note: {
+      id: number
+      text: string
+    } | null
+  }
   floor?: Array<{
     job: number
     at: string
