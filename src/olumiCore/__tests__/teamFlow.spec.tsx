@@ -220,6 +220,20 @@ describe('the tab: only the current step open, one green press, any row opens', 
     fireEvent.click(invite())
     expect((screen.getByTestId('team-invite-name') as HTMLInputElement).value).toBe('Cara')
   })
+  it('closes the open invite on Escape from its trigger and keeps focus there', async () => {
+    show(team())
+    render(<TeamTab />)
+    const user = userEvent.setup()
+    const trigger = invite()
+    await user.click(trigger)
+    expect(inviteSection()).not.toBeNull()
+    act(() => { trigger.focus() })
+
+    await user.keyboard('{Escape}')
+    expect(inviteSection()).toBeNull()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(trigger)
+  })
   it('when the View moves the flow on, the new current step opens (the person\'s earlier choice was under the old one)', () => {
     show(team({ mine: [] }, { gated: true }))
     render(<TeamTab />)

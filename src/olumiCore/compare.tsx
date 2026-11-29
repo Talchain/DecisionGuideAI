@@ -335,9 +335,8 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
 
 /** One press to more of core's own rows. */
 function Fold({ id, summary, children }: { id: string; summary: string; children: ReactNode }): JSX.Element {
-  const [open, setOpen] = useState(false)
   return (
-    <PanelSection fold="closed" heading={summary} open={open} onToggle={() => setOpen((wasOpen) => !wasOpen)}
+    <PanelSection fold="closed" heading={summary}
       data-testid={id} toggle={{ 'data-testid': `${id}-summary` }}>
       {children}
     </PanelSection>

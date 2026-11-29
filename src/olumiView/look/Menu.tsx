@@ -40,6 +40,7 @@ interface MenuProps {
 
 interface Chain {
   look: Look
+  inModal: boolean
   boundary?: MenuBoundary
   repairHeldFocus: boolean
   gap: number
@@ -76,6 +77,7 @@ export function Menu({ anchor, label, onClose, opener, request = anchor, boundar
   }
   const chain: Chain = {
     look, boundary, surfaces, gap, repairHeldFocus,
+    inModal: anchor instanceof HTMLElement && anchor.closest('[aria-modal="true"]') !== null,
     dismiss: (reason) => {
       if (reason === 'escape' || reason === 'tab' || reason === 'opener') restore()
       setDismissed(request)
@@ -291,7 +293,7 @@ function MenuSurface({ anchor, label, placement, iconColumn, request, id, testId
   }
 
   const look = menuLook(chain.look === 'lane')
-  const layer = nested ? CANVAS_LAYER_CLASS.submenu : CANVAS_LAYER_CLASS.contextMenu
+  const layer = chain.inModal ? CANVAS_LAYER_CLASS.modalMenu : nested ? CANVAS_LAYER_CLASS.submenu : CANVAS_LAYER_CLASS.contextMenu
   return createPortal(
     <MenuLevel.Provider value={{ iconColumn, nested, current, setCurrent: (id) => {
       setCurrent(id)

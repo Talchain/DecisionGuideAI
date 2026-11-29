@@ -11,6 +11,7 @@ import { drawKindOf } from '../layout'
 import { FoldChevron } from '../look/FoldChevron'
 import { GlyphMark } from '../look/Hover'
 import { OkIcon } from '../look/icons'
+import type { TipLine } from '../look/Tip'
 import { TYPE } from '../port/type'
 import { AnswerBox } from '../reasoning/AnswerBox'
 import { useReasoningFocus } from '../reasoning/focusRequest'
@@ -69,8 +70,12 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
     ? { kind: 'fill', text: item.action.question.text }
     : item.action
   const isAnswer = item.action.kind === 'answer'
-  const hover = tile === undefined ? item.long[0] : { text: item.short, at: item.at }
+  const hover = item.long[0]
   const options = item.options ?? []
+  const tileWords: TipLine[] = options.length >= 2 ? options.map(({ id, short, at }) => {
+    const letter = letters.get(id)
+    return { text: letter === undefined ? short : `${letter}: ${short}`, at }
+  }) : [{ text: item.short, at: item.at }]
   const words = (long: CheckItem['long']) => long.map(({ text, at }) => (
     <p key={at} className={`${TYPE.meta} m-0 text-text-body`} data-view={at}>{text}</p>
   ))
@@ -107,7 +112,7 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
           </>}
           value={item.value === undefined ? undefined : <span className="break-words" data-view={item.value.at}>{item.value.text}</span>} />
       ) : (
-        <PanelTile {...buttonProps} onPress={select} words={selected || hover === undefined ? undefined : [hover]}
+        <PanelTile {...buttonProps} onPress={select} words={selected ? undefined : tileWords}
           icon={<NodeShapeIndicator nodeKind={tile.kind} dashedOutline={isDashedCardKind(tile.card)} size={14} />}
           heading={<span className="flex items-start gap-1">
             <OkIcon id={item.icon} size={14} decorative />

@@ -53,6 +53,8 @@ export const CANVAS_LAYER = {
   menuTooltip: 5013,
   setValuePopover: 5013,
   modalBackdrop: 6000,
+  // A menu opened from inside an aria-modal dialog, above the dialog.
+  modalMenu: 6010,
   hoverPreview: 9999,
 } as const
 
@@ -71,5 +73,6 @@ export const CANVAS_LAYER_CLASS: Readonly<Record<Exclude<CanvasLayer, 'dock'>, s
   menuTooltip: 'z-[5013]',
   setValuePopover: 'z-[5013]',
   modalBackdrop: 'z-[6000]',
+  modalMenu: 'z-[6010]',
   hoverPreview: 'z-[9999]',
 })

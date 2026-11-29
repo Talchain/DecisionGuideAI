@@ -1,4 +1,4 @@
-import { Fragment, forwardRef, useId, useState } from 'react'
+import { Fragment, forwardRef, useEffect, useId, useState } from 'react'
 import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { FoldChevron } from '../../look/FoldChevron'
@@ -24,6 +24,10 @@ export const PanelSelect = forwardRef<HTMLButtonElement, PanelSelectProps>(funct
   const open = anchor !== null
   const unavailable = disabled || options.length === 0
 
+  useEffect(() => {
+    if (unavailable) setAnchor(null)
+  }, [unavailable])
+
   return (
     <>
       <button ref={ref} id={id} aria-label={label} {...pass} type="button" data-ds="panel-select"
@@ -48,7 +52,7 @@ export const PanelSelect = forwardRef<HTMLButtonElement, PanelSelectProps>(funct
           {options.map(({ key, text, disabled: held, group }, index) => (
             <Fragment key={key}>
               {group !== undefined && group !== options[index - 1]?.group && <MenuLabel>{group}</MenuLabel>}
-              <MenuItem id={key} label={text} checked={key === value} disabled={held} onSelect={() => { if (key !== value) onChange(key) }} />
+              <MenuItem id={key} label={text} checked={key === value} disabled={held} onSelect={() => { if (!unavailable && key !== value) onChange(key) }} />
             </Fragment>
           ))}
         </Menu>

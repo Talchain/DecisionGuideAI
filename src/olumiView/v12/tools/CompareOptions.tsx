@@ -1,5 +1,5 @@
 import { controls } from '../../../styles/controls'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { PanelEmpty, PanelPicker, PanelSection, PanelTable } from '../../ds/panel'
 import { optionCards } from '../../layout'
@@ -56,7 +56,7 @@ function readingOf({ card, row }: OptionEntry) {
   )
 }
 
-function AimDetails({ model, entries }: { model: ViewModel; entries: readonly OptionEntry[] }) {
+function AimDetails({ model, entries, headingId }: { model: ViewModel; entries: readonly OptionEntry[]; headingId: string }) {
   const details = entries.map(({ card, letter, row }) => {
     if (row?.kind === 'none') return row.title === '' ? null : { card, letter, explanation: row.title }
     if (row?.kind !== 'chance') return null
@@ -67,7 +67,7 @@ function AimDetails({ model, entries }: { model: ViewModel; entries: readonly Op
   if (details.length === 0) return null
 
   return (
-    <PanelSection fold="closed" heading={COMPARE_OPTIONS_CHROME.more}>
+    <PanelSection fold="closed" heading={COMPARE_OPTIONS_CHROME.more} toggle={{ 'aria-describedby': headingId }}>
       <div className={`${TYPE.meta} grid gap-2 py-1 text-text-light`}>
         {details.map(({ card, letter, explanation, outcome, tail, figure }) => (
           <div key={card.id} className="flex min-w-0 items-baseline">
@@ -100,6 +100,7 @@ function AimGroup({ model, aimId, entries }: {
   aimId: string | null
   entries: readonly OptionEntry[]
 }) {
+  const headingId = useId()
   const aim = entries.map(({ row }) => row).find((row) => row !== undefined && row.kind !== 'none')?.aim
     ?? cardOf(model, aimId)?.heading ?? ''
   const groups: [OptionEntry, ...OptionEntry[]][] = []
@@ -134,9 +135,9 @@ function AimGroup({ model, aimId, entries }: {
   })
 
   return (
-    <PanelSection heading={aim}>
+    <PanelSection heading={<span id={headingId}>{aim}</span>}>
       <PanelTable caption={aim} columns={COLUMNS} rows={rows} />
-      <AimDetails model={model} entries={entries} />
+      <AimDetails model={model} entries={entries} headingId={headingId} />
     </PanelSection>
   )
 }

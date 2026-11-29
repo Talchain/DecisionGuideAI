@@ -307,6 +307,8 @@ describe('Compare options', () => {
     expect(rowsOf(gapTable).map((row) => row.textContent)).toEqual([`ABC${options.map((card) => card.heading).join('')}${members.text}`])
     const chanceFold = foldOf(chanceTable)
     const gapFold = foldOf(gapTable)
+    expect(chanceFold).toHaveAccessibleDescription(takings.aim)
+    expect(gapFold).toHaveAccessibleDescription(membersAim.heading)
     fireEvent.click(chanceFold)
     fireEvent.click(gapFold)
     expect(foldBody(chanceFold).textContent).toBe(options.map((card) => {

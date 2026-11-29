@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CANVAS_LAYER_CLASS } from '../../../../canvas/layers'
 import { PanelEmpty, PanelField, PanelPicker, PanelRow, PanelSection, PanelSelect, PanelTable, PanelTile, PanelTileGrid, PanelTool } from '..'
 
 beforeEach(() => {
@@ -217,6 +218,33 @@ describe('shared panel parts', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveFocus()
+  })
+
+  it.each([
+    { modal: true, layer: CANVAS_LAYER_CLASS.modalMenu },
+    { modal: false, layer: CANVAS_LAYER_CLASS.contextMenu },
+  ])('layers a select menu with aria-modal=$modal', ({ modal, layer }) => {
+    const select = <PanelSelect label="Model detail" value="a" options={items} onChange={vi.fn()} />
+    render(modal ? <div role="dialog" aria-modal="true">{select}</div> : select)
+    fireEvent.click(screen.getByRole('button', { name: 'Model detail' }))
+    expect(screen.getByRole('menu', { name: 'Model detail' })).toHaveClass(layer)
+  })
+
+  it('closes the select menu without changing the value when the trigger becomes disabled', () => {
+    const onChange = vi.fn()
+    const select = <PanelSelect label="Model detail" value="a" options={items} onChange={onChange} />
+    const { rerender } = render(select)
+    const trigger = screen.getByRole('button', { name: 'Model detail' })
+    fireEvent.click(trigger)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    rerender(<PanelSelect label="Model detail" value="a" options={items} onChange={onChange} disabled />)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(onChange).not.toHaveBeenCalled()
+
+    rerender(select)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('blocks a disabled trigger and keeps a disabled choice from changing the value', () => {

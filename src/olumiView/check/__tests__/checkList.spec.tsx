@@ -560,7 +560,7 @@ describe('readiness in Check', () => {
     expect(checkNeedsOf(model).some((item) => item.key === key)).toBe(true)
   })
 
-  it('groups three options on the same blocked figure and shows each option’s words', () => {
+  it('groups three options on the same blocked figure and shows each option’s words on hover and in the details', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     const view = viewOf('golden/bakery'), model = view.model!
     const options = model.cards.filter((card) => card.family === 'option')
@@ -587,8 +587,12 @@ describe('readiness in Check', () => {
     const chips = button.querySelectorAll('[data-letter-chip]')
     expect(chips).toHaveLength(options.length)
     expect([...chips].map((chip) => chip.textContent)).toEqual(letters)
-    fireEvent.pointerEnter(button)
+    await userEvent.setup().hover(button)
     expect(canvas.ring).toHaveBeenLastCalledWith('check-tab-hover', [blocker, ...options.map((option) => option.id)])
+    const tip = await screen.findByRole('tooltip')
+    expect([...tip.querySelectorAll('[data-view]')].map((line) => [line.getAttribute('data-view'), line.textContent])).toEqual(
+      entries.map(({ at, short }, i) => [at, `${letters[i]}: ${short}`]),
+    )
     fireEvent.click(button)
     const lines = [...details(button).querySelectorAll('p')]
     expect(lines).toHaveLength(6)

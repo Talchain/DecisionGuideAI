@@ -1,5 +1,5 @@
 import { controls } from '../../styles/controls'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { PanelSection } from '../../olumiView/ds/panel'
 import { useAnchoredTip } from '../../olumiView/look/Tip'
 import { Hover, HoverButton } from '../../olumiView/look/Hover'
@@ -129,6 +129,12 @@ function TeamHeader({ sid, view }: { sid: string; view: View }): JSX.Element {
     containFocus: false,
   })
 
+  function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
+    if (!open || event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    setOpen(false)
+  }
+
   return (
     <>
       <div className="space-y-2">
@@ -136,7 +142,7 @@ function TeamHeader({ sid, view }: { sid: string; view: View }): JSX.Element {
           <h2 className={H} data-testid="team-views-heading">{heading}</h2>
           <HoverButton ref={trigger} type="button" aria-label={TEAM_HEADER_WORDS.invite} words={TEAM_HEADER_WORDS.invite}
             aria-expanded={open} aria-controls={open ? formId : undefined}
-            className={TOOLBAR_ICON} onClick={() => setOpen(!open)} data-testid="team-invite-menu-trigger">
+            className={TOOLBAR_ICON} onClick={() => setOpen(!open)} onKeyDown={closeOnEscape} data-testid="team-invite-menu-trigger">
             <OkIcon id="invite" size={14} decorative inherit />
           </HoverButton>
         </div>
@@ -144,11 +150,7 @@ function TeamHeader({ sid, view }: { sid: string; view: View }): JSX.Element {
       </div>
       {open && (
         <PanelSection heading={TEAM_HEADER_WORDS.invite} id={formId} aria-label={TEAM_HEADER_WORDS.invite}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return
-            event.preventDefault()
-            setOpen(false)
-          }}>
+          onKeyDown={closeOnEscape}>
           <div ref={inviteBody} tabIndex={-1} className="grid gap-3">
             {alone && <p className={BODY}>{TEAM_HEADER_WORDS.aloneLead}</p>}
             <InvitePanel sid={sid} made={made} onMade={setMade} />
