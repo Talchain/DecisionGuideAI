@@ -19,6 +19,7 @@ import { setTeamFetch } from '../../olumiCore/team/api'
 import { NOT_FOR_THIS_PAGE, useMe } from '../../olumiCore/me'
 import { TopBar } from '../../components/layout/TopBar'
 import { ToastProvider } from '../../canvas/ToastContext'
+import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
 import { useCanvasStore } from '../../canvas/store'
 import { useViewStore } from '../store'
 import { readSummary, summaryPath, SUMMARY_SHAPE_CHANGED, SUMMARY_VERSION_NOT_SERVED, type Summary } from '../summary'
@@ -116,6 +117,7 @@ describe('the top bar\'s Summary on the lane', () => {
     bar(european as unknown as View)
     fireEvent.click(screen.getByTestId('summary-trigger'))
     const page = screen.getByTestId('summary-page')
+    expect([...page.classList].filter((name) => name === CANVAS_LAYER_CLASS.summaryPage || /^bg-black(?:\/|$)/.test(name))).toEqual([CANVAS_LAYER_CLASS.summaryPage])
     await waitFor(() => expect(within(page).getByTestId('summary-document')).toBeTruthy())
     expect(asked).toEqual([`/api/scenarios/${SID}/summary`])
     const s = europeanSummary as unknown as Summary

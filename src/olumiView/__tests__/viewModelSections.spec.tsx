@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import type { View } from '../client'
 import { ViewModelTab } from '../ViewModelTab'
 import { MODEL_SECTION_LABELS, ModelSections } from '../model/sections'
@@ -19,7 +19,6 @@ const golden = (n: string): View => JSON.parse(readFileSync(path.resolve(`src/ol
 const european = golden('european'), launch = golden('app-launch')
 afterEach(() => { cleanup(); useViewStore.setState({ view: null }); try { localStorage.clear() } catch { /* none */ } resetModelTab() })
 const draw = (v: View) => render(<ModelSections model={v.model!} version={v.version} />).container
-const open = (c: HTMLElement, id: string) => fireEvent.click(c.querySelector(`[data-testid="${id}"] button`)!)
 
 describe('the previous Model tab\'s sections, from the View', () => {
   it('the fixtures hold what the rows bind to', () => {
@@ -72,17 +71,17 @@ describe('the previous Model tab\'s sections, from the View', () => {
 
   it('Model card: what would strengthen the model, each entry whole, closed until opened', () => {
     const c = draw(european)
-    const head = c.querySelector('[data-testid="view-model-card"] button')!
-    expect(head.textContent).toContain(MODEL_SECTION_LABELS.card)
+    const head = within(c).getByRole('button', { name: MODEL_SECTION_LABELS.card })
     expect(head.getAttribute('aria-expanded')).toBe('false')
-    open(c, 'view-model-card')
+    fireEvent.click(head)
     expect(head.getAttribute('aria-expanded')).toBe('true')
     const s = european.model!.sharpen
     expect([...c.querySelectorAll('[data-model-sharpen]')].map((e) => [e.getAttribute('data-model-sharpen'), e.textContent])).toEqual(s.map((x) => [x.id, `${x.lead} ${x.emphasis}${x.rationale}`]))
   })
 
   it('Audit trail: the version core shows and its date, how core read each aim, and Olumi\'s own assumptions, each said once', () => {
-    const c = draw(european); open(c, 'view-model-audit')
+    const c = draw(european)
+    fireEvent.click(within(c).getByRole('button', { name: MODEL_SECTION_LABELS.audit }))
     const sec = c.querySelector('[data-testid="view-model-audit"]')!, run = european.model!.run!
     expect(sec.querySelector('[data-view="version.label"]')?.textContent).toBe(european.version!.label)
     expect(sec.querySelector('[data-view="version.at_text"]')?.textContent).toBe(european.version!.at_text)
@@ -91,7 +90,8 @@ describe('the previous Model tab\'s sections, from the View', () => {
     // What changed in the version and what was removed, by identity, when core sends them.
     const one = european.model!.cards[3]!
     const v: View = { ...european, version: { ...european.version!, changed: [one.id, 'a_record_no_card_draws'] }, model: { ...european.model!, removed: [{ id: 'gone', heading: 'Gone card', title: 'Gone card was removed' }] } }
-    const d = draw(v); open(d, 'view-model-audit')
+    const d = draw(v)
+    fireEvent.click(within(d).getByRole('button', { name: MODEL_SECTION_LABELS.audit }))
     // A changed record is its card's heading, never an id; a record no card draws is not shown.
     expect([...d.querySelectorAll('[data-model-audit-changed]')].map((e) => [e.getAttribute('data-model-audit-changed'), e.textContent])).toEqual([[one.id, one.heading]])
     expect(d.querySelector('[data-testid="view-model-audit"]')!.textContent).not.toContain('a_record_no_card_draws')
@@ -106,8 +106,7 @@ describe('the previous Model tab\'s sections, from the View', () => {
       expect(sec.className, id).not.toContain('border')
       expect(sec.className, id).not.toContain('rounded')
     }
-    expect(MODEL_SECTION_LABELS.audit).toBe('History of this model')
-    expect(c.querySelector('[data-testid="view-model-audit"] h3')?.textContent).toBe('History of this model')
+    expect(within(c).getByRole('button', { name: 'History of this model' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('a model with nothing for a section draws none of it; the tab mounts the sections under its outline, and not while filtering', () => {

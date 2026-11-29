@@ -196,7 +196,7 @@ describe('every option’s line is reachable from Results or Check', () => {
     for (const selector of ['chart', 'outcome']) {
       const current = tab().querySelector(`[data-${selector}-option="${first!.card.id}"] button`)
       expect(current).toHaveAttribute('aria-current', 'true')
-      expect(current).toHaveClass('aria-[current=true]:bg-panel-hover')
+      expect(current).toHaveClass('aria-current:bg-panel-hover')
       const summary = current!.querySelector('[data-option-summary]')
       const track = current!.querySelector('[data-option-track]')
       expect(summary).toHaveClass('grid-cols-2')

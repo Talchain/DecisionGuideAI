@@ -2,7 +2,7 @@
  * THE PREVIOUS MODEL TAB'S SECTIONS, FED FROM CORE'S VIEW (DL brief A4, 10 Nov: Paul wants the previous Model tab back). Under the outline
  * the previous tab (`canvas/components/ModelTabBody.tsx`) drew Limits, structural issues, the model card and its audit. They read the old
  * canvas store and CEE's fields; here each draws what core's View holds, in core's words, under the previous section's own heading and in
- * its look (a plain headed section; `Accordion`, closed on open, for the model card and the audit).
+ * its look (a plain headed section with closed `PanelSection` folds for the model card and the audit).
  * - Limits: each aim or limit card's bound (`cards[].bound`), with Olumi's mark where core marks it.
  * - Structural issues: what stops a chance being worked out (`run.shared_blockers`, `run.coverage`) and what it waits on (`run.waits_on`).
  * - Model card: what would strengthen the model (`model.sharpen`).
@@ -15,12 +15,12 @@ import { controls } from '../../styles/controls'
 import type { ReactNode } from 'react'
 import { typography } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
-import { Accordion } from '../../components/results/Accordion'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import type { View, ViewModel } from '../client'
 import { cardsOfRecords } from '../layout'
 import { cardKind } from '../v12/fields/fields'
 import { Hover } from '../look/Hover'
+import { PanelSection } from '../ds/panel'
 
 /** The previous tab's section headings (`GoalConstraintsSection` "Limits", `ModelHealthSection` "Model card"). UI words, not model words. */
 export const MODEL_SECTION_LABELS = { limits: 'Limits', aimsAndLimits: 'Aims and limits', structure: 'Structural issues', card: 'Model card', audit: 'History of this model', changed: 'Changed in this version', removed: 'Removed' } as const
@@ -97,7 +97,7 @@ function ModelCard({ model }: { model: ViewModel }) {
   const sharpen = model.sharpen ?? []
   if (sharpen.length === 0) return null
   return (
-    <Accordion title={MODEL_SECTION_LABELS.card} testId="view-model-card" flush>
+    <PanelSection heading={MODEL_SECTION_LABELS.card} fold="closed" data-testid="view-model-card">
       <ul className="m-0 list-none space-y-3 p-0">
         {sharpen.map((s) => (
           <li key={s.id} data-model-sharpen={s.id}>
@@ -106,7 +106,7 @@ function ModelCard({ model }: { model: ViewModel }) {
           </li>
         ))}
       </ul>
-    </Accordion>
+    </PanelSection>
   )
 }
 
@@ -118,7 +118,7 @@ function Audit({ model, version }: { model: ViewModel; version: View['version'] 
   const changed = version == null ? [] : cardsOfRecords(model, version.changed).map((id) => model.cards.find((c) => c.id === id)!)
   if (version == null && readings.length + notes.length + removed.length === 0) return null
   return (
-    <Accordion title={MODEL_SECTION_LABELS.audit} testId="view-model-audit" flush>
+    <PanelSection heading={MODEL_SECTION_LABELS.audit} fold="closed" data-testid="view-model-audit">
       <div className="space-y-4">
         {version == null ? null : (
           <div data-model-audit="version">
@@ -146,7 +146,7 @@ function Audit({ model, version }: { model: ViewModel; version: View['version'] 
           <ul className="m-0 list-none space-y-3 p-0" data-model-audit="notes">{notes.map((t) => <li key={t} className={QUIET}>{t}</li>)}</ul>
         )}
       </div>
-    </Accordion>
+    </PanelSection>
   )
 }
 

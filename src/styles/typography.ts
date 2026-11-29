@@ -77,6 +77,9 @@ export const CANVAS_TYPE_PX = {
  */
 export const PANEL_MEASURE = 'max-w-[440px]'
 
+/** The reading measure for the Summary page. */
+export const SUMMARY_MEASURE = 'max-w-[820px]'
+
 export const typography = {
   // Display (Hero)
   display: 'text-5xl font-bold font-sans leading-tight tracking-tight',

@@ -10,8 +10,9 @@ import { createPortal } from 'react-dom'
 import { OkIcon } from './look/icons'
 import { GlyphMark, HoverButton } from './look/Hover'
 import { useDialogFocus } from './look/useDialogFocus'
-import { typography } from '../styles/typography'
+import { SUMMARY_MEASURE, typography } from '../styles/typography'
 import { DECISION_BRIEF_TRIGGER_LABEL } from '../canvas/decisionBrief/DecisionBriefTrigger'
+import { CANVAS_LAYER_CLASS } from '../canvas/layers'
 import { useViewStore } from './store'
 import { useMe } from '../olumiCore/me'
 import { readSummary, summaryGroups, summaryPath, summaryReachable, type Summary, type SummaryBlock, type SummaryPart } from './summary'
@@ -80,8 +81,8 @@ export function SummaryPage({ sid, at, onClose, trigger }: { sid: string; at: nu
   const exportLink = `inline-flex items-center gap-1.5 rounded-full border border-panel-border px-4 py-2 ${typography.viewPanelMeta} font-medium text-text-header hover:bg-panel-hover`
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={DECISION_BRIEF_TRIGGER_LABEL} data-testid="summary-page" onKeyDown={onKeyDown}
-      className="fixed inset-y-0 left-0 right-[var(--dock-right-offset,0rem)] z-[1600] flex justify-center bg-black/20 px-3 pb-3 pt-14" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="ok-float flex w-full max-w-[820px] flex-col">
+      className={`fixed inset-y-0 left-0 right-[var(--dock-right-offset,0rem)] ${CANVAS_LAYER_CLASS.summaryPage} flex justify-center bg-text-header/20 px-3 pb-3 pt-14`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={`ok-float flex w-full ${SUMMARY_MEASURE} flex-col`}>
         <div className="flex items-center gap-2 border-b border-panel-border pb-2">
           <OkIcon id="brief" size={14} decorative inherit />
           <span className={`${typography.viewPanelMeta} font-medium text-text-header`}>{DECISION_BRIEF_TRIGGER_LABEL}</span>

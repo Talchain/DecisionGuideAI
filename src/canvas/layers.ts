@@ -17,6 +17,7 @@
  *                           the order is readable in one place).
  *   · overlayBand (1050)  — status chips over the board (focus chip, notices).
  *   · chromeMenu (1200)   — a menu opened from the canvas's own chrome (the left rail's Lenses): above the band and the box.
+ *   · summaryPage (1600)  — above the chrome menu and below the edge popover, with the dock visible beside it.
  *   · edgeEditPopover (3000) — editing a link, anchored to the board.
  *   · inspector (5000)    — the floating node inspector.
  *   · contextMenu (5011/5012) — the "…" / right-click menu and its
@@ -44,6 +45,7 @@ export const CANVAS_LAYER = {
   dock: 900,
   overlayBand: 1050,
   chromeMenu: 1200,
+  summaryPage: 1600,
   edgeEditPopover: 3000,
   inspector: 5000,
   contextMenu: 5011,
@@ -61,6 +63,7 @@ export const CANVAS_LAYER_CLASS: Readonly<Record<Exclude<CanvasLayer, 'dock'>, s
   chatFloat: 'z-[300]',
   overlayBand: 'z-[1050]',
   chromeMenu: 'z-[1200]',
+  summaryPage: 'z-[1600]',
   edgeEditPopover: 'z-[3000]',
   inspector: 'z-[5000]',
   contextMenu: 'z-[5011]',

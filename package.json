@@ -90,6 +90,7 @@
     "ci:guard:ds:enforce": "node tools/ci-guards/check-ds-compliance.mjs --enforce",
     "ci:guard:ds:update": "node tools/ci-guards/check-ds-compliance.mjs --update",
     "ci:guard:forms": "node tools/ci-guards/check-forms.mjs",
+    "ci:guard:panel": "node tools/ci-guards/check-panel-parts.mjs",
     "ci:check-legacy-tokens": "sh -c \"if grep -r -n 'var(--olumi-' src/ --include='*.tsx' --include='*.ts' --include='*.css' --exclude-dir=poc --exclude-dir=plc; then echo 'Found legacy tokens'; exit 1; else echo 'No legacy tokens'; fi\"",
     "ci:verify-contract": "node scripts/verify-backend-contract.mjs",
     "migrate:tokens": "node scripts/migrate-olumi-tokens.mjs",

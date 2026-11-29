@@ -964,6 +964,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
                 <li key={gi}>
                   {/* Closed at rest, a group opens on press (DL 11 Nov, replacing PL 7 Nov's open groups: 36 lines filled the panel). The heading
                       is core's, with its count and whose they are; Approve still approves every line, ticked or not, and a group's tick chooses it whole. */}
+                  {/* panel-parts-allow: native-details a checkbox inside its summary; a button cannot hold it */}
                   <details data-testid={`view-change-group-box-${gi}`}>
                     <summary className="cursor-pointer">
                       <label className="mr-1 inline-flex min-h-[24px] min-w-[24px] cursor-pointer items-center justify-center align-middle" onClick={(e) => e.stopPropagation()} data-target-for={`view-change-group-${gi}`}>
@@ -2326,7 +2327,9 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
     const css = getComputedStyle(el)
     const cap = (parseFloat(css.lineHeight) || 24) * 6 + (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0)
     el.style.height = shownText === '' ? '' : `${Math.min(el.scrollHeight, cap)}px`
-    el.style.overflowY = el.scrollHeight > cap && shownText !== '' ? 'auto' : 'hidden'
+    const grows = el.scrollHeight > cap && shownText !== ''
+    el.classList.toggle('overflow-y-auto', grows)
+    el.classList.toggle('overflow-y-hidden', !grows)
   }, [shownText, unknown])
   const brief = takesBrief(sid, view)
   const sendingBrief = briefSend?.phase === 'sending' && brief
@@ -2395,7 +2398,7 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
             onClear={asked.tried === undefined ? () => { useCanvasStore.getState().clearSelection(); useViewChat.setState({ asked: undefined }) } : undefined} />}
         {/* A challenge waiting for its card says so here, in words (the pressed icon alone is not enough on touch or by keyboard). */}
         {armed === null || waitingBrief !== null ? null : <p role="status" className={`${typography.viewPanelMeta} m-0 px-3 pt-2 text-text-light`} data-testid="view-composer-armed">{V10_METHODS.find((m) => m.key === armed)!.label}: {PICK_A_CARD}</p>}
-        <textarea ref={box} id="view-chat-text" className={`${typography.viewPanelBody} block w-full resize-none bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
+        <textarea ref={box} id="view-chat-text" className={`${typography.viewPanelBody} block w-full resize-none overflow-y-hidden bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
           // The brief's example is what to write: shown whole until something is typed (it wraps; one row cut it mid-sentence at 1232, DL 10 Nov).
           rows={intro && !busy && text === '' ? 3 : 1} value={shownText} placeholder={placeholder} aria-describedby={intro && !busy ? 'view-brief-intro' : undefined}
           disabled={held && !briefReadOnly} readOnly={briefReadOnly} aria-readonly={briefReadOnly || undefined}

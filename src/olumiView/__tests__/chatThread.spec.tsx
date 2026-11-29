@@ -299,21 +299,23 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     expect(box.rows).toBe(1)
     fireEvent.change(box, { target: { value: `${fixture.chat[0]!.said}\n${fixture.chat[1]!.said}` } })
     expect(box.style.height).toBe('56px')
-    expect(box.style.overflowY).toBe('hidden')
+    expect(box).toHaveClass('overflow-y-hidden')
     height = 1000
     fireEvent.change(box, { target: { value: fixture.chat.map((t) => t.said).join('\n').repeat(6) } })
     expect(box.style.height).toBe('152px')
-    expect(box.style.overflowY).toBe('auto')
+    expect(box).toHaveClass('overflow-y-auto')
+    expect(box).not.toHaveClass('overflow-y-hidden')
     height = 32
     fireEvent.change(box, { target: { value: fixture.chat[0]!.said } })
     expect(box.style.height).toBe('32px')
-    expect(box.style.overflowY).toBe('hidden')
+    expect(box).toHaveClass('overflow-y-hidden')
+    expect(box).not.toHaveClass('overflow-y-auto')
     height = 1000
     await act(async () => { fireEvent.click(getByTestId('view-composer-send')) })
     expect(box.value).toBe('')
     expect(box.rows).toBe(1)
     expect(box.style.height).toBe('')
-    expect(box.style.overflowY).toBe('hidden')
+    expect(box).toHaveClass('overflow-y-hidden')
     act(() => useViewStore.setState({ sid: null, view: null }))
     // No scenario yet: this is the brief box, and an empty brief box is three rows so its example shows whole
     // (DL 10 Nov, b1dBriefExample.spec). A thread's box, and a box that is busy or drafting, stay one row (asserted above).
