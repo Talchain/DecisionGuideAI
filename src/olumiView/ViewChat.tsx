@@ -90,6 +90,8 @@ import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
 import { firstAnswerOf, replyLineOf, type FirstAnswerLines, type ReplyLine } from './v12/chat/replyLabels'
 import { useBriefPanelOpen } from './BriefPanel'
 import { boardDraftOf } from './DraftingBoard'
+import { ReviewCheck } from './ReviewCheck.tsx'
+import { placeOf, useReviewCheck } from './reviewCheck.ts'
 import { CHAT_POPOUT_LABEL, CHAT_POPOUT_TITLE, ChatDockBack, ChatFloatHost, popOutChat, useChatFloat } from './port/ChatFloat'
 import { CheckFirst, checkFirstCount } from './port/CheckFirst'
 
@@ -2044,6 +2046,8 @@ export function ViewChat() {
   useAnswersAsks()
   const floating = useChatFloat((s) => s.floating)
   const view = useViewStore((s) => s.view), error = useViewStore((s) => s.error)
+  const check = view?.review_check
+  const checkPlace = useReviewCheck(() => placeOf(view))
   const { id: askedProposal, n: askNumber } = useProposalAsk()
   const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
   const busy = useViewChat((s) => s.busy), past = useViewStore((s) => s.at), sid = useViewStore((s) => s.sid)
@@ -2241,6 +2245,8 @@ export function ViewChat() {
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
         ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1,
           content: <VersionReview key={savedReview.version.id} review={savedReview} /> }]),
+        ...(past === null && view !== null && check != null && checkPlace === 'foot' ? [{ id: 'check', label: check.copy.heading,
+          labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1, content: <ReviewCheck sid={view.id} check={check} /> }] : []),
         { id: 'asks', label: 'Olumi asks', icon: 'ask-about-this', count: questions.length + (pinned || view === null ? 0 : checkFirstCount(view, 'asks')),
           content: <>{pinned || view === null ? null : <CheckFirst view={view} place="asks" />}<OlumiAsks
               key={view?.id ?? ''}

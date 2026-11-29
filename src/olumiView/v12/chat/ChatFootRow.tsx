@@ -9,6 +9,7 @@ import { useEscapeLayer } from '../edit/escapeLayers'
 interface Source {
   readonly id: string
   readonly label: string
+  readonly labelView?: string
   readonly icon: IconId
   readonly count: number
   readonly content: ReactNode
@@ -38,7 +39,7 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
     if (el === null) return
     const read = () => {
       const next = Object.fromEntries(Array.from(el.children, (child) => [child.getAttribute('data-foot-source')!, child.hasChildNodes()]))
-      setPresent((old) => Object.keys(next).every((key) => next[key] === old[key]) ? old : next)
+      setPresent((old) => Object.keys(next).length === Object.keys(old).length && Object.keys(next).every((key) => next[key] === old[key]) ? old : next)
     }
     read()
     const observer = new MutationObserver(read)
@@ -78,11 +79,11 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
     {available.length > 0 || trailing != null ? <div ref={row} className="shrink-0 overflow-x-auto px-3 py-2" data-testid="view-chat-foot-row">
       <div className="flex items-center gap-1 whitespace-nowrap">
         {available.map((source) => {
-          const labelOnly = (source.id === 'proposal' || source.id === 'version') && source.count === 1
+          const labelOnly = (source.id === 'proposal' || source.id === 'version' || source.id === 'check') && source.count === 1
           const label = labelOnly ? source.label : `${source.label} · ${source.count}`
           return <HoverButton key={source.id} type="button" words={label} aria-label={label}
             aria-expanded={open === source.id} aria-controls={open === source.id ? panelId : undefined}
-            className={`${VIEW_CHIP_CLASS} shrink-0`} data-testid={`view-chat-foot-${source.id}`}
+            className={`${VIEW_CHIP_CLASS} shrink-0`} data-testid={`view-chat-foot-${source.id}`} data-view={source.labelView}
             onClick={() => { if (open === source.id) close(); else setOpen(source.id) }}>
             <OkIcon id={source.icon} size={14} decorative />
             {labelOnly ? null : <span>{source.count}</span>}
