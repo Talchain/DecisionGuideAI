@@ -154,7 +154,7 @@ export function ViewEntry({ sid, view, onWrote }: { sid: string; view: View; onW
   const form = (
     <div className="grid gap-2" data-testid="team-view-form">
       <textarea
-        aria-label={c.placeholder} placeholder={nonEmpty(view.model?.question?.text) ? view.model!.question.text : c.placeholder} data-testid="team-view-text" className={`${FIELD} min-h-[72px]`}
+        aria-label={c.placeholder} placeholder={nonEmpty(view.model?.question?.text) ? view.model!.question.text : c.placeholder} data-testid="team-view-text" className={`${FIELD} min-h-16`}
         value={text} disabled={busy || sending || viewLocked} onChange={(e) => { setText(e.target.value); if (error) setError(null) }}
       />
       {open || (givable.length === 0 && vocab === null) ? null : (

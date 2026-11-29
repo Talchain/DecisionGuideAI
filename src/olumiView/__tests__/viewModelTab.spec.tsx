@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { tipOf, tipOnFocus } from './tipHelpers'
 import { ICONS, duplicateIconIds } from '../look/icons'
 import type { View } from '../client'
@@ -23,6 +23,10 @@ import { MODEL_GROUP_TITLE, MODEL_TAB_GOAL_GROUP_TITLE } from '../../canvas/doma
 
 const view: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/european.view.json'), 'utf8'))
 const model = view.model!
+const switchArm = (root: HTMLElement, key: 'plain' | 'expert') => {
+  const picker = within(root).getByRole('radiogroup', { name: view.model_words.detail })
+  return within(picker).getByRole('radio', { name: view.model_words[key] })
+}
 beforeEach(() => useViewStore.setState({ view }))
 afterEach(() => { cleanup(); useViewStore.setState({ view: null }); try { localStorage.clear() } catch { /* none */ } resetModelTab() })
 
@@ -88,7 +92,8 @@ describe('the Model tab, from the View', () => {
 // headings, each with its kind's canvas shape in its family colour and its count; "Expand all" opens them; a filter opens what matches.
 describe('the Model tab reads as the previous PoC\'s outline', () => {
   it('catch: closed on open, each heading its shape, colour and count; Expand all opens every group; a filter narrows by heading', () => {
-    const c = render(<ViewModelTab model={model} />).container
+    const { container: c, getByTestId, getByText } = render(<ViewModelTab model={model} />)
+    expect(getByTestId('view-model-tab')).toHaveAttribute('data-ds', 'panel-tool')
     expect(c.querySelector('h3')?.textContent).toBe(MODEL_OUTLINE_LABELS.title)
     expect(c.querySelector('[data-testid="view-model-question"] [data-view="model.question.text"]')?.textContent).toBe(model.question.text)
     expect(c.querySelectorAll('[data-model-row]').length).toBe(0) // closed on open
@@ -97,12 +102,13 @@ describe('the Model tab reads as the previous PoC\'s outline', () => {
       if (g.cards.length === 0 && g.id !== 'goal') continue
       const toggle = c.querySelector(`[data-model-group-toggle="${g.id}"]`)!
       expect(toggle.getAttribute('aria-expanded'), g.id).toBe('false')
-      expect(c.querySelector(`[data-model-group-count="${g.id}"]`)?.textContent, g.id).toBe(String(g.cards.length + (g.id === 'goal' ? 1 : 0)))
+      expect(toggle).toHaveAccessibleName(`${g.title} ${g.cards.length + (g.id === 'goal' ? 1 : 0)}`)
     }
+    for (const group of c.querySelectorAll('[data-model-group]')) expect(group).toHaveAttribute('data-ds', 'panel-section')
     expect(c.querySelector('[data-model-group-toggle="options"] rect')?.getAttribute('fill')).toBe('var(--option)')
     expect(c.querySelector('[data-model-group-toggle="factors"] circle')?.getAttribute('fill')).toBe('var(--factor)')
     expect(c.querySelector('[data-model-group-toggle="goal"] polygon')?.getAttribute('fill')).toBe('var(--goal)')
-    expect(c.querySelector('[data-model-group-count="relationships"]')?.textContent).toBe(String(model.links.length))
+    expect(c.querySelector('[data-model-group-toggle="relationships"]')).toHaveAccessibleName(`${MODEL_GROUP_TITLE.relationships} ${model.links.length}`)
     fireEvent.click(c.querySelector('[data-testid="view-model-toggle-all"]')!)
     expect(c.querySelectorAll('[data-model-row]').length).toBe(groups.reduce((n, g) => n + g.cards.length, 0))
     expect(c.querySelector('[data-testid="view-model-toggle-all"]')?.textContent).toBe(MODEL_OUTLINE_LABELS.collapse)
@@ -114,7 +120,7 @@ describe('the Model tab reads as the previous PoC\'s outline', () => {
     expect([...c.querySelectorAll('[data-model-row]')].map((r) => r.getAttribute('data-model-row'))).toEqual([option.id])
     fireEvent.change(c.querySelector('[data-testid="view-model-filter"]')!, { target: { value: 'zzqx no such words' } })
     expect(c.querySelectorAll('[data-model-row]').length).toBe(0)
-    expect(c.querySelector('[data-testid="view-model-no-match"]')?.textContent).toBe(MODEL_OUTLINE_LABELS.none)
+    expect(getByText(MODEL_OUTLINE_LABELS.none)).toBeVisible()
   })
 })
 
@@ -353,7 +359,7 @@ describe('the key, and what the Model tab deliberately does not draw', () => {
     expect(useModelTab.getState().expert).toBe(false)
     expect(line('companion')?.textContent).toBe('about 50% without it')
     expect(line('timing')).toBeNull()
-    fireEvent.click(c.querySelector('[data-model-expert-arm="expert"]')!)
+    fireEvent.click(switchArm(c, 'expert'))
     expect(line('companion')?.textContent).toBe('about 50% without it')
     expect(line('timing')?.textContent).toBe('by month 6')
   })
@@ -371,7 +377,7 @@ describe('the key, and what the Model tab deliberately does not draw', () => {
     // After its words: the label's text follows the link's "to" heading, and nothing of the line follows the label.
     expect(line.textContent!.endsWith(`${linkEndHeading(sized, sized.links[k]!.to)}\u00a0${sized.links[k]!.label}`)).toBe(true)
     expect(c.querySelector(`[data-view="links.${k}.effect.text"]`)).toBeNull() // Plain: the strength is Expert's
-    fireEvent.click(c.querySelector('[data-model-expert-arm="expert"]')!)
+    fireEvent.click(switchArm(c, 'expert'))
     const strength = c.querySelector(`[data-view="links.${k}.effect.text"]`)!
     expect(line.isConnected).toBe(true)
     expect(line.contains(strength)).toBe(false)
@@ -403,16 +409,24 @@ describe('the Model tab: every model word carries its View path', () => {
     expect(detail.querySelector(`[data-model-action="to"] [data-view="${linkEndPath(model, l.to)}"]`)?.textContent).toBe(linkEndHeading(model, l.to))
   })
 
-  it('polish 8: the Plain | Expert switch draws its chosen arm in the lens bar\'s selected style, never filled black', () => {
+  it('Plain | Expert highlights the selected arm and moves selection and focus with arrow keys', () => {
     const c = render(<ViewModelTab model={model} />).container
-    const arm = (k: 'plain' | 'expert') => c.querySelector<HTMLElement>(`[data-model-expert-arm="${k}"]`)!
-    for (const k of ['plain', 'expert'] as const) expect(arm(k).className, k).not.toContain('bg-text-header')
-    expect(arm('plain').className).toContain('border-text-header')
-    expect(arm('plain').className).toContain('bg-panel-hover')
-    expect(arm('expert').className).not.toContain('border-text-header')
-    fireEvent.click(arm('expert'))
-    expect(arm('expert').className).toContain('border-text-header')
-    expect(arm('plain').className).not.toContain('border-text-header')
+    const plain = switchArm(c, 'plain')
+    const expert = switchArm(c, 'expert')
+    for (const arm of [plain, expert]) expect(arm).not.toHaveClass('bg-text-header')
+    expect(plain).toHaveClass('bg-panel-hover')
+    expect(expert).not.toHaveClass('bg-panel-hover')
+    fireEvent.click(expert)
+    expect(expert).toHaveClass('bg-panel-hover')
+    expect(plain).not.toHaveClass('bg-panel-hover')
+    fireEvent.keyDown(expert, { key: 'ArrowLeft' })
+    expect(plain).toHaveFocus()
+    expect(plain).toBeChecked()
+    expect(plain).toHaveAttribute('tabindex', '0')
+    expect(expert).toHaveAttribute('tabindex', '-1')
+    fireEvent.keyDown(plain, { key: 'ArrowRight' })
+    expect(expert).toHaveFocus()
+    expect(expert).toBeChecked()
   })
 })
 
@@ -467,20 +481,26 @@ describe('the Model tab on the panel system', () => {
     if (inButton !== undefined) expect(await tipOf(inButton)).toBe(inButton.getAttribute('aria-label'))
   })
 
-  it('every open group\'s toggle names the list it opens, once and uniquely; a closed one names none; Expand all says whether all are open', () => {
+  it('each group toggle controls its own body and Expand all names the open lists', () => {
     const c = render(<ViewModelTab model={model} />).container
     const toggles = [...c.querySelectorAll<HTMLElement>('[data-model-group-toggle]')]
     const all = c.querySelector<HTMLElement>('[data-testid="view-model-toggle-all"]')!
-    expect(toggles.every((t) => t.getAttribute('aria-controls') === null && t.getAttribute('aria-expanded') === 'false')).toBe(true)
+    const bodies = toggles.map((toggle) => {
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      const body = c.querySelector(`[id="${toggle.getAttribute('aria-controls')}"]`)!
+      expect(body.parentElement).toBe(toggle.closest('[data-model-group]'))
+      expect(body).toHaveAttribute('hidden')
+      expect(body.querySelector('ul')).toBeNull()
+      return body
+    })
     expect([all.getAttribute('aria-expanded'), all.getAttribute('aria-controls')]).toEqual(['false', null])
     fireEvent.click(toggles[0]!)
-    const first = toggles[0]!.getAttribute('aria-controls')!
-    expect(first).toBeTruthy()
-    expect(c.querySelector(`ul[id="${first}"]`)?.closest('section')?.getAttribute('data-model-group')).toBe(toggles[0]!.getAttribute('data-model-group-toggle'))
+    expect(bodies[0]).not.toHaveAttribute('hidden')
+    expect(all.getAttribute('aria-controls')).toBe(bodies[0]!.querySelector('ul')!.id)
     expect(all.getAttribute('aria-expanded')).toBe('false') // one of several is not all
     fireEvent.click(all)
     expect(all.getAttribute('aria-expanded')).toBe('true')
-    const ids = [...c.querySelectorAll<HTMLElement>('[data-model-group-toggle]')].map((t) => t.getAttribute('aria-controls')!)
+    const ids = bodies.map((body) => body.querySelector('ul')!.id)
     expect(new Set(ids).size, 'each group its own list').toBe(ids.length)
     for (const id of ids) expect(c.querySelector(`ul[id="${id}"]`), id).not.toBeNull()
     expect(all.getAttribute('aria-controls')!.split(' ').sort()).toEqual([...ids].sort())

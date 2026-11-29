@@ -255,6 +255,7 @@ describe('the record and how the model moved (PL review 4 Nov: both on core)', (
       return new Response(JSON.stringify(String(u).includes('/compare') ? compared : two), { status: 200 })
     }) as unknown as typeof fetch)
     render(<TeamTab />)
+    fireEvent.click(screen.getByTestId('team-compare-summary'))
     fireEvent.click(screen.getByTestId('team-compare-go'))
     await waitFor(() => expect(screen.getByTestId('team-compare-out')).toBeTruthy())
     expect(calls.at(-1)!.path).toBe(`/api/scenarios/${SID}/compare?from=1&to=2`)

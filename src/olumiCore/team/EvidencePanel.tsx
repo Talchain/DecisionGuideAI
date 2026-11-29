@@ -118,7 +118,7 @@ export function EvidencePanel({ sid, view, onWrote }: { sid: string; view: View;
       ) : (
         <div className={CARD} data-testid="team-evidence-form">
           <label htmlFor="team-evidence-text" className={LABEL}>{W.evidence.text}</label>
-          <textarea id="team-evidence-text" data-testid="team-evidence-body" className={`${FIELD} min-h-[72px]`} value={text} disabled={busy} onChange={(e) => { put({ text: e.target.value }); if (error) setError(null) }} />
+          <textarea id="team-evidence-text" data-testid="team-evidence-body" className={`${FIELD} min-h-16`} value={text} disabled={busy} onChange={(e) => { put({ text: e.target.value }); if (error) setError(null) }} />
           <label htmlFor="team-evidence-source" className={LABEL}>{W.evidence.source}</label>
           <input id="team-evidence-source" data-testid="team-evidence-source" className={FIELD} value={source} disabled={busy} autoComplete="off" spellCheck={false} onChange={(e) => put({ source: e.target.value })} placeholder={W.evidence.sourcePlaceholder} />
           <label htmlFor="team-evidence-bears" className={LABEL}>{view.evidence_words.bearsOn}</label>

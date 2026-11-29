@@ -1,7 +1,7 @@
 import type { View } from '../../olumiView/client'
 import { CoreCompare, useLatestApproved } from '../compare'
-import { FOLD_SUMMARY, FoldChevron } from '../../olumiView/look/FoldChevron'
-import { BODY, H, META, PLAIN_LINK } from './ui'
+import { PanelSection } from '../../olumiView/ds/panel'
+import { H, META, PLAIN_LINK } from './ui'
 
 /**
  * THE TEAM'S RECORD AND HOW THE MODEL MOVED (PL review, 4 Nov: both already on core). Compare any two approved versions through core's
@@ -18,10 +18,9 @@ export function ComparePanel({ sid, view }: { sid: string; view: View }): JSX.El
         <a href={`/s/${encodeURIComponent(sid)}/record`} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-7 items-center ${PLAIN_LINK}`} data-testid="team-record-link">Printable record</a>
       </p>
       {latest < 2 ? null : (
-        <details data-testid="team-compare" className="group">
-          <summary className={`${FOLD_SUMMARY} ${BODY}`}><FoldChevron />Compare versions</summary>
-          <div className="mt-2"><CoreCompare sid={sid} latest={latest} id="team-compare" /></div>
-        </details>
+        <PanelSection fold="closed" heading="Compare versions" data-testid="team-compare" toggle={{ 'data-testid': 'team-compare-summary' }}>
+          <CoreCompare sid={sid} latest={latest} id="team-compare" />
+        </PanelSection>
       )}
     </section>
   )

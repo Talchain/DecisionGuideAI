@@ -1,14 +1,12 @@
 import { controls } from '../../styles/controls'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { autoUpdate, flip, offset, shift, useDismiss, useFloating, useInteractions, useMergeRefs } from '@floating-ui/react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { PanelSection } from '../../olumiView/ds/panel'
 import { useAnchoredTip } from '../../olumiView/look/Tip'
 import { Hover, HoverButton } from '../../olumiView/look/Hover'
 import { useDialogFocus } from '../../olumiView/look/useDialogFocus'
 import { OkIcon } from '../../olumiView/look/icons'
 import { TOOLBAR_ICON } from '../../olumiView/look/toolbar'
 import { Button } from '../../components/ui/Button'
-import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
 import { useViewStore } from '../../olumiView/store'
 import type { View } from '../../olumiView/client'
 import { isForThisPage, NOT_FOR_THIS_PAGE, useMe } from '../me'
@@ -35,7 +33,7 @@ import { FirstArrival } from '../../olumiView/v12/arrival'
 import { typography } from '../../styles/typography'
 
 /**
- * The Team tab opens with member names and contribution marks. The header popover holds the invite form and its one-time link.
+ * The Team tab opens with member names and contribution marks. The header button opens the inline invite form and its one-time link.
  * The guided flow starts at Your view, then Reveal together → Where you differ → Commit to an action → What happened.
  * The current step opens with its action. The View's `collab` fields determine progress and supply the scenario's words.
  * Writes go to Core, then the View is read again. Closed steps stay mounted so drafts survive moving between steps.
@@ -110,7 +108,8 @@ export function Members({ view }: { view: View }): JSX.Element {
   )
 }
 
-function InvitePopover({ sid, alone }: { sid: string; alone: boolean }): JSX.Element {
+function TeamHeader({ sid, view }: { sid: string; view: View }): JSX.Element {
+  const { alone, heading } = view.collab
   const [open, setOpen] = useState(false)
   const [made, setMade] = useState<MadeInvite | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -123,40 +122,38 @@ function InvitePopover({ sid, alone }: { sid: string; alone: boolean }): JSX.Ele
     clearOpenRequest()
   }, [openRequested, clearOpenRequest])
 
-  const { refs, x, y, context } = useFloating({
-    open, onOpenChange: setOpen, placement: 'bottom-end', strategy: 'fixed',
-    middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
-    whileElementsMounted: autoUpdate,
-  })
-  const dismiss = useDismiss(context, { escapeKey: false, outsidePressEvent: 'click' })
-  const { getFloatingProps } = useInteractions([dismiss])
-  const { dialogRef, onKeyDown } = useDialogFocus<HTMLDivElement>({
+  const { dialogRef: inviteBody } = useDialogFocus<HTMLDivElement>({
     open,
-    initialFocus: (): HTMLElement | null => dialogRef.current?.querySelector('#team-invite-name:not(:disabled)') ?? null,
+    initialFocus: (): HTMLElement | null => inviteBody.current?.querySelector('#team-invite-name:not(:disabled)') ?? null,
     opener: () => trigger.current,
-    onEscape: () => setOpen(false),
+    containFocus: false,
   })
-  const reference = useMergeRefs([trigger, refs.setReference])
-  const floating = useMergeRefs([dialogRef, refs.setFloating])
-  useLayoutEffect(() => {
-    dialogRef.current?.style.setProperty('--team-invite-x', `${x}px`)
-    dialogRef.current?.style.setProperty('--team-invite-y', `${y}px`)
-  }, [dialogRef, open, x, y])
 
   return (
     <>
-      <HoverButton ref={reference} type="button" aria-label={TEAM_HEADER_WORDS.invite} words={TEAM_HEADER_WORDS.invite}
-        aria-expanded={open} aria-controls={open ? formId : undefined} aria-haspopup="dialog"
-        className={TOOLBAR_ICON} onClick={() => setOpen(!open)} data-testid="team-invite-menu-trigger">
-        <OkIcon id="invite" size={14} decorative inherit />
-      </HoverButton>
-      {open && createPortal(
-        <div {...getFloatingProps({ onKeyDown })} id={formId} ref={floating} role="dialog" aria-label={TEAM_HEADER_WORDS.invite} tabIndex={-1}
-          className={`${CANVAS_LAYER_CLASS.contextMenu} fixed left-[var(--team-invite-x)] top-[var(--team-invite-y)] max-h-screen w-64 max-w-full space-y-3 overflow-y-auto rounded-lg border border-panel-border bg-panel p-3 shadow-2`}>
-          {alone && <p className={BODY}>{TEAM_HEADER_WORDS.aloneLead}</p>}
-          <InvitePanel sid={sid} made={made} onMade={setMade} />
-        </div>,
-        document.body,
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={H} data-testid="team-views-heading">{heading}</h2>
+          <HoverButton ref={trigger} type="button" aria-label={TEAM_HEADER_WORDS.invite} words={TEAM_HEADER_WORDS.invite}
+            aria-expanded={open} aria-controls={open ? formId : undefined}
+            className={TOOLBAR_ICON} onClick={() => setOpen(!open)} data-testid="team-invite-menu-trigger">
+            <OkIcon id="invite" size={14} decorative inherit />
+          </HoverButton>
+        </div>
+        <Members view={view} />
+      </div>
+      {open && (
+        <PanelSection heading={TEAM_HEADER_WORDS.invite} id={formId} aria-label={TEAM_HEADER_WORDS.invite}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return
+            event.preventDefault()
+            setOpen(false)
+          }}>
+          <div ref={inviteBody} tabIndex={-1} className="grid gap-3">
+            {alone && <p className={BODY}>{TEAM_HEADER_WORDS.aloneLead}</p>}
+            <InvitePanel sid={sid} made={made} onMade={setMade} />
+          </div>
+        </PanelSection>
       )}
     </>
   )
@@ -180,7 +177,7 @@ function Step({ id, n, state, open, summary, onToggle, compact = false, children
     <section data-testid={`team-step-${id}`} data-step-state={state} data-step-compact="" aria-label={STEP_WORDS[id]} className="inline-flex">
       <button type="button" aria-expanded={false} aria-controls={body} data-testid={`team-step-${id}-row`} onClick={() => { tip.dismiss(); onToggle() }} {...tip.handlers} aria-describedby={tip.describedBy}
         className={`${controls.chipText} inline-flex items-center gap-1.5 text-text-body hover:text-text-header focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
-        <span aria-hidden="true" className={`${typography.viewPanelMeta} inline-grid h-[20px] w-[20px] flex-none place-items-center rounded-full border ${DISC[state]}`}>{n}</span>
+        <span aria-hidden="true" className={`${typography.viewPanelMeta} inline-grid h-5 w-5 flex-none place-items-center rounded-full border ${DISC[state]}`}>{n}</span>
         <span className="sr-only">{STATE_WORDS[state]}: </span>{STEP_WORDS[id]}
       </button>
       {tip.tip}
@@ -190,14 +187,14 @@ function Step({ id, n, state, open, summary, onToggle, compact = false, children
   return (
     <section data-testid={`team-step-${id}`} data-step-state={state} data-step-open={open ? '' : undefined} aria-label={STEP_WORDS[id]} className="grid">
       <button type="button" aria-expanded={open} aria-controls={body} data-testid={`team-step-${id}-row`} onClick={() => { tip.dismiss(); onToggle() }} {...tip.handlers} aria-describedby={tip.describedBy}
-        className="flex w-full min-w-0 items-center gap-2 rounded-sm py-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header">
-        <span aria-hidden="true" className={`${typography.viewPanelMeta} inline-grid h-[20px] w-[20px] flex-none place-items-center rounded-full border ${DISC[state]}`}>{n}</span>
+        className="flex w-full min-w-0 items-center gap-2 rounded-sm py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header">
+        <span aria-hidden="true" className={`${typography.viewPanelMeta} inline-grid h-5 w-5 flex-none place-items-center rounded-full border ${DISC[state]}`}>{n}</span>
         <span className="sr-only">{STATE_WORDS[state]}: </span>
         <span className={`${typography.viewPanelHeading} flex-none ${open || state === 'now' ? 'text-text-header' : 'text-text-body'}`}>{STEP_WORDS[id]}</span>
         {!open && <span className={`${META} min-w-0 break-words`} data-testid={`team-step-${id}-summary`}>{summary}</span>}
       </button>
       {tip.tip}
-      <div id={body} hidden={!open} className={open ? 'space-y-3 pt-3' : 'hidden'} data-testid={body}>{children}</div>
+      <div id={body} hidden={!open} className={open ? 'grid gap-3 pt-3' : 'hidden'} data-testid={body}>{children}</div>
     </section>
   )
 }
@@ -239,13 +236,7 @@ function Flow({ sid, view, past, stale }: { sid: string; view: View; past: boole
 
   return (
     <>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className={H} data-testid="team-views-heading">{view.collab.heading}</h2>
-          <InvitePopover key={JSON.stringify([sid, view.you_id])} sid={sid} alone={view.collab.alone} />
-        </div>
-        <Members view={view} />
-      </div>
+      <TeamHeader key={JSON.stringify([sid, view.you_id])} sid={sid} view={view} />
       {stale && <p role="alert" className={ERR} data-testid="team-stale">{stale} What you see may be out of date.</p>}
       {past && (
         <div className={`${CARD} flex flex-wrap items-center gap-2`} data-testid="team-past">

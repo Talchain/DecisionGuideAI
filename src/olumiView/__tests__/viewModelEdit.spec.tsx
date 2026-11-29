@@ -9,7 +9,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { setTeamFetch } from '../../olumiCore/team/api'
@@ -301,7 +301,8 @@ describe('Plain | Expert', () => {
     expect(c.querySelector(`[data-view="${reading.id}.figure.title"]`)).toBeNull()
     // A link's kind or sign stays in Plain: what a person needs to challenge the model is never behind the switch.
     expect(c.querySelector(`[data-view="links.${marked}.label"]`)?.textContent).toBe(wire.model!.links[marked]!.label)
-    fireEvent.click(c.querySelector('[data-model-expert-arm="expert"]')!)
+    const picker = within(c).getByRole('radiogroup', { name: wire.model_words.detail })
+    fireEvent.click(within(picker).getByRole('radio', { name: wire.model_words.expert }))
     expect(c.querySelector(`[data-view="${reading.id}.figure.title"]`)?.textContent).toBe(reading.figure!.title)
     expect(localStorage.getItem('olumi.expertMode')).toBe('true')
     resetModelTab() // a fresh visit reads the stored choice back
@@ -347,7 +348,7 @@ describe('adding and taking away', () => {
     const c = render(<ViewModelTabBlock />).container
     const factors = c.querySelector('[data-model-group-toggle="factors"]')
     expect(factors).not.toBeNull()
-    expect(factors?.getAttribute('aria-label')).toBe('Factors, 0 elements')
+    expect(factors).toHaveAccessibleName('Factors 0')
     fireEvent.click(c.querySelector('[data-testid="view-model-toggle-all"]')!)
     expect(factors?.getAttribute('aria-expanded')).toBe('true')
     const add = c.querySelector('[data-model-group="factors"] [data-model-add-figure="open"]')!
@@ -365,7 +366,7 @@ describe('adding and taking away', () => {
       { method: 'POST', path: `/api/scenarios/${SID}/figures`, body: { base: 1, label: 'Sales team', typed: '4 to 6', unit: 'people', op: expect.any(String) } },
     ])
     expect(c.querySelector(`[data-view="${first.id}.figure.text"]`)?.textContent).toBe('4–6 people')
-    expect(c.querySelector('[data-model-group-count="factors"]')?.textContent).toBe('1')
+    expect(c.querySelector('[data-model-group-toggle="factors"]')).toHaveAccessibleName('Factors 1')
     expect(c.querySelector('[data-model-add-figure="form"]')).toBeNull()
   })
 
@@ -912,7 +913,10 @@ describe('the review of 9e40765e: what a write says when its form has gone, and 
     await waitFor(() => expect(c.querySelector(`[data-model-failed="${FACTORS_ROW}"]`)?.textContent).toBe(CORE.stale('add')))
     const note = c.querySelector(`[data-model-failed="${FACTORS_ROW}"]`)!
     expect(note.getAttribute('role')).toBe('alert')
-    expect(c.querySelector('[data-model-group="factors"]')!.contains(note)).toBe(true) // under its heading, the group still closed
+    const group = c.querySelector('[data-model-group="factors"]')!
+    expect(group).toHaveAttribute('data-open', 'false')
+    expect(group.contains(note)).toBe(true)
+    expect(note).toBeVisible()
   })
 
   it('HIGH: Remove link refused after Relationships was closed says core\'s words on the Relationships group (labelled fixture)', async () => {
@@ -987,8 +991,10 @@ describe('the UI audit of 3f7817bd', () => {
       fireEvent.click(c.querySelector(`[data-model-select="${derived.id}"]`)!) // Change figure, Rename, Show on canvas; Ask Olumi to change this
       const pressed = (sel: string) => c.querySelector(sel)!
       const own = ['[data-model-editor-save]', '[data-model-editor-try]', '[data-model-editor-cancel]', '[data-model-add-figure="add"]', '[data-model-add-figure="cancel"]',
-        '[data-model-expert-arm="plain"]', '[data-model-expert-arm="expert"]', `[data-model-detail="${derived.id}"] [data-model-action="rename"]`, `[data-model-detail="${derived.id}"] [data-model-action="canvas"]`]
+        `[data-model-detail="${derived.id}"] [data-model-action="rename"]`, `[data-model-detail="${derived.id}"] [data-model-action="canvas"]`]
       for (const sel of own) expect(blue(pressed(sel)), sel).toEqual([])
+      const picker = within(c).getByRole('radiogroup', { name: v.model_words.detail })
+      for (const name of [v.model_words.plain, v.model_words.expert]) expect(blue(within(picker).getByRole('radio', { name })), name).toEqual([])
       openLink(c, row)
       fireEvent.click(c.querySelector(`[data-model-remove-link-open="${row}"]`)!) // Remove, Keep
       for (const sel of [`[data-model-remove-link-yes="${row}"]`, `[data-model-remove-link-keep="${row}"]`, `[data-model-detail="${row}"] [data-model-action="strength"]`]) expect(blue(pressed(sel)), sel).toEqual([])
@@ -1424,6 +1430,7 @@ describe('Codex review-ui blockers 3 and 6 (N2)', () => {
     const c = block()
     openFigure(c, figure.id, '450')
     act(() => { useViewStore.setState({ error: 'Olumi could not read this scenario just now.' }) })
+    expect(within(c).getByTestId('view-model-tab')).toHaveAttribute('data-ds', 'panel-tool')
     expect(c.querySelectorAll('[data-view]').length).toBe(0)
     expect(c.querySelector('[data-model-editor], [data-model-value-edit], [data-model-select]')).toBeNull()
     const why = c.querySelector('[data-testid="view-model-not-current-why"]')!

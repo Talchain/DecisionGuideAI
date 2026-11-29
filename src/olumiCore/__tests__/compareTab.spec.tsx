@@ -4,7 +4,6 @@
  * path: the A6 journey View (`ui9-a6-since-v3`, served by olumi-core, copied unedited; version 3 beside version 2, one figure changed, no
  * reading moved). Core's comparison answers are shaped as API.md v1.7 gives them; the moved pair is core's own SCI-6 example (compareSince.spec).
  */
-import { DETAILS_TURN } from '../../olumiView/look/FoldChevron'
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -93,7 +92,7 @@ describe('what changed, each by its author and a press to its card', () => {
     await screen.findByTestId('core-compare-out')
     expect(screen.queryByTestId('core-compare-all-lines'), 'no fold for three').toBeNull()
     const lines = screen.getByTestId('core-compare-lines')
-    expect(lines.closest('details'), 'not inside any closed fold').toBeNull()
+    expect(lines.closest('[hidden]'), 'not inside any closed fold').toBeNull()
     expect([...lines.querySelectorAll('[data-compare-line]')].map((l) => [l.textContent, l.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null]))
       .toEqual([['↻ figure: hours from 20 to 25', null], ['+ risk: delay', 'Proposed by Olumi'], ['↻ figure: spend from 1,000 to 1,200', 'Their figure, read as a range']])
   })
@@ -101,15 +100,10 @@ describe('what changed, each by its author and a press to its card', () => {
     answer = { versions: [], changes: [...LINES, LINES[0]!], results: [] }
     show(fixture('ui9-a6-since-v3'))
     const all = await screen.findByTestId('core-compare-all-lines')
-    expect(all.tagName).toBe('DETAILS'); expect(all.hasAttribute('open')).toBe(false)
-    expect(all.querySelector('summary')!.textContent).toBe('All 4 changes in full')
-    expect(all.querySelector('summary [data-fold-chevron="details"]'), 'polish 13: a chevron, not the native marker').not.toBeNull()
-    // Review of dd8283b4: a chevron turns only with its OWN details (direct child of that summary), never with an open details further out.
-    for (const ch of document.querySelectorAll<SVGElement>('[data-fold-chevron="details"]')) {
-      expect(ch.parentElement?.tagName, 'the summary\'s direct child').toBe('SUMMARY')
-      expect(ch.getAttribute('class')).toContain(DETAILS_TURN)
-      expect(ch.getAttribute('class')).not.toContain('group-open:')
-    }
+    const press = within(all).getByTestId('core-compare-all-lines-summary')
+    expect(press.textContent).toBe('All 4 changes in full')
+    expect(press.getAttribute('aria-expanded')).toBe('false')
+    expect(press.querySelector('[data-fold-chevron="closed"]')).not.toBeNull()
   })
   it('CT3: with no View comparison for the pair, core\'s change lines are the list; CONTRAST: none at all says so once', async () => {
     answer = { versions: [], changes: LINES, results: [] }
@@ -148,14 +142,15 @@ describe('what moved: each moved result in core\'s words, the largest move first
     expect(moved.querySelector('[data-compare-result="1"]')!.textContent).toContain('B-large → A-large')
     // The unmoved result is counted at rest, and its own row (core's words in both versions) is one press away, never drawn as a track.
     const still = screen.getByTestId('core-compare-still')
-    expect([still.tagName, still.hasAttribute('open'), still.querySelector('summary')!.textContent]).toEqual(['DETAILS', false, notMoved(1)])
+    const stillToggle = within(still).getByTestId('core-compare-still-summary')
+    expect([stillToggle.getAttribute('aria-expanded'), stillToggle.textContent]).toEqual(['false', notMoved(1)])
     expect([...still.querySelectorAll('[data-compare-still-row]')].map((e) => [e.getAttribute('data-compare-still-row'), e.textContent])).toEqual([['2', 'same: B-same → A-same (unchanged)']])
     expect([...moved.querySelectorAll('[data-compare-result]')].some((e) => e.textContent!.includes('B-same'))).toBe(false)
     expect(moved.querySelectorAll('[data-compare-key]').length).toBe(0)
     cleanup()
     answer = { versions: [], changes: [], results: [result('same', 0.5, 0.5, 'unchanged'), result('also', 0.1, 0.1, 'unchanged')] }
     show(fixture('ui9-a6-since-v3'))
-    expect((await screen.findByTestId('core-compare-still')).querySelector('summary')!.textContent).toBe('2 results did not move.')
+    expect((await screen.findByTestId('core-compare-still-summary')).textContent).toBe('2 results did not move.')
     expect(screen.getByTestId('core-compare-moved').querySelector('h4'), 'no "What moved" heading over nothing that moved (audit compare-model-02)').toBeNull()
     // Nothing moved: the label would label nothing, so it is not drawn (S4 compare4); the counted line above says it.
     expect([document.querySelectorAll('[data-compare-track]').length, screen.getByTestId('core-compare-moved').querySelectorAll('[data-compare-runs]').length]).toEqual([0, 0])
@@ -182,13 +177,13 @@ describe('honest attribution: core\'s line once, and one useful press where core
     const credit = await screen.findByTestId('core-compare-credit')
     expect(compared()).toEqual([`/api/scenarios/${fixture('ui9-a6-since-v3').id}/compare?from=1&to=3`])
     // Core's line for every result, one press away, the largest move first; no one line stands for the rest, and none is drawn at rest.
-    const readings = screen.getByTestId('core-compare-readings')
-    expect([readings.hasAttribute('open'), readings.querySelector('summary')!.textContent]).toEqual([false, 'Olumi’s reading of each result (3)'])
-    // Each fold's summary says whether it is open and names its rows by a unique id inside that fold.
-    const sums = [...document.querySelectorAll<HTMLElement>('details > summary[aria-controls]')]
+    const readings = screen.getByTestId('core-compare-readings-summary')
+    expect([readings.getAttribute('aria-expanded'), readings.textContent]).toEqual(['false', 'Olumi’s reading of each result (3)'])
+    // Each fold toggle says whether it is open and names its rows by a unique id inside that fold.
+    const sums = screen.getAllByTestId(/^core-compare-.*-summary$/)
     expect(sums.length).toBeGreaterThan(0)
     expect(new Set(sums.map((x) => x.getAttribute('aria-controls'))).size, 'unique ids').toBe(sums.length)
-    for (const x of sums) expect([x.getAttribute('aria-expanded'), x.parentElement!.contains(document.getElementById(x.getAttribute('aria-controls')!))]).toEqual(['false', true])
+    for (const x of sums) expect([x.getAttribute('aria-expanded'), x.closest('[data-ds="panel-section"]')?.contains(document.getElementById(x.getAttribute('aria-controls')!))]).toEqual(['false', true])
     expect([...credit.querySelectorAll('[data-view^="run.since.lines."]')].map((e) => [e.getAttribute('data-view'), e.textContent])).toEqual([['run.since.lines.1.line', 'LINE-BIG'], ['run.since.lines.0.line', 'LINE-SAME'], ['run.since.lines.2.line', 'LINE-SMALL']])
     expect(screen.getByTestId('core-compare-ask-go').className, 'the one useful press is the green action').toContain('bg-success')
     fireEvent.click(screen.getByTestId('core-compare-ask-go'))
@@ -355,7 +350,8 @@ describe('the canvas version diff (core lines typed with record_id, wip/x-compar
     await screen.findByTestId('core-compare-out')
     expect(screen.getByTestId('core-compare-lines').querySelectorAll('[data-compare-line]').length).toBe(3)
     const more = screen.getByTestId('core-compare-more-lines')
-    expect([more.hasAttribute('open'), more.querySelector('summary')!.textContent, more.querySelector('[data-compare-line]')!.getAttribute('data-compare-line-record')]).toEqual([false, moreChanges(1), 'fourth'])
+    const moreToggle = within(more).getByTestId('core-compare-more-lines-summary')
+    expect([moreToggle.getAttribute('aria-expanded'), moreToggle.textContent, more.querySelector('[data-compare-line]')!.getAttribute('data-compare-line-record')]).toEqual(['false', moreChanges(1), 'fourth'])
     cleanup(); useCompareMarks.getState().clear()
     answer = { versions: [], changes: LINES, results: [] }
     show(view)

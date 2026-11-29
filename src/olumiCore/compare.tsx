@@ -16,7 +16,6 @@ import { cardGroupsOf } from '../olumiView/v12/bands/groups'
 import { drawnModelOf } from '../olumiView/layout'
 import { OkIcon } from '../olumiView/look/icons'
 import { Hover, HoverButton } from '../olumiView/look/Hover'
-import { FOLD_SUMMARY, FoldChevron } from '../olumiView/look/FoldChevron'
 import { COMPARE_OPTIONS_CHROME, CompareOptions } from '../olumiView/v12/tools/CompareOptions'
 import { isForThisPage, useMe } from './me'
 import { marksOf, useCompareMarks } from './compareMarks'
@@ -334,22 +333,14 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
   )
 }
 
-/** A fold's summary line: the one chevron, then core's words in body ink (a control, not a caption). */
-const FOLD_ROW = `${FOLD_SUMMARY} ${typography.viewPanelMeta} cursor-pointer py-2.5 text-text-body`
-
-/**
- * One press to more of core's own rows: a quiet summary line, the rows under it. The native `<details>` stays the source of truth (its `open`,
- * the chevron's turn, the keyboard); its state is mirrored on the summary (`aria-expanded`) with `aria-controls` naming the rows' own unique id.
- */
+/** One press to more of core's own rows. */
 function Fold({ id, summary, children }: { id: string; summary: string; children: ReactNode }): JSX.Element {
   const [open, setOpen] = useState(false)
-  const rows = useId()
   return (
-    // A plain block while closed (a closed grid still spaced its hidden rows); the rows sit under the summary once open.
-    <details data-testid={id} className="group" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className={FOLD_ROW} aria-expanded={open} aria-controls={rows}><FoldChevron />{summary}</summary>
-      <div id={rows} className="mt-3">{children}</div>
-    </details>
+    <PanelSection fold="closed" heading={summary} open={open} onToggle={() => setOpen((wasOpen) => !wasOpen)}
+      data-testid={id} toggle={{ 'data-testid': `${id}-summary` }}>
+      {children}
+    </PanelSection>
   )
 }
 

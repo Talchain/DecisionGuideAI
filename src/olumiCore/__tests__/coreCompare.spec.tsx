@@ -103,9 +103,9 @@ describe('the Compare tab and the Team tab\'s compare', () => {
   it('the tab keeps "Who proposed and approved" one press away, in core\'s words, and no boxed parts; CONTRAST: the Team tab\'s compare keeps its inline lists', async () => {
     render(<CoreCompareTab />)
     await waitFor(() => expect(screen.getByTestId('core-compare-out')).toBeTruthy())
-    const who = screen.getByTestId('core-compare-who')
-    expect([who.tagName, who.hasAttribute('open'), who.querySelector('summary')!.textContent]).toEqual(['DETAILS', false, 'Who proposed and approved'])
-    expect(who.querySelector('li')!.textContent).toBe('Version 2: proposed by Bea · approved by Ada')
+    const who = screen.getByTestId('core-compare-who-summary')
+    expect([who.getAttribute('aria-expanded'), who.textContent]).toEqual(['false', 'Who proposed and approved'])
+    expect(screen.getByTestId('core-compare-who').querySelector('li')!.textContent).toBe('Version 2: proposed by Bea · approved by Ada')
     expect(screen.getByTestId('core-compare-tab').querySelectorAll('[data-compare-part]').length).toBe(0)
     cleanup()
     render(<CoreCompare sid={SID} latest={2} id="team-compare" auto />)

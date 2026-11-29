@@ -9,6 +9,7 @@
  */
 import { controls } from '../../../styles/controls'
 import { useMemo, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { typography } from '../../../styles/typography'
 import { useUIStore } from '../../../stores/uiStore'
 import { useCanvasStore } from '../../../canvas/store'
@@ -45,8 +46,7 @@ const onCanvas = (id: string): boolean => useCanvasStore.getState().nodes.some((
 const teamClear = (): void => { forgetLanded(); useReveal.getState().select(null); useUIStore.getState().forceActivateOutputTab('team') }
 /**
  * Bring a Team record into view: open the Team step that holds it (`openStep`, core flow.ts, as the commitment and outcome forms are opened
- * from outside the tab), then, once drawn (two frames, as `goToOutcome` waits), any closed fold around it (a native <details>, e.g. "Where you
- * differ"'s disagreements), and scroll to it. Picture run 19 Nov: without the step, the record sat in a closed step and nothing showed.
+ * from outside the tab), then, once drawn (two frames, as `goToOutcome` waits), open its enclosing fold and scroll to it.
  */
 const into = (step: StepId | null, testid: string | null): void => {
   if (step !== null) openStep(step)
@@ -56,6 +56,11 @@ const into = (step: StepId | null, testid: string | null): void => {
     const el = document.querySelector<HTMLElement>(`[data-testid="${testid}"]`)
     if (el === null) return
     for (let d = el.closest('details'); d !== null; d = d.parentElement?.closest('details') ?? null) d.open = true
+    // A shared panel fold keeps its body mounted while closed: open every closed one around the record.
+    for (let s = el.closest('[data-ds="panel-section"]'); s !== null; s = s.parentElement?.closest('[data-ds="panel-section"]') ?? null) {
+      const toggle = s.querySelector<HTMLButtonElement>(':scope > div > h3 > button[aria-expanded="false"]')
+      if (toggle !== null) flushSync(() => toggle.click())
+    }
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }))
 }

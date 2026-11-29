@@ -103,10 +103,10 @@ export function FrameEntry({ sid, view, onWrote, defaultOpen = false }: { sid: s
     <div className="grid gap-4" data-testid="frame-entry">
       <h3 className={H} data-testid="frame-heading">{MYVIEW_WORDS.heading}</h3>
       <L t={view.collab.placeholder}>
-        <textarea data-testid="frame-text" className={`${FIELD} min-h-[56px]`} value={text} disabled={held} onChange={(e) => { mark(); setText(e.target.value); if (error) setError(null) }} />
+        <textarea data-testid="frame-text" className={`${FIELD} min-h-14`} value={text} disabled={held} onChange={(e) => { mark(); setText(e.target.value); if (error) setError(null) }} />
       </L>
-      <L t={head('question')}><textarea data-testid="frame-question" className={`${FIELD} min-h-[56px]`} maxLength={LIM.question} value={d.question} disabled={held} onChange={(e) => set({ question: e.target.value })} /></L>
-      <L t={head('aim')}><textarea data-testid="frame-aim" className={`${FIELD} min-h-[56px]`} maxLength={LIM.aim} value={d.aim} disabled={held} onChange={(e) => set({ aim: e.target.value })} /></L>
+      <L t={head('question')}><textarea data-testid="frame-question" className={`${FIELD} min-h-14`} maxLength={LIM.question} value={d.question} disabled={held} onChange={(e) => set({ question: e.target.value })} /></L>
+      <L t={head('aim')}><textarea data-testid="frame-aim" className={`${FIELD} min-h-14`} maxLength={LIM.aim} value={d.aim} disabled={held} onChange={(e) => set({ aim: e.target.value })} /></L>
       <div className="grid gap-2" data-testid="frame-options">
         <span className={LABEL}>{words.options ?? MYVIEW_WORDS.options}</span>
         {rows.map((o, i) => (
@@ -136,7 +136,7 @@ export function FrameEntry({ sid, view, onWrote, defaultOpen = false }: { sid: s
       {asking && (
         <div className={CARD} data-testid="frame-olumi-asks">
           <p className={LABEL}><span data-testid="frame-olumi-asks-label">{MYVIEW_WORDS.asks}</span>: <span data-testid="frame-olumi-asks-prompt">{prompt}</span></p>
-          <textarea aria-label={prompt ?? MYVIEW_WORDS.asks} data-testid="frame-olumi-ask" className={`${FIELD} min-h-[56px]`} value={ask} disabled={held} onChange={(e) => { mark(); setAsk(e.target.value); if (error) setError(null) }} />
+          <textarea aria-label={prompt ?? MYVIEW_WORDS.asks} data-testid="frame-olumi-ask" className={`${FIELD} min-h-14`} value={ask} disabled={held} onChange={(e) => { mark(); setAsk(e.target.value); if (error) setError(null) }} />
           <p className={`${META} flex items-center gap-1.5`} data-testid="frame-olumi-ask-private"><OkIcon id="view-only" size={14} decorative inherit />{MYVIEW_WORDS.askOnly}</p>
         </div>
       )}

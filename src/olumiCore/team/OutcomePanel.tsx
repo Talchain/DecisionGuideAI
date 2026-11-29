@@ -100,7 +100,7 @@ export function OutcomePanel({ sid, commitment, dissent, labelOf, onWrote }: { s
       ) : (
         <div className={CARD} data-testid={`team-outcome-form-${c.id}`}>
           <label htmlFor={`${name}-happened`} className={LABEL}>What happened, in your own words?</label>
-          <textarea id={`${name}-happened`} data-testid={`${name}-happened`} className={`${FIELD} min-h-[64px]`} value={happened} disabled={busy} onChange={(e) => setHappened(e.target.value)} />
+          <textarea id={`${name}-happened`} data-testid={`${name}-happened`} className={`${FIELD} min-h-16`} value={happened} disabled={busy} onChange={(e) => setHappened(e.target.value)} />
           <fieldset className="m-0 grid gap-1 border-0 p-0" data-testid={`${name}-versus`}>
             <legend className={LABEL}>Against what you expected</legend>
             {VERSUS.map((v) => (
@@ -132,7 +132,7 @@ export function OutcomePanel({ sid, commitment, dissent, labelOf, onWrote }: { s
             </fieldset>
           ))}
           <label htmlFor={`${name}-note`} className={LABEL}>Anything else (optional)</label>
-          <textarea id={`${name}-note`} data-testid={`${name}-note`} className={`${FIELD} min-h-[48px]`} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+          <textarea id={`${name}-note`} data-testid={`${name}-note`} className={`${FIELD} min-h-12`} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
           {error && <p role="alert" data-testid={`${name}-error`} className={ERR}>{error}</p>}
           <div className="flex gap-2">
             <button type="button" className={GO} data-testid={`${name}-save`} disabled={!ready || busy} onClick={() => void save()}>Record outcome</button>

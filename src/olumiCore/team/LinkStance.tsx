@@ -122,7 +122,7 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
       </fieldset>
       <label className={`${META} grid gap-1`}>
         <span className={LABEL}>{words.words}</span>
-        <textarea data-testid={`${at}-words`} className={`${FIELD} min-h-[56px]`} maxLength={words.limit} value={said} disabled={busy} onChange={(e) => { setSaid(e.target.value); setError(null) }} />
+        <textarea data-testid={`${at}-words`} className={`${FIELD} min-h-14`} maxLength={words.limit} value={said} disabled={busy} onChange={(e) => { setSaid(e.target.value); setError(null) }} />
       </label>
       {/* A person's own stance, not Olumi's: ink, never blue (blue is only for what is Olumi's). */}
       <div><Button size="chip" variant="primary" data-testid={`${at}-send`} disabled={!ready} onClick={() => void send()}>{words.send}</Button></div>

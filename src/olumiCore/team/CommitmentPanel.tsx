@@ -118,7 +118,7 @@ export function CommitmentPanel({ sid, view, onWrote, part = 'all' }: { sid: str
       ) : (
         <div className={CARD} data-testid="team-commitment-form">
           <label htmlFor="team-c-action" className={LABEL}>The next action</label>
-          <textarea id="team-c-action" data-testid="team-c-action" className={`${FIELD} min-h-[56px]`} value={action} disabled={busy} onChange={(e) => put({ action: e.target.value })} />
+          <textarea id="team-c-action" data-testid="team-c-action" className={`${FIELD} min-h-14`} value={action} disabled={busy} onChange={(e) => put({ action: e.target.value })} />
           <label htmlFor="team-c-owner" className={LABEL}>Who owns it</label>
           <select id="team-c-owner" data-testid="team-c-owner" className={FIELD} value={owner} disabled={busy} onChange={(e) => put({ owner: e.target.value })}>
             <option value="" disabled>Choose…</option>
@@ -134,7 +134,7 @@ export function CommitmentPanel({ sid, view, onWrote, part = 'all' }: { sid: str
             </select>
           </>)}
           <label htmlFor="team-c-expect" className={LABEL}>What we expect to see</label>
-          <textarea id="team-c-expect" data-testid="team-c-expect" className={`${FIELD} min-h-[56px]`} value={expect} disabled={busy} onChange={(e) => put({ expect: e.target.value })} />
+          <textarea id="team-c-expect" data-testid="team-c-expect" className={`${FIELD} min-h-14`} value={expect} disabled={busy} onChange={(e) => put({ expect: e.target.value })} />
           {chosen !== null && expect.trim() !== '' && chosen.rows.some((r) => r.kind === 'chance' && r.outcome !== null) && (
             <div className={META} data-testid="team-c-band">
               <p className="m-0">The model's band for {chosen.heading}, in version {view.version?.n}:</p>
@@ -142,7 +142,7 @@ export function CommitmentPanel({ sid, view, onWrote, part = 'all' }: { sid: str
             </div>
           )}
           <label htmlFor="team-c-reconsider" className={LABEL}>What would make us reconsider</label>
-          <textarea id="team-c-reconsider" data-testid="team-c-reconsider" className={`${FIELD} min-h-[56px]`} value={reconsider} disabled={busy} onChange={(e) => put({ reconsider: e.target.value })} />
+          <textarea id="team-c-reconsider" data-testid="team-c-reconsider" className={`${FIELD} min-h-14`} value={reconsider} disabled={busy} onChange={(e) => put({ reconsider: e.target.value })} />
           {suggestions.length > 0 && (
             <div className="grid gap-1" data-testid="team-c-triggers">
               {nonEmpty(c.suggested_triggers_caption) && <p className={META} data-testid="team-suggested-trigger-caption">{c.suggested_triggers_caption}</p>}

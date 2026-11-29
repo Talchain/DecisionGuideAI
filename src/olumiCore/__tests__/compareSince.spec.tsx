@@ -80,7 +80,7 @@ describe('Since the version before, under a save\'s receipt in the chat (SinceVe
     // A line whose chance moved (about 48% to about 1%, control): core's line stands at rest with no track; the two versions are separate runs.
     const l = since.lines[0]!, row = box.querySelector<HTMLElement>(`[data-since-line="${l.option}:${l.aim}"]`)!
     expect([l.from_text, l.to_text]).toEqual(['about 48%', 'about 1%'])
-    expect([row.textContent, row.querySelector('[data-compare-track]'), row.closest('details')]).toEqual([l.line, null, null])
+    expect([row.textContent, row.querySelector('[data-compare-track]'), row.closest('[hidden]')]).toEqual([l.line, null, null])
     const labels = [...box.querySelectorAll<HTMLElement>('[data-compare-runs]')]
     expect([labels.map((e) => e.textContent), await Promise.all(labels.map((e) => tipOf(e)))]).toEqual([[SEPARATE_RUNS.label], [SEPARATE_RUNS.title]])
   })
@@ -110,11 +110,13 @@ describe('where core credits no single change (sole null)', () => {
     const same = { ...TWO_CHANGES.lines[0]!, option: 'carry_on', from: 0, to: 0, from_text: 'never met in this model', to_text: 'never met in this model', line: 'LINE-SAME' }
     const { container, unmount } = render(<SinceVersion since={{ ...TWO_CHANGES, lines: [same, TWO_CHANGES.lines[0]!] }} movedFirst />)
     const fold = screen.getByTestId('core-compare-since-still')
-    expect([fold.tagName, fold.hasAttribute('open'), fold.querySelector('summary')!.textContent]).toEqual(['DETAILS', false, '1 result did not move.'])
-    expect(fold.querySelector('summary [data-fold-chevron="details"]'), 'polish 13: a chevron, not the native marker').not.toBeNull()
-    // The disclosure says its state and names the rows it opens (aria-controls is an element inside this fold).
-    const press = fold.querySelector('summary')!
-    expect([press.getAttribute('aria-expanded'), fold.querySelector(`[id="${press.getAttribute('aria-controls')}"]`)?.contains(fold.querySelector('[data-view]'))]).toEqual(['false', true])
+    const press = within(fold).getByTestId('core-compare-since-still-summary')
+    expect(press).toBe(within(fold).getByRole('button', { name: '1 result did not move.' }))
+    const body = document.getElementById(press.getAttribute('aria-controls')!)!
+    expect(body).toContainElement(fold.querySelector('[data-view]'))
+    expect(press).toHaveAttribute('aria-expanded', 'false')
+    expect(press.querySelector('[data-fold-chevron="closed"]')).not.toBeNull()
+    expect(body).not.toBeVisible()
     expect([...fold.querySelectorAll('[data-view]')].map((e) => [e.getAttribute('data-view'), e.textContent])).toEqual([['run.since.lines.0.line', 'LINE-SAME']])
     expect(fold.contains(container.querySelector('[data-view="run.since.lines.1.line"]'))).toBe(false)
     unmount()

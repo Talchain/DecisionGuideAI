@@ -82,11 +82,11 @@ function DissentRow({ sid, d, name, you, onWrote }: { sid: string; d: Dissent; /
         <div className="grid gap-2" data-testid={`team-dissent-form-${d.id}`}>
           {draft.rewording && (<>
             <label htmlFor={`team-dissent-words-${d.id}`} className={LABEL}>Your words</label>
-            <textarea id={`team-dissent-words-${d.id}`} data-testid={`team-dissent-words-${d.id}`} className={`${FIELD} min-h-[56px]`} value={draft.words} disabled={busy}
+            <textarea id={`team-dissent-words-${d.id}`} data-testid={`team-dissent-words-${d.id}`} className={`${FIELD} min-h-14`} value={draft.words} disabled={busy}
               onChange={(e) => setDraft((p) => ({ ...p, words: e.target.value }))} />
           </>)}
           <label htmlFor={`team-dissent-tell-input-${d.id}`} className={LABEL}>What would tell you that you are wrong? (optional)</label>
-          <textarea id={`team-dissent-tell-input-${d.id}`} data-testid={`team-dissent-tell-input-${d.id}`} className={`${FIELD} min-h-[48px]`} value={draft.tell} disabled={busy}
+          <textarea id={`team-dissent-tell-input-${d.id}`} data-testid={`team-dissent-tell-input-${d.id}`} className={`${FIELD} min-h-12`} value={draft.tell} disabled={busy}
             onChange={(e) => setDraft((p) => ({ ...p, tell: e.target.value }))} />
           {locked ? <p role="alert" data-testid={`team-dissent-error-${d.id}`} className={ERR}>{MAY_HAVE_SAVED}</p> : error && <p role="alert" data-testid={`team-dissent-error-${d.id}`} className={ERR}>{error}</p>}
           <div className="flex flex-wrap gap-2">

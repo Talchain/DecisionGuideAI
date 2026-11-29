@@ -17,6 +17,7 @@ import { resetWrites } from '../team/writes'
 import { TeamTab, TEAM_HEADER_WORDS } from '../team/TeamTab'
 import { currentStep, openStep, resetTeamFlow, stepDone, stepSummary, STEP_ORDER, STEP_WORDS, type StepId } from '../team/flow'
 import { goToOutcome } from '../team/outcomeNav'
+import { Fold } from '../team/steps'
 import { useMe } from '../me'
 
 const SID = 's_0123456789ab'
@@ -60,6 +61,7 @@ afterEach(() => { cleanup(); setTeamFetch(null); resetDrafts(); resetWrites(); r
 
 const show = (v: View) => { served = v; useViewStore.setState({ view: v }) }
 const invite = () => screen.getByTestId('team-invite-menu-trigger')
+const inviteSection = () => screen.queryByRole('region', { name: TEAM_HEADER_WORDS.invite })
 const step = (id: StepId) => screen.getByTestId(`team-step-${id}`)
 const isOpen = (id: StepId) => step(id).getAttribute('data-step-open') === '' && !screen.getByTestId(`team-step-${id}-body`).hidden
 
@@ -124,7 +126,21 @@ describe('the current step is the View\'s, field by field', () => {
 })
 
 describe('the tab: only the current step open, one green press, any row opens', () => {
-  it('a person alone sees Members before Your view, with the invite dialog open from the header', () => {
+  it('keeps the fold hooks on the section and button and opens its hidden body on a press', () => {
+    render(<Fold at="team-fold" summary="More views"><p>Another view</p></Fold>)
+    const fold = screen.getByTestId('team-fold')
+    const toggle = within(fold).getByTestId('team-fold-summary')
+    const content = within(fold).getByText('Another view')
+    const body = document.getElementById(toggle.getAttribute('aria-controls')!)
+    expect(toggle).toBe(within(fold).getByRole('button', { name: 'More views' }))
+    expect(body?.contains(content)).toBe(true)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(body?.hidden).toBe(true)
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(body?.hidden).toBe(false)
+  })
+  it('a person alone sees Members before Your view, with the invite section open below the header', () => {
     show(alone())
     render(<TeamTab />)
     const members = screen.getByTestId('team-members')
@@ -132,14 +148,14 @@ describe('the tab: only the current step open, one green press, any row opens', 
     expect(within(members).getByText('Ada (you)')).toBeTruthy()
     expect(members.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(isOpen('view')).toBe(true)
-    const dialog = screen.getByRole('dialog', { name: TEAM_HEADER_WORDS.invite })
-    expect(within(dialog).getByText(TEAM_HEADER_WORDS.aloneLead)).toBeTruthy()
+    const section = inviteSection()!
+    expect(within(section).getByText(TEAM_HEADER_WORDS.aloneLead)).toBeTruthy()
     expect(within(steps).queryByText(TEAM_HEADER_WORDS.aloneLead)).toBeNull()
-    expect(within(dialog).getByRole('button', { name: 'Make their link' })).toBeTruthy()
+    expect(within(section).getByRole('button', { name: 'Make their link' })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByTestId('team-invite-name'))
     fireEvent.click(invite())
     act(() => show(alone()))
-    expect(screen.queryByRole('dialog', { name: TEAM_HEADER_WORDS.invite })).toBeNull()
+    expect(inviteSection()).toBeNull()
     expect(isOpen('view')).toBe(true)
   })
   it('the steps still to come are folded behind "Where this goes" (hidden, still mounted); the press shows them, and it is the only extra control', () => {
@@ -178,11 +194,22 @@ describe('the tab: only the current step open, one green press, any row opens', 
     fireEvent.click(row)
     expect(isOpen('view')).toBe(false)
   })
-  it('allows Tab through the invite form, dismisses on Escape or outside click, and keeps the draft', async () => {
+  it('opens the invite inside Team above the visible steps, focuses the name, and returns focus on Escape', async () => {
     show(team())
     render(<TeamTab />)
     fireEvent.click(invite())
-    const name = screen.getByTestId('team-invite-name') as HTMLInputElement
+    const tab = screen.getByTestId('team-tab')
+    const section = inviteSection()!
+    const steps = within(tab).getByTestId('team-steps')
+    const name = within(section).getByTestId('team-invite-name')
+    expect(section.parentElement).toBe(tab)
+    expect(section.id).toBe(invite().getAttribute('aria-controls'))
+    expect([...document.body.querySelectorAll('[data-testid^="team-invite"]')].every((node) => tab.contains(node))).toBe(true)
+    expect(section.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(steps.closest('[hidden]')).toBeNull()
+    expect(isOpen('reveal')).toBe(true)
+    expect(document.activeElement).toBe(name)
+
     fireEvent.change(name, { target: { value: 'Cara' } })
     const keyboard = userEvent.setup()
     await keyboard.tab()
@@ -192,9 +219,6 @@ describe('the tab: only the current step open, one green press, any row opens', 
     expect(document.activeElement).toBe(invite())
     fireEvent.click(invite())
     expect((screen.getByTestId('team-invite-name') as HTMLInputElement).value).toBe('Cara')
-    await keyboard.click(document.body)
-    expect(screen.queryByRole('dialog', { name: TEAM_HEADER_WORDS.invite })).toBeNull()
-    expect(document.activeElement).toBe(invite())
   })
   it('when the View moves the flow on, the new current step opens (the person\'s earlier choice was under the old one)', () => {
     show(team({ mine: [] }, { gated: true }))
@@ -209,22 +233,21 @@ describe('the tab: only the current step open, one green press, any row opens', 
     expect(isOpen('outcome')).toBe(false)
     expect(screen.getByTestId('team-reveal-go')).toBeTruthy()
   })
-  it('every header notice press opens the invite dialog, including with the same name after dismissal', async () => {
+  it('every header notice press opens the invite section, including with the same name after dismissal', async () => {
     const view = team()
     show({ ...view, team_presence: { ...view.team_presence, unjoined: { names: ['Cara'], text: 'Named in the brief: Cara' } } })
     render(<><TeamPresence /><TeamTab /></>)
     const user = userEvent.setup()
     const notice = screen.getByTestId('team-presence-unjoined')
-    const dialog = () => screen.queryByRole('dialog', { name: TEAM_HEADER_WORDS.invite })
-    expect(dialog()).toBeNull()
+    expect(inviteSection()).toBeNull()
     await user.click(notice)
-    expect((within(dialog()!).getByRole('textbox', { name: 'Their name' }) as HTMLInputElement).value).toBe('Cara')
+    expect((within(inviteSection()!).getByRole('textbox', { name: 'Their name' }) as HTMLInputElement).value).toBe('Cara')
     await user.keyboard('{Escape}')
-    expect(dialog()).toBeNull()
+    expect(inviteSection()).toBeNull()
     await user.click(notice)
-    expect((within(dialog()!).getByRole('textbox', { name: 'Their name' }) as HTMLInputElement).value).toBe('Cara')
+    expect((within(inviteSection()!).getByRole('textbox', { name: 'Their name' }) as HTMLInputElement).value).toBe('Cara')
   })
-  it('keeps the one-time link through a View refresh and closing and reopening the invite dialog', async () => {
+  it('keeps the one-time link through a View refresh and closing and reopening the invite section', async () => {
     show(alone())
     render(<TeamTab />)
     fireEvent.change(screen.getByTestId('team-invite-name'), { target: { value: 'Cara' } })
@@ -241,7 +264,7 @@ describe('the tab: only the current step open, one green press, any row opens', 
     expect(link()).toBe(originalLink)
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
-  it('opens the invite dialog with a name requested before Team mounts', () => {
+  it('opens the invite section with a name requested before Team mounts', () => {
     show(team())
     inviteUnjoined(SID, 'Cara')
     render(<TeamTab />)
