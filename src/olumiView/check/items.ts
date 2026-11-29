@@ -26,6 +26,7 @@ export type CheckItem = {
   short: string
   at: string
   long: Words[]
+  options?: { id: string; short: string; at: string; long: Words[] }[]
   value?: Words
   mark?: { glyph: string; title: string; at: string }
   cards: string[]
@@ -52,7 +53,7 @@ const wordsAt = (text: string | null | undefined, at: string): Words[] => text ?
 export function checkNeedsOf(model: ViewModel): CheckItem[] {
   const items: CheckItem[] = []
   const seen = new Set<string>()
-  const push = (key: string, kind: NeedKind, short: string, at: string, id: string | null, edit: Edit | null, long: Words[] = []) => {
+  const push = (key: string, kind: NeedKind, short: string, at: string, id: string | null, edit: Edit | null, long: Words[] = [], options?: CheckItem['options']) => {
     if (short === '') return
     if (id !== null && (kind === 'waits' || kind === 'size')) {
       if (seen.has(id)) return
@@ -62,7 +63,7 @@ export function checkNeedsOf(model: ViewModel): CheckItem[] {
     const action: Action = edit !== null && card !== null
       ? { kind: 'edit', id: card.id, edit, label: card.heading }
       : NONE
-    items.push({ key, kind, icon: ICON_OF[kind], short, at, long, cards: id === null ? [] : [id], action })
+    items.push({ key, kind, icon: ICON_OF[kind], short, at, long, cards: id === null ? [] : [id], action, ...(options === undefined ? {} : { options }) })
   }
 
   const run = model.run
@@ -72,13 +73,26 @@ export function checkNeedsOf(model: ViewModel): CheckItem[] {
     push(`blocks:${i}`, 'blocks', b.text, `run.shared_blockers.${i}.text`, b.aim_id, cardOf(model, b.aim_id)?.figure?.edit ?? null)
   })
   const options = optionCards(model)
+  const missingOptions = new Map<string, NonNullable<CheckItem['options']>>()
   for (const card of options) card.rows.forEach((row, i) => {
     // Core's comparison baseline (aim_role 'reference') is not a need, so its refs hide nothing.
     if (row.kind !== 'none' || row.aim_role === 'reference') return
     if (blockers.some((b) => b.aim_id === row.aim_id && (b.options ?? []).includes(card.id))) return
     const id = row.blocked_by?.[0]?.ref ?? row.aim_id ?? null
     const at = `${card.id}.rows.${i}`
-    push(`none:${card.id}.${i}`, 'blocks', row.text, `${at}.text`, id, cardOf(model, id)?.figure?.edit ?? null, wordsAt(row.title, `${at}.title`))
+    const key = `none|${id}|${row.aim_id ?? ''}`
+    if (row.text !== '') {
+      const entry = { id: card.id, short: row.text, at: `${at}.text`, long: wordsAt(row.title, `${at}.title`) }
+      const blocker = cardOf(model, id)
+      const existing = blocker === null ? undefined : missingOptions.get(key)
+      if (existing !== undefined) existing.push(entry)
+      else {
+        const entries = [entry]
+        // Card-less rows have no tile detail for multiple options.
+        if (blocker !== null) missingOptions.set(key, entries)
+        push(`none:${card.id}.${i}`, 'blocks', entry.short, entry.at, id, blocker?.figure?.edit ?? null, entry.long, entries)
+      }
+    }
     // Only the explicit blocker a displayed row stands for is covered (not its aim fallback, which can keep its own wait); a hidden row's refs
     // and a displayed row's further refs (an editable wait) stay listed.
     const shown = row.blocked_by?.[0]?.ref
@@ -87,7 +101,8 @@ export function checkNeedsOf(model: ViewModel): CheckItem[] {
   for (const card of options) card.rows.forEach((row, i) => {
     if (row.kind !== 'chance' || Number.isFinite(row.chance)) return
     const at = `${card.id}.rows.${i}`
-    push(`held:${card.id}.${i}`, 'blocks', row.value, `${at}.value`, card.id, null, wordsAt(row.title, `${at}.title`))
+    const entry = { id: card.id, short: row.value, at: `${at}.value`, long: wordsAt(row.title, `${at}.title`) }
+    push(`held:${card.id}.${i}`, 'blocks', entry.short, entry.at, card.id, null, entry.long, [entry])
   })
 
   const waits = run?.waits_on?.items ?? []

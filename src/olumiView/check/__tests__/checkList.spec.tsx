@@ -143,6 +143,9 @@ describe('What to check', () => {
     expect(keys()).toEqual(['blocks:0', 'blocks:1', 'none:second_oven.0', 'held:second_oven.1', `worth:${other.id}.0`])
     expect(toggle('needs')).toHaveTextContent(CHECK_WORDS.more(3))
     const held = row('held:second_oven.1')
+    expect(checkNeedsOf(model).find(({ key }) => key === 'held:second_oven.1')?.options).toEqual([
+      { id: 'second_oven', short: 'Core held chance', at: 'second_oven.rows.1.value', long: [] },
+    ])
     expect(held.closest('ul')).toHaveClass('grid-cols-2')
     expect(held.querySelector('[data-node-shape="option"]')).toHaveAttribute('width', '14')
     expect(held.querySelector('[data-letter-chip]')).toHaveTextContent('A')
@@ -551,6 +554,69 @@ describe('readiness in Check', () => {
     expect(checkNeedsOf(model).some((item) => item.key === key)).toBe(true)
   })
 
+  it('groups three options on the same blocked figure and shows each option’s words', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const view = viewOf('golden/bakery'), model = view.model!
+    const options = model.cards.filter((card) => card.family === 'option')
+    const blocker = 'oven_price'
+    const entries = options.map((card) => {
+      const none = card.rows.find((row) => row.kind === 'none')!
+      const short = `Core blocker for ${card.id}`
+      const title = `Core detail for ${card.id}`
+      card.rows = [{ ...none, text: short, title, blocked_by: [{ role: 'figure', ref: blocker }] }]
+      return { id: card.id, short, at: `${card.id}.rows.0.text`, long: [{ text: title, at: `${card.id}.rows.0.title` }] }
+    })
+    const items = checkNeedsOf(model)
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ key: 'none:second_oven.0', cards: [blocker] })
+    expect(items[0]!.options).toHaveLength(3)
+    expect(items[0]!.options).toEqual(entries)
+
+    show(view)
+    const needs = document.querySelector('[data-check-group="needs"]')!
+    const button = row('none:second_oven.0')
+    expect([...needs.querySelectorAll('[data-check-tile]')]).toEqual([button])
+    expect(button).toHaveAttribute('data-check-tile', blocker)
+    const letters = ['A', 'B', 'C']
+    expect([...button.querySelectorAll('[data-letter-chip]')].map((chip) => chip.textContent)).toEqual(letters)
+    fireEvent.pointerEnter(button)
+    expect(canvas.ring).toHaveBeenLastCalledWith('check-tab-hover', [blocker, ...options.map((option) => option.id)])
+    fireEvent.click(button)
+    const lines = [...details(button).querySelectorAll('p')]
+    expect(lines).toHaveLength(6)
+    entries.forEach(({ at, short, long }, i) => {
+      expect(lines[2 * i]!.querySelector('[data-letter-chip]')).toHaveTextContent(letters[i]!)
+      expect(lines[2 * i]!.querySelector(`[data-view="${at}"]`)?.textContent).toBe(short)
+      expect(lines[2 * i + 1]).toHaveAttribute('data-view', long[0]!.at)
+      expect(lines[2 * i + 1]!.textContent).toBe(long[0]!.text)
+    })
+  })
+
+  it('keeps two blocked figures separate even when the Core words and aim match', () => {
+    const model = viewOf('golden/bakery').model!
+    const options = model.cards.filter((card) => card.family === 'option')
+    options.forEach((card, i) => {
+      const none = card.rows.find((row) => row.kind === 'none')!
+      card.rows = [{ ...none, blocked_by: [{ role: 'figure', ref: i === 1 ? 'fitting' : 'oven_price' }] }]
+    })
+    const items = checkNeedsOf(model)
+    expect(items.map(({ key, cards, options }) => [key, cards, options?.map(({ id }) => id)])).toEqual([
+      ['none:second_oven.0', ['oven_price'], ['second_oven', 'carry_on']],
+      ['none:longer_hours.0', ['fitting'], ['longer_hours']],
+    ])
+  })
+
+  it('keeps the missing-result rows separate when there is no card to tile', () => {
+    const model = viewOf('golden/bakery').model!
+    const options = model.cards.filter((card) => card.family === 'option')
+    for (const card of options) {
+      const none = card.rows.find((row) => row.kind === 'none')!
+      card.rows = [{ ...none, aim_id: null }]
+    }
+    const items = checkNeedsOf(model).filter(({ kind }) => kind === 'blocks')
+    expect(items.map(({ key, cards }) => [key, cards])).toEqual(options.map(({ id }) => [`none:${id}.0`, []]))
+  })
+
   it('keeps a single shared bakery blocker for the unchecked limit even when every option names it', () => {
     const view = viewOf('golden/bakery'), model = view.model!
     const options = model.cards.filter((c) => c.family === 'option')
@@ -558,7 +624,9 @@ describe('readiness in Check', () => {
     expect(none.length).toBeGreaterThan(1)
     const aim = none[0]!.aim_id!
     expect(none.every((row) => row.aim_id === aim)).toBe(true)
-    expect(checkNeedsOf(model).filter((item) => item.key.startsWith('none:') && item.short === none[0]!.text)).toHaveLength(none.length)
+    const missing = checkNeedsOf(model).filter((item) => item.key.startsWith('none:'))
+    expect(missing).toHaveLength(1)
+    expect(missing[0]!.options).toHaveLength(none.length)
     model.run!.shared_blockers = [{ aim_id: aim, options: options.map((c) => c.id), text: none[0]!.text }]
     const items = checkNeedsOf(model)
     expect(items.filter((item) => item.key.startsWith('blocks:') && item.cards.includes(aim))).toHaveLength(1)

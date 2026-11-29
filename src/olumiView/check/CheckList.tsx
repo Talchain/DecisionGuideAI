@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import { controls } from '../../styles/controls'
@@ -55,9 +55,10 @@ function ItemAction({ action }: { action: CheckItem['action'] }) {
   }
 }
 
-function CheckRow({ item, tile, selected, tabIndex, select, onFocus }: {
+function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: {
   item: CheckItem
   tile?: { card: ViewCard; kind: ReturnType<typeof drawKindOf>; letter?: string }
+  letters: ReadonlyMap<string, string>
   selected: boolean
   tabIndex: number
   select: () => void
@@ -72,6 +73,10 @@ function CheckRow({ item, tile, selected, tabIndex, select, onFocus }: {
     : item.action
   const isAnswer = item.action.kind === 'answer'
   const hover = tile === undefined ? item.long[0] : { text: item.short, at: item.at }
+  const options = item.options ?? []
+  const words = (long: CheckItem['long']) => long.map(({ text, at }) => (
+    <p key={at} className={`${TYPE.meta} m-0 text-text-body`} data-view={at}>{text}</p>
+  ))
   useLayoutEffect(() => {
     if (selected && isAnswer) setOpenedAnswer(true)
   }, [selected, isAnswer])
@@ -88,7 +93,7 @@ function CheckRow({ item, tile, selected, tabIndex, select, onFocus }: {
         onPointerEnter={(event) => {
           if (event.pointerType === 'touch') return
           hovered.current = true
-          ringFrom(HOVER_RING, item.cards)
+          ringFrom(HOVER_RING, options.length === 0 ? item.cards : [...new Set([...item.cards, ...options.map(({ id }) => id)])])
         }}
         onPointerLeave={() => { hovered.current = false; ringFrom(HOVER_RING, []) }}
         className={tile !== undefined
@@ -107,16 +112,31 @@ function CheckRow({ item, tile, selected, tabIndex, select, onFocus }: {
         </> : <>
           <span className="flex items-start gap-1">
             <NodeShapeIndicator nodeKind={tile.kind} dashedOutline={isDashedCardKind(tile.card)} size={14} />
-            {tile.letter === undefined ? null : <LetterChip letter={tile.letter} />}
+            {tile.letter === undefined || options.some(({ id }) => id === tile.card.id) ? null : <LetterChip letter={tile.letter} />}
             <span className="min-w-0 line-clamp-2" data-view={`${tile.card.id}.heading`}>{tile.card.heading}</span>
+            {options.map(({ id, at }) => {
+              const letter = letters.get(id)
+              return letter === undefined ? null : <LetterChip key={at} letter={letter} />
+            })}
           </span>
           {item.kind === 'size' || item.kind === 'waits' ? <FaceMark kind="track" /> : <OkIcon id={item.icon} size={14} decorative />}
         </>}
       </Hover>
       <div id={details} hidden={!selected} className={tile === undefined ? undefined : 'col-span-2'}>
         {selected || (isAnswer && openedAnswer) ? <div className={tile === undefined ? 'space-y-1 pb-2 pl-6 pr-1' : 'space-y-1 px-2 pb-2'}>
-          {tile === undefined ? null : <p className={`${TYPE.body} m-0 text-text-header`} data-view={item.at}>{item.short}</p>}
-          {item.long.map(({ text, at }) => <p key={at} className={`${TYPE.meta} m-0 text-text-body`} data-view={at}>{text}</p>)}
+          {tile !== undefined && options.length >= 2 ? options.map(({ id, short, at, long }) => {
+            const letter = letters.get(id)
+            return <Fragment key={at}>
+              <p className={`${TYPE.body} m-0 text-text-header`}>
+                {letter === undefined ? null : <><LetterChip letter={letter} />{' '}</>}
+                <span data-view={at}>{short}</span>
+              </p>
+              {words(long)}
+            </Fragment>
+          }) : <>
+            {tile === undefined ? null : <p className={`${TYPE.body} m-0 text-text-header`} data-view={item.at}>{item.short}</p>}
+            {words(item.long)}
+          </>}
           <ItemAction action={action} />
           {action.kind === 'fill' ? null : <div><button type="button" className={QUIET} onClick={() => prefillComposer(item.short)}>{CHECK_WORDS.ask}</button></div>}
         </div> : null}
@@ -351,7 +371,7 @@ function ScenarioCheckList({ model, view, sid }: CheckListProps) {
           renderRow={(item, tiled) => {
             const card = tiled ? cards.get(item.cards[0]!) : undefined
             const tile = card === undefined ? undefined : { card, kind: drawKindOf(card, model), letter: letters.get(card.id) }
-            return <CheckRow key={item.key} item={item} selected={item.key === selected} tile={tile}
+            return <CheckRow key={item.key} item={item} selected={item.key === selected} tile={tile} letters={letters}
               tabIndex={item === tabStop ? 0 : -1} onFocus={() => setFocused(item.key)}
               select={() => item.key === selected ? clearSelection() : void select(item)} />
           }} />
