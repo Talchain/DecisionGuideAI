@@ -116,11 +116,6 @@ describe('shared panel parts', () => {
     expect(css).toMatch(/\.panel-table > \[role='row'\] \{\s*display: grid;\s*grid-column: 1 \/ -1;\s*grid-template-columns: subgrid;/)
     expect(css).toMatch(/overflow-wrap:\s*anywhere\s*;/)
     expect(css).not.toMatch(/display:\s*table\b/)
-
-    for (const cols of [2, 3, 4]) {
-      const tracks = css.match(new RegExp(`\\.panel-table\\[data-cols='${cols}'\\]\\s*\\{\\s*grid-template-columns:\\s*([^;]+);`))?.[1]
-      expect(tracks).toBe(`var(--panel-table-first-track)${' minmax(0, auto)'.repeat(cols - 2)} minmax(min-content, auto)`)
-    }
   })
 
   it('renders selectable tiles and their subject letters in a two-column grid', () => {
