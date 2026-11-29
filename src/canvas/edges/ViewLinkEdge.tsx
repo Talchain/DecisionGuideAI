@@ -3,7 +3,7 @@
  * proposal are on the path (`data-kind`, `data-alert`, `data-proposed`), a link core doubts is dashed, its hover is core's `title`, and
  * its sign (`label`), when it has one, sits on the line in the canvas's edge-label token, carrying `data-view`, and its strength in core's
  * words (`effect.text`, its hover core's `effect.title`) when core sizes it; both in React Flow's label layer, above resting cards.
- * In Simple, a consideration link draws a short stub at rest. A full reason link is a distinct DOTTED line, so a dash
+ * On Simple, a consideration link draws nothing at rest. A full reason link is a distinct DOTTED line, so a dash
  * still means doubt and only doubt. A modelled effect carries a small midpoint icon from its typed direction (L2). Polarity (colour), doubt (dash),
  * alert (orange) and proposal (blue) are four channels (L4): on a line that has a direction, alert and proposal are a halo under it, never its colour.
  */
@@ -20,7 +20,7 @@ import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { LinkRemove, useRemovingLink } from '../../olumiView/LinkRemove'
 import { linkByOlumi, resolveLinkControl } from '../../olumiView/layout'
 import { useViewStore } from '../../olumiView/store'
-import { linkWordsIdOf, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
+import { linkWordsIdOf, useViewFocusCard, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
 import { useDriverLink } from '../../olumiView/lens'
 import { LinkMarkChip } from '../../olumiView/LinkMarkChip'
 import { linkRole, sizedLink } from '../../olumiView/v12/contract'
@@ -154,8 +154,9 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   }, [])
   // A link with keyboard focus (links are focusable) is drawn and says its words, as a selected one does (DL 7 Nov: focus alone).
   const focused = useViewFocusLink((f) => f.id === id)
+  const endFocused = useViewFocusCard((f) => f.id === source || f.id === target)
   const atRest = lane && level === 'simple' && model != null && isConsiderationLink(model, link)
-    && !selected && !focused && !onPath && !active.has(source) && !active.has(target)
+    && !selected && !focused && !endFocused && !onPath && !active.has(source) && !active.has(target)
   // A removal on its way keeps the link and its ask drawn, whatever focus does (Codex delta 4960db98).
   const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
   const removing = useRemovingLink(canRemove ? link.remove : null)
@@ -329,7 +330,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     tipNow.current.dismiss()
     if (focused) tipNow.current.handlers.onFocus(anchored({} as SyntheticEvent, 'focus'))
   }, [viewport]) // eslint-disable-line react-hooks/exhaustive-deps -- a new viewport is the only trigger
-  if (atRest) return <path d={path} pathLength={100} className="ok-link-line ok-link-stub" data-link-stub={`links.${i}`} />
+  if (atRest) return null
   const name = title !== '' ? title : mark === null ? '' : ICONS_HOVER(mark)
   const arrow = `view-link-arrow-${i}`
   return (

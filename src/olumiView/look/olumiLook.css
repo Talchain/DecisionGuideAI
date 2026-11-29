@@ -690,7 +690,6 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 /* The line: the one 2 px width (L3: no width implies a strength), in screen px so zooming out does not thin it. Four classes deep so React Flow's own selected-edge stroke never wins. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-line { stroke: var(--link-tone); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-dotted { stroke-dasharray: 0.1 6; stroke-linecap: round; }
-.olumi-look .ok-link-stub { fill: none; stroke: var(--edge-neutral); stroke-width: 2px; stroke-dasharray: 8 100; }
 /* Doubt is the dash, and it wins over the dots when a reason link is doubted. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-doubt { stroke-dasharray: 5 4; stroke-linecap: butt; }
 .olumi-look .ok-link-end { fill: var(--link-tone); }

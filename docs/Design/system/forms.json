@@ -159,10 +159,6 @@
       "note": "LN-reason"
     },
     {
-      "value": "8 100",
-      "note": "LN-consideration-stub: a consideration link on Simple at rest draws its first 8% (pathLength 100) from the option (LinkLine.md)."
-    },
-    {
       "value": "2 3",
       "note": "LN-leader"
     },
