@@ -98,10 +98,11 @@ describe('a modelled effect', () => {
     const c = draw(withCausal('increases', { proposed: true }))
     expect(applied(line(c)).strokeDasharray, 'proposed is no dash').toBeUndefined()
   })
-  it('a link Olumi proposed carries Olumi\'s mark on the line, not a dash', () => {
+  it('a link Olumi proposed keeps its attribution in the link name and its undashed style', () => {
     const l = withCausal('increases'); l.causal!.author = { by: 'olumi', text: '', title: 'Olumi proposed this' }
     const c = draw(l)
-    expect(c.querySelector('[data-view-link-olumi-mark="links.0"]')).not.toBeNull()
+    expect(c.querySelector('[data-view-link-olumi-mark]')).toBeNull()
+    expect(c.querySelector('[data-view-link]')).toHaveAttribute('aria-label', expect.stringContaining('Olumi proposed this'))
     expect(applied(line(c)).strokeDasharray).toBeUndefined()
     cleanup()
     expect(draw(withCausal('increases')).querySelector('[data-view-link-olumi-mark]')).toBeNull()

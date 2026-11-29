@@ -34,7 +34,7 @@ import { useLevel } from '../../olumiView/v12/simpleStore'
 import { placeAt } from '../../olumiView/v12/links/place'
 import { useFocusPath } from '../../olumiView/v12/bands/focusPath'
 import { effectMidpoint } from '../../olumiView/v12/links/geometry'
-import { EndMarker, OlumiLineMark, SizeLabel } from '../../olumiView/v12/links/LinkEnds'
+import { EndMarker, SizeLabel } from '../../olumiView/v12/links/LinkEnds'
 import { BoardRoutesContext } from '../../olumiView/v12/links/BoardRoutesContext'
 import { pointsOnRoute } from '../../olumiView/v12/links/pointsOnRoute'
 import { useBandLabelBoxes } from '../../olumiView/v12/bands/bandLabelBoxes'
@@ -361,7 +361,6 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
       {styled?.label != null && (routed?.kind === 'wire' || sizeAt !== null)
         ? <SizeLabel i={i} x={sample || sizeAt === null ? midX : (sourceX + sizeAt.x) / 2} y={sample || sizeAt === null ? midY : (sourceY + sizeAt.y) / 2}
             text={styled.label} route={sample ? { path, sample, obstacles: clearOf, near } : undefined} /> : null}
-      {modelled && linkOlumi ? <OlumiLineMark i={i} x={rail?.x ?? midX} y={rail?.y ?? midY} name={causal?.author?.title} /> : null}
       {words && !hidden && placed.leaderTo ? (
         <path data-view-link-leader={`links.${i}`} d={`M ${x},${y} L ${placed.leaderTo.x},${placed.leaderTo.y}`} className="ok-link-leader" />
       ) : null}

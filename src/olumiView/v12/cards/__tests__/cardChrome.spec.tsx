@@ -63,7 +63,7 @@ it('puts the class fee pencil before the person mark in the footer', () => {
   const { container, getByTestId } = draw('class_fee')
   const foot = container.querySelector('[data-simple-foot]')!
   expect(foot).toContainElement(getByTestId('view-figure-edit-class_fee'))
-  expect(foot.lastElementChild).toHaveAttribute('data-author-mark', 'person')
+  expect(foot.lastElementChild).toHaveAttribute('data-card-author-mark', 'person')
   expect(foot.lastElementChild?.querySelector('[data-person-mark]')).not.toBeNull()
 })
 
@@ -84,7 +84,7 @@ it('keeps footer authorship when the figure has no edit or pending proposal', ()
 
   const { container } = draw('member_mood')
   const foot = container.querySelector('[data-simple-foot]')!
-  expect(foot.querySelector('[data-author-mark="olumi"]')).not.toBeNull()
+  expect(foot.querySelector('[data-card-author-mark="olumi"]')).not.toBeNull()
   expect(foot.querySelector('[data-figure-edit-wrap]')).toBeNull()
 })
 
