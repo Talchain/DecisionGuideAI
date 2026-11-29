@@ -60,6 +60,7 @@ import { AdoptedLine, AuthorMark, BaselinePill, CardMarks, ConditionTag, KindTag
 import { OkIcon } from '../look/icons'
 import { bareReasonOfHeadline, chanceParts, headlineWithheldRowIndex, noChanceLineOf, onceWords, sharedNoChanceOf, unsizedWords, withheldCardIds, withheldField, withheldWords } from '../v12/cards/words'
 import { fixedParts } from '../v12/cards/words'
+import { BlockedLinkEnds } from '../v12/links/BlockedLinkEnds'
 
 // Which of core's fields says why a chance is withheld, and its words: v12/cards/words.ts (one source for both faces); named here as before.
 export { withheldField, withheldWords }
@@ -640,6 +641,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
         </div>
       )}
     </BaseNode>
+    {hosted ? <BlockedLinkEnds card={id} /> : null}
     </div>
   )
 }

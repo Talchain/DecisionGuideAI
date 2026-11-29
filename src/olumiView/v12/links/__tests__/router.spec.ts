@@ -99,6 +99,47 @@ function collisions(input: BoardInput, edge: EdgeIn, path: string): string[] {
 }
 
 describe('board router', () => {
+  it('keeps the PL six-link fan on inset card faces or explicitly blocks it', () => {
+    const source = box('source', 0, 0)
+    const targets = Array.from({ length: 6 }, (_, i) => box(`target-${i}`, -500 + 200 * i, 220))
+    const links = targets.map((target, viewIndex) => link(source, target, { viewIndex }))
+    const routes = routeBoard(board([source, ...targets], links))
+    const bottom: number[] = []
+    const occupied = new Set<string>()
+    for (const [i, edge] of links.entries()) {
+      const route = routes.get(edge.id)!
+      if (route.kind === 'blocked') continue
+      const points = sampledPath(route.path)
+      const [start] = points
+      const target = targets[i]!
+      const onInsetFace = ({ x, y }: Point, card: Box) =>
+        ((y === card.y || y === card.y + card.h) && x >= card.x + 8 && x <= card.x + card.w - 8)
+        || ((x === card.x || x === card.x + card.w) && y >= card.y + 8 && y <= card.y + card.h - 8)
+      expect(onInsetFace(start!, source), edge.id).toBe(true)
+      expect(onInsetFace(last(points), target), edge.id).toBe(true)
+      const slot = `${start!.x},${start!.y}`
+      expect(occupied.has(slot), edge.id).toBe(false)
+      occupied.add(slot)
+      if (start!.y === 60) bottom.push(start!.x)
+    }
+    expect(bottom).toEqual([14, 38, 62, 86])
+  })
+
+  it('spills parallel arrivals when the target face holds fewer slots than the source', () => {
+    const source = box('source', 0, 0, 160), target = box('target', 180, 220, 40)
+    const links = Array.from({ length: 3 }, (_, viewIndex) => link(source, target, { id: `parallel-${viewIndex}`, viewIndex }))
+    const routes = routeBoard(board([source, target], links))
+    expect(links.slice(0, 2).map(({ id }) => {
+      const route = routes.get(id)!
+      return route.kind === 'blocked' ? route : last(sampledPath(route.path))
+    })).toEqual([{ x: 188, y: 220 }, { x: 212, y: 220 }])
+    const overflow = routes.get(links[2]!.id)!
+    if (overflow.kind !== 'blocked') {
+      const { x, y } = last(sampledPath(overflow.path))
+      expect((y === 280 && x >= 188 && x <= 212) || ((x === 180 || x === 220) && y >= 228 && y <= 272)).toBe(true)
+    }
+  })
+
   it('keeps the adjacent Bézier byte-equal to @xyflow/system', () => {
     const a = box('a', 4, 0), b = box('b', 75, 150)
     const edge = link(a, b, { source: { x: 59.125, y: 65.25, side: 'bottom' }, target: { x: 127.25, y: 144.5, side: 'top' } })

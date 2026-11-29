@@ -6,6 +6,8 @@
  * DL 7 Nov, Paul's "ent!prise"); farther than NEAR from it, a short leader joins them to the link so they never lose it (PL 7 Nov).
  * Pure geometry in flow units; nothing about the words changes.
  */
+import { pointsAlong } from '../../olumiView/v12/links/pointsOnRoute'
+
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 type Point = { x: number; y: number }
 
@@ -21,6 +23,16 @@ function cubicOf(path: string): [Point, Point, Point, Point] | null {
 const at = ([a, b, c, d]: [Point, Point, Point, Point], t: number): Point => {
   const u = 1 - t
   return { x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y }
+}
+
+function polylineOf(path: string): ((fraction: number) => Point) | null {
+  const number = '[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?'
+  const pair = `(${number})[ ,]+(${number})`
+  const input = path.trim()
+  if (!new RegExp(`^M\\s*${pair}(?:\\s*L\\s*${pair})+$`).test(input)) return null
+  const [first, ...rest] = Array.from(input.matchAll(new RegExp(`[ML]\\s*${pair}`, 'g')),
+    ([, x, y]) => ({ x: Number(x), y: Number(y) }))
+  return first ? pointsAlong([first, ...rest]) : null
 }
 
 /** The steps tried, nearest the middle first: 0.5, then 0.45 and 0.55, … out to 0.05 and 0.95. */
@@ -40,14 +52,17 @@ const ALONG = Array.from({ length: 51 }, (_, k) => (k + 1) / 52).sort((a, b) => 
 /** Where the words sit, and (when they sit off their link, farther than NEAR) the point of the link a leader joins them to. */
 export type Placed = Point & { readonly leaderTo?: Point; readonly far?: true }
 
-export function linkWordsAt(path: string, cards: readonly Box[], size: { readonly w: number; readonly h: number }, mid: { readonly x: number; readonly y: number }): Placed {
+export function linkWordsAt(path: string, cards: readonly Box[], size: { readonly w: number; readonly h: number }, mid: Readonly<Point>, sample?: ((fraction: number) => Point) | null): Placed {
   const clear = (p: Point) => cards.every((c) => !(p.x - size.w / 2 < c.x + c.w && p.x + size.w / 2 > c.x && p.y - size.h / 2 < c.y + c.h && p.y + size.h / 2 > c.y))
   const curve = cubicOf(path)
-  if (curve !== null) {
-    for (const t of STEPS) { const p = at(curve, t); if (clear(p)) return t === 0.5 ? { x: mid.x, y: mid.y } : p }
-    for (const t of FINE) { const p = at(curve, t); if (clear(p)) return p }
+  const pointAt = curve !== null ? (fraction: number) => at(curve, fraction)
+    : sample === null ? null : sample ?? polylineOf(path)
+  const middle = curve !== null && !sample ? mid : pointAt?.(0.5) ?? mid
+  if (pointAt !== null) {
+    for (const t of STEPS) { const p = pointAt(t); if (clear(p)) return t === 0.5 ? { x: middle.x, y: middle.y } : p }
+    for (const t of FINE) { const p = pointAt(t); if (clear(p)) return p }
   } else if (clear(mid)) return { x: mid.x, y: mid.y }
-  const along = curve === null ? [{ x: mid.x, y: mid.y }] : ALONG.map((t) => at(curve, t))
+  const along = pointAt === null ? [{ x: mid.x, y: mid.y }] : ALONG.map(pointAt)
   for (let r = RING_STEP; r <= REACH; r += RING_STEP) {
     for (const q of along) for (let k = 0; k < RING_POINTS; k++) {
       const a = (2 * Math.PI * k) / RING_POINTS, p = { x: q.x + r * Math.cos(a), y: q.y + r * Math.sin(a) }
@@ -64,5 +79,5 @@ export function linkWordsAt(path: string, cards: readonly Box[], size: { readonl
     }
   }
   // Nothing clear even there: past the right edge of every card, which touches none of them, with a leader to the link's middle.
-  return { x: Math.max(mid.x, ...cards.map((c) => c.x + c.w)) + ROOM + size.w / 2, y: mid.y, leaderTo: { x: mid.x, y: mid.y }, far: true }
+  return { x: Math.max(middle.x, ...cards.map((c) => c.x + c.w)) + ROOM + size.w / 2, y: middle.y, leaderTo: { x: middle.x, y: middle.y }, far: true }
 }

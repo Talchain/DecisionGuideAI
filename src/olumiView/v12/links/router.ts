@@ -6,6 +6,7 @@ export const CLEARANCE = 10
 export const CURVE_MARGIN = 0.25
 export const TRACK = 12
 export const APPROACH = 16
+export const PORT_INSET = 8
 
 export type Point = { x: number; y: number }
 export type Port = Point & { side: 'top' | 'bottom' | 'left' | 'right' }
@@ -67,8 +68,29 @@ function portOn(box: Box, side: Side): Port {
     : { side, x: positive(side) ? right : left, y: (top + bottom) / 2 }
 }
 
-function shiftPort(port: Port, offset: number): Port {
-  return vertical(port.side) ? { ...port, x: port.x + offset } : { ...port, y: port.y + offset }
+const lateralAxis = (side: Side) => vertical(side) ? 'x' : 'y'
+const portSpacing = (port: Port, other: Port) => port[lateralAxis(port.side)] - other[lateralAxis(port.side)]
+
+function faceSpan(box: Box, side: Side): Interval {
+  const axis = lateralAxis(side)
+  return [box[axis] + PORT_INSET, box[axis] + (axis === 'x' ? box.w : box.h) - PORT_INSET]
+}
+
+function shiftPort(box: Box, port: Port, offset: number): Port | undefined {
+  const axis = lateralAxis(port.side)
+  const [min, max] = faceSpan(box, port.side)
+  const position = port[axis] + offset
+  return position >= min && position <= max ? { ...port, [axis]: position } : undefined
+}
+
+function faceSlots(box: Box, port: Port, count: number): Port[] {
+  const axis = lateralAxis(port.side)
+  const [min, max] = faceSpan(box, port.side)
+  const capacity = Math.max(0, Math.floor((max - min) / PARALLEL_GAP) + 1)
+  const length = Math.min(count, capacity)
+  const span = (length - 1) * PARALLEL_GAP
+  const first = Math.max(min, Math.min(port[axis] - span / 2, max - span))
+  return Array.from({ length }, (_, i) => ({ ...port, [axis]: first + i * PARALLEL_GAP }))
 }
 
 function boxAtPort(cards: Box[], port: Port): Box | undefined {
@@ -348,21 +370,9 @@ function sharesTrack(a: Run, b: Run): boolean {
   return overlap > EPS && Math.abs((b.a.x - x) * dy - (b.a.y - y) * dx) < TRACK - EPS
 }
 
-function portChoices(box: Box, supplied: Port, sides: Side[], offsets: number[]): Port[][] {
-  return sides.map((side) => {
-    const base = supplied.side === side ? supplied : portOn(box, side)
-    const axis = vertical(side) ? 'x' : 'y'
-    const min = box[axis]
-    const max = min + (axis === 'x' ? box.w : box.h)
-    const ports = offsets.map((n) => shiftPort(base, n))
-      .filter((port) => port[axis] >= min - EPS && port[axis] <= max + EPS)
-    return ports.length ? ports : [base]
-  })
-}
-
 const pairKey = (a: string, b: string) => JSON.stringify([a, b])
 const unorderedPair = (a: string, b: string) => a < b ? pairKey(a, b) : pairKey(b, a)
-const portKey = (id: string, port: Port) => JSON.stringify([id, port.side, port.x, port.y])
+const faceKey = (id: string, side: Side) => pairKey(id, side)
 
 function addToGroup<K, V>(groups: Map<K, V[]>, key: K, item: V) {
   const group = groups.get(key)
@@ -409,25 +419,65 @@ export function routeBoard({ cards: inputCards, labels, edges }: BoardInput): Ma
     if (!slots.has(edge.id)) continue
     if (!railRows.has(from.y)) railRows.set(from.y, [...new Set([...railBoard, ...cards.filter(({ y }) => Math.abs(y - from.y) < 1)])])
   }
-  const fan = new Map<string, EdgeIn[]>()
-  const parallels = new Map<string, EdgeIn[]>()
+  const fan = new Map<string, { edge: EdgeIn; box: Box; port: Port }[]>()
+  const parallels = new Map<string, { edge: EdgeIn; box: Box; port: Port }[]>()
+  const pairs = new Map<string, EdgeIn[]>()
   const effects = new Map<string, EdgeIn[]>()
-  for (const { edge, from, to } of normal) {
-    if (edge.viewIndex >= 0) addToGroup(parallels, unorderedPair(from.id, to.id), edge)
-  }
+  const sourcePorts = new Map<string, Port>()
+  const targetPorts = new Map<string, Port>()
   for (const { edge, from, to } of ends) {
-    if (from) addToGroup(fan, portKey(from.id, edge.source), edge)
+    const wire = edge.sizes !== null || edge.role === 'size'
+    const up = !wire && from && to && !slots.has(edge.id) && to.y + to.h <= from.y
+    const source = up ? portOn(from, 'top') : edge.source
+    const target = up ? portOn(to, 'bottom') : edge.target
+    sourcePorts.set(edge.id, source)
+    targetPorts.set(edge.id, target)
+    if (from) addToGroup(fan, faceKey(from.id, source.side), { edge, box: from, port: source })
+    if (from && to && !wire && edge.viewIndex >= 0) {
+      const pair = unorderedPair(from.id, to.id)
+      addToGroup(pairs, pair, edge)
+      addToGroup(parallels, pairKey(pair, faceKey(to.id, target.side)), { edge, box: to, port: target })
+    }
     if (edge.sizes !== null || edge.role === 'size' || (!edge.effect && edge.role !== 'effect')) continue
     const sourceId = from?.id ?? edge.from
     const targetId = to?.id ?? edge.to
     if (sourceId !== null && targetId !== null) addToGroup(effects, pairKey(sourceId, targetId), edge)
   }
   const viewOrder = (a: EdgeIn, b: EdgeIn) => a.viewIndex - b.viewIndex || idOrder(a, b)
-  for (const groups of [fan, parallels]) for (const group of groups.values()) group.sort(viewOrder)
-  function fanOffset(edge: EdgeIn, from: Box, parallel?: EdgeIn[], parallelOffset = 0): number {
-    const group = fan.get(portKey(from.id, edge.source))!
-    if (parallel && group.every((member) => parallel.includes(member))) return parallelOffset
-    return (group.indexOf(edge) - (group.length - 1) / 2) * PARALLEL_GAP
+  const parallelOffsets = new Map<string, number>()
+  for (const pair of pairs.values()) {
+    if (pair.length < 2) continue
+    pair.sort(viewOrder).forEach((edge, i) => parallelOffsets.set(edge.id, (i - (pair.length - 1) / 2) * PARALLEL_GAP))
+  }
+  function allocate(groups: typeof fan): Map<string, Port> {
+    const assigned = new Map<string, Port>()
+    for (const group of groups.values()) {
+      group.sort((a, b) => viewOrder(a.edge, b.edge))
+      const { box, port } = group[0]!
+      const axis = lateralAxis(port.side)
+      const singletonOffset = group.length === 1 ? parallelOffsets.get(group[0]!.edge.id) : undefined
+      const singleton = singletonOffset === undefined ? undefined : shiftPort(box, port, singletonOffset)
+      const available = singleton ? [singleton] : faceSlots(box, port, group.length)
+      available.forEach((slot, i) => {
+        const { edge, port: supplied } = group[i]!
+        assigned.set(edge.id, { ...supplied, [axis]: slot[axis] })
+      })
+    }
+    return assigned
+  }
+  const sourceSlots = allocate(fan)
+  const targetSlots = allocate(parallels)
+  const parallelIds = new Set(parallelOffsets.keys())
+  const usedSources = new Map<string, number[]>()
+  const usedParallelTargets = new Map<string, number[]>()
+
+  function free(port: Port, box: Box, used: Map<string, number[]>): boolean {
+    const position = port[lateralAxis(port.side)]
+    return !(used.get(faceKey(box.id, port.side)) ?? []).some((prior) => Math.abs(prior - position) < PARALLEL_GAP - EPS)
+  }
+
+  function occupy(port: Port, box: Box, used: Map<string, number[]>) {
+    addToGroup(used, faceKey(box.id, port.side), port[lateralAxis(port.side)])
   }
 
   const occupied: OccupiedRun[] = []
@@ -496,7 +546,21 @@ export function routeBoard({ cards: inputCards, labels, edges }: BoardInput): Ma
     return route
   }
 
-  function detour({ from, to }: Ends, source: Port, target: Port, up: boolean, offset: number, wire?: Point): Route | Blocked {
+  function acceptAtPorts(route: Route, from: Box, source: Port, to: Box | undefined, target: Port, parallel: boolean): Route | undefined {
+    if (!shiftPort(from, source, 0) || !free(source, from, usedSources)) return undefined
+    if (to && (!shiftPort(to, target, 0) || (parallel && !free(target, to, usedParallelTargets)))) return undefined
+    if (!accept(route, from, to)) return undefined
+    occupy(source, from, usedSources)
+    if (to && parallel) occupy(target, to, usedParallelTargets)
+    return route
+  }
+
+  function detour({ edge, from, to }: Ends, up: boolean, wire?: Point): Route | Blocked {
+    const source = sourcePorts.get(edge.id)!
+    const target = wire ? { ...wire, side: 'top' as const } : targetPorts.get(edge.id)!
+    const preferredSource = sourceSlots.get(edge.id)
+    const preferredTarget = targetSlots.get(edge.id) ?? (!parallelIds.has(edge.id) && to ? shiftPort(to, target, 0) : undefined)
+    const parallel = parallelIds.has(edge.id)
     const preferredX = (source.x + (wire?.x ?? target.x)) / 2
     const near = preferredX <= (left + right) / 2 ? 'left' : 'right'
     const far = near === 'left' ? 'right' : 'left'
@@ -527,11 +591,28 @@ export function routeBoard({ cards: inputCards, labels, edges }: BoardInput): Ma
     const nearestFirst = (a: number, b: number) => Math.abs(a - preferredX) - Math.abs(b - preferredX) || a - b
     const innerBySpan = new Map<string, number[]>()
     const blocksByColumn = new Map<number, Obstacle[]>()
+    function portChoices(box: Box, supplied: Port, preferred: Port | undefined, sides: Side[], outgoing: boolean): Port[][] {
+      return sides.map((side) => {
+        const originalFace = side === supplied.side
+        if (originalFace && preferred === undefined) return []
+        const base = originalFace ? supplied : portOn(box, side)
+        if (!outgoing && !parallel) return [0, TRACK, -TRACK, 2 * TRACK, -2 * TRACK]
+          .flatMap((offset) => shiftPort(box, base, offset) ?? [])
+        const proposed = shiftPort(box, base, preferred ? portSpacing(preferred, supplied) : 0)
+        const candidates = originalFace ? [preferred!] : faceSlots(box, base, Infinity)
+          .filter((port) => !proposed || !preferred || Math.abs(portSpacing(port, proposed)) > EPS)
+          .sort((a, b) => Math.abs(portSpacing(a, proposed ?? base)) - Math.abs(portSpacing(b, proposed ?? base)))
+        if (!originalFace && proposed && preferred) candidates.unshift(proposed)
+        return candidates.filter((port) => free(port, box, outgoing ? usedSources : usedParallelTargets))
+      })
+    }
     for (const kind of ['skip', 'outer'] as const) for (const side of [near, far] as const) {
-      const sources = portChoices(from, source, up ? ['top', side, 'bottom'] : ['bottom', side, 'top'], [offset])
+      const sources = portChoices(from, source, preferredSource, [...new Set<Side>(up
+        ? ['top', side, 'bottom', source.side] : ['bottom', side, 'top', source.side])], true)
       const targets = wire ? [[{ ...wire, side: 'top' as const }, { ...wire, side: 'bottom' as const },
         { ...wire, side: 'left' as const }, { ...wire, side: 'right' as const }]]
-        : portChoices(to!, target, up ? ['bottom', side, 'top'] : ['top', side, 'bottom'], [0, TRACK, -TRACK, 2 * TRACK, -2 * TRACK])
+        : portChoices(to!, target, preferredTarget, [...new Set<Side>(up
+          ? ['bottom', side, 'top', target.side] : ['top', side, 'bottom', target.side])], false)
       const outside = Array.from({ length: edges.length + 1 }, (_, k) => side === 'left' ? left - RAIL_GAP - k * RAIL_STEP : right + RAIL_GAP + k * RAIL_STEP)
       for (const sourcePorts of sources) for (const targetPorts of targets) {
         for (const start of sourcePorts) for (const end of targetPorts) {
@@ -588,7 +669,7 @@ export function routeBoard({ cards: inputCards, labels, edges }: BoardInput): Ma
                 }
                 if (!arrivalFree[i]) continue
                 const points = [start, { x: start.x, y: y1 }, { x, y: y1 }, { x, y: y2 }, { x: end.x, y: y2 }, end]
-                const route = accept(polyline(wire ? 'wire' : kind, points, slot), from, to)
+                const route = acceptAtPorts(polyline(wire ? 'wire' : kind, points, slot), from, start, to, end, parallel)
                 if (route) return route
               }
             }
@@ -599,59 +680,65 @@ export function routeBoard({ cards: inputCards, labels, edges }: BoardInput): Ma
     return blocked('no-route')
   }
 
+  const overflows = (edge: EdgeIn) => !sourceSlots.has(edge.id) || (parallelIds.has(edge.id) && !targetSlots.has(edge.id))
+
   function routeLink({ edge, from, to }: Ends & { to: Box }): Route | Blocked {
+    const parallel = parallelIds.has(edge.id)
     const rail = slots.has(edge.id) ? railOf(from, to, railRows.get(from.y)!, slots.get(edge.id)) : null
-    if (rail) {
-      const route = accept({
-        kind: 'rail', path: rail.path, segments: pathPoints(rail.path),
+    if (rail && !overflows(edge)) {
+      const segments = pathPoints(rail.path)
+      const route = acceptAtPorts({
+        kind: 'rail', path: rail.path, segments,
         anchor: { x: rail.x, y: rail.y }, track: slots.get(edge.id)!,
-      }, from, to)
+      }, from, { ...segments[0]!, side: 'bottom' }, to, { ...last(segments)!, side: rail.onLeft ? 'left' : 'right' }, parallel)
       if (route) return route
     }
 
-    if (Math.min(from.y + from.h, to.y + to.h) - Math.max(from.y, to.y) >= SAME_ROW_MIN_OVERLAP) {
+    if (!overflows(edge) && Math.min(from.y + from.h, to.y + to.h) - Math.max(from.y, to.y) >= SAME_ROW_MIN_OVERLAP) {
       const others = Array.from(obstacles.atX(Math.min(from.x, to.x), Math.max(from.x + from.w, to.x + to.w)))
         .filter(({ end }) => end).map(({ box }) => rowBoxes.get(box.id)!)
       const same = resolveSameRowRoute(rowBoxes.get(from.id)!, rowBoxes.get(to.id)!, others)
       if (same) {
         const segments = pathPoints(same.path)
-        const route = accept({ kind: 'same-row', path: same.path, segments, anchor: same.labelAnchor ?? halfLength(segments), track: 0 }, from, to)
+        const sourceSide = same.kind !== 'side' ? 'bottom' : from.x < to.x ? 'right' : 'left'
+        const targetSide = same.kind !== 'side' ? 'bottom' : from.x < to.x ? 'left' : 'right'
+        const route = acceptAtPorts({ kind: 'same-row', path: same.path, segments, anchor: same.labelAnchor ?? halfLength(segments), track: 0 },
+          from, { ...segments[0]!, side: sourceSide }, to, { ...last(segments)!, side: targetSide }, parallel)
         if (route) return route
       }
     }
 
     const up = !rail && to.y + to.h <= from.y
-    const source = up ? portOn(from, 'top') : edge.source
-    const target = up ? portOn(to, 'bottom') : edge.target
-    const parallel = parallels.get(unorderedPair(from.id, to.id))
-    const parallelOffset = parallel && parallel.length > 1 && parallel.includes(edge)
-      ? (parallel.indexOf(edge) - (parallel.length - 1) / 2) * PARALLEL_GAP : 0
-    const offset = fanOffset(edge, from, parallel, parallelOffset)
+    const source = sourceSlots.get(edge.id)
+    const target = targetSlots.get(edge.id) ?? (parallel ? undefined : shiftPort(to, targetPorts.get(edge.id)!, 0))
     const rowA = rowIndex.get(from.y)!
     const rowB = rowIndex.get(to.y)!
     const adjacent = Math.abs(rowA - rowB) === 1 && (bandLabels.length === 0
       || (Math.abs(tier[rowA]! - tier[rowB]!) === 1
         && tier[rowA - 1] !== tier[rowA] && tier[rowA + 1] !== tier[rowA]
         && tier[rowB - 1] !== tier[rowB] && tier[rowB + 1] !== tier[rowB]))
-    if (adjacent) {
-      const route = accept(bezier(shiftPort(source, offset), shiftPort(target, parallelOffset)), from, to)
+    if (adjacent && source && target && shiftPort(from, sourcePorts.get(edge.id)!, 0)) {
+      const route = acceptAtPorts(bezier(source, target), from, source, to, target, parallel)
       if (route) return route
     }
-    return detour({ edge, from, to }, source, target, up, offset)
+    return detour({ edge, from, to }, up)
   }
 
   const result = new Map<string, Route | Blocked>()
-  for (const item of ends) {
+  // Route the assigned ports before overflow can use an alternate face, then spill in View order.
+  const routingOrder = [...ends.filter(({ edge }) => !overflows(edge)),
+    ...ends.filter(({ edge }) => overflows(edge)).sort((a, b) => viewOrder(a.edge, b.edge))]
+  for (const item of routingOrder) {
     if (item.edge.sizes || item.edge.role === 'size') continue
     result.set(item.edge.id, item.from && item.to ? routeLink({ ...item, from: item.from, to: item.to }) : blocked('no-route'))
   }
-  for (const { edge, from } of ends) {
+  for (const { edge, from } of routingOrder) {
     if (!edge.sizes && edge.role !== 'size') continue
     const matches = edge.sizes ? effects.get(pairKey(edge.sizes.from, edge.sizes.to)) ?? [] : []
     const effect = matches.length === 1 ? result.get(matches[0]!.id) : undefined
     const route = matches.length === 0 ? blocked('missing') : matches.length > 1 ? blocked('ambiguous')
       : effect?.kind === 'blocked' || !effect ? blocked('effect-blocked')
-      : from ? detour({ edge, from }, edge.source, { ...effect.anchor, side: 'top' }, false, fanOffset(edge, from), effect.anchor)
+      : from ? detour({ edge, from }, false, effect.anchor)
       : blocked('no-route')
     result.set(edge.id, route)
   }

@@ -81,6 +81,8 @@ import { CompareViewsStage } from './v12/views/CompareViewsStage'
 import { useQualitativeNotes } from './v12/qualitativeNotes'
 import { clearLayoutUndo } from './v12/edit/undo'
 import { BandLayer } from './v12/bands/BandLayer'
+import { BoardRoutesContext, type BoardRoutes } from './v12/links/BoardRoutesContext'
+import { useBoardRoutes } from './v12/links/useBoardRoutes'
 import { causalPathOf } from './v12/bands/bands'
 import { markPath, focusIdOf, useFocusPath } from './v12/bands/focusPath'
 import { FoldCard, IdeaCard, VIEW_FOLD, VIEW_IDEA } from './v12/bands/BandNodes'
@@ -129,14 +131,39 @@ export const handOf = (movedAt: { current: number }, activity: { current: Activi
 /** The View's nodes as drawn, with the store's measurements. */
 const viewNodes = (nodes: readonly Node[]) => viewDrawnNodes(nodes, [VIEW_CARD, VIEW_QUESTION, VIEW_IDEA, VIEW_FOLD])
 
+type FrameBounds = ReturnType<typeof getNodesBounds>
+
+function routeBoundsOf(routes: BoardRoutes | null): FrameBounds | undefined {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const route of routes?.values() ?? []) {
+    if (route.kind === 'blocked') continue
+    for (const { x, y } of route.segments) {
+      left = Math.min(left, x); top = Math.min(top, y)
+      right = Math.max(right, x); bottom = Math.max(bottom, y)
+    }
+  }
+  return left === Infinity ? undefined : { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+function frameBoundsOf(nodes: readonly Node[], routes?: FrameBounds): FrameBounds {
+  const cards = getNodesBounds(nodes as Node[])
+  if (!routes) return cards
+  const x = Math.min(cards.x, routes.x), y = Math.min(cards.y, routes.y)
+  return {
+    x, y,
+    width: Math.max(cards.x + cards.width, routes.x + routes.width) - x,
+    height: Math.max(cards.y + cards.height, routes.y + routes.height) - y,
+  }
+}
+
 /**
  * The one camera rule for a board, in the free canvas (left of the dock, under the top bar): the WHOLE board, top-aligned and centred
  * across, never past 1 and never below the lane's floor (Paul, 10 Nov: the whole model in view at first open, as the previous product's).
  * Zoomed out, each card draws its reduced face (ViewCardNode), so the whole board stays readable.
  */
-export function frameFor(nodes: readonly Node[], pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, maxZoom = FRAME_MAX_ZOOM): Viewport | null {
+export function frameFor(nodes: readonly Node[], pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, maxZoom = FRAME_MAX_ZOOM, routeBounds?: FrameBounds): Viewport | null {
   if (nodes.length === 0 || pane.width === 0) return null
-  const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
+  const bounds = frameBoundsOf(nodes, routeBounds), raw = free ?? paddingToInsets(computeFitPadding())
   const insets = { ...raw, top: frameTop(raw.top) }
   const limit = Math.min(maxZoom, FRAME_MAX_ZOOM)
   const column = viewportColumn()
@@ -162,7 +189,7 @@ export const FACE_RANGE: Record<FaceRegime, readonly [number, number]> = {
   full: [READABLE_WHOLE_ZOOM, 1], body: [LOD_BODY_RESTORED_ZOOM, READABLE_WHOLE_ZOOM - EPS], line: [CORE_LANE_FIT_FLOOR, LOD_BODY_HIDDEN_ZOOM - EPS],
 }
 /** The board as last drawn with each face: its places and heights, and the zoom it was drawn at. */
-export type FaceSnap = { readonly zoom: number; readonly nodes: readonly Node[] }
+export type FaceSnap = { readonly zoom: number; readonly nodes: readonly Node[]; readonly routeBounds?: FrameBounds }
 
 /** The camera's stand-in for the top of the kept ideas' label room (never drawn). */
 export const IDEAS_TOP = 'frame:ideas-top'
@@ -204,24 +231,24 @@ function frameOf(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: { width: nu
   // as wide as the stage allows (within the band), its top under the free canvas's top; what does not fit is panned to, never shrunk.
   // V12 Simple: compact faces at the type scale the board was laid out for, so their heights do not change with zoom and there is no face regime
   // to measure: the whole model at the largest zoom that fits (never past 1) where that is the floor, 0.5, or more; else from its top at the readable zoom.
-  if (simple) { const n = snaps.full ?? snaps.body ?? snaps.line; return n === undefined ? null : simpleFrame(n.nodes, pane, free) }
+  if (simple) { const n = snaps.full ?? snaps.body ?? snaps.line; return n === undefined ? null : simpleFrame(n.nodes, pane, free, n.routeBounds) }
   const full = snaps.full
   if (full === undefined) {
     const drawn = snaps.body ?? snaps.line
-    return drawn === undefined ? null : atZoom(drawn.nodes, pane, free, FACE_RANGE.full[1])
+    return drawn === undefined ? null : atZoom(drawn.nodes, pane, free, FACE_RANGE.full[1], drawn.routeBounds)
   }
   const [lo, hi] = FACE_RANGE.full
-  const whole = frameFor(full.nodes, pane, free, hi)
+  const whole = frameFor(full.nodes, pane, free, hi, full.routeBounds)
   if (whole !== null && whole.zoom >= lo) return whole
   // V12 Simple: a model that cannot fit whole opens at the readable floor (11 px text), never larger, so the most bands are in view; the top
   // bands are shown and the "N more below" cue stays. Detailed keeps the full band's own rule.
-  if (simple) return atZoom(full.nodes, pane, free, lo)
-  return atZoom(full.nodes, pane, free, Math.max(lo, Math.min(hi, acrossZoom(full.nodes, pane, free))))
+  if (simple) return atZoom(full.nodes, pane, free, lo, full.routeBounds)
+  return atZoom(full.nodes, pane, free, Math.max(lo, Math.min(hi, acrossZoom(full.nodes, pane, free, full.routeBounds))), full.routeBounds)
 }
 
-function simpleFrame(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined): Viewport | null {
+function simpleFrame(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined, routeBounds?: FrameBounds): Viewport | null {
   if (nodes.length === 0 || pane.width === 0) return null
-  const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
+  const bounds = frameBoundsOf(nodes, routeBounds), raw = free ?? paddingToInsets(computeFitPadding())
   const insets = { ...raw, top: frameTop(raw.top) }
   const freeW = Math.max(1, pane.width - raw.left - raw.right)
   const across = freeW / Math.max(1, bounds.width)
@@ -240,17 +267,17 @@ function simpleFrame(nodes: readonly Node[], pane: { width: number; height: numb
 }
 
 /** The zoom at which the board's width fills the free canvas across (its height not considered: what is below is panned to). */
-function acrossZoom(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined): number {
+function acrossZoom(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined, routeBounds?: FrameBounds): number {
   if (nodes.length === 0 || pane.width === 0) return 1
-  const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
+  const bounds = frameBoundsOf(nodes, routeBounds), raw = free ?? paddingToInsets(computeFitPadding())
   return Math.max(1, pane.width - raw.left - raw.right) / Math.max(1, bounds.width)
 }
 
 /** The board framed at exactly `zoom` (top under the free canvas's top, centred across), to draw a face once and measure it. */
-function atZoom(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined, zoom: number): Viewport | null {
+function atZoom(nodes: readonly Node[], pane: { width: number; height: number }, free: { top: number; right: number; bottom: number; left: number } | undefined, zoom: number, routeBounds?: FrameBounds): Viewport | null {
   if (nodes.length === 0 || pane.width === 0) return null
   zoom = Math.min(zoom, FRAME_MAX_ZOOM)
-  const bounds = getNodesBounds(nodes as Node[]), raw = free ?? paddingToInsets(computeFitPadding())
+  const bounds = frameBoundsOf(nodes, routeBounds), raw = free ?? paddingToInsets(computeFitPadding())
   const insets = { ...raw, top: frameTop(raw.top) }, freeW = Math.max(1, pane.width - insets.left - insets.right)
   return topAlignedFrame(bounds, insets, freeW, zoom)
 }
@@ -286,7 +313,7 @@ export function aimAfterFirstApproval(was: BoardSeen | null, now: View | null): 
   return was !== null && was.held && was.n === null && n.n === 1 && !n.held ? primaryAimOf(now) : null
 }
 
-function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?: number) => Viewport | null; framed: boolean } {
+function useViewCamera(userMoved: React.MutableRefObject<boolean>, routeBounds: FrameBounds | undefined): { fit: (ms?: number) => Viewport | null; framed: boolean } {
   // Codex 12:40Z (13:00 bank, cold B at 1232): the cards were painted at the canvas's untouched 0,0 scale 1 before the first frame was asked, so for a
   // moment they ran under the dock. The board is not shown until its FIRST frame is taken (snapped, not slid), or the person moves, or REVEAL_MS passes with cards held; later frames (a version, a resize) animate as before and never hide the board.
   const [framed, setFramed] = useState(false)
@@ -301,6 +328,8 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
   pane.current = { width, height }
   // The board as last drawn with each face (`cameraFrame`); cleared per version.
   const snaps = useRef<Partial<Record<FaceRegime, FaceSnap>>>({})
+  const routes = useRef(routeBounds)
+  routes.current = routeBounds
   // DL 07:48Z / PL-1040: after the FIRST approval (a first model held, then version 1 with nothing held) the camera brings the primary aim
   // into view, its question readable without panning; never on a later approval, never on a reload (no held first model seen before).
   const seen = useRef<{ held: boolean; n: number | null } | null>(null)
@@ -308,7 +337,7 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
   const fit = useCallback((ms: number = DURATION) => {
     const drawn = frameNodesOf(viewNodes(getNodes()), useViewStore.getState().view?.model == null), zoom = getViewport().zoom
     const simple = levelOf(useViewStore.getState().sid) === 'simple'
-    if (drawn.length > 0) snaps.current = { ...snaps.current, [simple ? 'full' : faceRegimeOf(zoom)]: { zoom, nodes: drawn.map((n) => ({ ...n, position: { ...n.position }, measured: { ...n.measured } })) } }
+    if (drawn.length > 0) snaps.current = { ...snaps.current, [simple ? 'full' : faceRegimeOf(zoom)]: { zoom, routeBounds: routes.current, nodes: drawn.map((n) => ({ ...n, position: { ...n.position }, measured: { ...n.measured } })) } }
     const v = cameraFrame(snaps.current, pane.current, undefined, aim.current, simple)
     if (v) void setViewport(v, { duration: ms })
     return v
@@ -343,7 +372,7 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
       const drawn = measuredOf(getNodes(), ids)
       // D3 (17 Nov): the free canvas's insets are part of the board (the lens bar or the panel placed late, a resize): the camera frames the room it has.
       const room = JSON.stringify(paddingToInsets(computeFitPadding()))
-      const board = `${drawnHeightsKey(drawn)}#${drawn.map((n) => `${n.position.x},${n.position.y}`).join('|')}#${room}`
+      const board = `${drawnHeightsKey(drawn)}#${drawn.map((n) => `${n.position.x},${n.position.y}`).join('|')}#${room}#${JSON.stringify(routes.current) ?? ''}`
       const now = `${board}@${getViewport().zoom}`
       const settled = drawn.length === ids.size && now === last && !viewLaying()
       last = now
@@ -448,7 +477,11 @@ function ViewFlow() {
   const activity = useRef<Activity>({ at: 0, active: false })
   // Every control the person presses to move the camera says so through this one function (handOf, above).
   const hand = handOf(movedAt, activity)
-  const { fit, framed } = useViewCamera(userMoved)
+  const routes = useBoardRoutes()
+  const drawnEdges = useMemo(() => routes === null || !isOlumiCoreLane() ? edges : edges.map((edge) => routes.get(edge.id)?.kind === 'blocked'
+    ? { ...edge, focusable: false, domAttributes: { ...edge.domAttributes, 'aria-hidden': true } } : edge), [edges, routes])
+  const routeBounds = useMemo(() => routeBoundsOf(routes), [routes])
+  const { fit, framed } = useViewCamera(userMoved, routeBounds)
   // V11: the team's disagreement is brought into view once per reveal, never over the person's own move (./revealCamera.ts).
   useRevealInView(movedAt)
   useOpenInView(movedAt)
@@ -530,7 +563,7 @@ function ViewFlow() {
   const mine = (e: unknown) => { if (e) { userMoved.current = true; movedAt.current += 1; activity.current = { at: Date.now(), active: true } } }
   const mineEnd = (e: unknown) => { if (e) activity.current = { at: Date.now(), active: false } }
   return (
-    <>
+    <BoardRoutesContext.Provider value={routes}>
       <ReactFlow snapToGrid={snapToGrid} snapGrid={snapGrid}
         // Paul's option inspector (audit F34): a press on an option card opens its details, as right-click "Open details" does.
         onNodeClick={(e, n) => {
@@ -553,7 +586,7 @@ function ViewFlow() {
           e.preventDefault()
           useLaneInspector.getState().open({ kind: 'link', id })
         } : undefined}
-        className={framed ? 'olumi-look' : 'olumi-look ok-board-unframed'} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
+        className={framed ? 'olumi-look' : 'olumi-look ok-board-unframed'} nodes={nodes} edges={drawnEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
         onPaneContextMenu={(e) => { e.preventDefault(); setMenu({ kind: 'pane', screenPos: { x: e.clientX, y: e.clientY } }) }}
         onNodeContextMenu={(e, n) => {
           e.preventDefault()
@@ -614,7 +647,7 @@ function ViewFlow() {
       {/* V12: in Simple, Olumi's note is a badge on its card and its words are in the panel; the floating note card is Detailed's. */}
       {level === 'simple' ? null : <OlumiAttentionCard />}
       <OutputsDock />
-    </>
+    </BoardRoutesContext.Provider>
   )
 }
 

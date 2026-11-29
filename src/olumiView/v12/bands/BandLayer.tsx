@@ -4,10 +4,10 @@
  * nodes as placed; no word here is core's: they are the boards' fixed notation chrome.
  */
 import { controls } from '../../../styles/controls'
-import { useMemo, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import { typography } from '../../../styles/typography'
-import { useStore, ViewportPortal, type Node } from '@xyflow/react'
+import { useStore, useStoreApi, ViewportPortal, type Node } from '@xyflow/react'
 import { OkIcon } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import { useCanvasStore } from '../../../canvas/store'
@@ -19,6 +19,7 @@ import { levelOf, useSimpleLevel } from '../simpleStore'
 import { bandLabelOf, bandOf, FOLD_ID, foldsInputs, IDEA_PREFIX, unlinkedIds, type BandId } from './bands'
 import { setInputsOpen, useInputsOpen } from './foldStore'
 import { groupBandOf } from './groups'
+import { useBandLabelBoxes } from './bandLabelBoxes'
 
 /** What the unlinked mark says, on hover and to a reader: the mark itself is an icon, quiet, so four of them do not read as four faults (DL look, 17 Nov). */
 export const NOT_LINKED = 'No link touches this figure'
@@ -62,6 +63,36 @@ export function bandLabelsOf(nodes: readonly Pick<Node, 'id' | 'position'>[], mo
 export const labelsAboveFold = <T extends { y: number }>(labels: readonly T[], ty: number, zoom: number, height: number): T[] =>
   height <= 0 ? [...labels] : labels.filter((l) => l.y * zoom + ty < height)
 
+/** Measure inside the portal, including when its contents attach after BandLayer renders. */
+function BandObstacles({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const flow = useStoreApi()
+  useLayoutEffect(() => {
+    const layer = ref.current
+    if (!layer) return
+    const elements = [...layer.querySelectorAll<HTMLElement>('[data-band-label], [data-not-linked]')]
+    const read = () => {
+      const zoom = flow.getState().transform[2]
+      const origin = layer.getBoundingClientRect()
+      // Normalise subpixel noise from applying and then removing the viewport transform.
+      const units = (px: number) => Math.round(px / zoom * 1e6) / 1e6
+      useBandLabelBoxes.getState().put(elements.flatMap((element) => {
+        const rect = element.getBoundingClientRect()
+        if (!rect.width || !rect.height) return []
+        const id = element.dataset.bandLabel !== undefined ? `label:${element.dataset.bandLabel}` : `unlinked:${element.dataset.notLinked}`
+        return [{ id, x: units(rect.x - origin.x), y: units(rect.y - origin.y), w: units(rect.width), h: units(rect.height) }]
+      }))
+    }
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    elements.forEach((element) => observer.observe(element))
+    return () => observer.disconnect()
+  })
+  useLayoutEffect(() => () => useBandLabelBoxes.getState().put([]), [])
+  return <div ref={ref} className="pointer-events-none" data-testid="view-band-layer">{children}</div>
+}
+
 export function BandLayer() {
   const level = useSimpleLevel((s) => levelOf(useViewStore.getState().sid, s))
   const core = useViewStore((s) => s.view?.model ?? null)
@@ -70,8 +101,11 @@ export function BandLayer() {
   const open = useInputsOpen((s) => s.open)
   const model = useMemo(() => (core === null ? null : drawnModelOf(core)), [core])
   const all = useMemo(() => bandLabelsOf(nodes, model), [nodes, model])
-  const ty = useStore((s) => s.transform[1]), zoom = useStore((s) => s.transform[2]), paneH = useStore((s) => s.height)
-  const labels = labelsAboveFold(all, ty, zoom, paneH)
+  const aboveFold = useStore(
+    (s) => labelsAboveFold(all, s.transform[1], s.transform[2], s.height),
+    (a, b) => a.length === b.length && a.every((label, i) => label === b[i]),
+  )
+  const visible = new Set(aboveFold.map(({ band }) => band))
   // The board's type scale (layout.ts simpleScaleOf), the cards' own, so a label is the size of the text it labels.
   const scale = useMemo(() => nodes.map((n) => (n.data as { scale?: number }).scale).find((x) => x !== undefined), [nodes])
   const unlinked = useMemo(() => (model === null ? new Set<string>() : new Set(unlinkedIds(model))), [model])
@@ -80,10 +114,10 @@ export function BandLayer() {
   const folds = model !== null && foldsInputs(model), expanded = folds && sid !== null && open[sid] === true
   return (
     <ViewportPortal>
-      <div className="pointer-events-none" data-testid="view-band-layer">
-        {labels.map(({ band, x, y }) => (
+      <BandObstacles>
+        {all.map(({ band, x, y }) => (
           <div key={band} data-band-label={band} style={{ '--band-x': `${x}px`, '--band-y': `${y - SIMPLE_LABEL_GAP}px`, '--band-marker-overhang': `${KIND_GLYPH_PX / 2}px`, '--o-s': scale } as CSSProperties}
-            className={`${typography.viewPanelMeta} ok-band-label pointer-events-none absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-canvas pr-1 leading-tight`}>
+            className={`${typography.viewPanelMeta} ok-band-label pointer-events-none absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-canvas pr-1 leading-tight${visible.has(band) ? '' : ' invisible'}`}>
             <span className="inline-flex shrink-0 items-center gap-0.5">
               {band === 'ideas' ? <IdeaMark /> : bandKindsOf(band, model).map((kind) => <NodeShapeIndicator key={kind} nodeKind={kind} size={14} />)}
             </span>
@@ -102,7 +136,7 @@ export function BandLayer() {
             <OkIcon id="not-linked" size={14} decorative inherit className="[&>svg]:h-[calc(14px*var(--o-s,1))] [&>svg]:w-[calc(14px*var(--o-s,1))]" />
           </Hover>
         ))}
-      </div>
+      </BandObstacles>
     </ViewportPortal>
   )
 }

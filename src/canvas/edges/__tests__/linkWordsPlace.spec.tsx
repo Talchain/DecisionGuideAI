@@ -19,6 +19,19 @@ import { linkWordsIdOf } from '../../../olumiView/canvas'
 import { EdgeLabelLayer } from '../../../olumiView/__tests__/edgeLabelLayer'
 
 afterEach(() => { cleanup(); useViewStore.setState(useViewStore.getInitialState(), true) })
+
+it('places words on the length-sampled polyline instead of the handle midpoint, clear of the band box', () => {
+  const path = 'M 0,0 L 120,0 L 120,80'
+  const midpoint = { x: 60, y: 40 }
+  const size = { w: 12, h: 12 }
+  expect(linkWordsAt(path, [], size, midpoint)).toEqual({ x: 100, y: 0 })
+  const band = { x: -20, y: -10, w: 139, h: 20 }
+  const at = linkWordsAt(path, [band], size, midpoint)
+  expect(at.y).toBeGreaterThan(0)
+  expect(at.x).toBe(120)
+  expect(at.leaderTo).toBeUndefined()
+})
+
 /** The edge with only the props it reads (React Flow passes the rest). */
 const Edge = ViewLinkEdge as unknown as (p: Record<string, unknown>) => JSX.Element
 const ends = { sourceX: 0, sourceY: 0, targetX: 0, targetY: 400, sourcePosition: Position.Bottom, targetPosition: Position.Top }

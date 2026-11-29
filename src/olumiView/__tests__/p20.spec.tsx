@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
-import { getBezierPath, Position } from '@xyflow/react'
+import { Position } from '@xyflow/react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { useCanvasStore } from '../../canvas/store'
@@ -16,6 +16,8 @@ import { LayerPanel } from '../v12/lenses/LensesMenu'
 import { setDefaultLevel } from '../v12/simpleStore'
 import { LinkDetail } from '../model/detail'
 import { isSizeEdit } from '../v12/edit/EditForm'
+import { routeBoard, type EdgeIn } from '../v12/links/router'
+import { linkRole, sizedLink } from '../v12/contract'
 
 vi.mock('../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
 vi.mock('../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttentionCard: () => null }))
@@ -199,20 +201,43 @@ function drawPair(view: View, first: ViewLink) {
 
 const mountedEdge = (id: string) => screen.getByTestId(`rf__edge-${id}`)
 const edgePath = (id: string) => mountedEdge(id).querySelector('.react-flow__edge-path')!.getAttribute('d')!
-const pathXs = (d: string) => d.match(/-?[\d.]+/g)!.filter((_, i) => i % 2 === 0).map(Number)
-const PARALLEL_GAP = 24 // --ok-link-parallel-gap, in flow units
+function pairRoutes() {
+  const { nodes, edges } = useCanvasStore.getState()
+  const cards = nodes.map(({ id, position, measured }) => ({ id, ...position, w: measured!.width!, h: measured!.height! }))
+  const byId = new Map(cards.map((card) => [card.id, card]))
+  return routeBoard({
+    cards, labels: [],
+    edges: edges.map(({ id, type, source: from, target: to, data }): EdgeIn => {
+      const a = byId.get(from)!, b = byId.get(to)!
+      const link = data?.link as ViewLink | undefined
+      const role = link ? linkRole(link) : null
+      return {
+        id, type: type!, from, to, role, kind: link?.kind ?? null, viewIndex: (data?.i as number | undefined) ?? -1,
+        sizes: link ? sizedLink(link) : null, effect: link?.causal != null || role === 'effect',
+        source: { x: a.x + a.w / 2, y: a.y + a.h, side: 'bottom' },
+        target: { x: b.x + b.w / 2, y: b.y, side: 'top' },
+      }
+    }),
+  })
+}
 
-it('P3 draws and opens each same-direction link, preserving the golden single-link path byte for byte', () => {
+function expectBoardPaths(ids: readonly string[]) {
+  const routes = pairRoutes()
+  for (const id of ids) {
+    const route = routes.get(id)
+    expect(route?.kind, id).not.toBe('blocked')
+    expect(edgePath(id), id).toBe(route && route.kind !== 'blocked' ? route.path : undefined)
+  }
+}
+
+it('P3 draws and opens each same-direction link on its board route', () => {
   const { view, model, first, firstIndex, second, secondIndex } = parallelFixture(golden())
   const firstId = `${first.from}->${first.to}:${first.kind}`
   const secondId = `${first.from}->${first.to}:${second.kind}`
   install(view)
   drawPair(view, first)
   const base = render(<ViewCanvas />)
-  expect(edgePath(firstId)).toBe(getBezierPath({
-    sourceX: 200, sourceY: 250, targetX: 200, targetY: 350,
-    sourcePosition: Position.Bottom, targetPosition: Position.Top,
-  })[0])
+  expectBoardPaths([firstId])
   base.unmount()
 
   const paired = { ...view, model: { ...model, links: [...model.links, second] } }
@@ -222,8 +247,8 @@ it('P3 draws and opens each same-direction link, preserving the golden single-li
   expect(firstId).not.toBe(secondId)
   expect(mountedEdge(firstId).querySelector(`[data-view-link="links.${firstIndex}"]`)).toBeInTheDocument()
   expect(mountedEdge(secondId).querySelector(`[data-view-link="links.${secondIndex}"]`)).toBeInTheDocument()
-  const secondXs = pathXs(edgePath(secondId))
-  expect(pathXs(edgePath(firstId)).map((x, i) => Math.abs(x - secondXs[i]!))).toEqual(Array(4).fill(PARALLEL_GAP))
+  expectBoardPaths([firstId, secondId])
+  expect(edgePath(firstId)).not.toBe(edgePath(secondId))
   for (const [id, link] of [[firstId, first], [secondId, second]] as const) {
     fireEvent.click(mountedEdge(id).querySelector('.react-flow__edge-interaction')!)
     expect(useLaneInspector.getState().current).toMatchObject({ target: { kind: 'link', id } })
@@ -231,23 +256,19 @@ it('P3 draws and opens each same-direction link, preserving the golden single-li
   }
 })
 
-it('P3 separates opposite directions and locates each link’s words on its own path', () => {
+it('P3 draws opposite directions on distinct board routes and keeps each link’s words', () => {
   const { view, model, first, firstIndex, second, secondIndex } = parallelFixture(golden(), true)
   model.links[firstIndex] = { ...first, label: '+' }
   model.links.push(second)
   install(view)
   drawPair(view, first)
   const { container } = render(<ViewCanvas />)
-  const linkXs = [firstIndex, secondIndex].map((i) => {
-    const xs = pathXs(edgePath(linkIdOf(model, i)))
-    const words = container.querySelector<HTMLElement>(`[data-view-link-words="links.${i}"]`)!
-    expect(words).toHaveTextContent(model.links[i]!.label)
-    expect(xs).toEqual(Array(4).fill(xs[0]))
-    expect(parseFloat(words.style.getPropertyValue('--link-x'))).toBe(xs[0])
-    expect(parseFloat(words.style.getPropertyValue('--link-y'))).toBe(300)
-    return xs[0]!
-  })
-  expect(Math.abs(linkXs[0]! - linkXs[1]!)).toBe(PARALLEL_GAP)
+  const ids = [linkIdOf(model, firstIndex), linkIdOf(model, secondIndex)]
+  expectBoardPaths(ids)
+  expect(edgePath(ids[0]!)).not.toBe(edgePath(ids[1]!))
+  for (const i of [firstIndex, secondIndex]) {
+    expect(container.querySelector(`[data-view-link-words="links.${i}"]`)).toHaveTextContent(model.links[i]!.label)
+  }
 })
 
 it.each(['parallel', 'forward', 'reverse'])('P3 selects the %s link by its Lenses index and uses its own bodies after an equal re-read', async (direction) => {

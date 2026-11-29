@@ -89,11 +89,11 @@ describe('the routes stay whole at 1232: what each says once', () => {
     const factor = render(<ViewCard card={route('cross_team_adoption')} />).container.querySelector('[data-view="cross_team_adoption.face.line.text"]')!
     expect(factor.className).not.toMatch(/(^| )hidden( |$)/)
   })
-  it('a route’s rail into a factor is drawn at rest like every link (panel-visual L1): nothing in the layout holds a rail back until a card is active', () => {
+  it('an unmounted board router leaves the per-edge rail into a factor visible at rest', () => {
     const l = strategy.model!.links.find((x) => x.from === 'top_down_enterprise_sale' && x.to === 'cross_team_adoption')!
     expect(l).toBeDefined()
     const i = cardLinks(strategy.model!).find((x) => x.link === l)!.i
-    // Rendered by the lane's edge with nothing hovered or selected: a path is drawn, and no focus path fades it.
+    // Rendered without a board router, with nothing hovered or selected: a path is drawn, and no focus path fades it.
     expect(restingEdge(drawLinkEdge(l, i))).toMatchObject({ drawn: true, faded: false }); cleanup()
     // The rail's own geometry (canvas/edges/linkRail.ts): with the route's card under the head row and its target in it beside another head card, the edge draws the
     // route round the board, at rest, on the very path `railOf` computes, never the straight curve between the cards.
