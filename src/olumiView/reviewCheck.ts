@@ -8,17 +8,18 @@ interface Draft {
   editing: boolean
   saving: boolean
   receipt: 'saved' | 'failed' | null
+  savedId: number | null
   seq: number
 }
 
-const empty: Draft = { text: '', editing: false, saving: false, receipt: null, seq: 0 }
+const empty: Draft = { text: '', editing: false, saving: false, receipt: null, savedId: null, seq: 0 }
 export const useReviewCheck = create<{ drafts: Partial<Record<string, Draft>> }>()(() => ({ drafts: {} }))
 export const reviewDraftOf = (sid: string): Draft => useReviewCheck.getState().drafts[sid] ?? empty
 
 export function placeOf(view: View | null): 'board' | 'foot' | null {
   if (view?.review_check == null) return null
   if (boardDraftOf(view) !== null) return 'board'
-  return view.review_check.note !== null || reviewDraftOf(view.id).text !== '' ? 'foot' : null
+  return view.review_check.note !== null || reviewDraftOf(view.id).editing ? 'foot' : null
 }
 
 function update(sid: string, patch: Partial<Draft>): void {
@@ -26,7 +27,7 @@ function update(sid: string, patch: Partial<Draft>): void {
 }
 
 export function edit(sid: string, text: string): void {
-  update(sid, { text, editing: true, receipt: null, seq: reviewDraftOf(sid).seq + 1 })
+  update(sid, { text, editing: true, receipt: null, savedId: null, seq: reviewDraftOf(sid).seq + 1 })
 }
 
 // A return to the same scenario is a new visit for feedback from in-flight writes.
@@ -53,17 +54,16 @@ async function write(sid: string, body: Parameters<typeof writes.check>[1]): Pro
   const pressVisit = visit
   const pressReset = reset
   const current = () => pressVisit === visit && pressReset === reset && reviewDraftOf(sid).seq === seq
-  update(sid, { saving: true, receipt: null, seq })
+  update(sid, { saving: true, receipt: null, savedId: null, seq })
   try {
     const { review_check: note } = await writes.check(sid, body, `check:${sid}:${++opNumber}`)
     const views = useViewStore.getState()
     if (views.sid === sid && views.at === null && pressReset === reset) await views.refresh()
     if (!current()) return
-    const matches = 'text' in body ? note?.text === body.text.trim() : note === null
-    if (!matches) {
+    if ('text' in body && note?.text === body.text.trim()) {
+      update(sid, { text: '', editing: false, receipt: 'saved', savedId: note.id })
+    } else if ('text' in body || note !== null) {
       update(sid, { receipt: 'failed' })
-    } else if ('text' in body) {
-      update(sid, { text: '', editing: false, receipt: 'saved' })
     }
   } catch {
     if (current()) update(sid, { receipt: 'failed' })

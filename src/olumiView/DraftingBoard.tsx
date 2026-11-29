@@ -30,8 +30,8 @@ import { retryFirstDraw, useFirstDraw } from './canvas'
 import type { View } from './client'
 import { EARLY_FAILED, earlyOf } from './early'
 import { EarlyAnswer } from './EarlyAnswer'
-import { ReviewCheck } from './ReviewCheck.tsx'
-import { placeOf } from './reviewCheck.ts'
+import { ReviewCheck } from './ReviewCheckField'
+import { placeOf } from './reviewCheck'
 
 type Draft = NonNullable<View['draft']>
 
@@ -110,17 +110,19 @@ function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): J
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
       <div className={`pointer-events-auto space-y-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px] overflow-y-auto' : early === null ? 'max-w-[420px]' : 'max-h-[80vh] max-w-[560px] overflow-y-auto'}`}>
-        <p role="status" aria-live="polite" className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
-          {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
-          <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
-        </p>
+        <div role="status" aria-live="polite" className="space-y-2">
+          <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
+            {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
+            <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
+          </p>
+          {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
+          {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+        </div>
         {view !== null && check != null && placeOf(view) === 'board' ? (secondary ? (
           <PanelSection variant="quiet" fold="closed" heading={check.copy.heading} toggle={{ 'data-view': 'review_check.copy.heading' }}>
             <ReviewCheck sid={view.id} check={check} />
           </PanelSection>
         ) : <ReviewCheck sid={view.id} check={check} />) : null}
-        {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
-        {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
         {running
           ? (draft.stop == null ? null : (
               <div className="flex items-center justify-center gap-1">

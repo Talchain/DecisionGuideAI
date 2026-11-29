@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { forgetThisPerson } from '../../olumiCore/signout'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 import type { View } from '../client'
 import { DraftingBoard } from '../DraftingBoard'
 import golden from '../golden/pricing.view.json'
-import { forgetReviewChecks } from '../reviewCheck.ts'
+import { forgetReviewChecks, useReviewCheck } from '../reviewCheck'
 import { useViewStore } from '../store'
 import { ViewChat } from '../ViewChat'
 
@@ -43,7 +44,7 @@ const receipt = () => screen.queryByTestId('view-check-receipt')
 const chip = () => screen.findByTestId('view-chat-foot-check')
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-let served: View
+let served: View | null
 let post: () => Response | Promise<Response>
 let writes: { url: string; body: unknown }[]
 let reads: string[]
@@ -68,7 +69,7 @@ beforeEach(() => {
       return post()
     }
     reads.push(url)
-    return json(served)
+    return served === null ? json({ error: 'View unavailable' }, 500) : json(served)
   }) as unknown as typeof fetch)
 })
 
@@ -133,6 +134,38 @@ describe('the private review check', () => {
     expect(screen.getByTestId('view-check-note')).toHaveTextContent(note.text)
   })
 
+  it('shows no saved receipt if the write succeeds and the View refresh fails', async () => {
+    const older = { id: note.id - 1, text: 'I would revisit this after the next quarter.' }
+    surfaces({ ...drafting(), review_check: { copy, note: older } })
+    const answer = holdWrite()
+    served = null
+    fireEvent.click(screen.getByTestId('view-check-edit'))
+    type(note.text)
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(writes).toHaveLength(1))
+    await answer({ review_check: note })
+    expect(reads).toHaveLength(1)
+    expect(useReviewCheck.getState().drafts[sid]).toMatchObject({ savedId: note.id, saving: false })
+    expect(screen.getByTestId('view-check-note')).toHaveTextContent(older.text)
+    expect(receipt()).toBeNull()
+  })
+
+  it('hides the saved receipt when a poll brings a different note id with the same text', async () => {
+    surfaces()
+    const answer = holdWrite()
+    served = withNote(drafting())
+    type(note.text)
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(writes).toHaveLength(1))
+    await answer({ review_check: note })
+    expect(receipt()).toHaveTextContent(copy.saved)
+
+    served = { ...drafting(), review_check: { copy, note: { ...note, id: note.id + 1 } } }
+    await act(async () => { await useViewStore.getState().refresh() })
+    expect(screen.getByTestId('view-check-note')).toHaveTextContent(note.text)
+    expect(receipt()).toBeNull()
+  })
+
   it('shows Core’s failure words and keeps the typed text after a failed save', async () => {
     surfaces()
     const answer = holdWrite()
@@ -185,6 +218,27 @@ describe('the private review check', () => {
     expect(receipt()).toBeNull()
   })
 
+  it('forgets private text on sign-out and ignores the pending save’s late answer', async () => {
+    surfaces()
+    const answer = holdWrite()
+    served = withNote(drafting())
+    type(note.text)
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(writes).toHaveLength(1))
+    expect(useReviewCheck.getState().drafts[sid]).toMatchObject({ text: note.text, saving: true })
+
+    act(forgetThisPerson)
+    expect(useReviewCheck.getState().drafts).toEqual({})
+    expect(screen.queryByTestId('view-check')).toBeNull()
+    await answer({ review_check: note })
+    expect(useReviewCheck.getState().drafts).toEqual({})
+    expect(reads).toEqual([])
+
+    act(() => show(withNote(drafting())))
+    expect(screen.getByTestId('view-check-note')).toHaveTextContent(note.text)
+    expect(receipt()).toBeNull()
+  })
+
   it('keeps the saved note readable on the stopped and failed boards', () => {
     const view = withNote(drafting())
     surfaces({ ...view, draft: { ...view.draft!, status: 'stopped', words: 'You stopped this draft.' } })
@@ -209,6 +263,15 @@ describe('the private review check', () => {
     expect(field()).toHaveValue(note.text)
   })
 
+  it('moves keyboard focus from Edit into the textarea', async () => {
+    surfaces(landed(note))
+    fireEvent.click(await chip())
+    const editButton = screen.getByTestId('view-check-edit')
+    editButton.focus()
+    fireEvent.click(editButton)
+    expect(document.activeElement).toBe(field())
+  })
+
   it('sends a typed removal and drops the foot chip once the View has no note', async () => {
     surfaces(landed(note))
     const answer = holdWrite()
@@ -230,18 +293,42 @@ describe('the private review check', () => {
     expect(field()).toHaveValue(note.text)
   })
 
+  it('keeps the footer chip and editor open after clearing the unsaved text', async () => {
+    surfaces()
+    type(note.text)
+    act(() => show(landed(null)))
+    const button = await chip()
+    fireEvent.click(button)
+    const textarea = field()
+    type('')
+    expect(button).toBeVisible()
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(field()).toBe(textarea)
+    expect(textarea).toBeVisible()
+    expect(textarea).toHaveValue('')
+    expect(saveButton()).toBeDisabled()
+  })
+
   it('omits the foot chip and its source when no note or text is held', () => {
     const { container } = surfaces(landed(null))
     expect(screen.queryByTestId('view-chat-foot-check')).toBeNull()
     expect(container.querySelector('[data-foot-source="check"]')).toBeNull()
   })
 
-  it('keeps the field below and outside the drafting status live region', () => {
-    surfaces()
+  it('announces the early answer and draft failure in the live region above the field', () => {
+    const view = drafting()
+    const draft = { ...view.draft!, early: { text: 'An early answer from your brief.' } }
+    surfaces({ ...view, draft })
     const status = screen.getByTestId('view-drafting-words').closest('[role="status"]')
     expect(status).toHaveAttribute('aria-live', 'polite')
     expect(status).toHaveTextContent('Building the model')
+    expect(status).toContainElement(screen.getByTestId('view-drafting-early'))
     expect(status?.nextElementSibling).toBe(screen.getByTestId('view-check'))
+    expect(field().closest('[role="status"]')).toBeNull()
+
+    act(() => show({ ...view, draft: { ...draft, status: 'failed', words: 'The draft could not finish.' } }))
+    expect(status).toContainElement(screen.getByTestId('view-drafting-early'))
+    expect(status).toContainElement(screen.getByTestId('view-drafting-early-failed'))
     expect(field().closest('[role="status"]')).toBeNull()
   })
 

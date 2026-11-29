@@ -15,7 +15,7 @@ import { useModelNotice } from '../olumiView/notice'
 import { useViewChat } from '../olumiView/ViewChat'
 import { usePreMortemGate } from '../olumiView/lens'
 import { useFigureFirst } from '../olumiView/ViewFigureFirst'
-import { forgetReviewChecks } from '../olumiView/reviewCheck.ts'
+import { forgetReviewChecks } from '../olumiView/reviewCheck'
 
 /** Signs this browser out of olumi-core; throws (a TeamApiError, in core's or the page's words) when it did not go through. */
 export async function signOutOfOlumi(): Promise<void> {
