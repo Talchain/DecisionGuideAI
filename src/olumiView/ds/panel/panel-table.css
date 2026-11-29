@@ -13,15 +13,15 @@
 }
 
 .panel-table[data-cols='2'] {
-  grid-template-columns: var(--panel-table-first-track) minmax(0, auto);
+  grid-template-columns: var(--panel-table-first-track) minmax(min-content, auto);
 }
 
 .panel-table[data-cols='3'] {
-  grid-template-columns: var(--panel-table-first-track) repeat(2, minmax(0, auto));
+  grid-template-columns: var(--panel-table-first-track) minmax(0, auto) minmax(min-content, auto);
 }
 
 .panel-table[data-cols='4'] {
-  grid-template-columns: var(--panel-table-first-track) repeat(3, minmax(0, auto));
+  grid-template-columns: var(--panel-table-first-track) minmax(0, auto) minmax(0, auto) minmax(min-content, auto);
 }
 
 .panel-table > [role='row'] {
