@@ -71,6 +71,12 @@ export const CANVAS_TYPE_PX = {
   edgeLabel: 11,
 } as const
 
+/**
+ * The right-hand panel's measure (line length): every panel tab body, Reasoning's own (AnalysisNewTabBody) and Compare's, so the tabs read
+ * as one panel (shell contract, the `self` surfaces). The panel parts' PanelTool applies it.
+ */
+export const PANEL_MEASURE = 'max-w-[440px]'
+
 export const typography = {
   // Display (Hero)
   display: 'text-5xl font-bold font-sans leading-tight tracking-tight',
