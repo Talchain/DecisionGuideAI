@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => ({ select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null }) }) }) }) },
@@ -218,10 +219,13 @@ describe('one picker for every kind of comparison, and the empty states', () => 
     whatifs = { whatifs: [{ id: 'w_7', name: 'Busier week', by: 'Ada', at: 't', version: 3, edits: [], about: 'A what-if on version 3' }] }
     const view = fixture('ui9-a6-since-v3')
     show(view)
-    const pick = screen.getByTestId('core-compare-with') as HTMLSelectElement
-    await waitFor(() => expect([...pick.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['Earlier versions', 'Saved what-ifs', 'Your other scenarios']))
-    expect([...pick.options].map((o) => [o.value, o.textContent])).toEqual([['v:2', 'Version 2'], ['v:1', 'Version 1'], ['w_7', 'What-if: Busier week'], ['s_other', 'Launch']])
-    fireEvent.change(pick, { target: { value: 'w_7' } })
+    const pick = screen.getByTestId('core-compare-with')
+    fireEvent.click(pick)
+    const menu = screen.getByRole('menu')
+    await waitFor(() => expect(within(menu).getAllByRole('presentation').map((g) => g.textContent)).toEqual(['Earlier versions', 'Saved what-ifs', 'Your other scenarios']))
+    expect(within(menu).getAllByRole('menuitemradio').map((o) => [o.getAttribute('data-menu-row'), o.textContent])).toEqual([['v:2', 'Version 2'], ['v:1', 'Version 1'], ['w_7', 'What-if: Busier week'], ['s_other', 'Launch']])
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    chooseFrom(pick, 'What-if: Busier week')
     await waitFor(() => expect(paths).toContain(`/api/compare?a=${view.id}&b=w_7`))
     expect(screen.queryByTestId('core-compare-out')).toBeNull()
   })
@@ -239,7 +243,10 @@ describe('one picker for every kind of comparison, and the empty states', () => 
     whatifs = { whatifs: [{ id: 'w_7', name: 'Busier week', by: 'Ada', at: 't', version: 1, edits: [], about: 'A what-if on version 1' }] }
     show(one)
     await waitFor(() => expect(paths).toContain(`/api/compare?a=${v.id}&b=w_7`))
-    expect([...(screen.getByTestId('core-compare-with') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['w_7'])
+    const pick = screen.getByTestId('core-compare-with')
+    expect(pick).toHaveAccessibleDescription('What-if: Busier week')
+    fireEvent.click(pick)
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.getAttribute('data-menu-row'))).toEqual(['w_7'])
     expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 1 with')
     expect(screen.getByTestId('core-compare-one').textContent).toBe(COMPARE_ONE_VERSIONS)
     expect(paths.some((p) => p.includes(`/scenarios/${v.id}/compare`))).toBe(false)
@@ -271,10 +278,10 @@ describe('one picker for every kind of comparison, and the empty states', () => 
     }) as unknown as typeof fetch)
     show(fixture('ui9-a6-since-v3'))
     expect((await screen.findByTestId('core-compare-error')).textContent).toBe('core was busy')
-    const pick = screen.getByTestId('core-compare-with') as HTMLSelectElement
-    fireEvent.change(pick, { target: { value: 'v:1' } })
+    const pick = screen.getByTestId('core-compare-with')
+    chooseFrom(pick, 'Version 1')
     await screen.findByTestId('core-compare-out')
-    fireEvent.change(pick, { target: { value: 'v:2' } })
+    chooseFrom(pick, 'Version 2')
     await waitFor(() => expect(compared().filter((p) => p.includes('from=2&to=3')).length).toBe(2))
     await screen.findByTestId('core-compare-out')
     expect(screen.queryByTestId('core-compare-error')).toBeNull()

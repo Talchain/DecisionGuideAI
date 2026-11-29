@@ -292,7 +292,8 @@ describe('2. the opening of every reply shows; a long reply folds its tail', () 
     // CONTRAST (the lead path): the same long reply WITH core's lead keeps the one "Full answer" disclosure, closed at rest.
     cleanup()
     const led = q(show(withAnswer(base, k, { answer: [{ text: LATER }], lead: { opening: 'Count the walkers first.', points: ['Then size the room.'] } } as Partial<Answer>)), 'view-chat-latest')!
-    expect([q(led, 'view-reply-full')?.querySelector('summary')?.textContent, (q(led, 'view-reply-full') as HTMLDetailsElement | null)?.open]).toEqual(['Full answer', false])
+    const toggle = q(led, 'view-reply-full')?.querySelector('button[aria-expanded]')
+    expect([toggle?.textContent, toggle?.getAttribute('aria-expanded')]).toEqual(['Full answer', 'false'])
   })
 
   it('a cite keeps its number by its place in core\'s parts while the blocks before it are folded', () => {

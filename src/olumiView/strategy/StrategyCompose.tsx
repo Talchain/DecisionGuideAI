@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../../olumiCore/team/api'
 import { FIELD, LABEL } from '../../olumiCore/team/ui'
+import { PanelSelect } from '../ds/panel'
 import type { View } from '../client'
 
 type FormWords = { about: string; stance: string; text: string; source: string; source_example: string; send: string; private: string }
@@ -60,16 +61,14 @@ export function StrategyFields({ vocab, view, pick, onPick, disabled }: { vocab:
   return (
     <div className="grid gap-2" data-testid="team-view-strategy">
       <label className={LABEL}>{vocab.form.about}
-        <select data-testid="team-view-about" className={`${FIELD} mt-1`} value={pick.about} disabled={disabled} onChange={(e) => onPick({ ...pick, about: e.target.value })}>
-          <option value="" />
-          {cards.map((c) => <option key={c.id} value={c.id}>{c.heading}</option>)}
-        </select>
+        <PanelSelect data-testid="team-view-about" label={vocab.form.about} value={pick.about} disabled={disabled}
+          options={[{ key: '', text: '' }, ...cards.map((c) => ({ key: c.id, text: c.heading }))]}
+          onChange={(key) => onPick({ ...pick, about: key })} />
       </label>
       <label className={LABEL}>{vocab.form.stance}
-        <select data-testid="team-view-stance" className={`${FIELD} mt-1`} value={pick.stance} disabled={disabled} onChange={(e) => onPick({ ...pick, stance: e.target.value })}>
-          <option value="" />
-          {vocab.stances.map((s) => <option key={s.id} value={s.id}>{s.text}</option>)}
-        </select>
+        <PanelSelect data-testid="team-view-stance" label={vocab.form.stance} value={pick.stance} disabled={disabled}
+          options={[{ key: '', text: '' }, ...vocab.stances.map((s) => ({ key: s.id, text: s.text }))]}
+          onChange={(key) => onPick({ ...pick, stance: key })} />
       </label>
       {pick.about === '' ? null : (
         <>

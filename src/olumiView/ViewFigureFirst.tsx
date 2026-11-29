@@ -7,6 +7,7 @@
  * (`session.figure_first`). The entry never holds Olumi's figure, so the panel cannot draw it. The side by side draws each figure's own words
  * and places the two on one axis by their numbers (layout.ts figureAxisOf); it writes no number, no distance and no "closer" of its own.
  */
+import { PanelSection } from './ds/panel'
 import type { CSSProperties } from 'react'
 import { create } from 'zustand'
 import { typography } from '../styles/typography'
@@ -118,45 +119,46 @@ export function FigureFirstSideBySide({ given, headings }: { given: FigureFirstG
   const axis = figureAxisOf(given)
   const point = 'value' in given.theirs
   return (
-    <details open className={`${typography.viewPanelBody} rounded-lg border border-panel-border bg-panel p-3`} data-testid="view-figure-first-given">
-      <summary className={`${typography.panelHeader} cursor-pointer`}><span data-ff="given.label">{given.label}</span></summary>
-      <div className="mt-2 space-y-3">
-        <ul className="m-0 list-none space-y-1 p-0">
-          <li className="flex items-baseline gap-2" data-ff-figure="theirs">
-            <span className="h-2 w-2 flex-none rounded-full bg-text-body" aria-hidden="true" />
-            <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.theirs">{headings.theirs}</span>
-            <Hover words={given.theirs.title} data-ff="given.theirs.text">{given.theirs.text}</Hover>
-          </li>
-          <li className="flex items-baseline gap-2" data-ff-figure="olumi">
-            <span className="h-2 w-2 flex-none rounded-full bg-info" aria-hidden="true" />
-            <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.olumi">{headings.olumi}</span>
-            <Hover words={given.olumi.title} data-ff="given.olumi.text">{given.olumi.text}</Hover>
-          </li>
-        </ul>
-        {/* One axis for both (geometry only; the words above say the figures). */}
-        <div className="relative h-9 rounded-md bg-panel-hover" aria-hidden="true" data-testid="view-figure-first-axis">
-          {point
-            ? <span className="absolute left-[var(--chart-x)] top-1.5 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-text-body" style={{ '--chart-x': `${axis.theirs.from}%` } as CSSProperties} data-axis="theirs" data-from={axis.theirs.from} data-to={axis.theirs.to} />
-            : <span className="absolute left-[var(--chart-x)] w-[var(--chart-width)] top-2 h-2 min-w-[2px] rounded-full bg-text-body" style={{ '--chart-x': `${axis.theirs.from}%`, '--chart-width': `${axis.theirs.to - axis.theirs.from}%` } as CSSProperties} data-axis="theirs" data-from={axis.theirs.from} data-to={axis.theirs.to} />}
-          <span className="absolute left-[var(--chart-x)] w-[var(--chart-width)] bottom-2 h-2 min-w-[2px] rounded-full bg-info" style={{ '--chart-x': `${axis.olumi.from}%`, '--chart-width': `${axis.olumi.to - axis.olumi.from}%` } as CSSProperties} data-axis="olumi" data-from={axis.olumi.from} data-to={axis.olumi.to} />
-          {axis.likely === null ? null : <span className="absolute left-[var(--chart-x)] bottom-1.5 h-3 w-0.5 -translate-x-1/2 rounded-sm bg-text-body" style={{ '--chart-x': `${axis.likely}%` } as CSSProperties} data-axis="likely" data-from={axis.likely} />}
-        </div>
-        <div className="space-y-0.5">
-          <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.basis">{headings.basis}</p>
-          <p data-ff="given.olumi.basis">{given.olumi.basis}</p>
-        </div>
-        <div className="space-y-0.5">
-          <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.seen">{headings.seen}</p>
-          <p data-ff="given.seen_before.text">{given.seen_before.text}</p>
-        </div>
-        {given.adopted === null ? null : (
-          <div className="space-y-0.5">
-            <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.adopted">{headings.adopted}</p>
-            <p data-ff="given.adopted.text">{given.adopted.text}</p>
+    <div className={`${typography.viewPanelBody} rounded-lg border border-panel-border bg-panel p-3`}>
+      <PanelSection fold="open" heading={<span data-ff="given.label">{given.label}</span>} data-testid="view-figure-first-given">
+        <div className="space-y-3">
+          <ul className="m-0 list-none space-y-1 p-0">
+            <li className="flex items-baseline gap-2" data-ff-figure="theirs">
+              <span className="h-2 w-2 flex-none rounded-full bg-text-body" aria-hidden="true" />
+              <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.theirs">{headings.theirs}</span>
+              <Hover words={given.theirs.title} data-ff="given.theirs.text">{given.theirs.text}</Hover>
+            </li>
+            <li className="flex items-baseline gap-2" data-ff-figure="olumi">
+              <span className="h-2 w-2 flex-none rounded-full bg-info" aria-hidden="true" />
+              <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.olumi">{headings.olumi}</span>
+              <Hover words={given.olumi.title} data-ff="given.olumi.text">{given.olumi.text}</Hover>
+            </li>
+          </ul>
+          {/* One axis for both (geometry only; the words above say the figures). */}
+          <div className="relative h-9 rounded-md bg-panel-hover" aria-hidden="true" data-testid="view-figure-first-axis">
+            {point
+              ? <span className="absolute left-[var(--chart-x)] top-1.5 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-text-body" style={{ '--chart-x': `${axis.theirs.from}%` } as CSSProperties} data-axis="theirs" data-from={axis.theirs.from} data-to={axis.theirs.to} />
+              : <span className="absolute left-[var(--chart-x)] w-[var(--chart-width)] top-2 h-2 min-w-[2px] rounded-full bg-text-body" style={{ '--chart-x': `${axis.theirs.from}%`, '--chart-width': `${axis.theirs.to - axis.theirs.from}%` } as CSSProperties} data-axis="theirs" data-from={axis.theirs.from} data-to={axis.theirs.to} />}
+            <span className="absolute left-[var(--chart-x)] w-[var(--chart-width)] bottom-2 h-2 min-w-[2px] rounded-full bg-info" style={{ '--chart-x': `${axis.olumi.from}%`, '--chart-width': `${axis.olumi.to - axis.olumi.from}%` } as CSSProperties} data-axis="olumi" data-from={axis.olumi.from} data-to={axis.olumi.to} />
+            {axis.likely === null ? null : <span className="absolute left-[var(--chart-x)] bottom-1.5 h-3 w-0.5 -translate-x-1/2 rounded-sm bg-text-body" style={{ '--chart-x': `${axis.likely}%` } as CSSProperties} data-axis="likely" data-from={axis.likely} />}
           </div>
-        )}
-        <p className={`${typography.chatMeta} text-text-light`} data-ff="given.note">{given.note}</p>
-      </div>
-    </details>
+          <div className="space-y-0.5">
+            <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.basis">{headings.basis}</p>
+            <p data-ff="given.olumi.basis">{given.olumi.basis}</p>
+          </div>
+          <div className="space-y-0.5">
+            <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.seen">{headings.seen}</p>
+            <p data-ff="given.seen_before.text">{given.seen_before.text}</p>
+          </div>
+          {given.adopted === null ? null : (
+            <div className="space-y-0.5">
+              <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.adopted">{headings.adopted}</p>
+              <p data-ff="given.adopted.text">{given.adopted.text}</p>
+            </div>
+          )}
+          <p className={`${typography.chatMeta} text-text-light`} data-ff="given.note">{given.note}</p>
+        </div>
+      </PanelSection>
+    </div>
   )
 }

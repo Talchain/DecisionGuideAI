@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { View } from '../../olumiView/client'
+import { PanelSelect } from '../../olumiView/ds/panel'
 import { teamApi, TeamApiError } from './api'
 import { useDraft } from './drafts'
 import { OutcomePanel } from './OutcomePanel'
@@ -120,18 +121,19 @@ export function CommitmentPanel({ sid, view, onWrote, part = 'all' }: { sid: str
           <label htmlFor="team-c-action" className={LABEL}>The next action</label>
           <textarea id="team-c-action" data-testid="team-c-action" className={`${FIELD} min-h-14`} value={action} disabled={busy} onChange={(e) => put({ action: e.target.value })} />
           <label htmlFor="team-c-owner" className={LABEL}>Who owns it</label>
-          <select id="team-c-owner" data-testid="team-c-owner" className={FIELD} value={owner} disabled={busy} onChange={(e) => put({ owner: e.target.value })}>
-            <option value="" disabled>Choose…</option>
-            {c.owners.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          <PanelSelect id="team-c-owner" data-testid="team-c-owner" label="Who owns it" value={owner} disabled={busy}
+            options={[{ key: '', text: 'Choose…', disabled: true }, ...c.owners.map((m) => ({ key: m.id, text: m.name }))]}
+            onChange={(key) => put({ owner: key })} />
           {pending && <p className={META} data-testid="team-c-pending">The option is chosen from the approved model. Approve or set aside the proposal in the chat first.</p>}
           {options.length > 0 && (<>
             <label htmlFor="team-c-option" className={LABEL}>{WHICH_OPTION_WORDS}</label>
-            <select id="team-c-option" data-testid="team-c-option" className={FIELD} value={option} disabled={busy} onChange={(e) => put({ option: e.target.value })}>
-              <option value="" disabled>Choose…</option>
-              {options.map((x) => <option key={x.id} value={x.id}>{x.heading}</option>)}
-              <option value={NO_OPTION_YET}>{NO_OPTION_YET_WORDS}</option>
-            </select>
+            <PanelSelect id="team-c-option" data-testid="team-c-option" label={WHICH_OPTION_WORDS} value={option} disabled={busy}
+              options={[
+                { key: '', text: 'Choose…', disabled: true },
+                ...options.map((x) => ({ key: x.id, text: x.heading })),
+                { key: NO_OPTION_YET, text: NO_OPTION_YET_WORDS },
+              ]}
+              onChange={(key) => put({ option: key })} />
           </>)}
           <label htmlFor="team-c-expect" className={LABEL}>What we expect to see</label>
           <textarea id="team-c-expect" data-testid="team-c-expect" className={`${FIELD} min-h-14`} value={expect} disabled={busy} onChange={(e) => put({ expect: e.target.value })} />

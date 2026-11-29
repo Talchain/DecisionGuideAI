@@ -9,6 +9,8 @@
  * saved, and is sent again only with the same op id, so core saves it once. What was typed and its op ids live in `useViewChat`, so
  * closing the dock loses neither (review 00052).
  */
+import { PanelSection } from './ds/panel'
+import { useAnchoredTip } from './look/Tip'
 import { create } from 'zustand'
 import { FindingLine } from './FindingLine'
 import { useFindingSurface } from './findingSurface'
@@ -67,7 +69,6 @@ import { aboutCardsOf } from './v12/chat/AboutChip'
 import { ReplyFacts } from './v12/chat/ReplyFacts'
 import { NotHeldItems, NotHeldLine, notHeldOf } from './v12/chat/NotHeld'
 import { Hover, HoverButton } from './look/Hover'
-import { useAnchoredTip } from './look/Tip'
 import { MenuItem, MenuLabel } from './look/Menu.tsx'
 import { OlumiAsks } from './v12/chat/OlumiAsks'
 import { boardKindsOf } from './boardKindsOf'
@@ -460,10 +461,9 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
       {/* K1: a lead that is not drawn (it repeats the answer) still says core's `lead.not_held`, under the whole answer, as the lead would have. */}
       {lead !== null || t.answer === null || leadNotHeldOf(t.answer) === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeldOf(t.answer)}</p>}
       {history !== null && history.lines.length > 0 ? (
-        <details data-testid="view-chat-history" data-view={`${at}.answer.history`} className={typography.viewPanelMeta}>
-          <summary className="cursor-pointer">{history.heading}</summary>
-          <ul>{history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}</ul>
-        </details>
+        <PanelSection variant="quiet" fold="closed" heading={history.heading} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
+          <ul className={typography.viewPanelMeta}>{history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}</ul>
+        </PanelSection>
       ) : null}
       {tools}
       {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
@@ -677,7 +677,7 @@ const refusedNeedsOf = (e: unknown): Need[] => { if (!(e instanceof TeamApiError
 function ChangeLine({ c, i, ticked, toggle, busy, neededBy = [], reasons = [], without = [], refused = [], oneOf = null, at = 'proposal.changes' }: { c: Change; i: number; ticked: boolean | null; toggle: (c: Change) => void; busy: boolean; /** Core's text of each TICKED line that is approved only with this one: why this line is ticked. */ neededBy?: readonly string[]; /** Core's `why` of each such need, with where core sent it (`needs[k].why` of the line that needs this one). */ reasons?: readonly { at: string; why: string }[]; /** The optional associations this ticked line is kept WITHOUT: core's text of each left-off line and core's why. */ without?: readonly { at: string; text: string; why: string }[]; /** Core's why for each need its refusal named this line for. */ refused?: readonly string[]; /** A ticked line that needs one of several lines, none ticked yet: core's why for it, with where core sent it. */ oneOf?: { at: string; why: string } | null; at?: string }) {
   // R4 (core v1.13): a line approved only with others carries core's why as its hover, verbatim (`together.why`).
   const why = c.together?.why ?? null
-  // Under a summary (the line has detail) the summary is the one tab stop and owns the hover; the spans are plain there.
+  // The fold button is the one tab stop for a line with detail. Its heading carries the combined Tip.
   const detailed = c.detail !== ''
   const olumiWords = c.olumi === null ? null : c.olumi.title
   const summaryTip = useAnchoredTip([why, olumiWords].filter((w): w is string => w !== null && w !== '').join('\n') || undefined)
@@ -688,7 +688,9 @@ function ChangeLine({ c, i, ticked, toggle, busy, neededBy = [], reasons = [], w
       {ticked === null ? null : <label className="inline-flex min-h-[24px] min-w-[24px] flex-none cursor-pointer items-center justify-center" data-target-for={`view-change-tick-${i}`}><input type="checkbox" checked={ticked} disabled={busy} onChange={() => toggle(c)} aria-label={`Choose ${c.text}`} data-testid={`view-change-tick-${i}`} /></label>}
       <div className="min-w-0">
         {c.detail === '' ? <span>{line}</span> : (
-          <details><summary className="cursor-pointer" {...summaryTip.handlers} aria-describedby={summaryTip.describedBy}>{line}</summary><p className="whitespace-pre-line text-text-light" data-view={`${at}.${i}.detail`}>{c.detail}</p>{summaryTip.tip}</details>
+          <><PanelSection variant="quiet" fold="closed" heading={line} toggle={{ ...summaryTip.handlers, 'aria-describedby': summaryTip.describedBy }}>
+            <p className="whitespace-pre-line text-text-light" data-view={`${at}.${i}.detail`}>{c.detail}</p>
+          </PanelSection>{summaryTip.tip}</>
         )}
         {/* A tick that brings other lines with it is never silent (015; Codex root 21:32Z): once ticked, the line says core's why at rest (its hover
             before), and each line it brought says which ticked line needs it, by that line's own words from core. */}
@@ -1939,10 +1941,9 @@ function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versi
         {!open ? null : <ul className="m-0 max-h-[min(34vh,12rem)] list-none space-y-1 overflow-y-auto break-words p-0" tabIndex={0} data-testid="view-changes" aria-labelledby={`view-version-label-${version.id}`}>
           {groups === null ? changes.map((_, i) => line(i)) : groups.map((group, i) => (
             <li key={i}>
-              <details>
-                <summary className="cursor-pointer font-medium text-text-header" data-view={`version.review.groups.${i}.heading`}>{group.heading}</summary>
-                <ul className="m-0 mt-1 grid list-none gap-1 p-0 pl-3">{group.lines.map(line)}</ul>
-              </details>
+              <PanelSection variant="quiet" fold="closed" heading={group.heading} toggle={{ 'data-view': `version.review.groups.${i}.heading` }}>
+                <ul className="m-0 grid list-none gap-1 p-0 pl-3">{group.lines.map(line)}</ul>
+              </PanelSection>
             </li>
           ))}
         </ul>}

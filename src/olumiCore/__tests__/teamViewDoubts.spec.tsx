@@ -7,6 +7,7 @@ vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import type { View } from '../../olumiView/client'
 import { setPagePerson, setTeamFetch } from '../team/api'
 import { DOUBTS_FAILED, DOUBTS_MAY_HAVE_SAVED, DoubtsFailure, resetDoubts, retryDoubts, sendDoubts, ViewDoubts } from '../team/ViewDoubts'
@@ -220,8 +221,8 @@ describe('a private view\'s links and factor', () => {
     const ada = render(panels(adaView))
     // DL ruling 9 Nov: the view form opens on one box; the rest is behind "Add figures to your view".
     fireEvent.click(await screen.findByTestId('team-view-more'))
-    fireEvent.change(await screen.findByTestId('team-view-about'), { target: { value: 'existing_capacity' } })
-    fireEvent.change(screen.getByTestId('team-view-stance'), { target: { value: 'suspect' } })
+    chooseFrom(await screen.findByTestId('team-view-about'), fx.model!.cards.find((c) => c.id === 'existing_capacity')!.heading)
+    chooseFrom(screen.getByTestId('team-view-stance'), 'What I suspect')
     const privateTeamText = {
       'team-view-text': 'Ada alone: the plan depends on staffing',
       'team-view-missing': 'Ada alone: staff absence',
@@ -272,11 +273,11 @@ describe('a private view\'s links and factor', () => {
     render(panels(bobView))
     // The form opens closed for Bob (nothing of Ada's is written in it); open it to check every field is empty.
     fireEvent.click(await screen.findByTestId('team-view-more'))
-    const about = await screen.findByTestId('team-view-about') as HTMLSelectElement
-    expect(about.value).toBe('')
-    expect((screen.getByTestId('team-view-stance') as HTMLSelectElement).value).toBe('')
+    const about = await screen.findByTestId('team-view-about')
+    expect(about).not.toHaveAccessibleDescription()
+    expect(screen.getByTestId('team-view-stance')).not.toHaveAccessibleDescription()
     // The source is conditional on a card: reopen it before checking that Ada's words are gone.
-    fireEvent.change(about, { target: { value: 'existing_capacity' } })
+    chooseFrom(about, fx.model!.cards.find((c) => c.id === 'existing_capacity')!.heading)
     for (const id of Object.keys(privateTeamText)) {
       expect((screen.getByTestId(id) as HTMLInputElement | HTMLTextAreaElement).value).toBe('')
     }

@@ -14,6 +14,7 @@
  * empty board draws it: core's label as its one press (the same write as the menu's row, ViewChat.buildModel) and core's own line for it
  * under the press. No sentence here is the page's. The press starts a draft, and the drafting state above takes the board.
  */
+import { PanelSection } from './ds/panel'
 import { controls } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { HoverButton } from './look/Hover'
@@ -133,7 +134,11 @@ function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): J
           ))
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
               className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
-        {typeof brief !== 'string' || brief.trim() === '' ? null : <details className="text-left" data-testid="view-draft-brief"><summary className={`${typography.viewPanelMeta} cursor-pointer text-text-body`}>Your brief</summary><p className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{brief}</p></details>}
+        {typeof brief !== 'string' || brief.trim() === '' ? null : (
+          <PanelSection variant="quiet" fold="closed" heading="Your brief" data-testid="view-draft-brief">
+            <p className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left text-sm leading-relaxed">{brief}</p>
+          </PanelSection>
+        )}
       </div>
     </div>
   )

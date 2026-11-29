@@ -35,10 +35,10 @@ describe('Sharpen your thinking', () => {
     const behind = c.querySelector('[data-testid="view-run-behind"]')!, card = c.querySelector('[data-testid="view-run-sharpen"]')!, notes = c.querySelector('[data-testid="view-run-notes"]')!
     expect(card).not.toBeNull()
     expect([before(behind, card), before(card, notes)]).toEqual([true, true])
-    const more = card.querySelector('details[data-testid="view-run-sharpen-more"]')!
+    const more = card.querySelector('[data-testid="view-run-sharpen-more"]')!
     expect([...card.querySelectorAll('[data-sharpen]')].filter((e) => !more.contains(e)).map((e) => e.getAttribute('data-sharpen'))).toEqual(['shared_mechanism', 'option_breadth'])
     expect([...more.querySelectorAll('[data-sharpen]')].map((e) => e.getAttribute('data-sharpen'))).toEqual(['risk_count'])
-    expect(more.querySelector('summary')!.textContent).toBe('+1 more')
+    expect(more.querySelector('button[aria-expanded]')!.textContent).toBe('+1 more')
     for (const [i, r] of SHARPEN.entries()) {
       expect(card.querySelector(`[data-view="sharpen.${i}.lead"]`)!.textContent).toBe(r.lead)
       expect(card.querySelector(`[data-view="sharpen.${i}.emphasis"]`)!.textContent).toBe(r.emphasis)

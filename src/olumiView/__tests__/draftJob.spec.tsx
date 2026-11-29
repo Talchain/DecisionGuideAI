@@ -70,19 +70,19 @@ describe('the drafting board', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
     const { getByTestId, getByText } = render(<DraftingBoard />)
     const details = getByTestId('view-draft-brief')
-    expect((details as HTMLDetailsElement).open).toBe(false)
-    const summary = details.querySelector('summary')
-    expect(summary?.textContent).toBe('Your brief')
-    expect(summary).toBeVisible()
+    const toggle = details.querySelector('button[aria-expanded]')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle?.textContent).toBe('Your brief')
+    expect(toggle).toBeVisible()
     const words = getByText(brief)
     expect(details).toContainElement(words)
     expect(words).not.toBeVisible()
   })
 
-  it('uses the panel meta type for the Your brief summary', () => {
+  it('uses the panel meta type for the Your brief toggle', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief: 'Should we raise the price of our pastries?' })
     const { getByTestId } = render(<DraftingBoard />)
-    expect(getByTestId('view-draft-brief').querySelector('summary')).toHaveClass(typography.viewPanelMeta)
+    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta)
   })
 
   it('U1 draws core\'s words verbatim as an accessible status, with the seconds since core accepted the brief, so a reload counts from the same moment', async () => {

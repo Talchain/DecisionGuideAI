@@ -14,6 +14,7 @@ import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chi
 import { LinkRemovalSummary } from './LinkRemovalSummary'
 import { resolveLinkControl, type LinkControl } from '../../layout'
 import { useDialogFocus } from '../../look/useDialogFocus'
+import { PanelSelect } from '../../ds/panel'
 import { typography } from '../../../styles/typography'
 import { controls } from '../../../styles/controls'
 import { CANVAS_LAYER_CLASS } from '../../../canvas/layers'
@@ -170,7 +171,7 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
     if (!canEditLink && !sending) onClose()
   }, [canEditLink, sending, onClose])
   const first = useRef<HTMLInputElement | null>(null)
-  const concern = useRef<HTMLSelectElement>(null)
+  const concern = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   // LaneEditingLayer owns Escape for the store's open surface.
   const { dialogRef: box, onKeyDown } = useDialogFocus<HTMLFormElement>({
@@ -232,10 +233,12 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
       {lane && canEditLink && spec.kind === 'remove-link' && linkControl !== undefined ? <LinkRemovalSummary link={linkControl.link} /> : null}
       {needsFigure ? (
         <label className="block space-y-2"><span className={typography.viewPanelMeta}>{FORM_WORDS.onFigure}</span>
-          <select ref={concern} data-testid="lane-edit-concern" value={values['concern'] ?? ''} disabled={sending} onChange={(e) => set('concern', e.target.value)} className={fieldClass}>
-            <option value="">{FORM_WORDS.pick}</option>
-            {(spec.kind === 'item' ? spec.pickFigure ?? [] : []).map((f) => <option key={f.id} value={f.id}>{f.heading}</option>)}
-          </select></label>
+          <PanelSelect ref={concern} label={FORM_WORDS.onFigure} data-testid="lane-edit-concern" value={values['concern'] ?? ''} disabled={sending}
+            options={[
+              { key: '', text: FORM_WORDS.pick },
+              ...(spec.kind === 'item' ? spec.pickFigure ?? [] : []).map((f) => ({ key: f.id, text: f.heading })),
+            ]}
+            onChange={(key) => set('concern', key)} /></label>
       ) : null}
       {fields.map((f, i) => (
         <label key={f.key} className="block space-y-2"><span className={typography.viewPanelMeta}>{f.label}</span>

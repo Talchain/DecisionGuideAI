@@ -9,6 +9,7 @@
  * The figure tried is marked on its card while the lens is on (`useTriedOn`, `ViewCardNode`).
  */
 import { useEffect, useId, useState } from 'react'
+import { PanelSelect } from './ds/panel'
 import { OkIcon } from './look/icons'
 import { Hover, HoverButton } from './look/Hover'
 import { TOOLBAR_ACTION, TOOLBAR_BAR_SEPARATOR, TOOLBAR_FOCUS, TOOLBAR_ICON, TOOLBAR_LABEL, TOOLBAR_STATUS, TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
@@ -103,11 +104,9 @@ export function ViewWhatIfKey(): JSX.Element | null {
           <form className="grid gap-3" data-testid="view-whatif-key-form" onSubmit={(e) => { e.preventDefault(); void run() }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}>
             <label className="grid gap-2">
               <span className="text-text-light">{WHAT_IF_COPY.factor}</span>
-              <select value={picked.id} data-testid="view-whatif-key-factor" disabled={running}
-                onChange={(e) => { setPick(e.target.value); setTyped(''); setError(null) }}
-                className={`rounded-sm border border-field bg-panel px-2 py-1 text-text-body ${TOOLBAR_FOCUS}`}>
-                {cards.map((c) => <option key={c.id} value={c.id}>{c.heading}</option>)}
-              </select>
+              <PanelSelect label={WHAT_IF_COPY.factor} value={picked.id} data-testid="view-whatif-key-factor" disabled={running}
+                options={cards.map((c) => ({ key: c.id, text: c.heading }))}
+                onChange={(key) => { setPick(key); setTyped(''); setError(null) }} />
             </label>
             {picked.figure === null ? null : <p><span className="text-text-light">{WHAT_IF_COPY.saved}: </span><Hover words={picked.figure.title}>{picked.figure.text}</Hover></p>}
             <label className="grid gap-2">

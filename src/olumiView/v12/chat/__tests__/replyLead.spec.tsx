@@ -8,7 +8,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { setPagePerson } from '../../../../olumiCore/team/api'
 import { useMe } from '../../../../olumiCore/me'
@@ -17,9 +17,31 @@ import { useViewStore } from '../../../store'
 import { useUIStore } from '../../../../stores/uiStore'
 import { ViewChat, useViewChat } from '../../../ViewChat'
 import { floorOf, leadOf } from '../../../early'
-import { FULL_ANSWER } from '../ReplyLead'
+import { FULL_ANSWER, ReplyLead } from '../ReplyLead'
 import { LEAD_WORDS } from '../../../ViewChat'
 import { typography } from '../../../../styles/typography'
+
+it('opens the full answer by its button and keeps the fold and body hooks', () => {
+  const { getByTestId } = render(
+    <ReplyLead lead={{ opening: 'The short answer.', points: [] }} at="chat.0.answer">
+      The full reply.
+    </ReplyLead>,
+  )
+  const fold = getByTestId('view-reply-full')
+  const body = getByTestId('view-reply-full-body')
+  const toggle = within(fold).getByRole('button', { name: FULL_ANSWER })
+
+  expect(fold).toContainElement(body)
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(body).not.toBeVisible()
+
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(getByTestId('view-reply-full')).toBe(fold)
+  expect(getByTestId('view-reply-full-body')).toBe(body)
+  expect(body).toBeVisible()
+  expect(body).toHaveTextContent('The full reply.')
+})
 
 const golden = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden', `${n}.view.json`), 'utf8'))
 type Answer = NonNullable<ViewTurn['answer']>
@@ -58,17 +80,18 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const view = withTurn(base, 0, { answer: [{ text: FIRST }], first_answer: { label: LABEL, heading: HEADING }, lead: LEAD } as Partial<Answer>, { early: { text: KEPT_FIRST } })
     const t0 = show(view).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
     const label = t0.querySelector<HTMLElement>('[data-reply-label]')!, opening = t0.querySelector<HTMLElement>('[data-reply-para][data-reply-opening]')!, heading = t0.querySelector<HTMLElement>('[data-reply-heading]')!
-    const lead = q(t0, 'view-reply-lead')!, full = t0.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
+    const lead = q(t0, 'view-reply-lead')!, full = q(t0, 'view-reply-full')!
     // In this order: the lead (the current answer), its fold, then the earlier first answer under core's label.
     const order = [lead, full, label, opening]
     for (let k = 0; k + 1 < order.length; k++) expect(order[k]!.compareDocumentPosition(order[k + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING, `order ${k}`).toBeTruthy()
     expect([label.textContent, opening.textContent]).toEqual([LABEL, OPENING])
-    expect([label, opening, lead].map((e) => e.closest('details')), 'at rest, outside any fold').toEqual([null, null, null])
+    expect([label, opening, lead].map((e) => e.closest('details, [data-testid="view-reply-full"]')), 'at rest, outside any fold').toEqual([null, null, null])
     expect(t0.querySelector('[data-view="chat.0.answer.lead.opening"]')?.textContent).toBe(LEAD.opening)
     expect([0, 1].map((i) => t0.querySelector(`[data-view="chat.0.answer.lead.points.${i}"]`)?.textContent)).toEqual(LEAD.points)
     // ONE fold, closed: core's check heading, then the check's own words, and the kept first answer; the first answer's label and words are NOT in it.
     expect(t0.querySelectorAll('[data-testid="view-reply-full"]')).toHaveLength(1)
-    expect([full.open, full.querySelector('summary')?.textContent]).toEqual([false, FULL_ANSWER])
+    const toggle = within(full).getByRole('button', { name: FULL_ANSWER })
+    expect([toggle.getAttribute('aria-expanded'), toggle.textContent]).toEqual(['false', FULL_ANSWER])
     const body = q(full, 'view-reply-full-body')!
     expect([body.contains(heading), heading.textContent]).toEqual([true, HEADING])
     expect(body).toHaveTextContent(CHECK)
@@ -106,9 +129,9 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     // CONTRAST 3, a lead and NO first answer (any later reply): unchanged, the lead first and the whole reply in the one fold.
     const PLAIN = 'A later reply in two paragraphs.\n\nIts second paragraph.'
     const p1 = show(withTurn(base, 0, { answer: [{ text: PLAIN }], lead: LEAD } as Partial<Answer>)).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
-    const pf = p1.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
-    expect([pf.open, q(pf, 'view-reply-full-body')!.textContent, p1.querySelector('[data-reply-label]'), q(p1, 'view-reply-lead')!.compareDocumentPosition(pf) & Node.DOCUMENT_POSITION_FOLLOWING ? 'lead first' : 'fold first'])
-      .toEqual([false, 'A later reply in two paragraphs.Its second paragraph.', null, 'lead first'])
+    const pf = q(p1, 'view-reply-full')!
+    expect([pf.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), q(pf, 'view-reply-full-body')!.textContent, p1.querySelector('[data-reply-label]'), q(p1, 'view-reply-lead')!.compareDocumentPosition(pf) & Node.DOCUMENT_POSITION_FOLLOWING ? 'lead first' : 'fold first'])
+      .toEqual(['false', 'A later reply in two paragraphs.Its second paragraph.', null, 'lead first'])
     cleanup()
     const plain = withTurn(base, 0, { answer: [{ text: FIRST }], first_answer: { label: LABEL, heading: HEADING } } as Partial<Answer>, { early: { text: KEPT_FIRST } })
     const p0 = show(plain).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
@@ -117,7 +140,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     expect(p0.querySelector('[data-reply-heading]')?.textContent).toBe(HEADING) // today: the check shows at rest
     expect(q(p0, 'view-reply-fold')).toBeNull() // CHANGED BY DESIGN (Codex UI P1, 17 Nov): no lead, drawn whole
     expect(p0).toHaveTextContent(MIDDLE)
-    expect(q(p0, 'view-chat-early')?.closest('details')).toBeNull()
+    expect(q(p0, 'view-chat-early')?.closest('details, [data-testid="view-reply-full"]')).toBeNull()
     cleanup()
     // CONTRAST 4 (RC4): NO lead, core's heading with nothing after it: the plain path draws no bare heading; the opening stays (the positive check above holds).
     const n0 = show(withTurn(base, 0, { answer: [{ text: BARE }], first_answer: { label: LABEL, heading: HEADING } } as Partial<Answer>)).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
@@ -129,8 +152,8 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const answer = [{ text: `${LABEL}\n\n${STATUS}${FIRST.slice(LABEL.length)}` }]
     const view = withTurn(base, 0, { answer, first_answer: { label: LABEL, heading: HEADING }, lead: { ...LEAD, status: STATUS } }, { early: { text: KEPT_FIRST } })
     const turn = show(view).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
-    const detail = turn.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
-    expect(detail.open).toBe(false)
+    const detail = q(turn, 'view-reply-full')!
+    expect(within(detail).getByRole('button', { name: FULL_ANSWER })).toHaveAttribute('aria-expanded', 'false')
     expect(q(turn, 'view-lead-status')).toBeNull()
     expect(turn.textContent!.split(STATUS).length - 1).toBe(1)
     expect(detail).not.toHaveTextContent(STATUS)
@@ -149,7 +172,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     // core's heading), and the first answer under core's label is NOT the large line: it would stand largest above its own check.
     const n = show(withTurn(base, newest, { answer: [{ text: TEXT }], first_answer: { label: LABEL, heading: HEADING } } as Partial<Answer>)).querySelector<HTMLElement>(`[data-view-turn="${turn}"]`)!
     const under = n.querySelector<HTMLElement>('[data-reply-para][data-reply-opening]')
-    expect([q(n, 'view-reply-lead'), q(n, 'view-reply-full'), under?.textContent, big(under), n.querySelector('[data-reply-label]')?.textContent, n.querySelector('[data-reply-heading]')?.closest('details') ?? null]).toEqual([null, null, OPENING, false, LABEL, null])
+    expect([q(n, 'view-reply-lead'), q(n, 'view-reply-full'), under?.textContent, big(under), n.querySelector('[data-reply-label]')?.textContent, n.querySelector('[data-reply-heading]')?.closest('details, [data-testid="view-reply-full"]') ?? null]).toEqual([null, null, OPENING, false, LABEL, null])
     expect(n.querySelector('[data-reply-label]')!.compareDocumentPosition(under!) & Node.DOCUMENT_POSITION_FOLLOWING, 'stored order kept: the label, then the first answer').toBeTruthy()
     cleanup()
     // CONTRAST, the same words with NO first answer from core (no label line): an ordinary newest reply keeps its large opening.
@@ -169,8 +192,8 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const row = c.querySelector<HTMLElement>('[data-testid="view-floor-turn"][data-floor-job="21"]')!
     expect(row.querySelector('[data-view="floor.21.lead.opening"]')?.textContent).toBe('Hire before you rent.')
     expect(row.querySelector('[data-view="floor.21.lead.points.0"]')?.textContent).toBe('Ask the two mechanics first.')
-    const full = row.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
-    expect(full.open).toBe(false)
+    const full = q(row, 'view-reply-full')!
+    expect(within(full).getByRole('button', { name: FULL_ANSWER })).toHaveAttribute('aria-expanded', 'false')
     expect(full.contains(q(row, 'view-floor-reply-text'))).toBe(true)
     expect(full.querySelectorAll('[data-testid="view-keep-idea-button"]')).toHaveLength(0)
     expect(full.contains(q(row, 'view-keep-choose'))).toBe(false)
@@ -180,7 +203,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const d = show(words({}))
     const r2 = d.querySelector<HTMLElement>('[data-testid="view-floor-turn"][data-floor-job="21"]')!
     expect(q(r2, 'view-reply-full')).toBeNull()
-    expect(q(r2, 'view-floor-reply-text')?.closest('details')).toBeNull()
+    expect(q(r2, 'view-floor-reply-text')?.closest('details, [data-testid="view-reply-full"]')).toBeNull()
     expect(r2.querySelectorAll('[data-testid="view-keep-idea-button"]')).toHaveLength(3)
   })
 

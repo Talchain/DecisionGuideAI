@@ -36,7 +36,7 @@ const at = (v: unknown, p: string): unknown => p.split('.').reduce<unknown>((x, 
 
 function expectBriefOnceInOpenDock(container: HTMLElement, brief: string): void {
   const bubble = container.querySelector('[data-testid="view-chat-sent-brief"] [data-view="brief"]')
-  const fold = container.querySelector<HTMLDetailsElement>('[data-testid="view-draft-brief"]')
+  const fold = container.querySelector('[data-testid="view-draft-brief"]')
   const foldedBrief = fold?.querySelector('p')
   const textNodes = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
   const matches: (HTMLElement | null)[] = []
@@ -45,7 +45,7 @@ function expectBriefOnceInOpenDock(container: HTMLElement, brief: string): void 
   }
   // Every matching text node is accounted for, and exactly one is visible.
   expect(matches).toEqual([foldedBrief, bubble])
-  expect(fold?.open).toBe(false)
+  expect(fold?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
   expect(foldedBrief).not.toBeVisible()
   expect(bubble).toBeVisible()
 }
@@ -732,7 +732,7 @@ describe('the saved brief before the first model', () => {
   })
 
   const bubble = (c: HTMLElement) => c.querySelector('[data-testid="view-chat-sent-brief"]')
-  const fold = (c: HTMLElement) => c.querySelector<HTMLDetailsElement>('[data-testid="view-draft-brief"]')
+  const fold = (c: HTMLElement) => c.querySelector('[data-testid="view-draft-brief"]')
   const show = (view: View) => useViewStore.setState({ view, sid: view.id, at: null, error: null })
   const surfaces = () => <><DraftingBoard /><ViewChat /></>
 
@@ -769,8 +769,8 @@ describe('the saved brief before the first model', () => {
     const foldedBrief = details?.querySelector('p')
     expect(getAllByText(brief)).toEqual([foldedBrief, bubbleBrief])
     expect(bubbleBrief).toBeVisible()
-    expect(details?.open).toBe(false)
-    expect(details?.querySelector('summary')).toHaveTextContent('Your brief')
+    expect(details?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
+    expect(details?.querySelector('button[aria-expanded]')).toHaveTextContent('Your brief')
     expect(foldedBrief).not.toBeVisible()
   })
 

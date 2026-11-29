@@ -1,10 +1,11 @@
+import { PanelSection } from '../../ds/panel'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import { differencesKey, useDifferences, type Difference } from '../../../olumiCore/team/differences'
 import { typography } from '../../../styles/typography'
 import type { View } from '../../client'
 import { drawKindOf } from '../../layout'
-import { FoldChevron, FOLD_SUMMARY } from '../../look/FoldChevron'
+import { FoldChevron } from '../../look/FoldChevron'
 import { HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { pressCard, ringFrom } from '../../reasoning/tabRing'
@@ -148,16 +149,13 @@ function RevealedTool({ sid, view, heading, differences }: { sid: string; view: 
       </div>
       <DifferAxis view={view} d={chosen} at={RING_SOURCE} showWords focusDescriptionId={focusDescriptionId}
         onFocusCard={firstCard === undefined ? undefined : () => pressCard(firstCard)} />
-      <details>
-        <summary className={`${FOLD_SUMMARY} ${typography.viewPanelMeta} ${FOCUS} cursor-pointer rounded-sm text-text-body`}>
-          <FoldChevron />{DIFFER_TOOL_WORDS.more}
-        </summary>
-        <ul className={`${typography.viewPanelMeta} m-0 mt-2 grid list-none gap-1 break-words p-0 text-text-body`}>
+      <PanelSection variant="quiet" fold="closed" heading={DIFFER_TOOL_WORDS.more}>
+        <ul className={`${typography.viewPanelMeta} m-0 grid list-none gap-1 break-words p-0 text-text-body`}>
           <li>{chosen.status_text}</li>
           {chosen.sides.map((s) => <li key={s.holder_id}>{s.title}</li>)}
           {chosen.settle.map((s, i) => <li key={i}>{s.text}</li>)}
         </ul>
-      </details>
+      </PanelSection>
     </section>
   )
 }

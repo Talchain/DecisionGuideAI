@@ -169,9 +169,11 @@ describe('"Kept ideas"', () => {
     const { getAllByTestId, getByTestId } = render(<KeptIdeas />)
     // CHANGED BY DESIGN (sx-panel, PANEL-SPEC 3; Codex 00:38:37Z): the list sits behind a closed disclosure whose line is the count (the Simple
     // canvas draws each idea as its own card); its words and provenance stay readable on a press (Detailed draws no idea cards).
-    const box = getByTestId('view-kept-ideas') as HTMLDetailsElement
-    expect([box.tagName, box.open]).toEqual(['DETAILS', false])
-    expect(getByTestId('view-kept-ideas-summary')).toHaveTextContent(keptIdeasWords(2))
+    const box = getByTestId('view-kept-ideas')
+    const toggle = within(box).getByRole('button', { name: keptIdeasWords(2) })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('data-testid', 'view-kept-ideas-summary')
+    expect(toggle).toHaveTextContent(keptIdeasWords(2))
     expect(keptIdeasWords(2)).toBe('Kept ideas · 2')
     const rows = getAllByTestId('view-kept-idea')
     expect(rows).toHaveLength(2)

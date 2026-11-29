@@ -141,7 +141,8 @@ describe('N3: every strategy-screen word is core\'s field, drawn by identity', (
     expect(document.querySelector('label[for="team-evidence-bears"]')!.textContent).toBe('‹bears on›')
     expect([document.querySelector('label[for="team-evidence-text"]')!.textContent, document.querySelector('label[for="team-evidence-source"]')!.textContent,
       screen.getByTestId('team-evidence-source').getAttribute('placeholder')]).toEqual(['‹tw evidence.text›', '‹tw evidence.source›', '‹tw evidence.sourcePlaceholder›'])
-    expect([...screen.getByTestId('team-evidence-bears').querySelectorAll('option')].slice(0, 2).map((o) => o.textContent)).toEqual(['‹tw evidence.choose›', '‹tw evidence.nothingYet›'])
+    fireEvent.click(screen.getByTestId('team-evidence-bears'))
+    expect(screen.getAllByRole('menuitemradio').slice(0, 2).map((o) => o.textContent)).toEqual(['‹tw evidence.choose›', '‹tw evidence.nothingYet›'])
     expect(form.querySelector('legend')!.textContent).toBe('‹tw evidence.stanceLegend›')
     expect(form.textContent).toContain('‹tw evidence.sharedNote›')
     expect([screen.getByTestId('team-evidence-add').textContent, [...form.querySelectorAll('button')].at(-1)!.textContent]).toEqual(['‹tw evidence.add›', '‹tw evidence.cancel›'])

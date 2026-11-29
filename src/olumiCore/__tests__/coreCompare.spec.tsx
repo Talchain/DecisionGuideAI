@@ -4,7 +4,8 @@
  * scenario's Compare tab draws core's change list; hiding the surface again (lane.ts CEE_ONLY_SURFACES) turns it red.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => ({ select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null }) }) }) }) },
@@ -88,11 +89,14 @@ describe('the Compare tab', () => {
     render(<CoreCompareTab />)
     await waitFor(() => expect(paths).toContain(`/api/scenarios/${SID}/compare?from=2&to=3`))
     expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 3 with')
-    const pick = screen.getByTestId('core-compare-with') as HTMLSelectElement
-    expect(pick.querySelectorAll('optgroup').length).toBe(0) // one kind of choice: no group headings (compareTab.spec CT7 has all three)
-    expect([...pick.options].filter((o) => o.value.startsWith('v:')).map((o) => [o.value, o.textContent])).toEqual([['v:2', 'Version 2'], ['v:1', 'Version 1']])
+    const pick = screen.getByTestId('core-compare-with')
+    fireEvent.click(pick)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).queryAllByRole('presentation')).toHaveLength(0) // one kind of choice: no group headings (compareTab.spec CT7 has all three)
+    expect(within(menu).getAllByRole('menuitemradio').map((o) => [o.getAttribute('data-menu-row'), o.textContent])).toEqual([['v:2', 'Version 2'], ['v:1', 'Version 1']])
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByTestId('core-compare-go')).toBeNull()
-    fireEvent.change(pick, { target: { value: 'v:1' } })
+    chooseFrom(pick, 'Version 1')
     await waitFor(() => expect(paths).toContain(`/api/scenarios/${SID}/compare?from=1&to=3`))
   })
 })
@@ -225,12 +229,14 @@ describe('R1 review 2: Compare takes the latest approved version from core, not 
     await waitFor(() => expect(paths).toContain(`/api/scenarios/${SID}/compare?from=2&to=3`))
     expect(screen.queryByTestId('core-compare-one')).toBeNull()
     expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 3 with')
-    expect([...(screen.getByTestId('core-compare-with') as HTMLSelectElement).options].filter((o) => o.value.startsWith('v:')).map((o) => o.textContent)).toEqual(['Version 2', 'Version 1'])
+    fireEvent.click(screen.getByTestId('core-compare-with'))
+    expect(screen.getAllByRole('menuitemradio').filter((o) => o.getAttribute('data-menu-row')?.startsWith('v:')).map((o) => o.textContent)).toEqual(['Version 2', 'Version 1'])
   })
   it('the Team tab\'s compare offers all three too', async () => {
     render(<ComparePanel sid={SID} view={withVersion(1)} />)
     fireEvent.click(await screen.findByText('Compare versions'))
-    await waitFor(() => expect([...screen.getByTestId('team-compare-to').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['version 1', 'version 2', 'version 3']))
+    fireEvent.click(await screen.findByTestId('team-compare-to'))
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual(['version 1', 'version 2', 'version 3'])
   })
 })
 

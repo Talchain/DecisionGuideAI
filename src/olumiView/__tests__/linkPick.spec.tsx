@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { View } from '../client'
 import { setTeamFetch } from '../../olumiCore/team/api'
 import { resetDifferences, useDifferences, type Differences } from '../../olumiCore/team/differences'
-import { LinkStance } from '../../olumiCore/team/LinkStance'
+import { LinkStance, stanceWordsOf } from '../../olumiCore/team/LinkStance'
 import { resetWrites } from '../../olumiCore/team/writes'
 import { useViewStore } from '../store'
 import { useUIStore } from '../../stores/uiStore'
@@ -21,10 +21,13 @@ import { linkIdOf } from '../layout'
 
 const DIR = path.resolve('src/olumiView/fixtures/disagree')
 const read = <T,>(n: string): T => JSON.parse(readFileSync(path.join(DIR, n), 'utf8'))
-const view = read<View>('x2-stances.view3.json'), diff = read<Differences>('x2-revealed.differences.core.json')
+const view = read<View>('x2-stances.view3.json'), diff = read<Differences & { link_stance: unknown }>('x2-revealed.differences.core.json')
+const prompt = stanceWordsOf(diff.link_stance)!.pick!
+const morale = view.model!.holdable!.find((h) => h.link.record === 'morale_link')!.text
+const capacity = view.model!.holdable!.find((h) => h.link.record === 'total_def')!.text
 const SID = view.id
 const mark = view.collab.link_marks![0] as LinkMark
-const select = () => screen.getByTestId('team-link-stance-link') as HTMLSelectElement
+const trigger = () => screen.getByTestId('team-link-stance-link')
 const drawForm = () => render(<LinkStance sid={SID} view={view} onWrote={async () => true} />)
 /** The form, opened: this member already holds a stance in the fixture, so it is folded (DL round 5) until "Change my view". */
 const form = () => { const r = drawForm(); const c = screen.queryByTestId('team-link-stance-change'); if (c) act(() => { fireEvent.click(c) }); return r }
@@ -51,13 +54,13 @@ describe("a link's chip opens Team with its link picked", () => {
     setup()
     render(<LinkMarkCardChip mark={mark} />)
     form()
-    expect(select().value).toBe('')
+    expect(trigger()).toHaveAccessibleDescription(prompt)
     const chip = screen.getByRole('button', { name: mark.label })
     expect(chip.textContent).toContain(mark.text)
     act(() => { fireEvent.click(chip) })
     expect(useUIStore.getState().activeOutputTab).toBe('team')
-    expect(select().value).toBe('morale_link|')
-    expect(select().value).not.toBe('total_def|existing_capacity')
+    expect(trigger()).toHaveAccessibleDescription(morale)
+    expect(trigger()).not.toHaveAccessibleDescription(capacity)
     expect(useLinkPick.getState().want).toBeNull()
   })
 
@@ -65,14 +68,14 @@ describe("a link's chip opens Team with its link picked", () => {
     setup()
     act(() => { openLinkStance(mark.link) })
     form()
-    expect(select().value).toBe('morale_link|')
+    expect(trigger()).toHaveAccessibleDescription(morale)
   })
 
   it('LP4 a link the form does not offer is never picked, and the pick waits', () => {
     setup()
     form()
     act(() => { openLinkStance({ record: 'not_a_link', part: null }) })
-    expect(select().value).toBe('')
+    expect(trigger()).toHaveAccessibleDescription(prompt)
     expect(useLinkPick.getState().want).toBe('not_a_link|')
   })
 
@@ -85,7 +88,7 @@ describe("a link's chip opens Team with its link picked", () => {
     expect(screen.queryByTestId('team-link-stance-link')).toBeNull()
     expect(screen.queryByTestId('team-link-stance-send')).toBeNull()
     act(() => { fireEvent.click(screen.getByRole('button', { name: mark.label })) })
-    expect(select().value).toBe('morale_link|')
+    expect(trigger()).toHaveAccessibleDescription(morale)
     expect(screen.queryByTestId('team-link-stance-change')).toBeNull()
   })
 
@@ -111,7 +114,7 @@ describe("a link's chip opens Team with its link picked", () => {
     act(() => useViewStore.setState({ view: structuredClone(view) }))
     act(() => openLinkStance(link.holds!, control))
     form()
-    expect(select().value).toBe('total_def|existing_capacity')
+    expect(trigger()).toHaveAccessibleDescription(capacity)
     fireEvent.click(screen.getByTestId('team-link-stance-doubt'))
     fireEvent.change(screen.getByTestId('team-link-stance-words'), { target: { value: 'Needs evidence' } })
     const send = screen.getByTestId('team-link-stance-send') as HTMLButtonElement
@@ -120,7 +123,7 @@ describe("a link's chip opens Team with its link picked", () => {
       useViewStore.setState({ view: shared })
       fireEvent.click(send)
     })
-    expect(select().value).toBe('')
+    expect(trigger()).toHaveAccessibleDescription(prompt)
     expect(send.disabled).toBe(true)
     expect(fetchStub.mock.calls).toHaveLength(0)
   })

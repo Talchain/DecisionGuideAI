@@ -2,11 +2,10 @@ import { controls } from '../styles/controls'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
 import type { ViewRun } from '../olumiView/client'
-import { PanelSection, PanelTool } from '../olumiView/ds/panel'
+import { PanelSection, PanelSelect, PanelTool } from '../olumiView/ds/panel'
 import { shownModel, useViewStore } from '../olumiView/store'
 import { call, TeamApiError } from './team/api'
 import { BODY, CARD, ERR, H, META, QUIET } from './team/ui'
-import { typography } from '../styles/typography'
 import { Pick, SeparateRuns, SideBySide, useOtherScenarios, useOwnSides, WhatIfSave, type Group } from './scenarioCompare'
 import { focusNodeById } from '../canvas/utils/focusHelpers'
 import { useCanvasStore } from '../canvas/store'
@@ -96,9 +95,6 @@ export function ComparedLists({ c, id = 'team-compare', who = true }: { c: Compa
   )
 }
 
-/** The version pickers' compact field (the dock's measure: never the full-width answer field, which stacked two tall boxes). */
-const PICK = `${typography.viewPanelBody} min-h-[28px] rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body`
-
 /**
  * Pick two of the scenario's `latest` versions and read core's comparison (the Team tab and the version history). `auto`: read the
  * previous version against the latest at once; otherwise only on Compare.
@@ -132,13 +128,17 @@ export function CoreCompare({ sid, latest, id, auto = false }: { sid: string; la
   return (
     <div className="space-y-3" data-testid={`${id}-picker`}>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Earlier version" data-testid={`${id}-from`} className={PICK} value={f} disabled={busy} onChange={(e) => setFrom(Number(e.target.value))}>
-          {versions.map((n) => <option key={n} value={n}>version {n}</option>)}
-        </select>
+        <div>
+          <PanelSelect label="Earlier version" data-testid={`${id}-from`} value={String(f)} disabled={busy}
+            options={versions.map((n) => ({ key: String(n), text: `version ${n}` }))}
+            onChange={(key) => setFrom(Number(key))} />
+        </div>
         <span className={BODY}>with</span>
-        <select aria-label="Later version" data-testid={`${id}-to`} className={PICK} value={t} disabled={busy} onChange={(e) => setTo(Number(e.target.value))}>
-          {versions.map((n) => <option key={n} value={n}>version {n}</option>)}
-        </select>
+        <div>
+          <PanelSelect label="Later version" data-testid={`${id}-to`} value={String(t)} disabled={busy}
+            options={versions.map((n) => ({ key: String(n), text: `version ${n}` }))}
+            onChange={(key) => setTo(Number(key))} />
+        </div>
         <Button size="chip" variant="secondary" data-testid={`${id}-go`} disabled={busy} onClick={() => void go(f, t)}>Compare</Button>
       </div>
       {error && <p role="alert" className={ERR} data-testid={`${id}-error`}>{error}</p>}

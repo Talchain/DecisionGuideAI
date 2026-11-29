@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import golden from '../../olumiView/golden/european.view.json'
 import type { View } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
@@ -155,7 +156,7 @@ describe('every write goes to core\'s own route, and the View is read again afte
     fireEvent.click(screen.getByTestId('team-evidence-open'))
     fireEvent.change(screen.getByTestId('team-evidence-body'), { target: { value: 'Two pilots stalled.' } })
     const card = base.collab.records[1]!
-    fireEvent.change(screen.getByTestId('team-evidence-bears'), { target: { value: card.id } })
+    chooseFrom(screen.getByTestId('team-evidence-bears'), card.label!)
     fireEvent.click(screen.getByLabelText('Supports it'))
     fireEvent.click(screen.getByTestId('team-evidence-add'))
     await waitFor(() => expect(reread()).toBe(1))
@@ -195,19 +196,21 @@ describe('every write goes to core\'s own route, and the View is read again afte
     useViewStore.setState({ view: twoPeople({}, { proposal: { id: 1, base: 1, heading: 'x', on: [], removed: [], problem: null, marks: [] } as unknown as View['proposal'] }) })
     render(<TeamTab />)
     fireEvent.click(screen.getByTestId('team-evidence-open'))
-    const bears = screen.getByTestId('team-evidence-bears') as HTMLSelectElement
-    expect(bears.disabled).toBe(false)
+    const bears = screen.getByTestId('team-evidence-bears')
+    expect(bears).toBeEnabled()
     const labelled = twoPeople().collab.records.filter((r) => r.label !== null)
-    expect([...bears.options].map((o) => o.value)).toEqual(['', '__none__', ...labelled.map((r) => r.id)])
-    expect([...bears.options].slice(2).map((o) => o.textContent)).toEqual(labelled.map((r) => r.label))
+    fireEvent.click(bears)
+    const options = screen.getAllByRole('menuitemradio')
+    expect(options.map((o) => o.getAttribute('data-menu-row'))).toEqual(['', '__none__', ...labelled.map((r) => r.id)])
+    expect(options.slice(2).map((o) => o.textContent)).toEqual(labelled.map((r) => r.label))
   })
   it('a commitment owned by a member core names (by id), and an outcome against it with its op', async () => {
     render(<TeamTab />)
     fireEvent.click(screen.getByTestId('team-commitment-open'))
     fireEvent.change(screen.getByTestId('team-c-action'), { target: { value: 'Run the pilot' } })
-    fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: 'p_2' } })
+    chooseFrom(screen.getByTestId('team-c-owner'), 'Bea')
     // R2b: the option the team commits to is its own choice (teamR2b.spec.tsx has the rest of board 20).
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
     fireEvent.change(screen.getByTestId('team-c-reconsider'), { target: { value: 'Under five' } })
     expect(screen.getByTestId('team-c-keeps').textContent).toContain('Bea: Wait for the pilot before entering a second country.')
@@ -265,7 +268,7 @@ describe('the record and how the model moved (PL review 4 Nov: both on core)', (
     expect(changes.textContent!.trim()).toBe('+ figure: staff absence 2 to 10 ticket/week')
     expect(within(changes).getByRole('img').getAttribute('aria-label')).toBe('Olumi’s proposal')
     expect(screen.getByTestId('team-compare-results').textContent).toBe('‘Add one specialist’ on ‘At least 100 a week’: about 50% chance → about 40% chance (down)')
-    fireEvent.change(screen.getByTestId('team-compare-from'), { target: { value: '2' } })
+    chooseFrom(screen.getByTestId('team-compare-from'), 'version 2')
     fireEvent.click(screen.getByTestId('team-compare-go'))
     expect(screen.getByTestId('team-compare-error').textContent).toBe('Pick two different versions.')
   })

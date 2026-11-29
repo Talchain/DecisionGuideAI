@@ -75,7 +75,7 @@ describe('a pending reply lead\'s status', () => {
     expect(line).toHaveAttribute('data-view', `${at}.answer.lead.status`)
     expect(q(turn, 'view-reply-lead')!.firstElementChild).toBe(line)
     expect(line.nextElementSibling).toHaveAttribute('data-reply-opening')
-    expect(turn.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!.open).toBe(false)
+    expect(q(turn, 'view-reply-full')?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
     expect(q(turn, 'view-chat-reply-review')).toBeVisible()
     cleanup()
 
@@ -93,16 +93,15 @@ describe('a pending reply lead\'s status', () => {
     const { container, turn } = pending()
     expect(statusLines(container)).toHaveLength(1)
     expect(q(turn, 'view-chat-reply-review')).toBeVisible()
-    const detail = turn.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
+    const detail = q(turn, 'view-reply-full')!
+    const toggle = detail.querySelector('button[aria-expanded]')!
 
-    detail.open = true
-    fireEvent(detail, new Event('toggle'))
+    fireEvent.click(toggle)
     expect(statusLines(container)).toHaveLength(0)
     expect(q(detail, 'view-reply-full-body')).toHaveTextContent(STATUS)
     expect(q(turn, 'view-chat-reply-review')).toBeVisible()
 
-    detail.open = false
-    fireEvent(detail, new Event('toggle'))
+    fireEvent.click(toggle)
     const lines = statusLines(container)
     expect(lines).toHaveLength(1)
     expect(lines[0]!.textContent).toBe(STATUS)
@@ -159,7 +158,7 @@ describe('a reply lead\'s actions', () => {
     const order = [t.querySelector('[data-reply-opening]')!, t.querySelector('[data-testid="view-reply-lead-points"]')!, q(t, 'view-reply-lead-actions')!, q(t, 'view-reply-full')!]
     for (let k = 0; k + 1 < order.length; k++) expect(before(order[k]!, order[k + 1]!), `order ${k}`).toBe(true)
     expect([0, 1].map((i) => t.querySelector(`[data-view="${AT}.${i}.text"]`)?.textContent)).toEqual(['Count the walkers.', 'Ask the staff.'])
-    expect(q(t, 'view-reply-lead-actions')!.closest('details'), 'at rest, outside the fold').toBeNull()
+    expect(q(t, 'view-reply-lead-actions')!.closest('details, [data-testid="view-reply-full"]'), 'at rest, outside the fold').toBeNull()
     expect(t.querySelector('[data-view="chat.0.answer.lead.opening"]')?.textContent).toBe(LEAD.opening)
     expect(t.querySelector('[data-view="chat.0.answer.lead.points.1"]')?.textContent).toBe(LEAD.points[1])
   })

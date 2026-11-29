@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { setPagePerson } from '../../../../olumiCore/team/api'
 import { useMe } from '../../../../olumiCore/me'
@@ -40,23 +40,22 @@ describe('proposal history', () => {
   it('puts closed history between the next step and the version in the same turn', () => {
     const turn = showTurn(withHistory())
     const details = q(turn, 'view-chat-history')!
-    const summary = details.firstElementChild!
-    expect(details.tagName).toBe('DETAILS')
-    expect(details).not.toHaveAttribute('open')
-    expect(summary.tagName).toBe('SUMMARY')
-    expect(summary.textContent).toBe('H words')
+    const toggle = within(details).getByRole('button', { name: 'H words' })
+    expect(details).toHaveAttribute('data-ds', 'panel-section')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle.textContent).toBe('H words')
     expect([...details.querySelectorAll('li')].map((line) => line.textContent)).toEqual(['L one', 'L two'])
     expect(q(turn, 'view-chat-next')!.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(details.compareDocumentPosition(q(turn, 'view-chat-version')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  it('opens and closes when the summary is clicked', () => {
-    const details = q(showTurn(withHistory()), 'view-chat-history') as HTMLDetailsElement
-    const summary = details.querySelector('summary')!
-    summary.click()
-    expect(details.open).toBe(true)
-    summary.click()
-    expect(details.open).toBe(false)
+  it('opens and closes when the toggle is clicked', () => {
+    const details = q(showTurn(withHistory()), 'view-chat-history')!
+    const toggle = within(details).getByRole('button', { name: 'H words' })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('omits the fold when history is absent or empty', () => {

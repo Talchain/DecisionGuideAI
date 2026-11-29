@@ -7,6 +7,7 @@
  * a closed disclosure; a press opens every idea, readable, with its provenance. It is never only a pointer: Detailed draws no idea cards
  * (canvas.ts extras), so the words must stay reachable here.
  */
+import { PanelSection } from '../../ds/panel'
 import { OkIcon } from '../../look/icons'
 import { typography } from '../../../styles/typography'
 import { useViewStore } from '../../store'
@@ -30,11 +31,10 @@ export function KeptIdeas(): JSX.Element | null {
   const ideas = keptIdeasOf(view)
   if (view === null || ideas.length === 0) return null
   return (
-    <details aria-label={KEPT_IDEAS_HEADING} className={typography.viewPanelBody} data-testid="view-kept-ideas">
-      <summary className={`${typography.viewPanelHeading} inline-flex min-h-[24px] cursor-pointer items-center gap-1.5 text-text-header`} data-testid="view-kept-ideas-summary">
-        <OkIcon id="idea-keep" size={14} decorative />{keptIdeasWords(ideas.length)}
-      </summary>
-      <ul className="m-0 mt-3 list-none space-y-3 p-0">
+    <PanelSection variant="quiet" fold="closed" aria-label={KEPT_IDEAS_HEADING} data-testid="view-kept-ideas"
+      toggle={{ 'data-testid': 'view-kept-ideas-summary' }}
+      heading={<span className="inline-flex items-center gap-1.5"><OkIcon id="idea-keep" size={14} decorative />{keptIdeasWords(ideas.length)}</span>}>
+      <ul className={`${typography.viewPanelBody} m-0 list-none space-y-3 p-0`}>
         {ideas.map((i) => (
           <li key={i.id} className="flex items-start gap-1.5" data-testid="view-kept-idea" data-idea={i.id}>
             <OkIcon id="idea-keep" size={14} decorative className="mt-0.5" />
@@ -46,6 +46,6 @@ export function KeptIdeas(): JSX.Element | null {
           </li>
         ))}
       </ul>
-    </details>
+    </PanelSection>
   )
 }

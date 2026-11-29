@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import golden from '../../olumiView/golden/european.view.json'
 import type { View } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
@@ -55,11 +56,11 @@ const serve = (v: View) => {
 beforeEach(() => { calls = [] })
 afterEach(() => { cleanup(); setTeamFetch(null); setPagePerson(null); resetDrafts(); resetWrites(); useMe.setState({ me: null, status: 'none' }); useViewStore.setState({ at: null }) })
 const posts = () => calls.filter((c) => c.method === 'POST' && c.path !== '/api/me')
-const openForm = (option = 'single_country_test') => {
+const openForm = (option = 'Test one country before broader commitment') => {
   fireEvent.click(screen.getByTestId('team-commitment-open'))
   fireEvent.change(screen.getByTestId('team-c-action'), { target: { value: 'Run the pilot' } })
-  fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: 'p_2' } })
-  fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: option } })
+  chooseFrom(screen.getByTestId('team-c-owner'), 'Bea')
+  if (option !== '') chooseFrom(screen.getByTestId('team-c-option'), option)
   fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
   fireEvent.change(screen.getByTestId('team-c-reconsider'), { target: { value: 'Under five' } })
 }
@@ -86,7 +87,7 @@ describe('the reconsider trigger on a commitment: Olumi proposes, the person aut
     render(<TeamTab />)
     openForm('')
     expect(screen.queryByTestId('team-c-triggers')).toBeNull() // no option chosen yet: nothing suggested
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     const box = screen.getByTestId('team-c-triggers')
     expect(within(box).getByTestId('team-c-trigger-F40').textContent).toContain(SUG.text)
     expect(within(box).queryByTestId('team-c-trigger-F41')).toBeNull() // another option's trigger is never offered
@@ -98,7 +99,7 @@ describe('the reconsider trigger on a commitment: Olumi proposes, the person aut
     serve({ ...teamView(), collab: { ...teamView().collab, suggested_triggers_caption: 'CAPTION from core' } } as View)
     render(<TeamTab />)
     openForm('')
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     expect(screen.getByTestId('team-suggested-trigger-caption').textContent).toBe('CAPTION from core')
   })
   it('tapped: trigger { fact } goes with the commitment; tapped twice: it does not; the reconsider words stay the person\'s own', async () => {
@@ -125,7 +126,7 @@ describe('the reconsider trigger on a commitment: Olumi proposes, the person aut
     render(<TeamTab />)
     openForm()
     fireEvent.click(screen.getByTestId('team-c-trigger-F40'))
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'broader_entry' } })
+    chooseFrom(screen.getByTestId('team-c-option'), base.model!.cards.find((c) => c.id === 'broader_entry')!.heading)
     expect(screen.queryByTestId('team-c-trigger-F40')).toBeNull()
     fireEvent.click(screen.getByTestId('team-commitment-save'))
     await waitFor(() => expect(posts()).toHaveLength(1))

@@ -73,8 +73,8 @@ describe('What if from the inspector', () => {
     render(<ViewWhatIfKey />)
     expect(screen.queryByTestId('view-whatif-key')).toBeNull()
     act(() => openWhatIf('customer_target'))
-    const select = await screen.findByTestId('view-whatif-key-factor') as HTMLSelectElement
-    expect(select.value).toBe('customer_target')
+    const factor = await screen.findByTestId('view-whatif-key-factor')
+    expect(factor).toHaveAccessibleDescription(useViewStore.getState().view!.model!.cards.find((c) => c.id === 'customer_target')!.heading)
     expect(useWhatIfFocus.getState().id).toBeNull()
   })
 })

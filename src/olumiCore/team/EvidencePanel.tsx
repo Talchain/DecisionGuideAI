@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import type { View } from '../../olumiView/client'
+import { PanelSelect } from '../../olumiView/ds/panel'
 import { teamApi, TeamApiError, type EvidenceInput } from './api'
 import { useDraft } from './drafts'
 import { runWrite, useWriteSending } from './writes'
@@ -122,11 +123,13 @@ export function EvidencePanel({ sid, view, onWrote }: { sid: string; view: View;
           <label htmlFor="team-evidence-source" className={LABEL}>{W.evidence.source}</label>
           <input id="team-evidence-source" data-testid="team-evidence-source" className={FIELD} value={source} disabled={busy} autoComplete="off" spellCheck={false} onChange={(e) => put({ source: e.target.value })} placeholder={W.evidence.sourcePlaceholder} />
           <label htmlFor="team-evidence-bears" className={LABEL}>{view.evidence_words.bearsOn}</label>
-          <select id="team-evidence-bears" data-testid="team-evidence-bears" className={FIELD} value={effectiveBears} disabled={busy || choices.length === 0} onChange={(e) => put({ bears: e.target.value })}>
-            <option value="" disabled>{W.evidence.choose}</option>
-            <option value={NONE}>{W.evidence.nothingYet}</option>
-            {choices.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select>
+          <PanelSelect id="team-evidence-bears" data-testid="team-evidence-bears" label={view.evidence_words.bearsOn} value={effectiveBears} disabled={busy || choices.length === 0}
+            options={[
+              { key: '', text: W.evidence.choose, disabled: true },
+              { key: NONE, text: W.evidence.nothingYet },
+              ...choices.map((r) => ({ key: r.id, text: r.label })),
+            ]}
+            onChange={(key) => put({ bears: key })} />
           <fieldset className="m-0 grid gap-1 border-0 p-0" data-testid="team-evidence-stance">
             <legend className={LABEL}>{W.evidence.stanceLegend}</legend>
             {/* Core's picker (N3 `evidence_words.stances`): each stance it accepts, by id, in its words and order. */}

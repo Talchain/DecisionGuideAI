@@ -58,7 +58,7 @@ const into = (step: StepId | null, testid: string | null): void => {
     for (let d = el.closest('details'); d !== null; d = d.parentElement?.closest('details') ?? null) d.open = true
     // A shared panel fold keeps its body mounted while closed: open every closed one around the record.
     for (let s = el.closest('[data-ds="panel-section"]'); s !== null; s = s.parentElement?.closest('[data-ds="panel-section"]') ?? null) {
-      const toggle = s.querySelector<HTMLButtonElement>(':scope > div > h3 > button[aria-expanded="false"]')
+      const toggle = s.querySelector<HTMLButtonElement>(':scope > div > h3 > button[aria-expanded="false"], :scope > button[aria-expanded="false"]')
       if (toggle !== null) flushSync(() => toggle.click())
     }
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })

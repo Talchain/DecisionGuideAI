@@ -12,6 +12,7 @@ vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import type { View } from '../../olumiView/client'
 import { setPagePerson, setTeamFetch } from '../team/api'
 import { resetDoubts, sendDoubts, ViewDoubts } from '../team/ViewDoubts'
@@ -80,13 +81,17 @@ describe('Where you stand on a link, after the reveal', () => {
     expect([screen.getByRole('region', { name: String(w['heading']) }), screen.getByRole('group', { name: String(w['heading']) })].map((x) => x.dataset['testid'])).toEqual(['team-link-stance', 'team-link-stance-stance'])
     expect((screen.getByTestId('team-link-stance-words') as HTMLTextAreaElement).maxLength).toBe(w['limit'])
     // The links are core's, each once, and none is picked; neither stance is chosen.
-    const options = [...(screen.getByTestId('team-link-stance-link') as HTMLSelectElement).options].map((o) => o.textContent)
+    const trigger = screen.getByTestId('team-link-stance-link')
+    fireEvent.click(trigger)
+    const options = screen.getAllByRole('menuitemradio').map((o) => o.textContent)
+    expect(screen.getByRole('menuitemradio', { name: String(w['pick']), checked: true })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(options).toEqual([w['pick'], ...revealed.model!.holdable!.map((h) => h.text)]) // core's prompt, then core's links
     expect(form.querySelector('[data-testid="team-link-stance-yours"]')).toBeNull() // nothing said yet
     expect([(screen.getByTestId('team-link-stance-doubt') as HTMLInputElement).checked, (screen.getByTestId('team-link-stance-keep') as HTMLInputElement).checked]).toEqual([false, false])
     const send = screen.getByTestId('team-link-stance-send') as HTMLButtonElement
     expect(send.disabled).toBe(true)
-    fireEvent.change(screen.getByTestId('team-link-stance-link'), { target: { value: 'morale_link|' } })
+    chooseFrom(screen.getByTestId('team-link-stance-link'), revealed.model!.holdable!.find((h) => h.link.record === MORALE.record)!.text)
     expect(send.disabled).toBe(true)
     fireEvent.click(screen.getByTestId('team-link-stance-doubt'))
     expect(send.disabled).toBe(true)
@@ -99,7 +104,8 @@ describe('Where you stand on a link, after the reveal', () => {
     expect(body).toEqual({ record: 'morale_link', part: null, stance: 'doubt', words: BEA })
     expect(typeof op).toBe('string')
     // Said: the form is empty again, the differences are read again, and the page reads the View.
-    expect([(screen.getByTestId('team-link-stance-link') as HTMLSelectElement).value, (screen.getByTestId('team-link-stance-words') as HTMLTextAreaElement).value]).toEqual(['', ''])
+    expect(trigger).toHaveAccessibleDescription(String(w['pick']))
+    expect(screen.getByTestId('team-link-stance-words')).toHaveValue('')
     expect(sent.some((s) => s.method === 'GET' && s.url === `/api/scenarios/${SID}/differences`)).toBe(true)
     expect(onWrote).toHaveBeenCalledTimes(1)
   })
@@ -108,7 +114,7 @@ describe('Where you stand on a link, after the reveal', () => {
     serve(() => ({ status: 400, body: { error: 'keep it to 200 characters' } }))
     differences(diffRevealed)
     render(<LinkStance sid={SID} view={revealed} onWrote={async () => true} />)
-    fireEvent.change(screen.getByTestId('team-link-stance-link'), { target: { value: 'morale_link|' } })
+    chooseFrom(screen.getByTestId('team-link-stance-link'), revealed.model!.holdable!.find((h) => h.link.record === MORALE.record)!.text)
     fireEvent.click(screen.getByTestId('team-link-stance-keep'))
     fireEvent.change(screen.getByTestId('team-link-stance-words'), { target: { value: ADA } })
     await act(async () => { fireEvent.click(screen.getByTestId('team-link-stance-send')) })

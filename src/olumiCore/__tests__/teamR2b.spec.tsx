@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import golden from '../../olumiView/golden/european.view.json'
 import type { View } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
@@ -14,7 +15,7 @@ import { resetDrafts } from '../team/drafts'
 import { resetWrites } from '../team/writes'
 import { TeamTab } from '../team/TeamTab'
 import { resetTeamFlow } from '../team/flow'
-import { NO_OPTION_YET, NO_OPTION_YET_WORDS } from '../team/CommitmentPanel'
+import { NO_OPTION_YET_WORDS } from '../team/CommitmentPanel'
 import { useMe } from '../me'
 
 const SID = 's_0123456789ab'
@@ -63,7 +64,7 @@ const reread = () => calls.filter((c) => c.method === 'GET' && c.path === `/api/
 const fillCommitment = () => {
   fireEvent.click(screen.getByTestId('team-commitment-open'))
   fireEvent.change(screen.getByTestId('team-c-action'), { target: { value: 'Run the pilot' } })
-  fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: 'p_2' } })
+  chooseFrom(screen.getByTestId('team-c-owner'), 'Bea')
   fireEvent.change(screen.getByTestId('team-c-reconsider'), { target: { value: 'Under five' } })
 }
 
@@ -73,10 +74,13 @@ describe('a commitment names its option and version, with a review date and the 
     render(<TeamTab />)
     fillCommitment()
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
-    const select = screen.getByTestId('team-c-option') as HTMLSelectElement
-    expect(select.value).toBe('')
+    const option = screen.getByTestId('team-c-option')
+    expect(option).toHaveAccessibleDescription('Choose…')
+    fireEvent.click(option)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Choose…', checked: true })).toHaveAttribute('aria-disabled', 'true')
     // DL 10 Nov: the model's options, then the team's own "no option yet" (gathering evidence); none is preset.
-    expect([...select.options].filter((o) => !o.disabled).map((o) => o.textContent)).toEqual([...base.model!.cards.filter((c) => c.family === 'option').map((c) => c.heading), NO_OPTION_YET_WORDS])
+    expect(within(menu).getAllByRole('menuitemradio').filter((o) => o.getAttribute('aria-disabled') !== 'true').map((o) => o.textContent)).toEqual([...base.model!.cards.filter((c) => c.family === 'option').map((c) => c.heading), NO_OPTION_YET_WORDS])
     expect((screen.getByTestId('team-commitment-save') as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -85,7 +89,8 @@ describe('a commitment names its option and version, with a review date and the 
     serve({ ...teamView('p_1'), model: { ...base.model!, cards } } as View)
     render(<TeamTab />)
     fillCommitment()
-    const offered = [...(screen.getByTestId('team-c-option') as HTMLSelectElement).options].map((o) => o.value)
+    fireEvent.click(screen.getByTestId('team-c-option'))
+    const offered = screen.getAllByRole('menuitemradio').map((o) => o.getAttribute('data-menu-row'))
     expect(offered).toContain('single_country_test')
     expect(offered).not.toContain('no_new_european_entry')
   })
@@ -94,7 +99,7 @@ describe('a commitment names its option and version, with a review date and the 
     serve(teamView('p_1'))
     render(<TeamTab />)
     fillCommitment()
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     expect(screen.queryByTestId('team-c-band')).toBeNull()
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
     expect(screen.getByTestId('team-c-band').textContent).toContain(BAND)
@@ -104,7 +109,7 @@ describe('a commitment names its option and version, with a review date and the 
     serve(teamView('p_1'))
     render(<TeamTab />)
     fillCommitment()
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
     fireEvent.change(screen.getByTestId('team-c-review-on'), { target: { value: '2026-12-01' } })
     fireEvent.click(screen.getByTestId('team-commitment-save'))
@@ -117,7 +122,7 @@ describe('a commitment names its option and version, with a review date and the 
     answer = { status: 409, body: { error: 'This was made against version 1; the latest is version 2. Review version 2 first.' } }
     render(<TeamTab />)
     fillCommitment()
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'Ten by March' } })
     fireEvent.click(screen.getByTestId('team-commitment-save'))
     await waitFor(() => expect(screen.getByTestId('team-commitment-error').textContent).toBe('This was made against version 1; the latest is version 2. Review version 2 first.'))
@@ -317,9 +322,9 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
   const fill = (expectText: string | null, owner: string | null) => {
     fireEvent.click(screen.getByTestId('team-commitment-open'))
     fireEvent.change(screen.getByTestId('team-c-action'), { target: { value: INVESTIGATE } })
-    if (owner !== null) fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: owner } })
+    if (owner !== null) chooseFrom(screen.getByTestId('team-c-owner'), owner)
     fireEvent.change(screen.getByTestId('team-c-reconsider'), { target: { value: 'Interruptions under an hour a day' } })
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: NO_OPTION_YET } })
+    chooseFrom(screen.getByTestId('team-c-option'), NO_OPTION_YET_WORDS)
     if (expectText !== null) fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: expectText } })
   }
   const save = () => screen.getByTestId('team-commitment-save') as HTMLButtonElement
@@ -327,7 +332,7 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
   it('"No option yet: gathering evidence" records the action with its owner, expectation and trigger, and sends no option', async () => {
     serve(teamView('p_1'))
     render(<TeamTab />)
-    fill('Interruptions logged every day for a week', 'p_2')
+    fill('Interruptions logged every day for a week', 'Bea')
     expect(save().disabled).toBe(false)
     fireEvent.click(save())
     await waitFor(() => expect(reread()).toBe(1))
@@ -338,7 +343,7 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
     const triggers = [{ option: 'single_country_test', fact: 'F7', text: 'If the pilot misses ten customers by March' }]
     serve(teamView('p_1', { suggested_triggers: triggers }))
     const first = render(<TeamTab />)
-    fill('Interruptions logged every day for a week', 'p_2')
+    fill('Interruptions logged every day for a week', 'Bea')
     expect(screen.queryByTestId('team-c-band')).toBeNull()
     expect(screen.queryByTestId('team-c-triggers')).toBeNull()
     first.unmount(); resetDrafts()
@@ -356,8 +361,8 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
     const triggers = [{ option: 'single_country_test', fact: 'F7', text: 'If the pilot misses ten customers by March' }]
     serve(teamView('p_1', { suggested_triggers: triggers }))
     render(<TeamTab />)
-    fill('Ten by March', 'p_2')
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    fill('Ten by March', 'Bea')
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     expect(screen.getByTestId('team-c-band').textContent).toContain(BAND)
     expect(screen.getByTestId('team-c-trigger-F7')).toBeTruthy()
     fireEvent.click(save())
@@ -370,7 +375,7 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
     render(<TeamTab />)
     fireEvent.click(screen.getByTestId('team-commitment-open'))
     fireEvent.change(screen.getByTestId('team-c-action'), { target: { value: INVESTIGATE } })
-    fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: 'p_2' } })
+    chooseFrom(screen.getByTestId('team-c-owner'), 'Bea')
     fireEvent.change(screen.getByTestId('team-c-expect'), { target: { value: 'A week of logs' } })
     fireEvent.change(screen.getByTestId('team-c-reconsider'), { target: { value: 'Under an hour a day' } })
     expect(save().disabled).toBe(true)
@@ -390,8 +395,8 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
   it('CONTRAST: with a real option chosen there is no extra no-option control and no reason line', () => {
     serve(teamView('p_1'))
     render(<TeamTab />)
-    fill('Ten by March', 'p_2')
-    fireEvent.change(screen.getByTestId('team-c-option'), { target: { value: 'single_country_test' } })
+    fill('Ten by March', 'Bea')
+    chooseFrom(screen.getByTestId('team-c-option'), 'Test one country before broader commitment')
     expect(screen.queryByTestId('team-c-no-option')).toBeNull()
     expect(screen.queryByTestId('team-c-option-reason')).toBeNull()
     expect(save().disabled).toBe(false)
@@ -400,13 +405,13 @@ describe('a next action can gather evidence before any option is chosen (DL 10 N
   it('must not change: with no option yet, Record stays disabled without an owner or without an expectation', () => {
     serve(teamView('p_1'))
     const a = render(<TeamTab />)
-    fill(null, 'p_2')
+    fill(null, 'Bea')
     expect(save().disabled, 'no expectation').toBe(true)
     a.unmount(); resetDrafts()
-    serve(teamView('p_1'))
+    serve(teamView('p_1', { owners: [{ id: 'p_2', name: 'Bea' }] }))
     render(<TeamTab />)
     fill('Interruptions logged every day for a week', null)
-    fireEvent.change(screen.getByTestId('team-c-owner'), { target: { value: '' } })
+    expect(screen.getByTestId('team-c-owner')).not.toHaveAccessibleDescription()
     expect(save().disabled, 'no owner').toBe(true)
   })
 })

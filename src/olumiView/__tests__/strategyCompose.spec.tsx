@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { useMe } from '../../olumiCore/me'
@@ -27,6 +28,7 @@ const FORM = { about: 'On', stance: 'You', text: 'What you hold about it, in you
 const VOCAB = { kinds: [{ id: 'claim', text: 'Claim' }], form: FORM, stances: [{ id: 'know', text: 'What I know', word: 'Observed' }, { id: 'suspect', text: 'What I suspect', word: 'Expects' }, { id: 'unsure', text: 'Unsure', word: 'Unsure' }, { id: 'would_try', text: 'What I would try', word: 'Would try' }, { id: 'others_may_miss', text: 'What others may miss', word: 'Others may miss' }], limits: { text: 400, source: 200, concerns: 8, items: 8 } }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const CARD = 'cross_team_adoption'
+const CARD_HEADING = real.model!.cards.find((c) => c.id === CARD)!.heading
 
 let posts: { url: string; body: Record<string, unknown>; as: string | null }[]
 let vocab: unknown, answer: () => Response | Promise<Response>
@@ -83,9 +85,11 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
     render(<TeamTab />); await openForm()
     const about = await screen.findByTestId('team-view-about')
     expect(reads.filter((u) => u === `/api/scenarios/${real.id}/strategy/vocabulary`)).toEqual(['/api/scenarios/s_98e93f5d2389/strategy/vocabulary'])
-    expect(about.querySelector('option[value="cross_team_adoption"]')!.textContent).toBe('Cross-team adoption')
-    type('team-view-about', 'cross_team_adoption')
-    type('team-view-stance', 'suspect')
+    fireEvent.click(about)
+    expect(screen.getByRole('menuitemradio', { name: 'Cross-team adoption' })).toHaveAttribute('data-menu-row', CARD)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    chooseFrom(about, CARD_HEADING)
+    chooseFrom(screen.getByTestId('team-view-stance'), 'What I suspect')
     type('team-view-source', 'two pilots')
     type('team-view-text', 'Teams adopt once an owner is named.')
     fireEvent.click(screen.getByTestId('team-view-give'))
@@ -95,8 +99,9 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
   })
   it('draws core\'s stance words verbatim when the read carries stances, and nothing when it carries none', async () => {
     render(<TeamTab />); await openForm()
-    const stance = await screen.findByTestId('team-view-stance') as HTMLSelectElement
-    expect([...stance.options].map((o) => [o.value, o.textContent])).toEqual([['', ''], ...VOCAB.stances.map((s) => [s.id, s.text])])
+    const stance = await screen.findByTestId('team-view-stance')
+    fireEvent.click(stance)
+    expect(screen.getAllByRole('menuitemradio').map((o) => [o.getAttribute('data-menu-row'), o.textContent])).toEqual([['', ''], ...VOCAB.stances.map((s) => [s.id, s.text])])
     cleanup()
     vocab = { ...VOCAB, stances: [] }
     // Re-pinned (D3, 10 Nov): this real View carries no `view_figure_cards`, so no figure box; with no stances either there is nothing behind
@@ -181,12 +186,14 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
     }) as typeof fetch)
     render(<TeamTab />); await openForm()
     await screen.findByTestId('team-view-about')
-    type('team-view-about', 'cross_team_adoption')
+    chooseFrom(screen.getByTestId('team-view-about'), CARD_HEADING)
     await waitFor(() => expect(useDifferences.getState().data?.scenario).toBe('s_98e93f5d2389'))
     expect(screen.getAllByTestId('team-view-stance')).toHaveLength(1)
-    const stance = screen.getByTestId('team-view-stance') as HTMLSelectElement
-    expect([...stance.options].filter((o) => o.value !== '').map((o) => o.textContent)).toEqual(VOCAB.stances.map((s) => s.text))
-    type('team-view-stance', 'suspect')
+    const stance = screen.getByTestId('team-view-stance')
+    fireEvent.click(stance)
+    expect(screen.getAllByRole('menuitemradio').filter((o) => o.getAttribute('data-menu-row') !== '').map((o) => o.textContent)).toEqual(VOCAB.stances.map((s) => s.text))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    chooseFrom(screen.getByTestId('team-view-stance'), 'What I suspect')
     type('team-view-text', 'Teams adopt once an owner is named.')
     fireEvent.click(screen.getByTestId('team-view-give'))
     await waitFor(() => expect(posts).toHaveLength(2))
@@ -197,20 +204,24 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
   })
   it('catch: the Team tab as mounted, after a reveal: one form, core\'s words; a view on a card posts ONCE with its text, version, items and an op', async () => {
     render(<TeamTab />); await openForm()
-    const about = await screen.findByTestId('team-view-about') as HTMLSelectElement
+    const about = await screen.findByTestId('team-view-about')
     // One form: the strategy compose form is gone, and the one view form holds its fields.
     expect(screen.queryByTestId('strategy-compose')).toBeNull()
     expect(screen.getAllByTestId('team-view-give')).toHaveLength(1)
     expect(screen.getByTestId('team-views').querySelectorAll('textarea')).toHaveLength(1)
     expect(about.closest('[data-testid="team-views"]')).not.toBeNull()
-    expect(about.querySelector(`option[value="${CARD}"]`)!.textContent).toBe(real.model!.cards.find((c) => c.id === CARD)!.heading)
+    fireEvent.click(about)
+    expect(screen.getByRole('menuitemradio', { name: CARD_HEADING })).toHaveAttribute('data-menu-row', CARD)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.getByTestId('team-view-strategy')).toHaveTextContent(FORM.about)
-    fireEvent.change(about, { target: { value: CARD } })
-    const stance = screen.getByTestId('team-view-stance') as HTMLSelectElement
-    expect([...stance.options].filter((o) => o.value !== '').map((o) => o.textContent)).toEqual(VOCAB.stances.map((s) => s.text))
+    chooseFrom(about, CARD_HEADING)
+    const stance = screen.getByTestId('team-view-stance')
+    fireEvent.click(stance)
+    expect(screen.getAllByRole('menuitemradio').filter((o) => o.getAttribute('data-menu-row') !== '').map((o) => o.textContent)).toEqual(VOCAB.stances.map((s) => s.text))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.getByTestId('team-view-strategy')).toHaveTextContent(FORM.stance)
     expect(screen.getByTestId('team-view-source')).toHaveAttribute('placeholder', FORM.source_example)
-    fireEvent.change(stance, { target: { value: 'suspect' } })
+    chooseFrom(stance, 'What I suspect')
     type('team-view-text', 'Teams adopt once an owner is named.')
     type('team-view-source', 'two pilots')
     fireEvent.click(screen.getByTestId('team-view-give'))
@@ -227,13 +238,13 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
     // DL ruling 9 Nov: cleared, it opens on its one box again; its card field comes back empty behind "Add figures to your view".
     expect(screen.queryByTestId('team-view-about')).toBeNull()
     fireEvent.click(screen.getByTestId('team-view-more'))
-    expect((screen.getByTestId('team-view-about') as HTMLSelectElement).value).toBe('')
+    expect(screen.getByTestId('team-view-about')).not.toHaveAccessibleDescription()
   })
 
   it('a plain view posts no items or stance unless chosen; its source is offered after choosing a card', async () => {
     render(<TeamTab />); await openForm()
     await screen.findByTestId('team-view-about')
-    expect((screen.getByTestId('team-view-stance') as HTMLSelectElement).value).toBe('')
+    expect(screen.getByTestId('team-view-stance')).not.toHaveAccessibleDescription()
     expect(screen.queryByTestId('team-view-source')).toBeNull()
     type('team-view-text', 'Wait a quarter.')
     fireEvent.click(screen.getByTestId('team-view-give'))
@@ -244,14 +255,14 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
 
   it('no stance is chosen for the person: a view on a card shows no stance until they pick one, and is not sent until they do', async () => {
     render(<TeamTab />); await openForm()
-    fireEvent.change(await screen.findByTestId('team-view-about'), { target: { value: CARD } })
-    expect((screen.getByTestId('team-view-stance') as HTMLSelectElement).value).toBe('')
+    chooseFrom(await screen.findByTestId('team-view-about'), CARD_HEADING)
+    expect(screen.getByTestId('team-view-stance')).not.toHaveAccessibleDescription()
     type('team-view-text', 'Teams adopt once an owner is named.')
     expect(screen.getByTestId('team-view-give')).toHaveAttribute('aria-disabled', 'true') // held, still focusable
     fireEvent.click(screen.getByTestId('team-view-give'))
     await new Promise((r) => setTimeout(r, 20))
     expect(posts).toEqual([])
-    type('team-view-stance', 'unsure')
+    chooseFrom(screen.getByTestId('team-view-stance'), 'Unsure')
     expect(screen.getByTestId('team-view-give')).not.toHaveAttribute('aria-disabled')
     fireEvent.click(screen.getByTestId('team-view-give'))
     await waitFor(() => expect(posts.length).toBeGreaterThan(0))
@@ -262,9 +273,9 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
     let n = 0
     answer = () => { n++; if (n === 1) throw new TypeError('network'); return json({ contribution: 99 }, 201) }
     render(<TeamTab />); await openForm()
-    fireEvent.change(await screen.findByTestId('team-view-about'), { target: { value: CARD } })
+    chooseFrom(await screen.findByTestId('team-view-about'), CARD_HEADING)
     type('team-view-text', 'Teams adopt once an owner is named.')
-    type('team-view-stance', 'know')
+    chooseFrom(screen.getByTestId('team-view-stance'), 'What I know')
     fireEvent.click(screen.getByTestId('team-view-give'))
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[1]!.body).toEqual(posts[0]!.body)
@@ -286,9 +297,9 @@ describe('one view form: a view speaks to a card with a stance and a source, in 
   it('core\'s own refusal words when core refuses the item', async () => {
     answer = () => json({ error: 'stance must be one of: know, suspect, unsure, would_try, others_may_miss' }, 400)
     render(<TeamTab />); await openForm()
-    fireEvent.change(await screen.findByTestId('team-view-about'), { target: { value: CARD } })
+    chooseFrom(await screen.findByTestId('team-view-about'), CARD_HEADING)
     type('team-view-text', 'x')
-    type('team-view-stance', 'know')
+    chooseFrom(screen.getByTestId('team-view-stance'), 'What I know')
     fireEvent.click(screen.getByTestId('team-view-give'))
     expect(await screen.findByTestId('team-views-error')).toHaveTextContent('stance must be one of: know, suspect, unsure, would_try, others_may_miss')
   })

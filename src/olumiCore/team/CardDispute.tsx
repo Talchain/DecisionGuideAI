@@ -12,12 +12,12 @@
  * Links and factors are CardDiffers' chips; the Team tab is unchanged. Nothing is composed here beyond naming whose chance a line is.
  */
 import { controls } from '../../styles/controls'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ICONS, OkIcon } from '../../olumiView/look/icons'
 import { Hover, HoverButton } from '../../olumiView/look/Hover'
 import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { typography } from '../../styles/typography'
-import { FOLD_SUMMARY_TOP, FoldChevron } from '../../olumiView/look/FoldChevron'
+import { PanelSection } from '../../olumiView/ds/panel'
 import { useRevealedDifferences } from './CardDiffers'
 import type { Difference } from './differences'
 import { useViewStore } from '../../olumiView/store'
@@ -28,7 +28,6 @@ import { figureRange } from '../../olumiView/v12/contract'
 
 const NONE: readonly Difference[] = []
 /** The pinned box's CLOSED fold shows two lines of core's sentence; open (its own details, never an outer one) it shows the whole of it. */
-const DIFFER_CLOSED_CLAMP = 'line-clamp-2 [details[open]>summary>&]:line-clamp-none'
 /** A difference core did not run says its sentence only. */
 const sayOnly = (d: Difference): boolean => d.status === 'not_run' || d.status === 'pending'
 
@@ -129,9 +128,13 @@ export function CardDisputeMark({ card }: { card: string }): JSX.Element | null 
 export function WhereYouDiffer({ card, peek = false, open = false }: { card: string; /** The box's preview: core's sentence alone, three lines of it at most (it is whole in the pinned box). */ peek?: boolean; /** The difference mark opened these details: the fold starts open. */ open?: boolean }): JSX.Element | null {
   const own = useFigureDiffers(card)
   // Opened from the difference mark, the section is what the person asked for: it is brought into view in the box's own scrolling body (never moving the page).
-  const fold = useRef<HTMLDetailsElement>(null)
+  const fold = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(open)
   const there = own.length > 0
-  useEffect(() => { if (open && there) fold.current?.scrollIntoView?.({ block: 'nearest' }) }, [open, there])
+  useEffect(() => { setExpanded(open) }, [card, open])
+  useEffect(() => {
+    if (open && there) fold.current?.firstElementChild?.scrollIntoView?.({ block: 'nearest' })
+  }, [card, open, there])
   if (own.length === 0) return null
   const said = [...new Set(own.map((d) => d.status_text))].join(' ')
   const one = own.length === 1
@@ -139,41 +142,47 @@ export function WhereYouDiffer({ card, peek = false, open = false }: { card: str
     <p className="m-0 flex items-start gap-1.5 text-text-body" data-testid="lane-differ-line"><OkIcon id="revealed-difference" size={14} decorative className="mt-0.5" /><span className="line-clamp-3 min-w-0 break-words">{said}</span></p>
   )
   return (
-    <details ref={fold} open={open} aria-label={ICONS['revealed-difference'].hover} className="space-y-1" data-testid="lane-differ">
-      <summary className={`${FOLD_SUMMARY_TOP} cursor-pointer text-text-body`}><FoldChevron className="mt-0.5" /><OkIcon id="revealed-difference" size={14} decorative className="mt-0.5" />{one ? <span className={`min-w-0 break-words ${DIFFER_CLOSED_CLAMP}`} data-differ-status-text="">{said}</span> : <span className="min-w-0 break-words" data-differ-several="">{ICONS['revealed-difference'].hover}</span>}</summary>
-      {own.map((d) => {
-        const whose = (id: string) => d.sides.find((s) => s.holder_id === id)?.holder ?? ''
-        return (
-          <div key={`${d.record}|${d.goal}`} className="space-y-1" data-differ-entry={d.goal} data-differ-status={d.status}>
-            {own.length > 1 && d.goal_label !== '' ? <p className={`${typography.viewPanelMeta} text-text-light`}>{d.goal_label}</p> : null}
-            {one ? null : <p className="text-text-body" data-differ-status-text="">{d.status_text}</p>}
-            {sayOnly(d) ? null : (
-              <>
-                <ul className="m-0 list-none space-y-0.5 p-0" data-differ-sides="">
-                  {d.sides.map((s) => <li key={s.holder_id} className="text-text-body" data-differ-side={s.holder_id}><Hover as="span" words={s.title}>{s.text}</Hover></li>)}
-                </ul>
-                {d.options.map((o) => (
-                  <div key={o.option} data-differ-option={o.option}>
-                    <p className={`${typography.viewPanelMeta} text-text-light`}>{o.label}</p>
-                    <ul className="m-0 list-none space-y-0.5 p-0">
-                      {o.chances.map((c) => (
-                        <li key={c.holder_id} className="text-text-body" data-differ-chance={c.holder_id}>
-                          <Hover as="span" words={c.withheld?.reason}>{whose(c.holder_id) === '' ? null : <>{whose(c.holder_id)}: </>}<span data-differ-chance-text="">{c.text}</span></Hover>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                {d.settle.length === 0 ? null : (
-                  <ul className="m-0 list-none space-y-0.5 p-0" data-differ-settle="">
-                    {d.settle.map((s, i) => <li key={i} className={`${typography.viewPanelMeta} text-text-light`}>{s.text}</li>)}
+    <div ref={fold}>
+      <PanelSection variant="quiet" fold="closed" open={expanded} onToggle={() => setExpanded((wasOpen) => !wasOpen)}
+        aria-label={ICONS['revealed-difference'].hover} data-testid="lane-differ"
+        marker={<OkIcon id="revealed-difference" size={14} decorative className="mt-0.5" />}
+        heading={one
+          ? <span className={`min-w-0 break-words${expanded ? '' : ' line-clamp-2'}`} data-differ-status-text="">{said}</span>
+          : <span className="min-w-0 break-words" data-differ-several="">{ICONS['revealed-difference'].hover}</span>}>
+        {own.map((d) => {
+          const whose = (id: string) => d.sides.find((s) => s.holder_id === id)?.holder ?? ''
+          return (
+            <div key={`${d.record}|${d.goal}`} className="space-y-1" data-differ-entry={d.goal} data-differ-status={d.status}>
+              {own.length > 1 && d.goal_label !== '' ? <p className={`${typography.viewPanelMeta} text-text-light`}>{d.goal_label}</p> : null}
+              {one ? null : <p className="text-text-body" data-differ-status-text="">{d.status_text}</p>}
+              {sayOnly(d) ? null : (
+                <>
+                  <ul className="m-0 list-none space-y-0.5 p-0" data-differ-sides="">
+                    {d.sides.map((s) => <li key={s.holder_id} className="text-text-body" data-differ-side={s.holder_id}><Hover as="span" words={s.title}>{s.text}</Hover></li>)}
                   </ul>
-                )}
-              </>
-            )}
-          </div>
-        )
-      })}
-    </details>
+                  {d.options.map((o) => (
+                    <div key={o.option} data-differ-option={o.option}>
+                      <p className={`${typography.viewPanelMeta} text-text-light`}>{o.label}</p>
+                      <ul className="m-0 list-none space-y-0.5 p-0">
+                        {o.chances.map((c) => (
+                          <li key={c.holder_id} className="text-text-body" data-differ-chance={c.holder_id}>
+                            <Hover as="span" words={c.withheld?.reason}>{whose(c.holder_id) === '' ? null : <>{whose(c.holder_id)}: </>}<span data-differ-chance-text="">{c.text}</span></Hover>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  {d.settle.length === 0 ? null : (
+                    <ul className="m-0 list-none space-y-0.5 p-0" data-differ-settle="">
+                      {d.settle.map((s, i) => <li key={i} className={`${typography.viewPanelMeta} text-text-light`}>{s.text}</li>)}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        })}
+      </PanelSection>
+    </div>
   )
 }

@@ -36,18 +36,18 @@ describe('Analysis in the previous PoC\'s sections', () => {
   })
   it('Behind this result shows the first worth lines and holds the rest behind "+N more", each still core\'s line at its own path', () => {
     const c = render(<ViewChances model={model} />).container
-    const behind = c.querySelector('[data-testid="view-run-behind"]')!, more = behind.querySelector('details[data-testid="view-run-worth-more"]')!
+    const behind = c.querySelector('[data-testid="view-run-behind"]')!, more = behind.querySelector('[data-testid="view-run-worth-more"]')!
     const outside = [...behind.querySelectorAll('[data-view-fact]')].filter((e) => !more.contains(e)).map((e) => e.getAttribute('data-view-fact'))
     expect(outside).toEqual(['W0', 'W1', 'W2', 'W3'].slice(0, BEHIND_SHOWN))
     expect([...more.querySelectorAll('[data-view-fact]')].map((e) => e.getAttribute('data-view-fact'))).toEqual(['W0', 'W1', 'W2', 'W3'].slice(BEHIND_SHOWN))
-    expect(more.querySelector('summary')?.textContent).toBe(`+${4 - BEHIND_SHOWN} more`)
-    expect(more.hasAttribute('open')).toBe(false)
+    expect(more.querySelector('button[aria-expanded]')?.textContent).toBe(`+${4 - BEHIND_SHOWN} more`)
+    expect(more.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
     for (let k = 0; k < 4; k++) expect(c.querySelector(`[data-view="run.science.${k}.line"]`)?.textContent).toBe(`${worth.line} (${k})`)
   })
   it('the notes sit behind a closed disclosure, every note in core\'s order', () => {
     const c = render(<ViewChances model={base} />).container
-    const notes = c.querySelector('details[data-testid="view-run-notes"]')!
-    expect(notes.hasAttribute('open')).toBe(false)
+    const notes = c.querySelector('[data-testid="view-run-notes"]')!
+    expect(notes.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
     expect([...notes.querySelectorAll('[data-view^="run.notes."]')].map((e) => e.textContent)).toEqual(base.run!.notes.map((n) => n.text))
   })
   it('the coach\'s newest next step is the "Suggested next step" card after the chances, in core\'s words, with the conversation\'s own move as its arrow', () => {

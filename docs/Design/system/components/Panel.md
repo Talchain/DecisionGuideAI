@@ -24,6 +24,6 @@ Use these shared parts for the right-hand panel in the Olumi lane. Import them f
 ## Wiring
 
 - `PanelTool`, `PanelSection`, `PanelRow` and `PanelTile` pass DOM attributes through to their root: handlers, aria, `tabIndex` and `data-*` hooks. They never take a class or a style. Parts name their heading `heading`, never `title`, so no source reads as a native title.
-- `PanelSection` takes `open` and `onToggle` when the caller owns the fold state.
+- `PanelSection` takes `open` and `onToggle` when the caller owns the fold state. `variant="quiet"` is the inline fold inside running content ("+3 more", a reply's history): a meta-size toggle line, no heading; the chevron sits on the first line of a wrapping heading. It replaces native `<details>` in the panel.
 - `PanelTileGrid as="ul"` holds list items.
 - `PanelPicker buttonRef` hands each button to the caller for focus moves.

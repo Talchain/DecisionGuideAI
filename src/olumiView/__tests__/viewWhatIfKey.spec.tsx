@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { useTriedOn, useViewLens } from '../lens'
@@ -44,7 +45,7 @@ afterEach(() => { cleanup(); clearWhatIf(); useViewLens.setState({ lens: 'full' 
 const posts = () => calls.filter((c) => c.method === 'POST')
 const runTry = (typed: string) => {
   fireEvent.click(screen.getByTestId('view-whatif-key-fold'))
-  fireEvent.change(screen.getByTestId('view-whatif-key-factor'), { target: { value: tried } })
+  chooseFrom(screen.getByTestId('view-whatif-key-factor'), triableCards(model).find((c) => c.id === tried)!.heading)
   fireEvent.change(screen.getByTestId('view-whatif-key-typed'), { target: { value: typed } })
   fireEvent.click(screen.getByTestId('view-whatif-key-run'))
 }
@@ -63,8 +64,9 @@ describe('the What if lens: a figure tried on a copy from the key card, nothing 
     expect(screen.getByTestId('view-whatif-key')).toHaveTextContent(WHAT_IF_COPY.legendEmpty)
     expect(screen.queryByTestId('view-whatif-key-form')).toBeNull()
     fireEvent.click(screen.getByTestId('view-whatif-key-fold'))
-    const factor = screen.getByTestId<HTMLSelectElement>('view-whatif-key-factor')
-    expect([...factor.options].map((o) => [o.value, o.textContent])).toEqual(triableCards(model).map((c) => [c.id, c.heading]))
+    const factor = screen.getByTestId('view-whatif-key-factor')
+    fireEvent.click(factor)
+    expect(screen.getAllByRole('menuitemradio').map((o) => [o.getAttribute('data-menu-row'), o.textContent])).toEqual(triableCards(model).map((c) => [c.id, c.heading]))
     expect(triableCards(model).length).toBeGreaterThan(0)
   })
 

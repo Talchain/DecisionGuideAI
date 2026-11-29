@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button'
+import { PanelSelect } from '../olumiView/ds/panel'
 import { OkIcon } from '../olumiView/look/icons'
 import { useAnchoredTip } from '../olumiView/look/Tip'
 import { Hover } from '../olumiView/look/Hover'
 import { call, newOp, TeamApiError } from './team/api'
 import { BODY, CARD, ERR, FIELD, H, META } from './team/ui'
-import { typography } from '../styles/typography'
 import { shownModel, useViewStore } from '../olumiView/store'
 import { markOf, ShiftTrack, trackDiffers, TrackKey } from './compareTrack'
 
@@ -229,8 +229,6 @@ export function ScenarioComparisonView({ c }: { c: ScenarioComparison }): JSX.El
   )
 }
 
-const PICK = `${typography.viewPanelBody} min-h-[28px] min-w-0 max-w-full flex-1 rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body`
-
 /** The person's other scenarios (`GET /api/me` `scenarios[]`), read once; null while reading, [] when there is none. */
 export function useOtherScenarios(sid: string): { id: string; title: string; label: string }[] | null | 'error' {
   const [list, setList] = useState<{ id: string; title: string; label: string }[] | null | 'error'>(null)
@@ -278,11 +276,11 @@ export function Pick({ id, label, groups, value, disabled, onChange }: { id: str
   const { handlers, tip, describedBy, dismiss } = useAnchoredTip(chosen?.title)
   return (
     <>
-      <select aria-label={label} data-testid={id} className={PICK} value={value} disabled={disabled} {...handlers} aria-describedby={describedBy} onPointerDown={dismiss} onChange={(e) => { dismiss(); onChange(e.target.value) }}>
-        {shown.length === 1
-          ? shown[0]!.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)
-          : shown.map((g) => <optgroup key={g.label} label={g.label}>{g.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</optgroup>)}
-      </select>
+      <PanelSelect label={label} data-testid={id} value={value} disabled={disabled} {...handlers} aria-describedby={describedBy}
+        options={shown.flatMap((g) => g.choices.map((c) => ({
+          key: c.value, text: c.label, group: shown.length > 1 ? g.label : undefined,
+        })))}
+        onPointerDown={dismiss} onChange={(key) => { dismiss(); onChange(key) }} />
       {tip}
     </>
   )

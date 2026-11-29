@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PanelEmpty, PanelField, PanelPicker, PanelRow, PanelSection, PanelSelect, PanelTable, PanelTile, PanelTileGrid, PanelTool } from '..'
@@ -179,7 +180,8 @@ describe('shared panel parts', () => {
     expect(buttonRef).toHaveBeenCalledWith('b', null)
   })
 
-  it('chooses an option with the lane menu keyboard controls and returns focus on Escape', async () => {
+  it.each(['{Enter}', '[Space]', '{ArrowDown}'])('opens with %s, chooses with Enter and returns focus on Escape', async (openKey) => {
+    const user = userEvent.setup()
     function Example() {
       const [value, setValue] = useState('a')
       return <PanelSelect label="Model detail" value={value} options={items} onChange={setValue} />
@@ -190,25 +192,67 @@ describe('shared panel parts', () => {
     expect(trigger).toHaveAttribute('data-ds', 'panel-select')
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
     expect(trigger).toHaveAccessibleDescription('Plain')
-    fireEvent.click(trigger)
+    trigger.focus()
+    await user.keyboard(openKey)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const menu = screen.getByRole('menu', { name: 'Model detail' })
     expect(menu).toHaveAttribute('data-olumi-menu')
     const plain = within(menu).getByRole('menuitemradio', { name: 'Plain', checked: true })
     const expert = within(menu).getByRole('menuitemradio', { name: 'Expert', checked: false })
     expect(plain).toHaveFocus()
-    fireEvent.keyDown(plain, { key: 'ArrowDown' })
+    await user.keyboard('{ArrowDown}')
     expect(expert).toHaveFocus()
-    fireEvent.keyDown(expert, { key: 'Enter' })
+    await user.keyboard('{ArrowUp}')
+    expect(plain).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(expert).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(trigger).toHaveAccessibleDescription('Expert')
     expect(screen.queryByRole('menu')).toBeNull()
     await waitFor(() => expect(trigger).toHaveFocus())
 
-    fireEvent.click(trigger)
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    await user.keyboard(openKey)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).toBeNull()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveFocus()
+  })
+
+  it('blocks a disabled trigger and keeps a disabled choice from changing the value', () => {
+    const onChange = vi.fn()
+    const options = [{ key: '', text: 'Choose…', disabled: true }, ...items]
+    const { rerender } = render(<PanelSelect label="Model detail" value="a" options={options} onChange={onChange} disabled />)
+    const trigger = screen.getByRole('button', { name: 'Model detail' })
+    expect(trigger).toBeDisabled()
+    fireEvent.click(trigger)
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    rerender(<PanelSelect label="Model detail" value="a" options={options} onChange={onChange} />)
+    fireEvent.click(trigger)
+    const held = screen.getByRole('menuitemradio', { name: 'Choose…' })
+    expect(held).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(held)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(trigger).toHaveAccessibleDescription('Plain')
+  })
+
+  it('associates an external label with the trigger and passes data and aria attributes', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <label htmlFor="detail">Model detail</label>
+        <span id="detail-help">The level of detail to show</span>
+        <PanelSelect id="detail" label="Model detail" value="a" options={items} onChange={vi.fn()}
+          aria-label={undefined} aria-describedby="detail-help" data-testid="detail-trigger" />
+      </>,
+    )
+    const trigger = screen.getByTestId('detail-trigger')
+    expect(trigger).toHaveAccessibleName('Model detail')
+    expect(trigger).toHaveAccessibleDescription('Plain The level of detail to show')
+    await user.click(screen.getByText('Model detail'))
+    expect(screen.getByRole('menu', { name: 'Model detail' })).toBeInTheDocument()
   })
 
   it('labels the field and passes input props through', () => {
@@ -243,5 +287,13 @@ describe('shared panel parts', () => {
     render(<PanelField label="Filter the model" hideLabel placeholder="Filter" />)
     expect(screen.getByRole('textbox', { name: 'Filter the model' })).toBeInTheDocument()
     expect(screen.getByText('Filter the model')).toHaveClass('sr-only')
+  })
+  it('draws a quiet inline fold with no heading element', () => {
+    render(<PanelSection heading="+2 more" variant="quiet" fold="closed">Line</PanelSection>)
+    expect(screen.queryByRole('heading')).toBeNull()
+    const toggle = screen.getByRole('button', { name: /\+2 more/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(screen.getByText('Line')).toBeVisible()
   })
 })

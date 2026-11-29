@@ -10,13 +10,13 @@
  * The older look (off the lane) keeps its details panel at its fixed corner and its own pop-up, unchanged (`OlderInspector`).
  * "Take out of comparison" is NOT offered: core has no route for an option's status or an exclusion (MANUAL-EDITING-MAP, headline 4).
  */
+import { PanelSection } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import { useCanvasCardTip } from '../../look/Tip'
-import { FOLD_SUMMARY, FoldChevron } from '../../look/FoldChevron'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import { cardEditRows, linkEditRows } from '../../../canvas/contextMenu/laneMenu'
@@ -294,15 +294,14 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
           <Connections card={c} peek={!pinned} />
           {/* 6. Where it comes from: core's own account, folded. */}
           {!pinned || !hasFrom ? null : (
-            <details className="space-y-3" data-testid="lane-inspector-from">
-              <summary className={`${FOLD_SUMMARY} ${typography.viewPanelMeta} cursor-pointer py-2.5 text-text-light`}><FoldChevron />{BOX_WORDS.from}</summary>
+            <PanelSection variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">
               {/* Olumi's own account of what it proposed (its mark is in the header, and the value says whose it is): whole here, in Olumi's blue. */}
               {olumiSaid === null ? null : <p className="m-0 break-words text-info" data-testid="lane-inspector-source">{olumiSaid}</p>}
               {c.detail === '' ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-detail">{c.detail}</p>}
               {figureSaid === null ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-figure-said">{figureSaid}</p>}
               {also.map((x) => <p key={x} className="m-0 break-words text-text-body" data-testid="lane-inspector-also">{x}</p>)}
               {view === null ? null : <SelectedExplain view={view} id={c.id} testid="lane-inspector-explain" />}
-            </details>
+            </PanelSection>
           )}
         </div>
       </div>

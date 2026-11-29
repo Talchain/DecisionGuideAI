@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import { ComparedLists, CoreCompare, type Compared } from '../compare'
 import { SAME_DRAWS, SEPARATE_RUNS, ScenarioComparisonView, type ScenarioComparison } from '../scenarioCompare'
 import { setTeamFetch } from '../team/api'
@@ -140,8 +141,8 @@ describe('version compare: the pickers in reverse still put each version\'s word
       return new Response(JSON.stringify(body), { status: 200 })
     }) as unknown as typeof fetch)
     const { container } = render(<CoreCompare sid="s_0123456789ab" latest={3} id="rv" />)
-    fireEvent.change(screen.getByTestId('rv-from'), { target: { value: '3' } })
-    fireEvent.change(screen.getByTestId('rv-to'), { target: { value: '2' } })
+    chooseFrom(screen.getByTestId('rv-from'), 'version 3')
+    chooseFrom(screen.getByTestId('rv-to'), 'version 2')
     fireEvent.click(screen.getByTestId('rv-go'))
     await waitFor(() => expect(container.querySelector('[data-testid="rv-results"] li')).not.toBeNull())
     expect(paths).toEqual(['/api/scenarios/s_0123456789ab/compare?from=2&to=3'])

@@ -286,9 +286,6 @@ ul[data-reply-list] > li:last-child { margin-bottom: 0; }
 ul[data-reply-list] > li::before { background: var(--text-light); }
 .ok-reply sup { color: var(--text-light); font-size: 12px; margin-left: 1px; }
 .ok-reply details > summary { color: var(--text-light); font-weight: 500; cursor: pointer; }
-/* UI-BRIEF-20261115 step 2: a reply leads with its first Why line, in core's words, one size up; the rest waits behind "Why". */
-.ok-reply .ok-reply-more { margin-top: 2px; }
-.ok-reply .ok-reply-more[open] > summary { margin-bottom: 8px; }
 /* A reply lead's actions (core `lead.actions`): one short line each, under the opening. A linked line carries a workspace mark and selects its card;
    a line about the world carries Olumi's general-suggestion mark and no link. The basis rides the one Tip. */
 .ok-lead-actions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }

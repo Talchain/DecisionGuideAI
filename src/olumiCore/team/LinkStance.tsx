@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import type { View } from '../../olumiView/client'
+import { PanelSelect } from '../../olumiView/ds/panel'
 import { call, TeamApiError } from './api'
 import { differencesKey, readDifferences, useDifferences } from './differences'
 import { runWrite } from './writes'
@@ -106,10 +107,9 @@ export function LinkStance({ sid, view, onWrote }: { sid: string; view: View; on
       ) : <>
       <label className={`${META} grid gap-1`}>
         <span className="font-medium text-text-header">{words.link}</span>
-        <select data-testid={`${at}-link`} className={FIELD} value={lineAllowed ? pick : ''} disabled={busy} {...linkTip.handlers} aria-describedby={linkTip.describedBy} onChange={(e) => { setPick(e.target.value); setControl(undefined); setError(null) }}>
-          <option value="">{words.pick ?? ''}</option>
-          {links.map((l) => <option key={keyOf(l.link)} value={keyOf(l.link)}>{l.text}</option>)}
-        </select>
+        <PanelSelect data-testid={`${at}-link`} label={words.link} value={lineAllowed ? pick : ''} disabled={busy} {...linkTip.handlers} aria-describedby={linkTip.describedBy}
+          options={[{ key: '', text: words.pick ?? '' }, ...links.map((l) => ({ key: keyOf(l.link), text: l.text }))]}
+          onChange={(key) => { setPick(key); setControl(undefined); setError(null) }} />
         {linkTip.tip}
       </label>
       <fieldset className="m-0 grid gap-1 border-0 p-0" data-testid={`${at}-stance`} aria-labelledby={headingId}>

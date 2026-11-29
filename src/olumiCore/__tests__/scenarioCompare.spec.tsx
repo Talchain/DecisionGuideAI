@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { chooseFrom } from '../../test/panelSelect'
 import { ScenarioComparisonView, SideBySide, WhatIfSave, type ScenarioComparison } from '../scenarioCompare'
 import { setTeamFetch } from '../team/api'
 import { useViewStore } from '../../olumiView/store'
@@ -185,7 +186,10 @@ describe('compare side by side, and saving a what-if to compare', () => {
         { id: 'aim', heading: 'Reach 100', figure: null }] } } as never })
     render(<WhatIfSave sid="s_a" onSaved={saved} />)
     const form = await screen.findByTestId('whatif-save')
-    expect([...(within(form).getByTestId('whatif-save-figure') as HTMLSelectElement).options].map((o) => o.value)).toEqual(['today'])
+    const figure = within(form).getByTestId('whatif-save-figure')
+    fireEvent.click(figure)
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.getAttribute('data-menu-row'))).toEqual(['today'])
+    fireEvent.click(figure)
     // An option cannot hold a hover: the chosen figure's own words are the select's one Tip (pointer and keyboard focus), the prompt's ask is the prompt's; Save is the green action.
     expect([await tipOf(within(form).getByTestId('whatif-save-figure')), await tipOnFocus(within(form).getByTestId('whatif-save-figure')), await tipOf(within(form).getByText('Tickets a week today'))]).toEqual(['T', 'T', 'Type a number of tickets a week'])
     expect(within(form).getByTestId('whatif-save-go').className).toContain('bg-success')
@@ -219,8 +223,9 @@ describe('a what-if of several figures, and the change that moves each chance mo
     render(<WhatIfSave sid="s_a" onSaved={() => {}} />)
     const form = await screen.findByTestId('whatif-save')
     fireEvent.click(within(form).getByTestId('whatif-save-more'))
-    const [f1, f2] = within(form).getAllByTestId('whatif-save-figure') as HTMLSelectElement[]
-    expect([f1!.value, f2!.value]).toEqual(['today', 'target'])
+    const [f1, f2] = within(form).getAllByTestId('whatif-save-figure')
+    expect(f1).toHaveAccessibleDescription('today')
+    expect(f2).toHaveAccessibleDescription('target')
     const [t1, t2] = within(form).getAllByTestId('whatif-save-typed')
     fireEvent.change(t1!, { target: { value: '95' } }); fireEvent.change(t2!, { target: { value: '110' } })
     fireEvent.change(within(form).getByTestId('whatif-save-name'), { target: { value: 'Busier and higher' } })
@@ -235,7 +240,7 @@ describe('a what-if of several figures, and the change that moves each chance mo
     render(<WhatIfSave sid="s_a" onSaved={() => {}} />)
     const form = await screen.findByTestId('whatif-save')
     fireEvent.click(within(form).getByTestId('whatif-save-more'))
-    fireEvent.change(within(form).getAllByTestId('whatif-save-figure')[1]!, { target: { value: 'today' } })
+    chooseFrom(within(form).getAllByTestId('whatif-save-figure')[1]!, 'today')
     for (const t of within(form).getAllByTestId('whatif-save-typed')) fireEvent.change(t, { target: { value: '90' } })
     fireEvent.change(within(form).getByTestId('whatif-save-name'), { target: { value: 'Twice' } })
     expect(within(form).getByTestId('whatif-save-twice').textContent).toBe('Each figure once in a what-if.')

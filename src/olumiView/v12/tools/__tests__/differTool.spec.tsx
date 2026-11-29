@@ -312,11 +312,11 @@ describe('Where we differ in Team', () => {
       expect(within(rows).getByText(side.figure)).toBeVisible()
     }
     expect(within(rows).getAllByTestId('differ-person-mark')).toHaveLength(figure.sides.length)
-    const summary = within(tool()).getByText('More on this difference')
-    const fold = summary.closest('details')!
-    expect(fold).not.toHaveAttribute('open')
-    fireEvent.click(summary)
-    expect(fold).toHaveAttribute('open')
+    const toggle = within(tool()).getByRole('button', { name: 'More on this difference' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const fold = toggle.closest<HTMLElement>('[data-ds="panel-section"]')!
     expect(within(fold).getByText(figure.status_text).textContent).toBe(figure.status_text)
     for (const side of figure.sides) expect(within(fold).getByText(side.title).textContent).toBe(side.title)
     expect(within(fold).getByText(crossing.text).textContent).toBe(crossing.text)

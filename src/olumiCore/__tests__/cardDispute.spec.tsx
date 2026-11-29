@@ -86,20 +86,21 @@ describe('a revealed difference on the card it is about', () => {
     Element.prototype.scrollIntoView = function (this: Element) { brought.push(this) } as never
     render(<ToastProvider><LaneInspector /></ToastProvider>)
     const fromMark = await screen.findByTestId('lane-differ')
-    expect(fromMark.tagName).toBe('DETAILS')
-    expect((fromMark as HTMLDetailsElement).open, 'from the mark: open').toBe(true)
+    expect(fromMark).toHaveAttribute('data-ds', 'panel-section')
+    expect(fromMark.querySelector('button[aria-expanded]'), 'from the mark: open').toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(brought, 'and brought into view in the box (it sits below the Value row)').toContain(fromMark))
     cleanup(); useLaneInspector.setState({ current: null }); brought.length = 0
     details(CARD)
     const plain = await screen.findByTestId('lane-differ')
-    expect((plain as HTMLDetailsElement).open, 'CONTRAST, from a press on the card: folded').toBe(false)
+    const toggle = plain.querySelector('button[aria-expanded]')!
+    expect(toggle, 'CONTRAST, from a press on the card: folded').toHaveAttribute('aria-expanded', 'false')
     await new Promise((r) => setTimeout(r, 30))
     expect(brought, 'CONTRAST: a press on the card moves nothing').not.toContain(plain)
-    expect(plain.querySelector('summary [data-differ-status-text]')?.textContent, 'the fold\'s own line is core\'s sentence').toBe(figure.status_text)
-    // Closed, that line is two lines at most; its OWN details open (never an outer one) shows it whole.
-    expect(plain.querySelector('summary [data-differ-status-text]')?.className).toContain('line-clamp-2 [details[open]>summary>&]:line-clamp-none')
+    expect(toggle.querySelector('[data-differ-status-text]')?.textContent, 'the fold\'s own line is core\'s sentence').toBe(figure.status_text)
+    // Closed, that line is two lines at most; its own toggle expanded (never an outer one) shows it whole.
+    expect(toggle.querySelector('[data-differ-status-text]')).toHaveClass('line-clamp-2')
     // Core's sentence runs to many lines: the chevron and the mark stay on its first line (seen on the built page at its middle, 140 px down).
-    expect(plain.querySelector('summary')!.className.split(/\s+/).filter((c) => c.startsWith('items-'))).toEqual(['items-start'])
+    expect(toggle).toHaveClass('items-start')
     cleanup(); useLaneInspector.setState({ current: null, peek: { kind: 'card', id: CARD } })
     render(<ToastProvider><LaneInspector /></ToastProvider>)
     const line = await screen.findByTestId('lane-differ-line')
@@ -111,9 +112,9 @@ describe('a revealed difference on the card it is about', () => {
   it('surfaces step A: opened from the mark, a second press on the same card keeps "Where you differ" open (the section is not shut under the reader); CONTRAST another card\'s details start with no section', async () => {
     useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: CARD }, section: 'differ' })
     render(<ToastProvider><LaneInspector /></ToastProvider>)
-    expect(((await screen.findByTestId('lane-differ')) as HTMLDetailsElement).open).toBe(true)
+    expect((await screen.findByTestId('lane-differ')).querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
     act(() => { useLaneInspector.getState().open({ kind: 'card', id: CARD }) })
-    expect((screen.getByTestId('lane-differ') as HTMLDetailsElement).open, 'pressed again: still open').toBe(true)
+    expect(screen.getByTestId('lane-differ').querySelector('button[aria-expanded]'), 'pressed again: still open').toHaveAttribute('aria-expanded', 'true')
     act(() => { useLaneInspector.getState().open({ kind: 'card', id: other }) })
     expect((useLaneInspector.getState().current as { section?: string }).section, 'CONTRAST: another card').toBeUndefined()
   })
@@ -136,7 +137,7 @@ describe('a revealed difference on the card it is about', () => {
     const section = await screen.findByTestId('lane-differ')
     expect(section.querySelectorAll('[data-differ-entry]').length, 'precondition: two entries').toBe(2)
     for (const said of [figure.status_text, second.status_text]) expect(section.textContent!.split(said).length - 1, said).toBe(1)
-    expect(section.querySelector('summary')!.textContent).toBe('Where you differ')
+    expect(section.querySelector('button[aria-expanded]')!.textContent).toBe('Where you differ')
   })
 
   it('CONTRAST: a card that is no difference\'s record has no mark (nor does the end of a doubted link)', async () => {

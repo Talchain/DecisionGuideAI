@@ -65,13 +65,13 @@ it('opens the saved version foot source and reads Core’s lines in order, with 
   changes.forEach(({ text }, i) => {
     expect(lines[i]?.querySelector(`[data-view="version.review.changes.${i}.text"]`)?.textContent).toBe(text)
   })
-  const detail = lines[0]!.querySelector('details')!
-  const summary = detail.querySelector('summary')!
-  const paragraph = detail.querySelector('[data-view="version.review.changes.0.detail"]')!
-  expect(summary.textContent).toBe(changes[0]!.text)
-  expect(summary.nextElementSibling).toBe(paragraph)
+  const detail = lines[0]!.querySelector<HTMLElement>('[data-ds="panel-section"]')!
+  const detailToggle = within(detail).getByRole('button', { name: changes[0]!.text })
+  const paragraph = detail.querySelector<HTMLElement>('[data-view="version.review.changes.0.detail"]')!
+  expect(detailToggle.textContent).toBe(changes[0]!.text)
+  expect(detailToggle.nextElementSibling).toContainElement(paragraph)
   expect(paragraph.textContent).toBe(changes[0]!.detail)
-  expect(detail).not.toHaveAttribute('open')
+  expect(detailToggle).toHaveAttribute('aria-expanded', 'false')
   const mark = lines[1]!.querySelector('[data-view="version.review.changes.1.olumi.glyph"]')
   expect(mark?.textContent).toBe(changes[1]!.olumi!.glyph)
   expect(mark).toHaveAttribute('aria-label', changes[1]!.olumi!.title)
@@ -196,12 +196,13 @@ it('folds over twelve saved changes under Core’s headings in their served orde
   show({ ...saved, proposal: null, version: reviewed({ changes: many, groups }) })
   expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
   const list = openList()
-  const folds = [...list.querySelectorAll('details')]
+  const folds = [...list.querySelectorAll(':scope > li > [data-ds="panel-section"]')]
   expect(folds).toHaveLength(groups.length)
   groups.forEach(({ heading, lines }, i) => {
     const fold = folds[i]!
-    expect(fold).not.toHaveAttribute('open')
-    expect(fold.querySelector(`summary[data-view="version.review.groups.${i}.heading"]`)?.textContent).toBe(heading)
+    const toggle = fold.querySelector(`button[data-view="version.review.groups.${i}.heading"]`)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle?.textContent).toBe(heading)
     expect([...fold.querySelectorAll('[data-change]')].map((line) => line.textContent)).toEqual(lines.map((j) => many[j]!.text))
   })
   expect(list.querySelector('input[type="checkbox"]')).toBeNull()

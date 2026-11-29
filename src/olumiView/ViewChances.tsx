@@ -7,6 +7,7 @@
  * Each drawn View string carries `data-view`, the path to the exact string it shows, so a test can bind every element to its own
  * value by identity (design §3).
  */
+import { PanelSection } from './ds/panel'
 import { controls } from '../styles/controls'
 import { earlierResultsOf } from './v12/contract'
 import { Fragment, type ReactNode } from 'react'
@@ -285,10 +286,9 @@ export function Worth({ run, tab, shown }: { run: ViewRun | null; tab?: OutputTa
       <p className={shown === undefined ? typography.panelHeader : `${typography.viewPanelMeta} text-text-light`}>Worth checking first</p>
       {split.shown.map(({ line: l, i }) => <WorthLine key={l.id} l={l} i={i} tab={tab} />)}
       {split.more.length === 0 ? null : (
-        <details data-testid="view-run-worth-more" className="space-y-1">
-          <summary className={`${typography.viewPanelMeta} cursor-pointer text-text-header`}>{`+${split.more.length} more`}</summary>
+        <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-worth-more">
           {split.more.map(({ line: l, i }) => <WorthLine key={l.id} l={l} i={i} tab={tab} />)}
-        </details>
+        </PanelSection>
       )}
     </div>
   )
@@ -419,10 +419,9 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
       )}
       <SharpenCard model={model} />
       {run === null || run.notes.length === 0 ? null : (
-        <details className={BOX} data-testid="view-run-notes">
-          <summary className={`${typography.viewPanelMeta} cursor-pointer text-text-header`}>About these numbers</summary>
+        <PanelSection variant="quiet" fold="closed" heading="About these numbers" data-testid="view-run-notes">
           {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={typography.viewPanelMeta} data-view={`run.notes.${run.notes.indexOf(n)}.text`}>{n.text}</Hover>)}
-        </details>
+        </PanelSection>
       )}
     </div>
   )
@@ -453,10 +452,9 @@ function SharpenCard({ model }: { model: ViewModel }) {
       <p className={typography.panelHeader}>Sharpen your thinking</p>
       {split.shown.map(line)}
       {split.more.length === 0 ? null : (
-        <details data-testid="view-run-sharpen-more" className="space-y-2">
-          <summary className={`${typography.viewPanelMeta} cursor-pointer text-text-header`}>{`+${split.more.length} more`}</summary>
+        <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-sharpen-more">
           {split.more.map(line)}
-        </details>
+        </PanelSection>
       )}
     </section>
   )

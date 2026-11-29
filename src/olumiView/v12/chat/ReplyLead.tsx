@@ -1,3 +1,4 @@
+import { PanelSection } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
 import '../../look/olumiLook.css'
 import { useState, type ReactNode } from 'react'
@@ -76,10 +77,9 @@ export function ReplyLead({ lead, at, big = false, promote = false, keep, childr
         {keep}
       </div>
       {children == null ? null : (
-        <details className="ok-reply-more" data-testid="view-reply-full" onToggle={(e) => setOpen(e.currentTarget.open)}>
-          <summary>{FULL_ANSWER}</summary>
+        <PanelSection variant="quiet" fold="closed" heading={FULL_ANSWER} open={open} onToggle={() => setOpen((wasOpen) => !wasOpen)} data-testid="view-reply-full">
           <div className="space-y-3" data-testid="view-reply-full-body">{children}</div>
-        </details>
+        </PanelSection>
       )}
     </>
   )

@@ -481,12 +481,12 @@ describe('3c. one visible Keep chooser beside a concise reply whose lead paraphr
   // A PARAPHRASED lead: no lead line equals any prose entry.
   const PARA = { opening: 'A cheap first step is possible.', points: ['Share tools between sites.', 'Try a stall.'] }
   const withLead = (prose: string[] | undefined, over: Record<string, unknown> = {}) => inWords({ floor: [{ ...row(21, FULL), lead: PARA, ...(prose === undefined ? {} : { prose }) }], ...over })
-  const fold = (c: ParentNode) => c.querySelector<HTMLDetailsElement>('[data-testid="view-reply-full"]')!
+  const fold = (c: ParentNode) => c.querySelector('[data-testid="view-reply-full"]')!
   it('a paraphrased lead: a visible chooser sits outside the closed fold; opening lists core\'s 3 exact entries; pressing one posts { floor, text }; the draft is untouched; no other control keeps them', async () => {
     answer = () => new Response(JSON.stringify({ kept: 90 }), { status: 201 })
     const c = show(withLead([A, B, C]))
     const t = floorTurn(c, 21)!
-    expect(fold(t).open).toBe(false)
+    expect(fold(t).querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
     const choose = q(t, 'view-keep-choose')!
     expect(choose).not.toBeNull()
     expect(fold(t).contains(choose)).toBe(false)
