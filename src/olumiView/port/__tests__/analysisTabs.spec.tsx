@@ -101,7 +101,7 @@ describe('every option’s line is reachable from Results or Check', () => {
         row.kind === 'chance' && row.aim_id != null && Number.isFinite(row.chance)
           ? [{ id: card.id, aimId: row.aim_id, path: `${card.id}.rows.${i}`, value: row.value }] : []))
       const aims = new Set(chances.map(({ aimId }) => aimId))
-      const needs = new Set(checkNeedsOf(model).map((x) => x.at))
+      const needs = new Set(checkNeedsOf(model).flatMap((item) => item.options?.map(({ at }) => at) ?? [item.at]))
       ready(view); render(<PortAnalysisTab />)
       const visitOrder = [...aims]
       if (aims.size > 1) {
