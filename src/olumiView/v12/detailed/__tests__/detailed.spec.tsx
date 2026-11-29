@@ -293,31 +293,31 @@ describe('Detailed: each fact said once on the board (said.ts)', () => {
     // CONTRAST: the served board, where every option relies on core's shared line, says it once on the same aim.
     expect([sharedNoChance(APP.model)?.at, aimSays(APP).length]).toEqual([AIM, 1])
   })
-  it('DT17 a limit\'s state is said once only where every option\'s words AND title AND question AND Olumi mark are equal: one option with its own question means each option is listed by its letter with its own hover. CONTRASTS: all equal is said once with the shared title and question the hover; one row with Olumi\'s mark is not shared; the same mark on every row is shared and drawn', () => {
+  it('DT17 a limit\'s state is said once only where every option\'s words AND title AND question AND Olumi mark are equal: one option with its own question means each option is listed by its letter with its own hover. CONTRASTS: all equal is said once with the shared title and question the hover; one row with Olumi\'s mark is not shared; the same mark on every row is shared in the foot', () => {
     const [A, B, C] = ['second_oven', 'longer_hours', 'carry_on'] as const, AIM = 'within_budget'
     type Over = { question: string; olumi?: { glyph: string; title: string } | null }
     const asking = (over: Readonly<Record<string, Over>>): View => Object.entries(over).reduce((v, [id, o]) => withCard(v, { ...cardOf(v, id), rows: cardOf(v, id).rows.map((r, i) => (i === 1 ? { ...r, state_text: 'Needs an answer', title: 'The budget cannot be checked yet.', olumi: null, ...o } : r)) } as ViewCard), ASKED)
     expect([A, B, C].map((id) => [cardOf(ASKED, id).heading, cardOf(ASKED, id).rows[1]!.aim_id, cardOf(ASKED, id).rows[1]!.kind])).toEqual([['A second oven', AIM, 'none'], ['Open two hours longer', AIM, 'none'], ['Carry on as now', AIM, 'none']])
     const limit = (v: View) => {
       const face = faceOf(draw(v, AIM), AIM)
-      const out = { once: [...face.querySelectorAll<HTMLElement>(`[data-said-once-on="${AIM}"] .ok-dt-said-line`)].map((l) => [l.textContent, tipNow(l), l.querySelector('[data-said-olumi] [data-olumi-mark]')?.getAttribute('aria-label') ?? null]),
-        rows: [...face.querySelectorAll<HTMLElement>('[data-aim-result]')].map((r) => [r.getAttribute('data-aim-result'), r.querySelector('[data-letter-chip]')?.textContent, r.querySelector('[data-row-words]')?.textContent, tipNow(r), r.querySelector('[data-olumi-mark]')?.getAttribute('aria-label') ?? null]) }
+      const out = { authorship: face.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')?.split('\n').filter((line) => line.endsWith('Rests on a figure Olumi estimated')), once: [...face.querySelectorAll<HTMLElement>(`[data-said-once-on="${AIM}"] .ok-dt-said-line`)].map((l) => [l.textContent, tipNow(l), l.querySelector('[data-olumi-mark]')]),
+        rows: [...face.querySelectorAll<HTMLElement>('[data-aim-result]')].map((r) => [r.getAttribute('data-aim-result'), r.querySelector('[data-letter-chip]')?.textContent, r.querySelector('[data-row-words]')?.textContent, tipNow(r), r.querySelector('[data-olumi-mark]')]) }
       cleanup(); return out
     }
     const OVEN = 'What would the second oven cost?', STAFF = 'What would two more hours of staff cost?', T = 'The budget cannot be checked yet.'
-    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: STAFF }, [C]: { question: OVEN } }))).toEqual({ once: [], rows: [
+    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: STAFF }, [C]: { question: OVEN } }))).toMatchObject({ once: [], rows: [
       [A, 'A', 'Needs an answer', `A second oven\nNeeds an answer\n${T}\n${OVEN}`, null],
       [B, 'B', 'Needs an answer', `Open two hours longer\nNeeds an answer\n${T}\n${STAFF}`, null],
       [C, 'C', 'Needs an answer', `Carry on as now\nNeeds an answer\n${T}\n${OVEN}`, null],
     ] })
-    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: OVEN }, [C]: { question: OVEN } }))).toEqual({ once: [['Needs an answer', `${T}\n${OVEN}`, null]], rows: [] })
+    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: OVEN }, [C]: { question: OVEN } }))).toMatchObject({ once: [['Needs an answer', `${T}\n${OVEN}`, null]], rows: [] })
     const MARK = { glyph: '*', title: 'Rests on a figure Olumi estimated' }
-    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: OVEN, olumi: MARK }, [C]: { question: OVEN } }))).toEqual({ once: [], rows: [
+    expect(limit(asking({ [A]: { question: OVEN }, [B]: { question: OVEN, olumi: MARK }, [C]: { question: OVEN } }))).toMatchObject({ authorship: [`${cardOf(ASKED, B).heading} · ${MARK.title}`], once: [], rows: [
       [A, 'A', 'Needs an answer', `A second oven\nNeeds an answer\n${T}\n${OVEN}`, null],
-      [B, 'B', 'Needs an answer', `Open two hours longer\nNeeds an answer\n${T}\n${OVEN}`, 'Rests on a figure Olumi estimated'],
+      [B, 'B', 'Needs an answer', `Open two hours longer\nNeeds an answer\n${T}\n${OVEN}`, null],
       [C, 'C', 'Needs an answer', `Carry on as now\nNeeds an answer\n${T}\n${OVEN}`, null],
     ] })
-    expect(limit(asking({ [A]: { question: OVEN, olumi: MARK }, [B]: { question: OVEN, olumi: MARK }, [C]: { question: OVEN, olumi: MARK } }))).toEqual({ once: [['Needs an answer', `${T}\n${OVEN}`, 'Rests on a figure Olumi estimated']], rows: [] })
+    expect(limit(asking({ [A]: { question: OVEN, olumi: MARK }, [B]: { question: OVEN, olumi: MARK }, [C]: { question: OVEN, olumi: MARK } }))).toMatchObject({ authorship: [`${cardOf(ASKED, AIM).heading} · ${MARK.title}`], once: [['Needs an answer', `${T}\n${OVEN}`, null]], rows: [] })
   })
   it('DT18 no empty track at rest on a FIGURE either: one not sized yet and one that waits each draw core\'s own words alone, once, with no empty bar. CONTRASTS: a sized figure draws its figure and neither line; a figure core sends no words for draws nothing for the gap', () => {
     const UNSIZED = 'not given yet · What would the second oven cost?', WAITS = 'waits on: oven price'
@@ -340,12 +340,12 @@ describe('Detailed: marks, not sentences', () => {
   it('DT6 whose a card is, is a mark with core\'s author words as its name; the words are not drawn. CONTRAST: Olumi\'s card carries Olumi\'s mark', () => {
     const mine = cardOf(HIRING, 'weekly_churn'), olumi = cardOf(HIRING, 'team_delivery_throughput_change')
     const face = faceOf(draw(HIRING, mine.id), mine.id)
-    const mark = face.querySelector<HTMLElement>(`[data-core-author="${mine.id}"] [data-author-mark]`)!
-    expect([mark.getAttribute('data-author-mark'), mark.getAttribute('aria-label')?.startsWith(mine.author!.text)]).toEqual(['person', true])
+    const mark = face.querySelector<HTMLElement>(`[data-core-author="${mine.id}"] [data-card-author-mark]`)!
+    expect([mark.getAttribute('data-card-author-mark'), mark.getAttribute('aria-label')?.includes(mine.author!.text)]).toEqual(['person', true])
     expect(drawn(face)).not.toContain(mine.author!.text)
     cleanup()
     const o = faceOf(draw(HIRING, olumi.id), olumi.id)
-    expect(o.querySelector(`[data-core-author="${olumi.id}"] [data-author-mark]`)?.getAttribute('data-author-mark')).toBe('olumi')
+    expect(o.querySelector(`[data-core-author="${olumi.id}"] [data-card-author-mark]`)?.getAttribute('data-card-author-mark')).toBe('olumi')
     expect(drawn(o), 'not on the face (the closed working lists each step\'s author inside it)').not.toContain(olumi.author!.text)
   })
   it('DT7 what core folded behind a card is drawn in core\'s own words (its face, else its text), never a count made in the page; a fold holding a proposed change keeps core\'s change marker, drawn, in the hover and in the name. CONTRASTS: a fold with no change draws no marker and its name is core\'s label alone; a card with no badge draws none', async () => {

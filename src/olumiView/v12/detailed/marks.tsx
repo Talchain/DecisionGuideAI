@@ -11,7 +11,6 @@ import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { typography } from '../../../styles/typography'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { badgeFace, toggleBadge } from '../../Badge'
-import { OlumiMark } from '../cards/marks'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { cardKind } from '../fields/fields'
@@ -19,7 +18,7 @@ import { optionLetters } from '../cards/letters'
 import { figureRange } from '../contract'
 import { bareReasonOfRow, withheldCardIds } from '../cards/words'
 import { ringFrom } from '../../reasoning/tabRing'
-import type { Said } from './said'
+import { otherRows, type Said } from './said'
 
 const MARK_SIZE = 14
 const withheldReasonClass = `${typography.viewPanelMeta} text-text-light`
@@ -100,11 +99,6 @@ const aimKindOf = (model: ViewModel | null, aimId: string): 'goal' | 'limit' => 
 
 type RowT = { kind: string; aim_id?: string | null; aim?: string; value?: string | null; title?: string | null; text?: string | null; question?: string | null; state_text?: string | null; olumi?: { glyph: string; title: string } | null; chance?: number | null; tips?: string; next_test?: string }
 
-/** An option's rows for aims other than its headline's (core's rows with an `aim_id`), each with its place in `rows`. */
-const otherRows = (card: ViewCard) => {
-  const head = card.headline?.aim_id ?? null
-  return card.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.aim_id != null && r.aim_id !== head)
-}
 /** Words longer than this are not drawn on a row: core's whole sentence (Run sentences reach 800 characters) is one press away instead. */
 export const ROW_WORDS_MAX = 80
 /**
@@ -137,7 +131,7 @@ export function WithheldLead({ text, blockers, row }: {
 }
 
 /** One result row: a lead (the aim's marker, or the option's letter), a mini track (core's chance, else no track where nothing can
- *  be worked out yet), core's value or state words, and Olumi's mark where the value rests on Olumi's figures. */
+ *  be worked out yet), core's value or state words, with authorship in the card foot. */
 function ResultRow({ lead, r, at, words, hover, mark, reason, blockers }: { lead: JSX.Element; r: RowT; at: string; words: string; hover: string; mark: Record<string, string | boolean | undefined>; reason?: string; blockers: readonly string[] }): JSX.Element {
   const chance = typeof r.chance === 'number' && r.chance >= 0 && r.chance <= 1 ? r.chance : null
   const holder = useWithheldRing(blockers)
@@ -149,7 +143,7 @@ function ResultRow({ lead, r, at, words, hover, mark, reason, blockers }: { lead
         : chance !== null ? <span className="ok-dt-mini" data-at={chance}><i style={{ '--chart-width': `${chance * 100}%` } as CSSProperties} /></span>
         : <span className="ok-dt-mini-none" />}
       <span className="ok-dt-aim-val" data-view={r.kind === 'none' ? undefined : `${at}.value`}><RowWords words={words} at={at} reason={reason} ring={ring} /></span>
-      {r.olumi == null ? <span /> : <OlumiMark words={r.olumi.title} />}
+      <span data-view={r.olumi == null ? undefined : `${at}.olumi`} />
     </Hover>
   )
 }
@@ -217,8 +211,7 @@ export function AimRows({ card, model, shared }: { card: ViewCard; model: ViewMo
   )
 }
 
-/** Lines the board says once on this card (said.ts): core's words, a quiet line each, their whole the hover; Olumi's mark beside a line where
- *  every row it stands for carries the same one (core's words for it its name). */
+/** Lines the board says once on this card (said.ts), with Core's full wording on hover. */
 export function SaidOnce({ lines, at }: { lines: readonly Said[]; at: string }): JSX.Element | null {
   if (lines.length === 0) return null
   return (
@@ -234,9 +227,9 @@ function SaidLine({ line, at }: { line: Said; at: string }): JSX.Element {
   const holder = useWithheldRing(line.blockers ?? [])
   const ring = line.blockers?.length ? holder : undefined
   return (
-    <Hover as="p" className="ok-dt-said-line" words={line.title} {...ring?.pointer} {...ring?.focus}>
+    <Hover as="p" className="ok-dt-said-line" words={at.startsWith('question.') ? hoverOf(line.title, line.olumi?.title) : line.title} {...ring?.pointer} {...ring?.focus}>
       <RowWords words={line.text} at={at} reason={line.reason} ring={ring} />
-      {line.olumi == null ? null : <span data-said-olumi={at}><OlumiMark words={line.olumi.title} /></span>}
+      {line.olumi == null ? null : <span data-said-olumi={at} data-view={`${at}.olumi`} />}
     </Hover>
   )
 }

@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Position, ReactFlowProvider } from '@xyflow/react'
 import { ViewLinkEdge } from '../ViewLinkEdge'
 import { EdgeLabelLayer } from '../../../olumiView/__tests__/edgeLabelLayer'
-import type { ViewLink } from '../../../olumiView/client'
+import type { View, ViewLink } from '../../../olumiView/client'
 import { useViewStore } from '../../../olumiView/store'
 import { DOUBT_DASH, effectStroke } from '../../../olumiView/v12/links/styles'
 import { applied } from '../../../olumiView/v12/links/__tests__/applied'
@@ -76,12 +77,25 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
       cleanup(); expect(applied(draw(c).p).strokeWidth).toBe('2px')
     }
   })
-  it('a size does not erase core\'s doubt or Olumi\'s authorship: the line is dashed by doubt, and Olumi\'s mark is on it, with its direction colour', () => {
+  it('a size does not erase core\'s doubt or Olumi\'s authorship: the line keeps its dash, direction colour and attribution in its tip', () => {
     const c = causal('increases'); c.author = { by: 'olumi', text: 'Olumi inferred', title: 'Olumi proposed this link.' }
     const got = draw(c, { doubt: true })
     expect([applied(got.p).stroke, applied(got.p).strokeDasharray]).toEqual([effectStroke('increases'), DOUBT_DASH])
-    expect(got.r.querySelector('[data-view-link-olumi-mark="links.0"]')).not.toBeNull()
+    expect(got.r.querySelector('[data-view-link-olumi-mark]')).toBeNull()
+    expect(tipOf(got.r.querySelector('[data-view-link]')!)?.textContent).toContain('Olumi proposed this link.')
     expect(got.r.querySelector('[data-view-link-sign]')).toBeNull()
+  })
+  it('draws fixture links without midpoint authorship marks and keeps Core attribution in their tips', () => {
+    const { model } = JSON.parse(readFileSync('src/olumiView/fixtures/core-38eebca9/app-launch.view3.json', 'utf8')) as View
+    const links = model!.links.filter((link) => link.causal?.author?.by === 'olumi')
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      const { r } = draw(link.causal, link)
+      expect(r.querySelector('[data-view-link-olumi-mark]')).toBeNull()
+      expect(tipOf(r.querySelector('[data-view-link]')!)?.textContent).toContain(link.causal!.author!.title)
+      cleanup()
+      vi.useRealTimers()
+    }
   })
   it('a noncausal line is plain (R5, 16 Nov): 2 px and neutral, its "+" label colours nothing and only doubt dashes it; an alert is a halo, never the line\'s colour (panel-visual L4)', () => {
     const plain = draw(null, { label: '+', doubt: true })

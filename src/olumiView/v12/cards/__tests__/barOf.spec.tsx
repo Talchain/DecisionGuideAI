@@ -58,28 +58,34 @@ describe('an aim\'s bar is the aim\'s bound, not a card of its own on Simple', (
   })
 })
 
-describe('the aim card says the bar once, with the bar\'s author mark', () => {
+describe('the aim card and its folded bar', () => {
   const aim = BASE.model!.cards.find((c) => c.id === AIM)!
   const pill = (m: ViewModel) => render(<SimpleFace card={aim} model={m} noted={false} />).container.querySelector<HTMLElement>('.ok-bound')!
-  it('R5 with `bar_of` the bound pill carries the bar figure\'s author mark (core\'s author words); CONTRAST: without it the pill carries none', () => {
+  it('R5 the bar figure attribution is in the aim foot while the bound keeps its own words', () => {
     const on = pill(WITH)
-    expect([on.textContent, on.querySelector('[data-author-mark]')?.getAttribute('data-author-mark')]).toEqual([aim.bound!.text, 'olumi'])
+    const bar = WITH.cards.find((c) => c.id === BAR)!
+    expect(on.textContent).toBe(aim.bound!.text)
+    expect(on.querySelector('[data-olumi-mark]')).toBeNull()
+    expect(on.closest('[data-simple-card]')?.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).toContain(bar.author!.text)
     cleanup()
-    expect(pill(WITHOUT).querySelector('[data-author-mark]')).toBeNull()
+    expect(pill(WITHOUT).closest('[data-simple-card]')?.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).not.toContain(bar.author!.text)
   })
   it('R6 the pill still opens the bar figure\'s own editor (core\'s bound line, the existing path): pressing it shows the bar\'s details, though it is no card', () => {
     board(WITH, 'simple')
     pill(WITH).querySelector<HTMLElement>(`[data-testid="view-aim-edit-${BAR}"]`)!.click()
     expect(detailsOf(useLaneInspector.getState())).toMatchObject({ kind: 'card', id: BAR })
   })
-  it('R7 a bar with no author keeps the aim\'s own bound.olumi mark (decided on data, not on an element); CONTRAST: a bar with an author shows the bar\'s mark; the pill opens the same card that is the bar', () => {
-    const withBoundOlumi = { ...aim, bound: { ...aim.bound!, olumi: { title: 'Olumi set this bar' } } } as unknown as ViewCard
-    const noAuthor = (m: ViewModel): ViewModel => ({ ...m, cards: m.cards.map((c) => (c.id === BAR ? { ...c, author: undefined, olumi: null } as unknown as ViewCard : c)) })
-    const mark = (m: ViewModel) => render(<SimpleFace card={withBoundOlumi} model={m} noted={false} />).container.querySelector<HTMLElement>('.ok-bound [data-olumi-mark]')
-    expect(mark(noAuthor(WITH))).not.toBeNull()
-    cleanup()
-    expect(render(<SimpleFace card={withBoundOlumi} model={noAuthor(WITH)} noted={false} />).container.querySelector('.ok-bound [data-simple-author]')).toBeNull()
-    cleanup()
-    expect(render(<SimpleFace card={withBoundOlumi} model={WITH} noted={false} />).container.querySelector('.ok-bound [data-simple-author]')).not.toBeNull()
+  it('R7 the aim foot keeps both the bound and the bar attribution when Core supplies both', () => {
+    const withBoundOlumi = { ...aim, bound: { ...aim.bound!, olumi: { glyph: '◆', title: 'Olumi set this bar' } } }
+    const bar = WITH.cards.find((c) => c.id === BAR)!
+    const noAuthor = { ...WITH, cards: WITH.cards.map((c) => c.id === BAR ? { ...c, author: null, olumi: null } : c) }
+    const label = (model: ViewModel) => render(<SimpleFace card={withBoundOlumi} model={model} noted={false} />).container
+      .querySelector('[data-simple-foot] [data-card-author-mark]')?.getAttribute('aria-label')
+    const boundOnly = label(noAuthor)
+    expect(boundOnly).toContain('Olumi set this bar')
+    expect(boundOnly).not.toContain(bar.author!.text)
+    const both = label(WITH)
+    expect(both).toContain('Olumi set this bar')
+    expect(both).toContain(bar.author!.text)
   })
 })

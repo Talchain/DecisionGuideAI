@@ -454,10 +454,10 @@ describe('the field table: what the retired cards drew, the lane\'s card draws',
   it('FT7 (DL-529) whose a card is, is on the card\'s face, at its foot, as a mark named by core\'s author words; Olumi\'s mark for Olumi\'s, the person\'s for the person\'s', () => {
     const person = EU.model!.cards.find((c) => c.author != null && c.author.by !== 'olumi' && c.author.text !== '')!
     const line = draw(EU, person.id).querySelector<HTMLElement>(`[data-core-author="${person.id}"]`)!
-    const mark = line.querySelector<HTMLElement>('[data-author-mark]')!
-    expect([mark.getAttribute('data-author-mark'), mark.getAttribute('aria-label')?.startsWith(person.author!.text), line.closest('.ok-dt-foot') !== null, line.textContent]).toEqual(['person', true, true, '']); cleanup()
+    const mark = line.querySelector<HTMLElement>('[data-card-author-mark]')!
+    expect([mark.getAttribute('data-card-author-mark'), mark.getAttribute('aria-label')?.includes(person.author!.text), line.closest('.ok-dt-foot') !== null, line.textContent]).toEqual(['person', true, true, '']); cleanup()
     const theirs = EU.model!.cards.find((c) => c.author?.by === 'olumi')!
-    expect(draw(EU, theirs.id).querySelector<HTMLElement>(`[data-core-author="${theirs.id}"] [data-author-mark]`)!.getAttribute('data-author-mark'), 'CONTRAST: Olumi\'s').toBe('olumi')
+    expect(draw(EU, theirs.id).querySelector<HTMLElement>(`[data-core-author="${theirs.id}"] [data-card-author-mark]`)!.getAttribute('data-card-author-mark'), 'CONTRAST: Olumi\'s').toBe('olumi')
   })
 })
 

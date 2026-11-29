@@ -147,7 +147,8 @@ it('shows the chance lead and keeps the qualifier in hover at both zooms', () =>
   const gauge = simple.querySelector<HTMLElement>('[data-simple-face="chance"]')!
   expect(gauge.querySelector('[data-simple-chance]')?.textContent).toBe(lead)
   expect(gauge.querySelectorAll('[data-chance-dot]')).toHaveLength(10)
-  expect(gauge.querySelector('[data-olumi-mark]')).not.toBeNull()
+  expect(gauge.querySelector('[data-olumi-mark]')).toBeNull()
+  expect(simple.querySelector('[data-simple-foot] [data-card-author-mark]')?.getAttribute('aria-label')).toContain(qualifier)
   expect(simple.textContent).not.toContain(qualifier)
   expect(laneTipOf(gauge)?.split('\n').slice(0, 2)).toEqual([lead, qualifier])
 

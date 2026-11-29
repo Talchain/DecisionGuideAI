@@ -117,20 +117,19 @@ describe('slice (1): the option card shows its headline as the View serves it', 
     const est = cardOf(RUN2, (c) => c.family === 'quantity' && c.olumi != null && (c.figure?.text ?? '') !== '' && c.figure?.edit != null && c.author?.by === 'olumi')
     const theirs = cardOf(RUN2, (c) => c.family === 'quantity' && (c.figure?.text ?? '') !== '' && c.author?.by === 'person')
     const a = draw(RUN2, est)
-    expect([a.querySelector(`[data-core-lead-clamp="${est.id}"]`)?.className.includes('ok-fig-olumi'), a.querySelector(`[data-core-author="${est.id}"] [data-author-mark]`)?.getAttribute('data-author-mark')]).toEqual([true, 'olumi']); cleanup()
+    expect([a.querySelector(`[data-core-lead-clamp="${est.id}"]`)?.className.includes('ok-fig-olumi'), a.querySelector(`[data-core-author="${est.id}"] [data-card-author-mark]`)?.getAttribute('data-card-author-mark')]).toEqual([true, 'olumi']); cleanup()
     const b = draw(RUN2, theirs)
-    const mark = b.querySelector<HTMLElement>(`[data-core-author="${theirs.id}"] [data-author-mark]`)!
-    expect([b.querySelector(`[data-core-lead-clamp="${theirs.id}"]`)?.className.includes('ok-fig-olumi'), mark.getAttribute('data-author-mark'), mark.getAttribute('aria-label')?.startsWith(theirs.author!.text)]).toEqual([false, 'person', true])
+    const mark = b.querySelector<HTMLElement>(`[data-core-author="${theirs.id}"] [data-card-author-mark]`)!
+    expect([b.querySelector(`[data-core-lead-clamp="${theirs.id}"]`)?.className.includes('ok-fig-olumi'), mark.getAttribute('data-card-author-mark'), mark.getAttribute('aria-label')?.includes(theirs.author!.text)]).toEqual([false, 'person', true])
     expect(b.querySelector(`[data-core-author="${theirs.id}"]`)?.textContent, 'the words are the mark\'s name, not drawn').toBe('')
   })
 
-  // CHANGED BY DESIGN (Detailed redesign, Paul 17 Nov: "not overwhelming but truly valuable"; each fact said once, whose it is a mark): Olumi's target is Olumi's mark beside it, and
-  // whose the aim is the author mark, core's words the names of both.
-  it('L5 the aim: its target with Olumi\'s mark named by core\'s bound.olumi.title, and whose the aim is as the author mark named by core\'s author.text; neither sentence drawn', () => {
+  it('L5 the aim foot groups the bound and aim attributions, with the bound path retained', () => {
     const g = cardOf(RUN2, (c) => c.bound?.olumi != null)
     const el = draw(RUN2, g)
-    expect(el.querySelector(`[data-view="${g.id}.bound.olumi"] [data-olumi-mark]`)?.getAttribute('aria-label')).toBe(g.bound!.olumi!.title)
-    expect(el.querySelector(`[data-core-author="${g.id}"] [data-author-mark]`)?.getAttribute('aria-label')?.startsWith(g.author!.text)).toBe(true)
+    expect(el.querySelector(`[data-view="${g.id}.bound.olumi"]`)).not.toBeNull()
+    expect(el.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).toContain(g.bound!.olumi!.title)
+    expect(el.querySelector(`[data-core-author="${g.id}"] [data-card-author-mark]`)?.getAttribute('aria-label')?.includes(g.author!.text)).toBe(true)
     expect(el.querySelector(`[data-core-card="${g.id}"]`)?.textContent).not.toContain(g.bound!.olumi!.title)
   })
 })
