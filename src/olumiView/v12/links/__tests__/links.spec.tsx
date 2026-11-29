@@ -290,6 +290,43 @@ describe('every link is drawn at rest (panel-visual system L1)', () => {
   })
 })
 
+it('shows a consideration stub at rest in Core Simple and the full line on source selection or in Detailed', () => {
+  const previousSid = useViewStore.getState().sid
+  const sid = 'consideration-edge-spec'
+  const link: ViewLink = {
+    ...first, from: 'second_oven', to: 'sell_360', kind: 'reason', label: '', title: 'Considered against this aim',
+  }
+  vi.stubEnv('VITE_OLUMI_CORE', '1')
+  try {
+    useViewStore.setState({ sid, view })
+    useSimpleLevel.setState({ levels: { [sid]: 'simple' } })
+    const c = draw(link, [{ id: link.from, x: 0, y: 0 }, { id: link.to, x: 100, y: 100 }])
+    const stub = c.querySelector('[data-link-stub="links.0"]')!
+    expect(stub).toHaveAttribute('pathLength', '100')
+    expect(applied(stub).strokeDasharray).toBe('8 100')
+    expect(line(c)).toBeNull()
+    expect(c.querySelector('[data-view-link-words]')).toBeNull()
+
+    const selectSource = (selected: boolean) => act(() => {
+      const { nodes, setNodes } = flow!.getState()
+      setNodes(nodes.map((node) => node.id === link.from ? { ...node, selected } : node))
+    })
+    selectSource(true)
+    expect(line(c)).toHaveClass('ok-link-dotted')
+    expect(c.querySelector('[data-link-stub]')).toBeNull()
+
+    selectSource(false)
+    expect(c.querySelector('[data-link-stub]')).not.toBeNull()
+    act(() => useSimpleLevel.setState({ levels: { [sid]: 'working' } }))
+    expect(line(c)).toHaveClass('ok-link-dotted')
+    expect(c.querySelector('[data-link-stub]')).toBeNull()
+  } finally {
+    cleanup()
+    useViewStore.setState({ sid: previousSid })
+    vi.unstubAllEnvs()
+  }
+})
+
 describe('the midpoint mark (panel-visual system L2)', () => {
   // `title: ''`: these rows are about the words core's typed belief and effect carry; a link's own title is the title-only rows' (below).
   const dir = (direction: string, extra: Partial<ViewLink> = {}) => ({ ...withCausal('increases'), title: '', direction, effect: null, ...extra }) as unknown as ViewLink

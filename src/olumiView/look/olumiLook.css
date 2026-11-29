@@ -676,7 +676,7 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 
 /* LINKS (panel-visual system §4, L1 L2 L4). Every presentation rule of a link is here, built from tokens; the components write classes and two custom properties
    (--link-x, --link-y: where a label-layer part stands, as the Tip's --tip-x/--tip-y), never an inline style.
-   A reason link (a premise or an assumption, always drawn at rest) is round dots, never a dash: a dash is doubt. */
+   Full reason links use round dots. A dash on a full link signals doubt. */
 :root { --ok-link-parallel-gap: 24px; }
 .olumi-look .ok-link-tone-positive { --link-tone: var(--edge-positive); }
 .olumi-look .ok-link-tone-negative { --link-tone: var(--edge-negative); }
@@ -688,6 +688,7 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 /* The line: the one 2 px width (L3: no width implies a strength), in screen px so zooming out does not thin it. Four classes deep so React Flow's own selected-edge stroke never wins. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-line { stroke: var(--link-tone); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-dotted { stroke-dasharray: 0.1 6; stroke-linecap: round; }
+.olumi-look .ok-link-stub { fill: none; stroke: var(--edge-neutral); stroke-width: 2px; stroke-dasharray: 8 100; }
 /* Doubt is the dash, and it wins over the dots when a reason link is doubted. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-doubt { stroke-dasharray: 5 4; stroke-linecap: butt; }
 .olumi-look .ok-link-end { fill: var(--link-tone); }
