@@ -269,7 +269,7 @@ export function CoreCompareTab(): JSX.Element {
   return (
     <PanelTool testId="core-compare-tab">
       {model === null ? null : <CompareOptions key={`options:${sid}`} model={model} />}
-      <PanelSection title={COMPARE_OPTIONS_CHROME.versions}>
+      <PanelSection heading={COMPARE_OPTIONS_CHROME.versions}>
         {sid && latest === undefined
           ? <p className={META} data-testid="core-compare-loading">Reading the versions…</p>
           : !sid || latest == null

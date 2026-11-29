@@ -3,7 +3,7 @@ import { controls } from '../../../styles/controls'
 
 export interface PanelPickerProps {
   label: string
-  items: { key: string; lead?: ReactNode; text: string }[]
+  items: { key: string; lead?: ReactNode; text: string; at?: string }[]
   pressed: string[]
   onPress: (key: string) => void
   buttonRef?: (key: string, el: HTMLButtonElement | null) => void
@@ -32,7 +32,7 @@ export function PanelPicker({ label, items, pressed, onPress, buttonRef, kind }:
   return (
     <div data-ds="panel-picker" role={segmented ? 'radiogroup' : 'group'} aria-label={label}
       className="flex flex-wrap gap-1">
-      {items.map(({ key, lead, text }, index) => {
+      {items.map(({ key, lead, text, at }, index) => {
         const active = kind === 'multi' ? pressed.includes(key) : index === selectedIndex
         return (
           <button key={key} type="button" ref={(button) => {
@@ -46,7 +46,7 @@ export function PanelPicker({ label, items, pressed, onPress, buttonRef, kind }:
             onClick={() => onPress(key)}
             className={`${controls.chipText} inline-flex items-center gap-1 border border-panel-border hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header ${active ? 'bg-panel-hover text-text-header' : 'bg-panel text-text-body'}`}>
             {lead}
-            {text}
+            <span data-view={at}>{text}</span>
           </button>
         )
       })}

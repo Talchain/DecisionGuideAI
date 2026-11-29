@@ -153,8 +153,9 @@ describe('What to check', () => {
     expect(held).toHaveAttribute('aria-expanded', 'false')
     expect(held).not.toHaveAttribute('aria-pressed')
     await user.hover(held)
-    expect(await screen.findByRole('tooltip')).toHaveAttribute('data-view', 'second_oven.rows.1.value')
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Core held chance')
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.querySelector('[data-tip-title]')).toHaveAttribute('data-view', 'second_oven.rows.1.value')
+    expect(tip).toHaveTextContent('Core held chance')
     await user.click(held)
     expect(held).toHaveAttribute('aria-expanded', 'true')
     expect(details(held)).toHaveClass('col-span-2')
@@ -165,10 +166,15 @@ describe('What to check', () => {
     expect(details(held)).toHaveAttribute('hidden')
     fireEvent.click(toggle('needs'))
     expect(keys().slice(4)).toEqual(['waits:fitting', `size:${other.id}`, `worth:${other.id}.0`, 'blocks:2'])
-    expect(row('waits:fitting').querySelector('[data-face-mark="track"]')).toBeInTheDocument()
-    expect(row(`size:${other.id}`).querySelector('[data-face-mark="track"]')).toBeInTheDocument()
+    expect(row('waits:fitting').querySelector('svg.lucide-hourglass')).toBeInTheDocument()
+    expect(row(`size:${other.id}`).querySelector('svg.lucide-sliders-horizontal')).toBeInTheDocument()
     expect(row('blocks:2')).not.toHaveAttribute('data-check-tile')
     expect(row('blocks:2')).toHaveTextContent('Core card-less need')
+    const check = screen.getByTestId('check-list')
+    expect(check.querySelector('.ok-face-mark-track')).toBeNull()
+    for (const item of check.querySelectorAll('[data-check-item]')) {
+      expect(item).toHaveAttribute('data-ds', item.hasAttribute('data-check-tile') ? 'panel-tile' : 'panel-row')
+    }
   })
 
   it('retargets to the first matching row and unfolds its group without moving focus or the camera', () => {
@@ -299,10 +305,10 @@ describe('What to check', () => {
     const button = row(`f:0:${first.id}`)
     expect(button.querySelector('[data-view$=".mark.glyph"]')).toBeNull()
     expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).toHaveClass('grid', 'grid-cols-2')
+    expect(button).toHaveAttribute('data-ds', 'panel-row')
     const value = button.querySelector('[data-view="run.find_out.0.figures.1.estimate_text"]')!
     expect(value.textContent).toBe(first.estimate_text)
-    expect(value).toHaveClass('tabular-nums')
+    expect(value.closest('.tabular-nums')).not.toBeNull()
     fireEvent.pointerEnter(button)
     expect(canvas.ring).toHaveBeenLastCalledWith('check-tab-hover', [first.id])
     fireEvent.click(button)
@@ -578,7 +584,9 @@ describe('readiness in Check', () => {
     expect([...needs.querySelectorAll('[data-check-tile]')]).toEqual([button])
     expect(button).toHaveAttribute('data-check-tile', blocker)
     const letters = ['A', 'B', 'C']
-    expect([...button.querySelectorAll('[data-letter-chip]')].map((chip) => chip.textContent)).toEqual(letters)
+    const chips = button.querySelectorAll('[data-letter-chip]')
+    expect(chips).toHaveLength(options.length)
+    expect([...chips].map((chip) => chip.textContent)).toEqual(letters)
     fireEvent.pointerEnter(button)
     expect(canvas.ring).toHaveBeenLastCalledWith('check-tab-hover', [blocker, ...options.map((option) => option.id)])
     fireEvent.click(button)

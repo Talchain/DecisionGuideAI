@@ -1,16 +1,15 @@
-import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import { controls } from '../../styles/controls'
-import { transitions } from '../../styles/transitions'
-import { typography } from '../../styles/typography'
 import type { View, ViewCard, ViewModel } from '../client'
+import { PanelRow, PanelSection, PanelTile, PanelTileGrid } from '../ds/panel'
 import { FigureEdit } from '../FigureEdit'
 import { useStoredFocusSubject } from '../focus/state'
 import { setFocusSubject, useFocusSubject } from '../focus/subject'
 import { drawKindOf } from '../layout'
 import { FoldChevron } from '../look/FoldChevron'
-import { GlyphMark, Hover } from '../look/Hover'
+import { GlyphMark } from '../look/Hover'
 import { OkIcon } from '../look/icons'
 import { TYPE } from '../port/type'
 import { AnswerBox } from '../reasoning/AnswerBox'
@@ -21,7 +20,6 @@ import { isDashedCardKind } from '../v12/cards/kind'
 import { optionLetters } from '../v12/cards/letters'
 import { LetterChip } from '../v12/cards/marks'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
-import { FaceMark } from '../v12/SimpleFace'
 import { prefillComposer, runMethod } from '../ViewChat'
 import { checkItemsOf, type CheckGroup, type CheckItem } from './items'
 import { CHECK_WORDS } from './words'
@@ -32,7 +30,6 @@ const HOVER_RING = 'check-tab-hover'
 const AT_REST = { needs: 4, find: 2, examine: 1 }
 const QUIET = controls.quietAction
 const MORE = `${controls.chipText} text-text-light underline underline-offset-2 hover:text-text-header`
-const ITEM = `w-full min-w-0 rounded-sm text-left text-text-header hover:bg-panel-hover aria-expanded:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${transitions.colors} motion-reduce:transition-none`
 
 function FillBox({ text }: { text: string }) {
   return <button type="button" className={QUIET} onClick={() => prefillComposer(text)}><OkIcon id="fill-box" size={14} decorative />{CHECK_FILL}</button>
@@ -84,44 +81,42 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
     if (hovered.current) ringFrom(HOVER_RING, [])
   }, [])
   const modelWords = item.kind === 'question' || item.kind === 'widen'
+  const buttonProps = {
+    tabIndex,
+    'aria-expanded': selected,
+    'aria-controls': details,
+    'data-check-item': item.key,
+    'data-selected': selected,
+    'data-check-tile': tile?.card.id,
+    onFocus,
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'touch') return
+      hovered.current = true
+      ringFrom(HOVER_RING, options.length === 0 ? item.cards : [...new Set([...item.cards, ...options.map(({ id }) => id)])])
+    },
+    onPointerLeave: () => { hovered.current = false; ringFrom(HOVER_RING, []) },
+  }
   return (
     <li className={tile === undefined ? undefined : 'contents'} role="listitem">
-      <Hover as="button" type="button" words={selected ? undefined : hover?.text} wordsAt={hover?.at}
-        tabIndex={tabIndex} aria-expanded={selected} aria-controls={details}
-        data-check-item={item.key} data-selected={selected} data-check-tile={tile?.card.id}
-        onClick={select} onFocus={onFocus}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'touch') return
-          hovered.current = true
-          ringFrom(HOVER_RING, options.length === 0 ? item.cards : [...new Set([...item.cards, ...options.map(({ id }) => id)])])
-        }}
-        onPointerLeave={() => { hovered.current = false; ringFrom(HOVER_RING, []) }}
-        className={tile !== undefined
-          ? `${TYPE.meta} ${ITEM} flex flex-col justify-between gap-1 border border-panel-border p-2`
-          : `${TYPE.body} ${ITEM} ${item.kind === 'find' ? 'grid grid-cols-2 items-baseline' : 'flex items-start'} gap-2 px-1 py-1.5`}>
-        {item.kind === 'find' ? <>
-          <span className="flex min-w-0 items-start gap-2">
-            <OkIcon id={item.icon} size={14} className="mt-1 shrink-0" decorative />
-            <span className={selected ? 'min-w-0' : 'min-w-0 line-clamp-2'} data-view={item.at}>{item.short}</span>
+      {tile === undefined ? (
+        <PanelRow {...buttonProps} onPress={select} words={selected ? undefined : hover?.text} wordsAt={hover?.at}
+          lead={<OkIcon id={item.icon} size={14} decorative />}
+          label={<>
+            <span className={selected ? 'min-w-0' : 'min-w-0 line-clamp-2'} {...(modelWords ? { 'data-view-words': item.at } : { 'data-view': item.at })}>{item.short}</span>
             {item.mark === undefined ? null : <GlyphMark mark={item.mark} tip={false} className="ok-check-figure-mark shrink-0" view={item.mark.at} />}
-          </span>
-          {item.value === undefined ? null : <span className={`${TYPE.meta} min-w-0 break-words text-right tabular-nums text-text-body`} data-view={item.value.at}>{item.value.text}</span>}
-        </> : tile === undefined ? <>
-          <OkIcon id={item.icon} size={14} className="mt-1 shrink-0" decorative />
-          <span className={selected ? 'min-w-0' : 'min-w-0 line-clamp-2'} {...(modelWords ? { 'data-view-words': item.at } : { 'data-view': item.at })}>{item.short}</span>
-        </> : <>
-          <span className="flex items-start gap-1">
-            <NodeShapeIndicator nodeKind={tile.kind} dashedOutline={isDashedCardKind(tile.card)} size={14} />
-            {tile.letter === undefined || options.some(({ id }) => id === tile.card.id) ? null : <LetterChip letter={tile.letter} />}
+          </>}
+          value={item.value === undefined ? undefined : <span className="break-words" data-view={item.value.at}>{item.value.text}</span>} />
+      ) : (
+        <PanelTile {...buttonProps} onPress={select} words={selected || hover === undefined ? undefined : [hover]}
+          icon={<NodeShapeIndicator nodeKind={tile.kind} dashedOutline={isDashedCardKind(tile.card)} size={14} />}
+          heading={<span className="flex items-start gap-1">
+            <OkIcon id={item.icon} size={14} decorative />
             <span className="min-w-0 line-clamp-2" data-view={`${tile.card.id}.heading`}>{tile.card.heading}</span>
-            {options.map(({ id, at }) => {
-              const letter = letters.get(id)
-              return letter === undefined ? null : <LetterChip key={at} letter={letter} />
-            })}
-          </span>
-          {item.kind === 'size' || item.kind === 'waits' ? <FaceMark kind="track" /> : <OkIcon id={item.icon} size={14} decorative />}
-        </>}
-      </Hover>
+          </span>}
+          subjects={options.length === 0
+            ? (tile.letter === undefined ? undefined : [tile.letter])
+            : options.map(({ id }) => letters.get(id)).filter((letter): letter is string => letter !== undefined)} />
+      )}
       <div id={details} hidden={!selected} className={tile === undefined ? undefined : 'col-span-2'}>
         {selected || (isAnswer && openedAnswer) ? <div className={tile === undefined ? 'space-y-1 pb-2 pl-6 pr-1' : 'space-y-1 px-2 pb-2'}>
           {tile !== undefined && options.length >= 2 ? options.map(({ id, short, at, long }) => {
@@ -163,25 +158,21 @@ function CheckSection({ group, all, shown, tiles, restCount, toggle, renderRow }
   // If all figures already fit, the heading opens the scope without adding a row.
   const discloseFromHeading = foldedItems === 0 && foldedLines > 0
   if (blocks.length === 0) return null
-  const heading = <>
-    <span data-view={group.at}>{group.heading}</span>
-    <span className={`${TYPE.meta} tabular-nums text-text-light`} data-count>{count}</span>
-  </>
+  const heading = <span data-view={group.at}>{group.heading}</span>
   return (
-    <section className="space-y-1" data-check-group={group.kind}>
-      <h3 className={`${typography.viewPanelHeading} m-0 flex items-center gap-2 text-text-header`} data-check-heading>
-        {discloseFromHeading ? (
-          <button type="button" aria-expanded={all} aria-controls={region} onClick={toggle} data-check-more={group.kind} data-check-heading-toggle
-            className={`${controls.chipText} flex w-full items-center gap-2 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
-            {heading}
-            <FoldChevron open={all} className="ml-auto text-text-light" />
-          </button>
-        ) : heading}
-      </h3>
+    <PanelSection fold="none" count={count} data-check-group={group.kind} data-check-heading
+      heading={discloseFromHeading ? (
+        // The Find figures stay visible when the heading's scope is closed.
+        <button type="button" aria-expanded={all} aria-controls={region} onClick={toggle} data-check-more={group.kind} data-check-heading-toggle
+          className={`${controls.chipText} flex w-full items-center gap-2 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+          {heading}
+          <FoldChevron open={all} className="ml-auto text-text-light" />
+        </button>
+      ) : heading}>
       <div id={region} className="space-y-1">
-        {tiles.length === 0 ? null : <ul className="m-0 grid list-none grid-cols-2 gap-1 p-0" role="list">
+        {tiles.length === 0 ? null : <PanelTileGrid as="ul">
           {tiles.map((item) => renderRow(item, true))}
-        </ul>}
+        </PanelTileGrid>}
         {blocks.map((block) => {
           const rows = block.items.filter((item) => visible.has(item))
           const heading = all || blocks.length > 1 ? block.heading : undefined
@@ -203,7 +194,7 @@ function CheckSection({ group, all, shown, tiles, restCount, toggle, renderRow }
           {all ? CHECK_WORDS.fewer : CHECK_WORDS.more(foldedItems + foldedLines)}
         </button>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
@@ -357,7 +348,7 @@ function ScenarioCheckList({ model, view, sid }: CheckListProps) {
 
   if (groups.every(({ group, items }) => items.length === 0 && group.blocks.every((block) => block.line === undefined))) return null
   return (
-    <section ref={root} className="space-y-5" aria-label={CHECK_WORDS.title} data-testid="check-list" onKeyDown={moveFocus}>
+    <section ref={root} className="grid gap-5" aria-label={CHECK_WORDS.title} data-testid="check-list" onKeyDown={moveFocus}>
       {groups.map(({ group, atRest, shown, tiles }) => {
         const all = expanded[group.kind] ?? false
         return <CheckSection key={group.kind} group={group} all={all} shown={shown} tiles={tiles} restCount={atRest.length}

@@ -80,9 +80,9 @@ const analysisOf = (model: ViewModel): HTMLElement => {
   const view = { ...EUROPEAN, model } as View
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
   useMe.setState({ me: { id: view.you_id, name: view.you }, status: 'ready' })
-  const { container, getByTestId } = render(<PortAnalysisTab />)
+  const { container, getByRole } = render(<PortAnalysisTab />)
   expect(container.querySelector('[data-testid="analysis-leaves-out"]')).toBeNull()
-  fireEvent.click(getByTestId('analysis-why-toggle'))
+  fireEvent.click(getByRole('button', { name: 'Why this reading' }))
   return container
 }
 const listed = (c: ParentNode) => [...c.querySelectorAll('[data-testid="analysis-leaves-out"] li')].map((li) => li.textContent)

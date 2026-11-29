@@ -34,7 +34,7 @@ const withCompared = (compared: unknown[], headings: unknown): ViewModel => {
 // core's worth lines under "What would change" at rest. They are in the DOM once the fold is opened, as a reader opens it.
 const show = (model: ViewModel) => {
   const r = render(<PortAnalysis model={model} />)
-  const toggle = screen.queryByTestId('analysis-why-toggle')
+  const toggle = screen.queryByRole('button', { name: 'Why this reading' })
   if (toggle !== null) fireEvent.click(toggle)
   return r
 }
@@ -43,7 +43,8 @@ describe('core\'s comparisons, each under core\'s own heading for it', () => {
   it('each line is drawn once, verbatim, under its group\'s heading, in core\'s order; Olumi\'s mark when core gives one', async () => {
     const { container } = show(withCompared(COMPARED, HEADINGS))
     const groups = [...screen.getByTestId('view-run-compared').querySelectorAll('[data-testid^="view-run-compared-"]')]
-    expect(groups.map((g) => g.querySelector('p')!.textContent)).toEqual([HEADINGS.middle, HEADINGS.unresolved, HEADINGS.better])
+    expect(groups.map((g) => g.querySelector('h3')!.textContent)).toEqual([HEADINGS.middle, HEADINGS.unresolved, HEADINGS.better])
+    for (const group of groups) expect(group.getAttribute('data-ds')).toBe('panel-section')
     expect([...screen.getByTestId('view-run-compared-middle').querySelectorAll('[data-view-fact]')].map((d) => d.textContent)).toEqual([`◆ ${COMPARED[0]!.line}`])
     expect([...screen.getByTestId('view-run-compared-unresolved').querySelectorAll('[data-view-fact]')].map((d) => d.textContent)).toEqual([`◆ ${COMPARED[1]!.line}`])
     expect([...screen.getByTestId('view-run-compared-better').querySelectorAll('[data-view-fact]')].map((d) => d.textContent)).toEqual([`◆ ${COMPARED[2]!.line}`, COMPARED[3]!.line])
@@ -52,13 +53,13 @@ describe('core\'s comparisons, each under core\'s own heading for it', () => {
       expect(await tipOf(container.querySelector<HTMLElement>(`[data-view-fact="${c.id}"] [data-view$=".line"]`)!)).toBe(c.hover)
     }
   })
-  it('the groups are inside the "Why this reading" fold, never at rest, and each group sits apart from the next (space-y-3)', async () => {
+  it('the groups are inside the "Why this reading" fold, never at rest, and each group sits apart from the next', async () => {
     render(<PortAnalysis model={withCompared(COMPARED, HEADINGS)} />)
     expect(screen.queryByTestId('view-run-compared')).toBeNull()
-    fireEvent.click(screen.getByTestId('analysis-why-toggle'))
+    fireEvent.click(screen.getByRole('button', { name: 'Why this reading' }))
     const box = screen.getByTestId('view-run-compared')
     expect(screen.getByTestId('analysis-why-region').contains(box)).toBe(true)
-    expect(box.classList.contains('space-y-3')).toBe(true)
+    expect(box.classList.contains('gap-3')).toBe(true)
   })
   it('an unknown kind draws nothing, and a group core gives no heading for draws nothing', () => {
     const { container } = show(withCompared(COMPARED, { middle: 'H middle', later: 'H later' })) // a heading for a kind this page does not know, too

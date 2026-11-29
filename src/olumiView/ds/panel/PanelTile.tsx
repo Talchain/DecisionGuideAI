@@ -6,7 +6,7 @@ import type { PanelPass } from './pass'
 
 export interface PanelTileProps extends PanelPass {
   icon?: ReactNode
-  title: ReactNode
+  heading: ReactNode
   meta?: ReactNode
   subjects?: string[]
   selected?: boolean
@@ -14,7 +14,7 @@ export interface PanelTileProps extends PanelPass {
   words?: ComponentProps<typeof Hover>['words']
 }
 
-export function PanelTile({ icon, title, meta, subjects, selected, onPress, words, ...pass }: PanelTileProps) {
+export function PanelTile({ icon, heading: title, meta, subjects, selected, onPress, words, ...pass }: PanelTileProps) {
   return (
     <Hover {...pass} as="button" type="button" data-ds="panel-tile" words={words} onClick={onPress}
       disabled={onPress === undefined} aria-pressed={selected}

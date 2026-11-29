@@ -38,7 +38,7 @@ describe('SC-02: each tab says each thing once', () => {
     const view = golden('bakery'), m = view.model!
     ready(view)
     render(<><PortAnalysisTab /><ViewReasoningBlock /></>)
-    fireEvent.click(screen.getByTestId('analysis-why-toggle'))
+    fireEvent.click(screen.getByRole('button', { name: 'Why this reading' }))
     for (const b of closed()) fireEvent.click(b)
     const values = optionCards(m).flatMap((c) => c.rows.flatMap((r, i) => (r.kind === 'chance' ? [`${c.id}.rows.${i}.value`] : [])))
     const paths = [...values, 'run.most_likely.text', 'run.lead']

@@ -9,14 +9,15 @@ export interface PanelRowProps extends PanelPass {
   value?: ReactNode
   action?: ReactNode
   words?: ComponentProps<typeof Hover>['words']
+  wordsAt?: string
   onPress?: () => void
   selected?: boolean
 }
 
-export function PanelRow({ lead, label, value, action, words, onPress, selected, ...pass }: PanelRowProps) {
+export function PanelRow({ lead, label, value, action, words, wordsAt, onPress, selected, ...pass }: PanelRowProps) {
   return (
     <Hover {...pass} as={onPress ? 'button' : 'div'} type={onPress ? 'button' : undefined}
-      data-ds="panel-row" words={words} onClick={onPress} aria-pressed={onPress ? selected : undefined}
+      data-ds="panel-row" words={words} wordsAt={wordsAt} onClick={onPress} aria-pressed={onPress ? selected : undefined}
       className={`${typography.viewPanelBody} grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-sm px-1 py-1 text-left text-text-body hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${selected ? ' bg-panel-hover' : ''}`}>
       <span>{lead}</span>
       <span className="min-w-0 break-words">{label}</span>

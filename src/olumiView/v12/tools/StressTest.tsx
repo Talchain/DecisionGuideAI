@@ -281,7 +281,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
       <WhatIfSlider view={view} quantity={selected.record} />
 
       {[...aims].map(([aimId, readings]) => (
-        <PanelSection key={aimId} title={readings[0].row.aim}>
+        <PanelSection key={aimId} heading={readings[0].row.aim}>
           <PanelTable caption={readings[0].row.aim}
             columns={[{ key: 'option', label: '' }, { key: 'reading', label: '' }]}
             rows={readings.map(({ option, row }) => {
@@ -322,7 +322,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
         </PanelSection>
       ))}
 
-      <PanelSection title={STRESS_WORDS.details} fold="closed">
+      <PanelSection heading={STRESS_WORDS.details} fold="closed">
         <div className="grid gap-2">
           {moving.map(({ id, aim, rows }, index) => (
             <div key={id} role="group" aria-labelledby={`${aimHeading}-details-${index}`} className="grid gap-1">

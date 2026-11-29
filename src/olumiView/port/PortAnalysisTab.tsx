@@ -1,7 +1,7 @@
 /** The Results tab draws the selected aim and keeps the longer reading behind one fold. */
-import { controls } from '../../styles/controls'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { ViewModel } from '../client'
+import { PanelPicker, PanelRow, PanelSection, PanelTool } from '../ds/panel'
 import { FigureEdit } from '../FigureEdit'
 import { shownModel, useViewStore } from '../store'
 import { WhatIfShown } from '../ViewChances'
@@ -13,7 +13,6 @@ import { cardOf, chartGroupsOf, limitGroupsOf, tabStateOf } from './pick'
 import { TYPE } from './type'
 import { FailureAfterYours, TippingPerOption } from './AnalysisReaders'
 import { WhatMovesIt } from './WhatMovesIt'
-import { FoldChevron } from '../look/FoldChevron'
 import { checkItemsOf } from '../check/items'
 import { CHECK_WORDS } from '../check/words'
 import { AskAbout } from '../v12/ask/AskAbout'
@@ -73,10 +72,9 @@ function Limits({ model }: { model: ViewModel }) {
   const groups = limitGroupsOf(model)
   if (groups.length === 0) return null
   return (
-    <section className="space-y-3" data-testid="analysis-limits">
+    <div className="grid gap-5" data-testid="analysis-limits">
       {groups.map((g) => (
-        <div key={g.aimId} className="space-y-1" data-limit-aim={g.aimId}>
-          <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view={g.aim.at}>{g.aim.text}</h3>
+        <PanelSection key={g.aimId} heading={<span data-view={g.aim.at}>{g.aim.text}</span>} data-limit-aim={g.aimId}>
           <ul className="m-0 list-none p-0">
             {g.rows.map(({ card, row, i }) => (
               <li key={card.id}>
@@ -86,7 +84,7 @@ function Limits({ model }: { model: ViewModel }) {
                     { text: row.value, at: `${card.id}.rows.${i}.value` },
                     { text: row.olumi?.title ?? '', at: `${card.id}.rows.${i}.olumi.title` },
                   ]}
-                  className={`${TYPE.body} flex min-h-7 w-full items-baseline gap-2 px-1 py-0.5`}>
+                  className={`${TYPE.body} flex min-h-7 w-full items-baseline gap-2 px-1 py-1`}>
                   <span className="min-w-0 flex-1 text-text-header" data-view={`${card.id}.heading`}>{card.heading}</span>
                   {row.state_text == null || row.state_text === '' ? null : <span className={`${TYPE.meta} shrink-0 text-text-body`} data-view={`${card.id}.rows.${i}.state_text`}>{row.state_text}</span>}
                   {row.olumi == null ? null : <GlyphMark mark={row.olumi} tip={false} className={`${TYPE.meta} shrink-0 text-info`} view={`${card.id}.rows.${i}.olumi.glyph`} />}
@@ -94,30 +92,29 @@ function Limits({ model }: { model: ViewModel }) {
               </li>
             ))}
           </ul>
-        </div>
+        </PanelSection>
       ))}
-    </section>
+    </div>
   )
 }
 
 /**
  * Core's comparisons, each group under core's own heading for it (`compared_headings`), each line verbatim with Olumi's mark where core gives one,
- * the Run's text on hover; a kind this page does not know, or a group core gives no heading for, draws nothing. Drawn on the panel's scale
- * (the shared `Compared` uses the larger legacy header token).
+ * the Run's text on hover; a kind this page does not know, or a group core gives no heading for, draws nothing.
  */
 function ComparedLines({ groups }: { groups: ReturnType<typeof comparedGroupsOf> }) {
   return groups.length === 0 ? null : (
-    <div data-testid="view-run-compared" className="space-y-3">
+    <div data-testid="view-run-compared" className="grid gap-3">
       {groups.map(({ group, heading, lines }) => (
-        <div key={group} className="space-y-1" data-testid={`view-run-compared-${group}`} aria-label={heading}>
-          <p className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view={`run.compared_headings.${group}`}>{heading}</p>
+        <PanelSection key={group} heading={<span data-view={`run.compared_headings.${group}`}>{heading}</span>}
+          data-testid={`view-run-compared-${group}`} aria-label={heading}>
           {lines.map(({ line: l, i }) => (
             <div key={l.id} data-view-fact={l.id}>
               {l.olumi === null ? null : <><GlyphMark mark={l.olumi} className="text-info" view={`run.compared.${i}.olumi.glyph`} /> </>}
               <Hover words={l.hover} wordsAt={`run.compared.${i}.hover`} data-view={`run.compared.${i}.line`}>{l.line}</Hover>
             </div>
           ))}
-        </div>
+        </PanelSection>
       ))}
     </div>
   )
@@ -126,7 +123,6 @@ function ComparedLines({ groups }: { groups: ReturnType<typeof comparedGroupsOf>
 /** Core's notes, timing, most-likely reading and comparisons, closed at rest. */
 function WhyThisReading({ model }: { model: ViewModel }) {
   const [open, setOpen] = useState(false)
-  const regionId = useId()
   const run = model.run ?? null
   if (run === null) return null
   const ml = run.most_likely ?? null
@@ -137,12 +133,10 @@ function WhyThisReading({ model }: { model: ViewModel }) {
     .filter(({ lines }) => lines.length > 0)
   if (ml == null && notes.length === 0 && timing.length === 0 && compared.length === 0) return null
   return (
-    <section data-testid="analysis-why" data-disclosure={open ? 'open' : 'closed'}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={open ? regionId : undefined} className={`${controls.chipText} inline-flex items-center gap-1 text-text-body hover:text-text-header`} data-testid="analysis-why-toggle">
-        <FoldChevron open={open} />{ANALYSIS_WORDS.why}
-      </button>
+    <PanelSection heading={ANALYSIS_WORDS.why} fold="closed" open={open} onToggle={() => setOpen((o) => !o)}
+      data-testid="analysis-why" data-disclosure={open ? 'open' : 'closed'}>
       {!open ? null : (
-        <div id={regionId} className={`${TYPE.meta} mt-2 space-y-2 text-text-body`} data-testid="analysis-why-region">
+        <div className={`${TYPE.meta} grid gap-2 text-text-body`} data-testid="analysis-why-region">
           <LeavesOut notes={notes} timing={timing} />
           {ml == null ? null : (
             <p className="m-0" data-testid="analysis-why-most-likely">
@@ -154,7 +148,7 @@ function WhyThisReading({ model }: { model: ViewModel }) {
           <ComparedLines groups={compared} />
         </div>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
@@ -165,15 +159,14 @@ function ToReasoning({ model }: { model: ViewModel }) {
   const first = items[0]
   const key = first?.key ?? (dissent.some(displayedDissent) ? 'commitment' : null)
   return (
-    <button type="button" data-testid="analysis-to-reasoning" onClick={() => {
-      const { sid } = useViewStore.getState()
-      useReasoningFocus.setState({ request: sid === null || key === null ? null : { sid, key } })
-      useUIStore.getState().forceActivateOutputTab('analysisNew')
-    }}
-      className={`${controls.chipText} flex w-full items-center gap-2 text-left text-text-body hover:bg-panel-hover`}>
-      <span className="min-w-0 flex-1">{key === 'commitment' ? COMMITMENT_WORDS.heading : CHECK_WORDS.title}</span>
-      {key === 'commitment' ? null : <span className={`${TYPE.meta} tabular-nums text-text-light`} data-count>{items.length}</span>}
-    </button>
+    <PanelRow data-testid="analysis-to-reasoning"
+      label={key === 'commitment' ? COMMITMENT_WORDS.heading : CHECK_WORDS.title}
+      value={key === 'commitment' ? null : <span className={`${TYPE.meta} tabular-nums text-text-light`} data-count>{items.length}</span>}
+      onPress={() => {
+        const { sid } = useViewStore.getState()
+        useReasoningFocus.setState({ request: sid === null || key === null ? null : { sid, key } })
+        useUIStore.getState().forceActivateOutputTab('analysisNew')
+      }} />
   )
 }
 
@@ -192,13 +185,8 @@ function ChanceResults({ model }: { model: ViewModel }) {
           className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view="run.lead">{lead}</Hover>
       )}
       {groups.length <= 1 ? null : (
-        <div role="group" aria-label="Aim" className="flex flex-wrap gap-1">
-          {groups.map((g) => (
-            <button key={g.aimId} type="button" aria-pressed={g.aimId === group.aimId} data-view={g.aim.at}
-              className={`${controls.chipText} border border-panel-border text-text-header hover:bg-panel-hover aria-pressed:bg-panel-hover transition-colors duration-fast motion-reduce:transition-none`}
-              onClick={() => setAim(g.aimId)}>{g.aim.text}</button>
-          ))}
-        </div>
+        <PanelPicker kind="single" label="Aim" pressed={[group.aimId]} onPress={setAim}
+          items={groups.map((g) => ({ key: g.aimId, text: g.aim.text, at: g.aim.at }))} />
       )}
       <ChanceChart model={model} group={group} />
       <LikelyOutcome model={model} group={group} />
@@ -213,17 +201,17 @@ export function PortAnalysis({ model, stated = false }: { model: ViewModel; stat
   const state = tabStateOf(model)
   const sid = useViewStore((s) => s.sid)
   const lead = model.run?.lead
-  // The dock's wrapper keeps a 16px gutter; the tab takes the panel's 12px.
+  // Analysis shares the dock's padded wrapper with the older view.
   return (
-    <div className={`${TYPE.body} -mx-1 space-y-5`} data-testid="port-analysis-tab" data-analysis-state={state}>
-      <WhatIfShown model={model} labelled={!stated} />
+    <PanelTool flush testId="port-analysis-tab" data-analysis-state={state}>
+      <div className={`${TYPE.body} empty:hidden`}><WhatIfShown model={model} labelled={!stated} /></div>
       {state === 'chance' ? <ChanceResults key={sid} model={model} /> : null}
       <Limits model={model} />
       {state === 'chance' ? <FailureAfterYours model={model} /> : null}
       <ToReasoning model={model} />
       <WhyThisReading key={sid} model={model} />
       {state === 'chance' && lead ? <AskAbout target={null} draft={lead} /> : null}
-    </div>
+    </PanelTool>
   )
 }
 
@@ -231,8 +219,8 @@ export function PortAnalysis({ model, stated = false }: { model: ViewModel; stat
 export function PortAnalysisTab() {
   const model = useViewStore(shownModel), state = useTabState(model)
   // The model's state is said once, above the tab, in the same strip the Reasoning tab draws (a held proposal, or a what-if with its way
-  // back), on the tab's own 12px gutter with a gap under it; nothing at rest.
-  return model === null ? null : <><div className="-mx-1 mb-3 empty:hidden"><StateStrip state={state} /></div><PortAnalysis model={model} stated={state === 'whatif'} /></>
+  // back), on the same dock gutter as the tab; nothing at rest.
+  return model === null ? null : <><div className="mb-3 empty:hidden"><StateStrip state={state} /></div><PortAnalysis model={model} stated={state === 'whatif'} /></>
 }
 
 export default PortAnalysisTab

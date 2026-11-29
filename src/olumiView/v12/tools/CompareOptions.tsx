@@ -67,7 +67,7 @@ function AimDetails({ model, entries }: { model: ViewModel; entries: readonly Op
   if (details.length === 0) return null
 
   return (
-    <PanelSection fold="closed" title={COMPARE_OPTIONS_CHROME.more}>
+    <PanelSection fold="closed" heading={COMPARE_OPTIONS_CHROME.more}>
       <div className={`${TYPE.meta} grid gap-2 py-1 text-text-light`}>
         {details.map(({ card, letter, explanation, outcome, tail, figure }) => (
           <div key={card.id} className="flex min-w-0 items-baseline">
@@ -134,7 +134,7 @@ function AimGroup({ model, aimId, entries }: {
   })
 
   return (
-    <PanelSection title={aim}>
+    <PanelSection heading={aim}>
       <PanelTable caption={aim} columns={COLUMNS} rows={rows} />
       <AimDetails model={model} entries={entries} />
     </PanelSection>

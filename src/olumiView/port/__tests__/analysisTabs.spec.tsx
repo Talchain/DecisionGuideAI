@@ -44,7 +44,8 @@ afterEach(() => { cleanup(); stopCanvasFocus?.(); stopCanvasFocus = undefined; v
 const tab = () => screen.getByTestId('port-analysis-tab')
 /** The chart's one control for what folds: each option's tail, the low/high key, the marks' legend. */
 const more = () => fireEvent.click(screen.getByTestId('analysis-chart-more'))
-const why = () => fireEvent.click(screen.getByTestId('analysis-why-toggle'))
+const whyToggle = () => screen.getByRole('button', { name: 'Why this reading' })
+const why = () => fireEvent.click(whyToggle())
 
 describe('the tab\'s state comes from the options\' rows', () => {
   it('bakery (chance rows) is "chance" and draws the chart; app-launch (every row "none") is "none" and draws no chart, no lead and no chance key, though its Run carries a sensitivity sentence', () => {
@@ -75,6 +76,9 @@ describe('the tab\'s state comes from the options\' rows', () => {
     ready(view); render(<PortAnalysisTab />)
     expect(screen.queryByTestId('analysis-chance-chart')).toBeNull()
     const limits = screen.getByTestId('analysis-limits')
+    const groups = limits.querySelectorAll('[data-limit-aim]')
+    expect(groups.length).toBeGreaterThan(0)
+    for (const group of groups) expect(group).toHaveAttribute('data-ds', 'panel-section')
     const ids = optionCards(view.model!).filter((c) => c.rows.some((r) => r.kind === 'limit')).map((c) => c.id)
     expect([...limits.querySelectorAll<HTMLElement>('[data-limit-option]')].map((e) => e.dataset['limitOption'])).toEqual(ids)
     expect(expectAllBound(view, limits, expect)).toBeGreaterThan(0)
@@ -115,7 +119,7 @@ describe('every option’s line is reachable from Results or Check', () => {
         if (aims.size > 1) {
           const control = screen.getByRole('group', { name: 'Aim' })
           const aimPaths = new Set(forAim.map(({ path }) => `${path}.aim`))
-          const button = within(control).getAllByRole('button').find((el) => aimPaths.has(el.getAttribute('data-view') ?? ''))
+          const button = within(control).getAllByRole('button').find((el) => aimPaths.has(el.querySelector('[data-view]')?.getAttribute('data-view') ?? ''))
           expect(button, aimId).toBeInTheDocument()
           expect(button).toHaveAttribute('aria-pressed', 'false')
           fireEvent.click(button!)
@@ -147,7 +151,7 @@ describe('every option’s line is reachable from Results or Check', () => {
     ready(view); render(<PortAnalysisTab />)
     const control = screen.getByRole('group', { name: 'Aim' })
     const segments = within(control).getAllByRole('button')
-    expect(segments.map((segment) => [segment.textContent, segment.getAttribute('data-view')])).toEqual(groups.map(({ aim }) => [aim.text, aim.at]))
+    expect(segments.map((segment) => [segment.textContent, segment.querySelector('[data-view]')?.getAttribute('data-view')])).toEqual(groups.map(({ aim }) => [aim.text, aim.at]))
     expect(segments[0]).toHaveAttribute('aria-pressed', 'true')
     const lead = tab().querySelector('[data-view="run.lead"]')!
     expect(lead.textContent).toBe(view.model!.run!.lead)
@@ -752,10 +756,14 @@ describe('why this reading: core\'s long reading, one press away', () => {
     run.compared_headings = { ...run.compared_headings, better: 'Core comparisons' }
     expect(tabStateOf(model)).toBe(state)
     ready(view); render(<PortAnalysisTab />)
-    const toggle = screen.getByTestId('analysis-why-toggle')
+    const toggle = whyToggle()
+    const fold = screen.getByTestId('analysis-why')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveAttribute('data-disclosure', 'closed')
     expect(screen.queryByTestId('analysis-why-region')).toBeNull()
     why()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(fold).toHaveAttribute('data-disclosure', 'open')
     const region = screen.getByTestId('analysis-why-region')
     const sections = [...region.querySelectorAll('[data-testid="analysis-leaves-out"], [data-testid="analysis-why-most-likely"], [data-testid="view-run-compared"]')]
     expect(sections.map((section) => section.getAttribute('data-testid'))).toEqual(['analysis-leaves-out', 'analysis-why-most-likely', 'view-run-compared'])
@@ -764,6 +772,8 @@ describe('why this reading: core\'s long reading, one press away', () => {
     expect(sections[1]).toHaveTextContent(run.most_likely!.text)
     expect(sections[2]).toHaveTextContent('Core comparison')
     why()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveAttribute('data-disclosure', 'closed')
     expect(screen.queryByTestId('analysis-why-region')).toBeNull()
   })
 
@@ -771,16 +781,16 @@ describe('why this reading: core\'s long reading, one press away', () => {
     const view = viewOf('golden/bakery')
     Object.assign(view.model!.run!, { notes: [], timing: [], most_likely: null, compared: [] })
     ready(view); render(<PortAnalysisTab />)
-    expect(screen.queryByTestId('analysis-why-toggle')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Why this reading' })).toBeNull()
   })
 
   it('bakery: the most-likely paragraph is not drawn at rest; opened, it is drawn once at its path with its ✎', () => {
     const view = viewOf('golden/bakery'), ml = view.model!.run!.most_likely!
     ready(view); render(<PortAnalysisTab />)
     expect(document.querySelector('[data-view="run.most_likely.text"]')).toBeNull()
-    expect(screen.getByTestId('analysis-why-toggle').querySelector('[data-fold-chevron="closed"]'), 'polish 13: a chevron, pointing right while closed').not.toBeNull()
-    fireEvent.click(screen.getByTestId('analysis-why-toggle'))
-    expect(screen.getByTestId('analysis-why-toggle').querySelector('[data-fold-chevron="open"]')).not.toBeNull()
+    expect(whyToggle().querySelector('[data-fold-chevron="closed"]'), 'polish 13: a chevron, pointing right while closed').not.toBeNull()
+    why()
+    expect(whyToggle().querySelector('[data-fold-chevron="open"]')).not.toBeNull()
     const said = document.querySelectorAll('[data-view="run.most_likely.text"]')
     expect(said).toHaveLength(1)
     expect(said[0]!.textContent).toBe(ml.text)

@@ -26,7 +26,7 @@ describe('shared panel parts', () => {
   })
 
   it.each(['open', 'closed'] as const)('toggles a section starting %s', (fold) => {
-    render(<PanelSection title="Factors" count={0} fold={fold} marker="1" meta="In this model">Demand</PanelSection>)
+    render(<PanelSection heading="Factors" count={0} fold={fold} marker="1" meta="In this model">Demand</PanelSection>)
     const heading = screen.getByRole('heading', { level: 3, name: /1.*Factors.*0/ })
     expect(heading.closest('section')).toHaveAttribute('data-ds', 'panel-section')
     expect(screen.getByText('In this model')).toBeVisible()
@@ -44,7 +44,7 @@ describe('shared panel parts', () => {
   })
 
   it('renders a heading and its content directly when a section does not fold', () => {
-    render(<PanelSection title="Factors">Demand</PanelSection>)
+    render(<PanelSection heading="Factors">Demand</PanelSection>)
     expect(screen.getByRole('heading', { name: 'Factors', level: 3 })).toBeVisible()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByText('Demand')).toBeVisible()
@@ -84,7 +84,7 @@ describe('shared panel parts', () => {
 
   it('renders selectable tiles and their subject letters in a two-column grid', () => {
     const onPress = vi.fn()
-    render(<PanelTileGrid><PanelTile title="Check demand" subjects={['A', 'B']} selected={false} onPress={onPress} /></PanelTileGrid>)
+    render(<PanelTileGrid><PanelTile heading="Check demand" subjects={['A', 'B']} selected={false} onPress={onPress} /></PanelTileGrid>)
     const tile = screen.getByRole('button', { name: /Check demand/ })
     expect(tile).toHaveAttribute('data-ds', 'panel-tile')
     expect(tile).toHaveAttribute('aria-pressed', 'false')
@@ -130,6 +130,15 @@ describe('shared panel parts', () => {
     expect(within(picker).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
     fireEvent.click(within(picker).getByRole('button', { name: 'Expert', pressed: false }))
     expect(onPress).toHaveBeenCalledWith('b')
+  })
+
+  it('puts an optional source path on the picker item text', () => {
+    render(<PanelPicker label="Model detail" items={[{ key: 'a', text: 'Plain', at: 'model.detail' }, { key: 'b', text: 'Expert' }]}
+      pressed={['a']} kind="single" onPress={vi.fn()} />)
+    const plain = screen.getByRole('button', { name: 'Plain' })
+    const expert = screen.getByRole('button', { name: 'Expert' })
+    expect(within(plain).getByText('Plain', { selector: 'span' })).toHaveAttribute('data-view', 'model.detail')
+    expect(within(expert).getByText('Expert', { selector: 'span' })).not.toHaveAttribute('data-view')
   })
 
   it('moves focus and selection with the segmented picker arrow keys', () => {
@@ -214,16 +223,25 @@ describe('shared panel parts', () => {
   })
   it('passes data hooks through and lets the caller own a fold', () => {
     const onToggle = vi.fn()
-    const { rerender } = render(<PanelSection title="Needs" fold="closed" open={false} onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
+    const { rerender } = render(<PanelSection heading="Needs" fold="closed" open={false} onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
     const section = screen.getByRole('heading', { name: /Needs/ }).closest('section')!
     expect(section).toHaveAttribute('data-check-group', 'needs')
     const toggle = within(section).getByRole('button')
     fireEvent.click(toggle)
     expect(onToggle).toHaveBeenCalledOnce()
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    rerender(<PanelSection title="Needs" fold="closed" open onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
+    rerender(<PanelSection heading="Needs" fold="closed" open onToggle={onToggle} data-check-group="needs">Tile</PanelSection>)
     expect(screen.getByRole('button', { name: /Needs/ })).toHaveAttribute('aria-expanded', 'true')
-    rerender(<PanelTile title="Demand" data-check-item="k1" tabIndex={-1} />)
+    rerender(<PanelTile heading="Demand" data-check-item="k1" tabIndex={-1} />)
     expect(screen.getByRole('button', { name: /Demand/ })).toHaveAttribute('data-check-item', 'k1')
+  })
+  it('shows a note while closed, hooks the toggle and can hide a field label', () => {
+    render(<PanelSection heading="Factors" fold="closed" note={<p>Saved</p>} toggle={{ 'data-testid': 'factors-toggle' }}>Demand</PanelSection>)
+    expect(screen.getByText('Saved')).toBeVisible()
+    expect(screen.getByTestId('factors-toggle')).toHaveAttribute('aria-expanded', 'false')
+    cleanup()
+    render(<PanelField label="Filter the model" hideLabel placeholder="Filter" />)
+    expect(screen.getByRole('textbox', { name: 'Filter the model' })).toBeInTheDocument()
+    expect(screen.getByText('Filter the model')).toHaveClass('sr-only')
   })
 })

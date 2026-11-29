@@ -4,18 +4,22 @@ import { FoldChevron } from '../../look/FoldChevron'
 import type { PanelPass } from './pass'
 
 export interface PanelSectionProps extends PanelPass {
-  title: ReactNode
+  heading: ReactNode
   count?: number
   fold?: 'none' | 'open' | 'closed'
   marker?: ReactNode
   meta?: ReactNode
+  /** A line under the heading that shows whether the fold is open or closed. */
+  note?: ReactNode
+  /** Hooks for the fold's toggle button (data-* only). */
+  toggle?: { [k: `data-${string}`]: string | undefined }
   /** Controlled fold: the caller owns the state. */
   open?: boolean
   onToggle?: () => void
   children: ReactNode
 }
 
-export function PanelSection({ title, count, fold = 'none', marker, meta, open: controlled, onToggle, children, ...pass }: PanelSectionProps) {
+export function PanelSection({ heading: title, count, fold = 'none', marker, meta, open: controlled, onToggle, note, toggle, children, ...pass }: PanelSectionProps) {
   const bodyId = useId()
   const [own, setOwn] = useState(fold === 'open')
   const open = controlled ?? own
@@ -36,7 +40,7 @@ export function PanelSection({ title, count, fold = 'none', marker, meta, open: 
       <div className="flex items-start justify-between gap-2">
         <h3 className={`${typography.viewPanelHeading} flex min-w-0 items-center gap-1 text-text-header`}>
           {foldable ? (
-            <button type="button" aria-expanded={open} aria-controls={bodyId}
+            <button type="button" {...toggle} aria-expanded={open} aria-controls={bodyId}
               className="flex min-w-0 items-center gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header"
               onClick={() => { if (onToggle) onToggle(); if (controlled === undefined) setOwn((wasOpen) => !wasOpen) }}>
               <FoldChevron open={open} />
@@ -46,6 +50,7 @@ export function PanelSection({ title, count, fold = 'none', marker, meta, open: 
         </h3>
         {meta != null && <div className={`${typography.viewPanelMeta} text-text-light`}>{meta}</div>}
       </div>
+      {note}
       <div id={foldable ? bodyId : undefined} hidden={!expanded} className={expanded ? 'grid gap-2' : 'hidden'}>
         {children}
       </div>
