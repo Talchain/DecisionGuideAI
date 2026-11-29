@@ -1,0 +1,4 @@
+/* Stress reading: the dot strip keeps its width, its words wrap below it; Compare is not affected */
+[data-testid="tool-stress"] .panel-table[data-cols='3'] { grid-template-columns: var(--panel-table-first-track) auto auto; }
+[data-testid="tool-stress"] .panel-table > [role='row'] > [role='cell']:has([data-chance-dots]) { min-width: min-content; }
+[data-testid="tool-stress"] [data-stress-computed="true"] > span.flex { flex-wrap: wrap; }

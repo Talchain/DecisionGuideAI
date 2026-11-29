@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCanvasStore } from '../../../../canvas/store'
@@ -104,6 +105,23 @@ afterEach(() => {
 })
 
 describe('Stress-test', () => {
+  it('scopes the reading layout rules to Stress and keeps their markup hooks', () => {
+    const css = readFileSync('src/olumiView/v12/tools/stress-test.css', 'utf8')
+    expect(css).toContain(`[data-testid="tool-stress"] .panel-table[data-cols='3'] { grid-template-columns: var(--panel-table-first-track) auto auto; }`)
+    expect(css).toContain(`[data-testid="tool-stress"] .panel-table > [role='row'] > [role='cell']:has([data-chance-dots]) { min-width: min-content; }`)
+    expect(css).toContain(`[data-testid="tool-stress"] [data-stress-computed="true"] > span.flex { flex-wrap: wrap; }`)
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)
+    for (const [, selectors] of rules) {
+      for (const selector of selectors.split(',')) {
+        expect(selector.trim()).toMatch(/^\[data-testid="tool-stress"\]/)
+      }
+    }
+
+    const root = draw().container.firstElementChild
+    expect(root).toHaveAttribute('data-testid', 'tool-stress')
+    expect(root?.querySelector('[data-stress-computed="true"] > span.flex')).toBeInTheDocument()
+  })
+
   it('moves only the selected record’s rows across the three readings with a single range track', () => {
     draw()
     expect(screen.getByTestId('tool-stress')).toHaveAttribute('data-form', 'TT-stress')

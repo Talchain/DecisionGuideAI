@@ -20,6 +20,7 @@ import { useFocusSubject } from '../../focus/subject'
 import { stressTrialKey, tryStressValue, useStressTrials, type TrialStep } from './stressTrials'
 import { WhatIfSlider, useWhatIfBase, whatIfInputOf } from './WhatIfSlider'
 import { AskAbout } from '../ask/AskAbout'
+import './stress-test.css'
 
 export const STRESS_STEPS = { low: 'Lower values', saved: 'As saved', high: 'Higher values' } as const
 
