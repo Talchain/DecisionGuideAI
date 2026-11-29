@@ -40,7 +40,7 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
   const quiet = variant === 'quiet'
   const press = (
     <button type="button" {...toggle} aria-expanded={open} aria-controls={bodyId}
-      className={`flex min-w-0 ${quiet ? 'items-start' : 'items-center'} gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${quiet ? ` ${typography.viewPanelMeta} text-text-header` : ''}`}
+      className={`flex min-w-0 ${quiet ? 'items-start justify-self-start' : 'items-center'} gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${quiet ? ` ${typography.viewPanelMeta} text-text-header` : ''}`}
       onClick={() => { if (onToggle) onToggle(); if (controlled === undefined) setOwn((wasOpen) => !wasOpen) }}>
       <FoldChevron open={open} />
       {heading}

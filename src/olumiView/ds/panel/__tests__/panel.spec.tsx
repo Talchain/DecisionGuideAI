@@ -358,4 +358,15 @@ describe('shared panel parts', () => {
     fireEvent.click(toggle)
     expect(screen.getByText('Line')).toBeVisible()
   })
+
+  it('fits the quiet toggle to its content', () => {
+    render(
+      <>
+        <PanelSection heading="Your brief" variant="quiet" fold="closed">Brief</PanelSection>
+        <PanelSection heading="Factors" variant="section" fold="closed">Demand</PanelSection>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Your brief' })).toHaveClass('justify-self-start')
+    expect(screen.getByRole('button', { name: 'Factors' })).not.toHaveClass('justify-self-start')
+  })
 })
