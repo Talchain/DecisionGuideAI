@@ -94,7 +94,7 @@ describe('shared panel parts', () => {
       ]} />)
     const table = screen.getByRole('table', { name: 'Chances in this model' })
     expect(table).toHaveAttribute('data-ds', 'panel-table')
-    expect(table).toHaveAttribute('data-cols', '3')
+    expect(table.parentElement).toHaveClass('overflow-x-auto')
     expect(within(table).getByText('Chances in this model')).toHaveClass('sr-only')
     const [header, first, second] = within(table).getAllByRole('row')
     expect(within(header).getByRole('columnheader', { name: 'Option' })).toBeInTheDocument()
@@ -103,24 +103,19 @@ describe('shared panel parts', () => {
     expect(within(second).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['', 'Wait', '35%'])
   })
 
-  it('counts only the drawn columns when there is no lead', () => {
+  it('renders only the supplied columns when there is no lead', () => {
     render(<PanelTable caption="Factors" columns={[{ key: 'factor', label: 'Factor' }]}
       rows={[{ key: 'demand', cells: { factor: 'Demand' } }]} />)
     const table = screen.getByRole('table', { name: 'Factors' })
-    expect(table).toHaveAttribute('data-cols', '1')
-    expect(table).not.toHaveAttribute('data-lead')
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Factor'])
+    expect(within(table).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Demand'])
   })
 
-  it('shares grid tracks across rows and wraps words as space requires', () => {
+  it('uses table auto-layout and preserves unbroken words when sizing columns', () => {
     const css = readFileSync('src/olumiView/ds/panel/panel-table.css', 'utf8')
-    expect(css).toMatch(/\.panel-table > \[role='row'\] \{\s*display: grid;\s*grid-column: 1 \/ -1;\s*grid-template-columns: subgrid;/)
-    expect(css).toMatch(/overflow-wrap:\s*anywhere\s*;/)
-    expect(css).not.toMatch(/display:\s*table\b/)
-
-    for (const cols of [2, 3, 4]) {
-      const tracks = css.match(new RegExp(`\\.panel-table\\[data-cols='${cols}'\\]\\s*\\{\\s*grid-template-columns:\\s*([^;]+);`))?.[1]
-      expect(tracks).toBe(`var(--panel-table-first-track)${' minmax(0, auto)'.repeat(cols - 2)} minmax(min-content, auto)`)
-    }
+    expect(css).toMatch(/display:\s*table\s*;/)
+    expect(css).toMatch(/overflow-wrap:\s*break-word\s*;/)
+    expect(css).not.toMatch(/anywhere|subgrid|data-cols/)
   })
 
   it('renders selectable tiles and their subject letters in a two-column grid', () => {
