@@ -522,6 +522,27 @@ describe('an assumption wears its tag', () => {
 })
 
 describe('figure values at rest', () => {
+  it.each(['simple', 'working'] as const)('shows who chose the figure and Core’s question on the %s lane card', (level) => {
+    const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(true)
+    const card = cardOf(FACE, 'fitting')
+    const question = 'How much does fitting cost per oven?'
+    const adopted = withCard(FACE, { ...card, adopted: { by: 'Bea', offered_by: 'olumi', question } })
+    try {
+      const drawn = draw(adopted, card.id, level)
+      const line = within(drawn).getByTestId('card-adopted')
+      expect(line.textContent).toBe('Olumi’s suggestion, chosen by Bea')
+      expect(line.previousElementSibling).toHaveTextContent(card.figure!.text)
+      expect(hover(line)).toBe(question)
+      cleanup()
+      expect(within(draw(FACE, card.id, level)).queryByTestId('card-adopted')).toBeNull()
+      cleanup()
+      lane.mockReturnValue(false)
+      const original = faceOf(draw(FACE, card.id, level), card.id).outerHTML
+      cleanup()
+      expect(faceOf(draw(adopted, card.id, level), card.id).outerHTML).toBe(original)
+    } finally { lane.mockRestore() }
+  })
+
   it.each([false, true])('Simple CoreCard keeps Core\'s figure words and opts into axis ends in the Olumi look (%s)', (olumiLook) => {
     const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
     const base = cardOf(ASKED, 'extra_hours_sold')

@@ -6,8 +6,8 @@
  *    one, never one further on.
  */
 import '@testing-library/jest-dom/vitest'
-import { afterEach, describe, expect, it } from 'vitest'
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { OlumiAsks, resetRemovedQuestions, type AskedQuestion } from '../OlumiAsks'
 
 const ask = (k: string): AskedQuestion => ({ key: 'c:' + k, view: 'model.coaching_questions.' + k, text: `Question ${k}?`, id: null, edit: null, answers: null })
@@ -44,5 +44,43 @@ describe('W3 OlumiAsks list (buddy rows)', () => {
     fireEvent.change(c.querySelector('[data-testid="view-question-answer"]')!, { target: { value: 'An answer' } })
     await act(async () => { fireEvent.click(c.querySelector('[data-testid="view-question-use"]')!) })
     expect([chosen(c), (c.querySelector('[data-testid="view-question-answer"]') as HTMLTextAreaElement).value]).toEqual(['Question A?', 'An answer'])
+  })
+})
+
+describe('Core’s offered answers', () => {
+  const offered: AskedQuestion = { ...A, answers: 'typed-id', choices: [{ id: 'c1', label: 'Around 12 loaves' }, { id: 'c2', label: 'Around 20 loaves' }] }
+  const panel = (props: Partial<Parameters<typeof OlumiAsks>[0]>) => (
+    <OlumiAsks questions={[offered]} scope="s_test" held={false} body={(q) => q.text} onAnswer={async () => true} {...props} />
+  )
+
+  it('draws the two labels above the typed box and keeps both buttons disabled until the choice settles', async () => {
+    let settle!: (sent: boolean) => void
+    const onChoose = vi.fn(() => new Promise<boolean>((resolve) => { settle = resolve }))
+    const view = render(panel({ onChoose }))
+    fireEvent.click(view.getByTestId('view-question-toggle'))
+    const group = view.getByRole('group', { name: offered.text })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((button) => button.textContent)).toEqual(['Around 12 loaves', 'Around 20 loaves'])
+    expect(group.nextElementSibling).toBe(view.getByTestId('view-question-answer'))
+    fireEvent.click(buttons[1]!)
+    view.rerender(panel({ onChoose, held: true }))
+    expect(group).toHaveAttribute('aria-busy', 'true')
+    for (const button of buttons) { expect(button).toBeDisabled(); fireEvent.click(button) }
+    expect(onChoose.mock.calls).toEqual([[offered, 'c2']])
+    view.rerender(panel({ onChoose }))
+    await act(async () => { settle(false) })
+    expect(group).toHaveAttribute('aria-busy', 'false')
+    for (const button of buttons) expect(button).toBeEnabled()
+  })
+
+  it.each(['no handler', 'held', 'no typed id'])('keeps the typed box alone with %s', (condition) => {
+    const view = render(panel({
+      held: condition === 'held',
+      onChoose: condition === 'no handler' ? undefined : async () => true,
+      questions: [condition === 'no typed id' ? { ...offered, answers: null } : offered],
+    }))
+    fireEvent.click(view.getByTestId('view-question-toggle'))
+    expect(view.queryByRole('group', { name: offered.text })).toBeNull()
+    expect(view.getByTestId('view-question-answer')).toBeVisible()
   })
 })

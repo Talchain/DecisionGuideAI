@@ -56,7 +56,7 @@ import { cardKindOf, isAssumptionShape } from '../v12/cards/kind'
 import { optionLetters } from '../v12/cards/letters'
 import { ConditionalBar, RangeBar } from '../v12/scale'
 import { NotSavedTag } from '../v12/inspect/NotSaved'
-import { AuthorMark, BaselinePill, CardMarks, ConditionTag, KindTag, LimitTag, OlumiAsksMark, OlumiMark, QuestionMark, whoseOf } from '../v12/cards/marks'
+import { AdoptedLine, AuthorMark, BaselinePill, CardMarks, ConditionTag, KindTag, LimitTag, OlumiAsksMark, OlumiMark, QuestionMark, whoseOf } from '../v12/cards/marks'
 import { OkIcon } from '../look/icons'
 import { bareReasonOfHeadline, chanceParts, headlineWithheldRowIndex, noChanceLineOf, onceWords, sharedNoChanceOf, unsizedWords, withheldCardIds, withheldField, withheldWords } from '../v12/cards/words'
 import { fixedParts } from '../v12/cards/words'
@@ -484,6 +484,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
       <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="figure" words={hover}>
         <p><span className={`ok-fig ${estimate || olumi ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>{lead}</span>
           {estimate && !olumi && card.olumi != null ? <span className="ok-dt-num-mark" data-view={`${id}.olumi`}><OlumiMark words={card.olumi.title} /></span> : null}{trail}</p>
+        {olumiLook && card.family === 'quantity' && card.adopted != null ? <AdoptedLine adopted={card.adopted} /> : null}
       </Hover>
     )
     if (card.bound != null && showsBound) {

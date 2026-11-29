@@ -562,6 +562,30 @@ describe('the shown model’s existing open question in the ordinary panel', () 
     expect(queryByText(qs[3]!)).not.toBeNull() // CHANGED BY DESIGN (W3): the fourth is drawn now
     expect(posts).toEqual([])
   })
+  it('offers Core’s choice buttons only on the lane with an edit base, and sends the displayed question’s choice', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const question: NonNullable<NonNullable<View['model']>['questions']>[number] = {
+      id: 'offered-fee', text: 'What is the class fee?', about: null, role: 'value', unit: null,
+      choices: [{ id: 'c1', label: '£10 per class', value: 10 }, { id: 'c2', label: '£12 per class', value: 12 }],
+    }
+    const current = { ...fixture, model: { ...fixture.model!, questions: [question], edit_base: 13 } }
+    show({ ...current, model: { ...current.model, edit_base: null } })
+    const chat = render(<ViewChat />)
+    fireEvent.click(chat.getByTestId('view-chat-foot-asks'))
+    fireEvent.click(chat.getByTestId('view-question-toggle'))
+    const buttons = () => chat.queryAllByRole('button', { name: /^£(?:10|12) per class$/ })
+    expect(buttons()).toEqual([])
+    expect(chat.getByTestId('view-question-answer')).toBeVisible()
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
+    act(() => show(current))
+    expect(buttons()).toEqual([])
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    chat.rerender(<ViewChat />)
+    expect(buttons().map((button) => button.textContent)).toEqual(['£10 per class', '£12 per class'])
+    await act(async () => { fireEvent.click(chat.getByRole('button', { name: '£12 per class' })) })
+    expect(posts).toEqual([{ url: `/api/scenarios/${fixture.id}/answer`, body: { base: 13, question_id: question.id, choice: 'c2', op: expect.any(String) } }])
+  })
+
   it('ORDER-UI-5 (2), SEAM-13 c2 13bd106e: a question core gives with its figure (model.trial_questions) is painted first and opens THAT figure\'s editor; core\'s bare questions are words; every one is listed (W3 re-pin: was three at most)', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '0') // surfaces step 5: this row binds the older look's in-place editor (on the lane the question opens the figure's Value row in the details: oneFigureEditor.spec.tsx)
     const real: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/s_ce285b3617bb.view.json'), 'utf8'))

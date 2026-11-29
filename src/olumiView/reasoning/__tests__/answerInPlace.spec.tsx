@@ -20,7 +20,8 @@ import { useViewStore } from '../../store'
 import { useMe } from '../../../olumiCore/me'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { ViewReasoningBlock } from '../../ViewReasoning'
-import { chatQuestionsOf } from '../../layout'
+import { chatQuestionsAllOf, chatQuestionsOf } from '../../layout'
+import { answerChoice } from '../answer'
 
 const read = (): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden/app-launch.view.json'), 'utf8'))
 const answeredToggle = () => screen.getByTestId('view-reasoning-answered-toggle')
@@ -102,6 +103,23 @@ describe('answer in place (CONTRACT §2-§3)', () => {
 })
 
 describe('the chat\'s question card: bound by core\'s typed id, never by words (CONTRACT §6)', () => {
+  it('posts a choice to the answer route with exactly the figure edit base, typed id, choice and op', async () => {
+    api.call.mockResolvedValueOnce({})
+    await answerChoice('s_example', 13, Q.id, 'c2', 'choice-op')
+    expect(api.call.mock.calls).toEqual([['POST', '/api/scenarios/s_example/answer', { base: 13, question_id: Q.id, choice: 'c2', op: 'choice-op' }]])
+  })
+
+  it('keeps Core’s choices on typed questions, with null for a question without an offer', () => {
+    const view = read()
+    const choices = [{ id: 'c1' as const, label: 'About 10 loaves a week', value: 10 }, { id: 'c2' as const, label: 'About 12 loaves a week', value: 12 }]
+    view.model!.trial_questions = []
+    view.model!.questions = [
+      { id: 'offered', text: 'How many loaves per week?', about: null, role: 'value', unit: null, choices },
+      { id: 'unoffered', text: 'How many weeks are left?', about: null, role: 'due', unit: 'week' },
+    ]
+    expect(chatQuestionsAllOf(view.model)).toMatchObject([{ answers: 'offered', choices }, { answers: 'unoffered', choices: null }])
+  })
+
   it('with model.questions, each card is core\'s typed question and carries its id; CONTRAST: without it, the coaching texts carry none', () => {
     const view = typed()
     expect(chatQuestionsOf(view.model).filter((q) => q.key.startsWith('q:')).map((q) => [q.text, q.answers])).toEqual([[Q.text, Q.id]])

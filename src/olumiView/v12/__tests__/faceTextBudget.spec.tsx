@@ -69,7 +69,7 @@ type Face =
   | { family: 'aim'; row: 'shared' | 'bound' | 'notcounted' }
   | { family: 'question'; row: 'question' }
 type CardCase = Face & { view: View; id: string; fixture: string; card?: ViewCard }
-type Measurement = CardCase & { faceWords: number; titleWords: number }
+type Measurement = CardCase & { faceWords: number; titleWords: number; adoptedWords: number }
 
 function faceOf(card: ViewCard, model: ViewModel): Face | null {
   if (card.family === 'option' && card.headline != null) {
@@ -180,7 +180,9 @@ function measureCard(sample: CardCase, witness?: string): Measurement {
     if (sample.row === 'notcounted') expect(root.querySelector('.ok-face-mark-track, [data-face-mark="bound"], .ok-pill.ok-bound')).toBeNull()
     // The option letter is drawn by CSS, outside the DOM text.
     const optionLetter = sample.family === 'option' ? root.querySelector('[data-option-letter]')?.getAttribute('data-option-letter') ?? '' : ''
-    return { ...sample, faceWords: words(visibleText(root, title)) + words(optionLetter), titleWords: words(visibleText(title)) }
+    const adopted = root.querySelector('[data-testid="card-adopted"]')
+    const adoptedWords = adopted === null ? 0 : words(visibleText(adopted))
+    return { ...sample, faceWords: words(visibleText(root, title)) + words(optionLetter) - adoptedWords, titleWords: words(visibleText(title)), adoptedWords }
   } finally {
     rendered.unmount()
   }
@@ -203,6 +205,9 @@ function assertWithinBudget(card: Measurement): void {
   }
   if (!Number.isInteger(budget.titleWords) || card.titleWords > budget.titleWords) {
     throw new Error(`${label}: title count ${card.titleWords}, budget ${budget.titleWords}`)
+  }
+  if (!Number.isInteger(budget.adoptedWords) || card.adoptedWords > budget.adoptedWords) {
+    throw new Error(`${label}: adoption line count ${card.adoptedWords}, budget ${budget.adoptedWords}`)
   }
 }
 
@@ -291,6 +296,15 @@ it('reports a planted sentence drawn at rest from a typed figure field', () => {
   expect(() => assertWithinBudget(breached)).toThrow(
     `planted breach / ${planted.id} (quantity/value): face count ${breached.faceWords}, budget ${budget.faces.quantity.value}`,
   )
+})
+
+it('allows the adoption line’s six words when Core names a one-word chooser', () => {
+  const card: ViewCard = { ...quantity, adopted: { by: 'Bea', offered_by: 'olumi', question: 'How much is the class fee?' } }
+  const baseline = measureCard({ fixture: 'studio fee', view: studio, id: card.id, card: quantity, family: 'quantity', row: 'value' })
+  const adopted = measureCard({ ...baseline, view: withCards(studio, card), card }, '[data-testid="card-adopted"]')
+  expect(adopted.faceWords).toBe(baseline.faceWords)
+  expect(adopted.adoptedWords).toBe(budget.adoptedWords)
+  assertWithinBudget(adopted)
 })
 
 it('counts inline fragments together and separates text at layout breaks', () => {

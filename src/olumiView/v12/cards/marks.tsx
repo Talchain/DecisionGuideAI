@@ -4,10 +4,17 @@
  * question mark; since 20 Nov "baseline", "assumption", "limit" and "condition" are registry icons (C2, C5), core's words on their hover. Look: look/olumiLook.css (.ok-*).
  */
 import { controls } from '../../../styles/controls'
+import { typography } from '../../../styles/typography'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { ViewCard } from '../../client'
+import { Hover } from '../../look/Hover'
 import { ICONS, LabelledIcon, OkIcon, type IconId } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
+import { ADOPTED_LEAD } from './words'
+
+export function AdoptedLine({ adopted }: { adopted: NonNullable<ViewCard['adopted']> }): JSX.Element {
+  return <Hover as="p" words={adopted.question} className={`${typography.viewLabel} ok-quiet min-w-0 basis-full break-words text-text-light`} data-testid="card-adopted">{ADOPTED_LEAD} {adopted.by}</Hover>
+}
 
 /** A mark with words is an image named by them whose hover is the one Tip (150 ms, keyboard focus too; never a native `title`), the registry's own LabelledIcon (look/icons.tsx: inside a focusable card the card is the one tab stop and its focus opens the tip); one with none is decoration. */
 function Named({ words, className, attrs, children }: { words: string | null | undefined; className: string; attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }): JSX.Element {

@@ -270,6 +270,7 @@ export type View = {
         cause: "invalid_domain" | "not_covered" | "unknown"
       }>
       baseline?: true
+      read_from_words?: true
       worked?: {
         form: "sum" | "product" | "stock" | "effect"
         steps: Array<{
@@ -775,6 +776,11 @@ export type View = {
         } | null
       }>
       bar_of?: string
+      adopted?: {
+        by: string
+        offered_by: "olumi"
+        question: string
+      }
       worth_checking?: Array<{
         code: "olumi_estimate_under_every_aim" | "result_rests_on_olumi_range" | "estimate_held_as_one_figure" | "only_supporting_evidence" | "one_evidence_for_several_figures" | "narrow_range" | "view_without_evidence" | "assumption_without_test" | "olumi_range_turns"
         title: string
@@ -1187,6 +1193,7 @@ export type View = {
         text: string
         figure: string | null
         needs: string | null
+        needs_key?: string | null
         title: string
       }
       lenses: Array<{
@@ -1232,6 +1239,11 @@ export type View = {
       about: string | null
       role: "value" | "due" | "measure" | null
       unit: "day" | "week" | "month" | "year" | null
+      choices?: Array<{
+        id: "c1" | "c2"
+        label: string
+        value: number
+      }>
     }>
     trial_questions?: Array<{
       id: string
@@ -1851,6 +1863,7 @@ export type View = {
           unit?: string | null
         }>
       }>
+      findings?: Array<string>
       first_answer?: {
         label: string
         heading: string | null
@@ -2023,6 +2036,7 @@ export type View = {
         bound: "at_least" | "at_most" | "unresolved" | null
       }
       record: string | null
+      deadline?: true
     }>
   }
   brief: string

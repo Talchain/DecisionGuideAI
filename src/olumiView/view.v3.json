@@ -1404,6 +1404,10 @@
           "type": "boolean",
           "const": true
          },
+         "read_from_words": {
+          "type": "boolean",
+          "const": true
+         },
          "worked": {
           "type": "object",
           "properties": {
@@ -4316,6 +4320,27 @@
          "bar_of": {
           "type": "string"
          },
+         "adopted": {
+          "type": "object",
+          "properties": {
+           "by": {
+            "type": "string"
+           },
+           "offered_by": {
+            "type": "string",
+            "const": "olumi"
+           },
+           "question": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "by",
+           "offered_by",
+           "question"
+          ],
+          "additionalProperties": false
+         },
          "worth_checking": {
           "minItems": 1,
           "type": "array",
@@ -6605,6 +6630,12 @@
               "null"
              ]
             },
+            "needs_key": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
             "title": {
              "type": "string"
             }
@@ -6879,6 +6910,35 @@
             "type": "null"
            }
           ]
+         },
+         "choices": {
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "enum": [
+              "c1",
+              "c2"
+             ]
+            },
+            "label": {
+             "type": "string"
+            },
+            "value": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "id",
+            "label",
+            "value"
+           ],
+           "additionalProperties": false
+          }
          }
         },
         "required": [
@@ -10117,6 +10177,12 @@
            "additionalProperties": false
           }
          },
+         "findings": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
          "first_answer": {
           "type": "object",
           "properties": {
@@ -10978,6 +11044,10 @@
          "string",
          "null"
         ]
+       },
+       "deadline": {
+        "type": "boolean",
+        "const": true
        }
       },
       "required": [

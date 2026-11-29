@@ -25,6 +25,7 @@ import { usePreMortemGate, useViewLens } from './lens'
 import { chatQuestionsAllOf, isFirstLook, readingHeadingOf, figureFirstOf, nextCardsOf, olumiKey, optionInFocusOf, restingRingOf, sessionOf, type Session } from './layout'
 import { derivedUuidOf } from '../olumiCore/team/sid'
 import { isForThisPage, useMe } from '../olumiCore/me'
+import { isOlumiCoreLane } from '../olumiCore/lane'
 import { useCanvasStore } from '../canvas/store'
 import { setCurrentScenarioId } from '../canvas/store/scenarios'
 import { scenarioIdWrite } from '../canvas/stores/unboundModelBinding'
@@ -63,7 +64,7 @@ import { FIGURE_FIRST_ID, isRealMove, menuOf, nextStepFor, type NextStep as V12N
 import { KeepIdea } from './v12/KeepIdea'
 import { CommitFormFoot, CommitFormSlot, RecordStepButton, closeUntouchedCommit, useSavedExpectationCount } from './v12/team/CommitForm'
 import { EXPECTATION_WORDS } from './v12/learning/ExpectationEntry'
-import { answerQuestion } from './reasoning/answer'
+import { answerChoice, answerQuestion } from './reasoning/answer'
 import { approachOf, approachesOf, floorEntryOf, ideaTextOf, keptIdeasOf, isCoachedReply } from './v12/ideas'
 import { aboutCardsOf } from './v12/chat/AboutChip'
 import { ReplyFacts } from './v12/chat/ReplyFacts'
@@ -2195,6 +2196,7 @@ export function ViewChat() {
   const footAsk = pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
     : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber } : null
   const questions = chatQuestionsAllOf(view?.model)
+  const editBase = view?.model?.edit_base
   const chat = (
     <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
       {/* Catch up (overnight/journey SYNTHESIS item 4): one quiet row of counts at the very top, one press to the scenario record in the
@@ -2248,7 +2250,13 @@ export function ViewChat() {
               held={held}
               // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
               // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
-              onAnswer={(q, answer) => { const id = q.answers ?? null, sid = useViewStore.getState().sid; return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op)) }} /></> },
+              onAnswer={(q, answer) => { const id = q.answers ?? null, sid = useViewStore.getState().sid; return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op)) }}
+              onChoose={!isOlumiCoreLane() || editBase == null ? undefined : async (q, choice) => {
+                const id = q.answers, sid = useViewStore.getState().sid
+                const offered = q.choices?.find((item) => item.id === choice)
+                if (id == null || sid === null || offered === undefined) return false
+                return write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
+              }} /></> },
         { id: 'kept', label: 'Kept ideas', icon: 'idea-keep', count: keptIdeasOf(view).length, content: <KeptIdeas /> },
         { id: 'intake', label: 'What you said', icon: 'file-read', count: intakeOf(view).length, content: <IntakeSheet /> },
         { id: 'expectation', label: EXPECTATION_WORDS.expect, icon: 'committed', count: savedExpectationCount, content: <CommitFormSlot /> },

@@ -27,7 +27,11 @@ import { useLaneInspector } from '../edit/inspectorStore'
 import { useViewStore } from '../../store'
 
 /** `answers`: core's typed question id (question-answer CONTRACT §2) when core sent this question typed: the answer is bound to it by identity. */
-export interface AskedQuestion { readonly key: string; readonly view: string; readonly text: string; readonly id: string | null; readonly edit: object | null; readonly answers?: string | null }
+type ChoiceId = 'c1' | 'c2'
+export interface AskedQuestion {
+  readonly key: string; readonly view: string; readonly text: string; readonly id: string | null; readonly edit: object | null; readonly answers?: string | null
+  readonly choices?: readonly { id: ChoiceId; label: string }[] | null
+}
 
 export const USE_THIS = 'Use this'
 /** Chrome words only: the box's prompt and the chevron's names. The question itself is core's. */
@@ -48,7 +52,7 @@ export const REMOVE_QUESTIONS = 'Remove these questions'
 /** Tests only: forget every removal (the set lives for the page). */
 export const resetRemovedQuestions = (): void => removed.clear()
 
-export function OlumiAsks({ questions, scope, body, held, onAnswer }: {
+export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: {
   questions: readonly AskedQuestion[]
   /** The scenario these questions belong to (the View's id): part of every draft's identity. */
   scope: string
@@ -58,11 +62,13 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer }: {
   held: boolean
   /** The person's words for this question, through the conversation's own send; true once sent. */
   onAnswer: (q: AskedQuestion, answer: string) => Promise<boolean>
+  onChoose?: (q: AskedQuestion, choice: ChoiceId) => Promise<boolean>
 }): JSX.Element | null {
   // The chosen question by its identity, not its place: core drops a question once it has its answer, so a place would skip the next one (buddy, 24 Nov).
   const [atKey, setAtKey] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
   const [sending, setSending] = useState(false)
+  const [choosing, setChoosing] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   // One surface at a time (Paul, 19 Nov): a card's pop-over opening folds this answer box. What was typed stays in `drafts`, and the question stays as one row.
   const popover = useLaneInspector((s) => (s.current?.kind === 'details' ? s.current.n : null))
@@ -85,6 +91,13 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer }: {
     try {
       if (await onAnswer(q, typed)) { setDrafts((d) => ({ ...d, [mine]: '' })); setAtKey(questions[i + 1]?.key ?? null) }
     } finally { setSending(false) }
+  }
+  const choose = async (choice: ChoiceId) => {
+    if (onChoose === undefined || held || sending || choosing !== null) return
+    setChoosing(mine)
+    try {
+      if (await onChoose(q, choice)) setAtKey(questions[i + 1]?.key ?? null)
+    } finally { setChoosing(null) }
   }
   return (
     <section className={`${typography.viewPanelBody} space-y-3 rounded-md border border-info/30 bg-panel p-3`} data-testid="view-model-question" aria-label={head} data-asked={i + 1} data-asked-of={n} data-open={open ? '' : undefined}>
@@ -117,6 +130,11 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer }: {
       </div>
       {!open ? null : (
         <div id="view-question-open" className="space-y-3" data-testid="view-question-open">
+          {q.answers == null || q.choices == null || onChoose === undefined || (held && choosing !== mine) ? null : (
+            <div role="group" aria-label={q.text} aria-busy={choosing === mine} className="flex flex-wrap items-center gap-1">
+              {q.choices.map(({ id, label }) => <button key={id} type="button" className={USE_CLASS} disabled={sending || choosing !== null} onClick={() => void choose(id)}>{label}</button>)}
+            </div>
+          )}
           {own ? null : (
             <textarea rows={2} value={typed} disabled={held || sending} aria-label={q.text} placeholder={ANSWER_PLACEHOLDER} data-testid="view-question-answer"
               onChange={(e) => { const v = e.target.value; setDrafts((d) => ({ ...d, [mine]: v })) }}

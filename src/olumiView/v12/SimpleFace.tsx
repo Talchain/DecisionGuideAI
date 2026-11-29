@@ -17,7 +17,7 @@ import { figureRange, isBaseline, limitLeadOf, withheldValues } from './contract
 import { cardKindOf, type CardKind } from './cards/kind'
 import { GoalMeasureLine, waitingMeasureQuestion } from './cards/GoalMeasureLine'
 import { optionLetters } from './cards/letters'
-import { AuthorMark, BaselinePill, CardMarks, ChangeGlyph, ConditionTag, KindTag, LetterChip, LimitTag, OlumiAsksMark, OlumiMark, StateMark, assumptionWords, cardMarksOf, limitWords, whoseOf } from './cards/marks'
+import { AdoptedLine, AuthorMark, BaselinePill, CardMarks, ChangeGlyph, ConditionTag, KindTag, LetterChip, LimitTag, OlumiAsksMark, OlumiMark, StateMark, assumptionWords, cardMarksOf, limitWords, whoseOf } from './cards/marks'
 import { chanceParts, headlineChanceRow, headlineWithheldRowIndex, noChanceLineOf, sharedNoChanceOf, tipsLineOf, unsizedWords, withheldCardIds } from './cards/words'
 import { useWithheldRing } from './detailed/marks'
 import { cardKind, cardTitle, needsOf } from './fields/fields'
@@ -137,6 +137,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const axisUnit = axisInfo?.unit ?? (olumiLook && axisInfo !== null ? figureRange(card)?.unit || null : null)
   const held = card.family === 'option' ? [] : withheldValues(card)
   const hasFigure = card.figure != null && card.figure.text !== ''
+  const adopted = olumiLook && card.family === 'quantity' && card.adopted != null && trying === undefined ? <AdoptedLine adopted={card.adopted} /> : null
   const tight = olumiLook ? 'ok-card-gap-tight' : 'gap-1'
   const stack = olumiLook ? 'ok-card-gap-stack' : 'gap-2'
   const nameOf = (aid: string | null | undefined, own?: string) => own ?? (aid == null ? '' : model?.cards.find((c) => c.id === aid)?.heading ?? '')
@@ -284,12 +285,13 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     visual = (
       <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
         {words === '' ? null : <p className={`${FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{words}</p>}
+        {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
       </Hover>
     )
   } else if (hasFigure) {
     const estimate = card.olumi !== null && card.author?.by !== 'olumi'
-    visual = <Hover focusable={false} as="p" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{card.figure!.text}</Hover>
+    visual = <><Hover focusable={false} as="p" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{card.figure!.text}</Hover>{adopted}</>
   } else if (card.figure != null) {
     const gap = unsizedWords(card)
     if (gap !== null) state = { shape: 'track', title: gap, marks: { 'data-simple-face': 'no-figure', 'data-unsized': id, 'data-unsized-words': id } }

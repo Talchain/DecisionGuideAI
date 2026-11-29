@@ -1363,15 +1363,15 @@ export function readingHeadingOf(marks: NonNullable<View['proposal']>['marks'], 
  *  texts), each keeping its exact path even when another question is blank. The chat panel lists all of them (W3, 24 Nov). */
 export function chatQuestionsAllOf(model: ViewModel | null | undefined) {
   const trial = (model?.trial_questions ?? []).flatMap((t, at) => t.title === '' ? [] : [{
-    key: 't:' + t.id, view: 'model.trial_questions.' + at + '.title', text: t.title, id: t.id, edit: t.edit, answers: null as string | null,
+    key: 't:' + t.id, view: 'model.trial_questions.' + at + '.title', text: t.title, id: t.id, edit: t.edit, answers: null as string | null, choices: null,
   }])
   // Core's typed questions when it sends them (question-answer CONTRACT §6): each card carries the question's own id, so its answer is
   // bound by identity (never by its words). Else the coaching texts, as before.
   const typed = model == null ? [] : questionsOf(model)
   const coaching = typed.length > 0
-    ? typed.map((q) => ({ key: 'q:' + q.id, view: 'model.questions.' + q.at + '.text', text: q.text, id: null, edit: null, answers: q.id as string | null }))
+    ? typed.map((q) => ({ key: 'q:' + q.id, view: 'model.questions.' + q.at + '.text', text: q.text, id: null, edit: null, answers: q.id as string | null, choices: q.choices }))
     : (model?.coaching_questions ?? []).flatMap((text, at) => text === '' ? [] : [{
-      key: 'c:' + at, view: 'model.coaching_questions.' + at, text, id: null, edit: null, answers: null as string | null,
+      key: 'c:' + at, view: 'model.coaching_questions.' + at, text, id: null, edit: null, answers: null as string | null, choices: null,
     }])
   return [...trial, ...coaching]
 }
