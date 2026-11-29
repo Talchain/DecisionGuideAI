@@ -1,0 +1,14 @@
+.panel-table {
+  display: table;
+  border-spacing: var(--space-2) var(--space-1);
+}
+
+.panel-table > [role='row'] {
+  display: table-row;
+}
+
+.panel-table > [role='row'] > * {
+  display: table-cell;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
