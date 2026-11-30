@@ -346,7 +346,7 @@ describe('the lane’s reasoning frame', () => {
     }
   })
 
-  it('uses the latest answered turn’s answer and citation, with the finding as fallback', () => {
+  it('uses the latest answered turn’s answer and citation and shows the Frame finding when the read is empty', () => {
     page(make())
     const read = screen.getByTestId('frame-read')
     expect(read).toHaveTextContent(FRAME_WORDS.read)
@@ -354,7 +354,6 @@ describe('the lane’s reasoning frame', () => {
     expect(read.querySelector('[data-olumi-mark]')).not.toBeNull()
     expect(read.querySelector('[data-view="chat.1.answer.answer.0.text"]')).toHaveTextContent('Capacity depends on training.')
     expect(read.querySelector('[data-view-cite="chat.1.answer.answer.1.cite"]')).toHaveAttribute('aria-label', 'Training estimate')
-    expect(screen.queryByTestId('frame-finding')).toBeNull()
     cleanup()
     const v = make({ latest: { ...answer, answer: [] } })
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
@@ -362,6 +361,15 @@ describe('the lane’s reasoning frame', () => {
     page(v)
     expect(screen.queryByTestId('frame-read')).toBeNull()
     expect(document.querySelector('[data-finding="frame"] [data-view="run.finding"]')).toHaveTextContent(finding.text)
+  })
+
+  it('shows the read and the finding together when the Frame owns the finding', () => {
+    const v = make()
+    const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
+    v.model!.run = { ...v.model!.run!, finding }
+    page(v)
+    expect(screen.getByTestId('frame-read')).toHaveTextContent('Capacity depends on training.')
+    expect(screen.getByTestId('frame-page').querySelector('[data-finding="frame"]')).toHaveTextContent(finding.text)
   })
 
   it('leaves the no-lead finding to the visible Olumi panel when it owns the finding', () => {
