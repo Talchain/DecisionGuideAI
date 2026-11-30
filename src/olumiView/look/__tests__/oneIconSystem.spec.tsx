@@ -76,8 +76,8 @@ describe('Olumi\'s mark has one owner', () => {
   it('no non-test file under olumiView, and no top-bar or tab-strip file, imports OlumiAiIcon: the registry\'s olumi-mark is the one way to draw it (contrast: the registry itself does)', () => {
     const files = [...surfaceFiles, 'canvas/components/OutputsDock.tsx']
     const users = files.filter((f) => /import\s*\{[^}]*OlumiAiIcon[^}]*\}\s*from/.test(read(f)))
-    // The one named exception: a link's mark is drawn INSIDE the board's SVG edge layer, where a span wrapper cannot go (listed as remaining).
-    expect(users).toEqual(['olumiView/look/icons.tsx', 'olumiView/v12/links/LinkEnds.tsx'])
+    // No exception remains: links carry Olumi's attribution in their name and tip, not a mark on the line (graph clean-up S3, d043d6f9d).
+    expect(users).toEqual(['olumiView/look/icons.tsx'])
   })
 })
 
