@@ -1242,7 +1242,7 @@ export type View = {
       choices?: Array<{
         id: "c1" | "c2"
         label: string
-        value: number
+        value: number | null
       }>
     }>
     trial_questions?: Array<{

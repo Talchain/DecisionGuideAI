@@ -30,7 +30,7 @@ import { useViewStore } from '../../store'
 type ChoiceId = 'c1' | 'c2'
 export interface AskedQuestion {
   readonly key: string; readonly view: string; readonly text: string; readonly id: string | null; readonly edit: object | null; readonly answers?: string | null
-  readonly choices?: readonly { id: ChoiceId; label: string }[] | null
+  readonly choices?: readonly { id: ChoiceId; label: string; /** null: core's "Something else" on an offered deadline (no figure). */ value?: number | null }[] | null
 }
 
 export const USE_THIS = 'Use this'

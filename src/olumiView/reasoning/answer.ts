@@ -25,12 +25,14 @@ export type Examination = {
 const isStr = (x: unknown): x is string => typeof x === 'string'
 const strOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string'
 
-function choicesOf(raw: unknown): readonly Choice[] | null {
+/** Core's two offered choices. `value`: two figures, as before. `due` (a deadline offered for confirmation, core contract/deadline-offer.ts): c1 is core's words for the exact deadline with its
+ *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words. */
+function choicesOf(raw: unknown, role: 'value' | 'due'): readonly Choice[] | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [first, second] = raw as [Partial<Choice> | null, Partial<Choice> | null]
   return first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) &&
-    typeof first.value === 'number' && typeof second.value === 'number'
-    ? [{ id: first.id, label: first.label, value: first.value }, { id: second.id, label: second.label, value: second.value }]
+    typeof first.value === 'number' && (role === 'due' ? second.value === null : typeof second.value === 'number')
+    ? [{ id: first.id, label: first.label, value: first.value }, { id: second.id, label: second.label, value: second.value ?? null }]
     : null
 }
 
@@ -44,7 +46,7 @@ export function questionsOf(model: ViewModel): Question[] {
     if (!isStr(o.id) || o.id === '' || !isStr(o.text) || o.text === '' || !strOrNull(o.about ?? null)) return []
     const role = o.role === 'value' || o.role === 'due' || o.role === 'measure' ? o.role : null
     const unit = o.unit === 'day' || o.unit === 'week' || o.unit === 'month' || o.unit === 'year' ? o.unit : null
-    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices: role === 'value' ? choicesOf(o.choices) : null }]
+    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices: role === 'value' || role === 'due' ? choicesOf(o.choices, role) : null }]
   })
 }
 

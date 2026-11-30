@@ -2255,7 +2255,9 @@ export function ViewChat() {
                 const id = q.answers, sid = useViewStore.getState().sid
                 const offered = q.choices?.find((item) => item.id === choice)
                 if (id == null || sid === null || offered === undefined) return false
-                return write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
+                const sent = await write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
+                // "Something else" on an offered deadline (core's c2, no figure) writes nothing in core: the question stays where it is, for their own words.
+                return sent && offered.value !== null
               }} /></> },
         { id: 'kept', label: 'Kept ideas', icon: 'idea-keep', count: keptIdeasOf(view).length, content: <KeptIdeas /> },
         { id: 'intake', label: 'What you said', icon: 'file-read', count: intakeOf(view).length, content: <IntakeSheet /> },
