@@ -28,14 +28,15 @@ const isStr = (x: unknown): x is string => typeof x === 'string'
 const strOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string'
 
 /** Core's two offered choices. `value`: two figures, as before. `due` (a deadline offered for confirmation, core contract/deadline-offer.ts): c1 is core's words for the exact deadline with its
- *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words. */
+ *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words.
+ *  `route_time` (a batched route duration, core contract/route-time-offer.ts): both choices carry no figure (null). */
 function choicesOf(raw: unknown, role: 'value' | 'due' | 'route_time', alternative?: unknown): readonly Choice[] | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [first, second] = raw as [Partial<Choice> | null, Partial<Choice> | null]
   const two: Choice[] | null = first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) &&
     (role === 'route_time' ? first.value === null : typeof first.value === 'number') &&
     (role === 'value' ? typeof second.value === 'number' : second.value === null)
-    ? [{ id: first.id, label: first.label, value: first.value }, { id: second.id, label: second.label, value: second.value ?? null }]
+    ? [{ id: first.id, label: first.label, value: first.value ?? null }, { id: second.id, label: second.label, value: second.value ?? null }]
     : null
   // A deadline offered with a second meaning (core's `alternative`, c3): kept after c1/c2, only on a `due` question whose c2 is "Something else" (no figure).
   const alt = alternative as Partial<Choice> | null | undefined
