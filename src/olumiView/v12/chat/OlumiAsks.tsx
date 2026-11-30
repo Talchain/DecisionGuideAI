@@ -52,7 +52,7 @@ export const REMOVE_QUESTIONS = 'Remove these questions'
 /** Tests only: forget every removal (the set lives for the page). */
 export const resetRemovedQuestions = (): void => removed.clear()
 
-export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: {
+export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, defaultOpen = false }: {
   questions: readonly AskedQuestion[]
   /** The scenario these questions belong to (the View's id): part of every draft's identity. */
   scope: string
@@ -63,13 +63,15 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: 
   /** The person's words for this question, through the conversation's own send; true once sent. */
   onAnswer: (q: AskedQuestion, answer: string) => Promise<boolean>
   onChoose?: (q: AskedQuestion, choice: ChoiceId) => Promise<boolean>
+  /** Opens at rest (the first screen's offer, DL 30 Nov); every other caller keeps the folded default. */
+  defaultOpen?: boolean
 }): JSX.Element | null {
   // The chosen question by its identity, not its place: core drops a question once it has its answer, so a place would skip the next one (buddy, 24 Nov).
   const [atKey, setAtKey] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
   const [sending, setSending] = useState(false)
   const [choosing, setChoosing] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   // PL 0544.2: a deadline's second meaning (c3) is shown only once its "Something else" (c2) was pressed on this question, on this page; never before.
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   // One surface at a time (Paul, 19 Nov): a card's pop-over opening folds this answer box. What was typed stays in `drafts`, and the question stays as one row.

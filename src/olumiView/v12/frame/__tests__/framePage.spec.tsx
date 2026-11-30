@@ -6,10 +6,12 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { requestAsk } from '../../../../canvas/ui/inspector-v2/askSemantic'
 import { useViewStore } from '../../../store'
+import { findingSurfaceOf, useDockFrontsOlumi } from '../../../findingSurface'
+import { answerChoice } from '../../../reasoning/answer'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { FRAME_WORDS, FramePage, moreCardsWords } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
@@ -18,6 +20,10 @@ import { useFrameStage } from '../useFrameStage'
 vi.mock('../../../../canvas/ui/inspector-v2/askSemantic', async (original) => ({
   ...await original<typeof import('../../../../canvas/ui/inspector-v2/askSemantic')>(),
   requestAsk: vi.fn(),
+}))
+vi.mock('../../../reasoning/answer', async (original) => ({
+  ...await original<typeof import('../../../reasoning/answer')>(),
+  answerChoice: vi.fn().mockResolvedValue(undefined),
 }))
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/r5/effects.view3.json'), 'utf8'))
@@ -36,7 +42,7 @@ beforeEach(() => {
   useFrameStage.setState({ open: false, armedFor: null })
   useLaneInspector.setState({ current: null })
 })
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); useDockFrontsOlumi.getState().set(false); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 // The page is drawn as FrameStage draws it: the View is the store's and the Frame is open (findingSurfaceOf names the Frame for the finding).
 const page = (v: View) => { useViewStore.setState({ view: v } as never); useFrameStage.setState({ open: true }); return render(<FramePage view={v} onClose={() => undefined} />) }
 
@@ -229,6 +235,81 @@ describe('the lane’s reasoning frame', () => {
 
   beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
 
+  type TypedQuestion = NonNullable<NonNullable<View['model']>['questions']>[number]
+  const deadline = {
+    id: 'offered-deadline', text: 'Is 31 March your deadline?', about: null, role: 'due', unit: 'day',
+    choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
+  } satisfies TypedQuestion
+  const plainQuestion: TypedQuestion = { id: 'capacity', text: 'What is the available capacity?', about: null, role: 'value', unit: null }
+  const withDeadline = () => {
+    const v = make()
+    return { ...v, model: { ...v.model!, edit_base: 13, questions: [plainQuestion, deadline] } }
+  }
+
+  it('shows only the offered question and both of Core’s choices on first render', () => {
+    page(withDeadline())
+    const offer = screen.getByTestId('view-model-question')
+    expect(within(offer).getByTestId('view-model-question-text').textContent).toBe(deadline.text)
+    expect(within(offer).getAllByRole('listitem')).toHaveLength(1)
+    for (const choice of deadline.choices) {
+      expect(within(offer).getByRole('button', { name: choice.label })).toBeVisible()
+    }
+  })
+
+  it('sends the inline deadline choice through reasoning/answer', async () => {
+    const v = withDeadline()
+    const { sid, at, modelChanged } = useViewStore.getState()
+    useViewStore.setState({ sid: v.id, at: null, modelChanged: vi.fn().mockResolvedValue(true) })
+    try {
+      page(v)
+      const offer = within(screen.getByTestId('view-model-question'))
+      const label = deadline.choices[0]!.label
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: label })) })
+      expect(answerChoice).toHaveBeenCalledTimes(1)
+      expect(answerChoice).toHaveBeenCalledWith(v.id, 13, deadline.id, 'c1', expect.any(String))
+    } finally {
+      useViewStore.setState({ sid, at, modelChanged })
+    }
+  })
+
+  // L41 (PL 1105 witness rows, restore PL 0544.2): the offer is visible at first; "Something else" writes nothing and reveals the named maximum; only its explicit selection posts it.
+  it('the inline offer: visible at first with c1/c2 only; "Something else" reveals Core’s named maximum; only selecting it sends c3', async () => {
+    const ceiling = { id: 'c3' as const, label: 'Use 10 days as the maximum for “Wait for a check-up at the end of March”: 10 days or less meets it', value: 10 }
+    const v0 = withDeadline(), v = { ...v0, model: { ...v0.model, questions: [plainQuestion, { ...deadline, alternative: ceiling }] } }
+    const { sid, at, modelChanged } = useViewStore.getState()
+    useViewStore.setState({ sid: v.id, at: null, modelChanged: vi.fn().mockResolvedValue(true) })
+    try {
+      page(v)
+      const offer = within(screen.getByTestId('view-model-question'))
+      const shown = () => offer.getAllByRole('button').filter((b) => b.dataset.choice !== undefined).map((b) => b.dataset.choice)
+      expect(shown()).toEqual(['c1', 'c2'])
+      expect(offer.queryByRole('button', { name: ceiling.label })).toBeNull()
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: 'Something else' })) })
+      expect(shown()).toEqual(['c1', 'c2', 'c3'])
+      expect(answerChoice).toHaveBeenCalledTimes(1)
+      expect(answerChoice).toHaveBeenLastCalledWith(v.id, 13, deadline.id, 'c2', expect.any(String))
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: ceiling.label })) })
+      expect(answerChoice).toHaveBeenCalledTimes(2)
+      expect(answerChoice).toHaveBeenLastCalledWith(v.id, 13, deadline.id, 'c3', expect.any(String))
+    } finally {
+      useViewStore.setState({ sid, at, modelChanged })
+    }
+  })
+
+  it('draws no offer for questions without choices', () => {
+    const v = withDeadline()
+    page({ ...v, model: { ...v.model, questions: [plainQuestion] } })
+    expect(screen.queryByTestId('view-model-question')).toBeNull()
+  })
+
+  it('shows no offered choice buttons off the Core lane', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
+    page(withDeadline())
+    for (const choice of deadline.choices) {
+      expect(screen.queryByRole('button', { name: choice.label })).toBeNull()
+    }
+  })
+
   it('uses the latest answered turn’s answer and citation, with the finding as fallback', () => {
     page(make())
     const read = screen.getByTestId('frame-read')
@@ -245,6 +326,17 @@ describe('the lane’s reasoning frame', () => {
     page(v)
     expect(screen.queryByTestId('frame-read')).toBeNull()
     expect(document.querySelector('[data-finding="frame"] [data-view="run.finding"]')).toHaveTextContent(finding.text)
+  })
+
+  it('leaves the no-lead finding to the visible Olumi panel when it owns the finding', () => {
+    const withResult = { ...route, headline: { state: 'chance' } } as unknown as ViewCard
+    const v = make({ cards: [mine, withResult], latest: { ...answer, answer: [] } })
+    v.model!.run = { ...v.model!.run!, finding: { text: 'The panel finding', title: 'Current finding', figure: null, needs: null } }
+    expect(findingSurfaceOf(v, { olumiFronted: true, frameShown: true })).toBe('panel')
+    useDockFrontsOlumi.getState().set(true)
+    page(v)
+    expect(screen.queryByTestId('frame-read')).toBeNull()
+    expect(screen.getByTestId('frame-page').querySelector('[data-finding]')).toBeNull()
   })
 
   it('resolves about cards, puts options first and the first aim last, and draws only actual neighbour links in their direction', () => {

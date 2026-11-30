@@ -736,7 +736,7 @@ export const READINGS_CHANGED = 'Your choices changed after an approval that did
  * (`edit`), and this person may edit it now (their page; a version to edit on), the question opens that editor (FigureEdit, the card's own);
  * otherwise core's words alone, never dropped.
  */
-function QuestionLine({ text, id, edit }: { text: string; id: string | null; edit: { prompt: string; ask: string } | null }): JSX.Element {
+export function QuestionLine({ text, id, edit }: { text: string; id: string | null; edit: { prompt: string; ask: string } | null }): JSX.Element {
   const view = useViewStore((s) => s.view)
   const me = useMe((s) => s.me)
   const can = id !== null && edit !== null && view !== null && isForThisPage(view, me) && view.model?.edit_base != null
@@ -1404,6 +1404,22 @@ async function write(kind: string, text: string, f: (op: string) => Promise<unkn
   const sent = await act(() => f(op), changesModel)
   if (sent) { const left = new Map(useViewChat.getState().ops); left.delete(key); useViewChat.setState({ ops: left }) }
   return sent
+}
+
+export function askHandlersOf(editBase: number | null | undefined): Pick<Parameters<typeof OlumiAsks>[0], 'onAnswer' | 'onChoose'> {
+  return {
+    // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
+    // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
+    onAnswer: (q, answer) => { const id = q.answers ?? null, sid = useViewStore.getState().sid; return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op)) },
+    onChoose: !isOlumiCoreLane() || editBase == null ? undefined : async (q, choice) => {
+      const id = q.answers, sid = useViewStore.getState().sid
+      const offered = q.choices?.find((item) => item.id === choice)
+      if (id == null || sid === null || offered === undefined) return false
+      const sent = await write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
+      // "Something else" on an offered deadline (core's c2, no figure) writes nothing in core: the question stays where it is, for their own words.
+      return sent && offered.value !== null
+    },
+  }
 }
 
 /** Words to core: a new brief while it holds no model for this scenario, else a message. */
@@ -2248,17 +2264,7 @@ export function ViewChat() {
               questions={questions}
               body={(q) => <QuestionLine text={q.text} id={q.id} edit={q.edit as { prompt: string; ask: string } | null} />}
               held={held}
-              // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
-              // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
-              onAnswer={(q, answer) => { const id = q.answers ?? null, sid = useViewStore.getState().sid; return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op)) }}
-              onChoose={!isOlumiCoreLane() || editBase == null ? undefined : async (q, choice) => {
-                const id = q.answers, sid = useViewStore.getState().sid
-                const offered = q.choices?.find((item) => item.id === choice)
-                if (id == null || sid === null || offered === undefined) return false
-                const sent = await write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
-                // "Something else" on an offered deadline (core's c2, no figure) writes nothing in core: the question stays where it is, for their own words.
-                return sent && offered.value !== null
-              }} /></> },
+              {...askHandlersOf(editBase)} /></> },
         { id: 'kept', label: 'Kept ideas', icon: 'idea-keep', count: keptIdeasOf(view).length, content: <KeptIdeas /> },
         { id: 'intake', label: 'What you said', icon: 'file-read', count: intakeOf(view).length, content: <IntakeSheet /> },
         { id: 'expectation', label: EXPECTATION_WORDS.expect, icon: 'committed', count: savedExpectationCount, content: <CommitFormSlot /> },

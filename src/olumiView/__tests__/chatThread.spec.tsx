@@ -582,8 +582,14 @@ describe('the shown model’s existing open question in the ordinary panel', () 
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     chat.rerender(<ViewChat />)
     expect(buttons().map((button) => button.textContent)).toEqual(['£10 per class', '£12 per class'])
-    await act(async () => { fireEvent.click(chat.getByRole('button', { name: '£12 per class' })) })
-    expect(posts).toEqual([{ url: `/api/scenarios/${fixture.id}/answer`, body: { base: 13, question_id: question.id, choice: 'c2', op: expect.any(String) } }])
+    const { uuid } = useViewStore.getState()
+    let op: string | undefined
+    await act(async () => {
+      fireEvent.click(chat.getByRole('button', { name: '£12 per class' }))
+      op = useViewChat.getState().ops.get(`${uuid}\u0000answer-choice:13:${question.id}:c2\u0000£12 per class`)
+    })
+    expect(op).toEqual(expect.any(String))
+    expect(posts).toEqual([{ url: `/api/scenarios/${fixture.id}/answer`, body: { base: 13, question_id: question.id, choice: 'c2', op } }])
   })
 
   it('ORDER-UI-5 (2), SEAM-13 c2 13bd106e: a question core gives with its figure (model.trial_questions) is painted first and opens THAT figure\'s editor; core\'s bare questions are words; every one is listed (W3 re-pin: was three at most)', () => {

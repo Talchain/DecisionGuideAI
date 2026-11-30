@@ -1,12 +1,13 @@
 import { Fragment, useRef, useState } from 'react'
-import { barCardOf, drawKindOf } from '../../layout'
+import { barCardOf, chatQuestionsAllOf, drawKindOf } from '../../layout'
 import { BODY, H, LABEL } from '../../../olumiCore/team/ui'
 import { typography } from '../../../styles/typography'
 import { requestAsk } from '../../../canvas/ui/inspector-v2/askSemantic'
 import { OkIcon } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import type { View, ViewCard, ViewModel, ViewTurn } from '../../client'
-import { Words } from '../../ViewChat'
+import { askHandlersOf, QuestionLine, Words } from '../../ViewChat'
+import { OlumiAsks } from '../chat/OlumiAsks'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import { authorWordsOf, OlumiMark, PersonMark, whoseOf } from '../cards/marks'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_OUTLINE_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
@@ -252,6 +253,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const lead = answer?.answer ?? []
     const hasLead = lead.some((part) => 'text' in part && part.text.trim() !== '')
     const next = answer?.next
+    const offers = chatQuestionsAllOf(model).filter((q) => q.choices != null)
     const about = [...new Set(next?.about)].flatMap((id) => model.cards.find((card) => card.id === id) ?? [])
     const firstAim = aims[0]
     const path = [
@@ -275,11 +277,16 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             </div>
             <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={lead} at={`${at}.answer`} /></p>
           </section>
-        ) : renderFinding(true)}
+        ) : renderFinding(surface === 'frame')}
         <ReasoningPath cards={path} model={model} />
         <div className="grid grid-flow-row gap-3 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
           <RestsOn option={path.find((card) => card.family === 'option')} />
           {next == null ? null : <NextStep key={turn?.id} next={next} at={`${at}.next`} />}
+          {offers.length === 0 ? null : (
+            <OlumiAsks key={view.id} scope={`frame:${view.id}`} questions={offers} held={false}
+              body={(q) => <QuestionLine text={q.text} id={q.id} edit={q.edit as { prompt: string; ask: string } | null} />}
+              defaultOpen {...askHandlersOf(model.edit_base)} />
+          )}
         </div>
         <div className="grid items-start gap-3 lg:grid-flow-col lg:auto-cols-fr">
           {!brief?.trim() ? null : (
