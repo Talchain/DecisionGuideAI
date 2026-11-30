@@ -218,7 +218,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
   const aims = model.cards.filter((c) => c.family === 'goal'), limits = model.cards.filter((c) => c.family === 'limit'), routes = model.cards.filter((c) => c.family === 'option')
   const more = model.cards.length - aims.length - limits.length - routes.length
   const currentFinding = modelFindingOf(model)
-  const finding = currentFinding === null ? findingOf(model) : null
   const editQuestion = () => { if (q.text.trim() !== '') requestAsk({ text: q.text, label: q.text, source: 'frame' }) }
   const question = !q.text?.trim() ? null : (
     <section className="grid min-w-0 gap-2" aria-label={FRAME_WORDS.question}>
@@ -228,11 +227,18 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
       </div>
     </section>
   )
-  const renderFinding = (show: boolean) => finding === null
-    ? show && currentFinding !== null ? <div data-view="run.finding"><FindingLine model={model} at="frame" /></div> : null
-    : <p className={`${BODY} whitespace-pre-wrap break-words`} data-testid="frame-finding">
+  const renderFinding = (hasRead: boolean) => {
+    if (currentFinding !== null) {
+      return surface === 'frame' ? <div data-view="run.finding"><FindingLine model={model} at="frame" /></div> : null
+    }
+    if (hasRead) return null
+    const finding = findingOf(model)
+    return finding === null ? null : (
+      <p className={`${BODY} whitespace-pre-wrap break-words`} data-testid="frame-finding">
         {finding.map(({ at, text }, i) => <Fragment key={at}>{i === 0 ? null : ' '}<span data-view={at}>{text}</span></Fragment>)}
       </p>
+    )
+  }
   const renderRoutes = (shown: ViewCard[]) => shown.length === 0 ? null : (
     <section className="grid min-w-0 gap-2" aria-label={FRAME_WORDS.routes}>
       <h3 className={H}>{FRAME_WORDS.routes}</h3>
@@ -255,6 +261,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const answer = turn?.answer
     const at = `chat.${answerIndex}.answer`
     const readParts = answer?.answer ?? []
+    const hasRead = readParts.some((part) => 'text' in part && part.text.trim() !== '')
     const next = answer?.next
     const offers = chatQuestionsAllOf(model).filter((q) => q.choices != null)
     const about = [...new Set(next?.about)].flatMap((id) => model.cards.find((card) => card.id === id) ?? [])
@@ -271,7 +278,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const brief = view.chat?.[0]?.said
     return (
       <div className="mx-auto grid w-full gap-3 px-4 pb-4 pt-4 lg:px-6" data-testid="frame-page">
-        {readParts.some((part) => 'text' in part && part.text.trim() !== '') ? (
+        {hasRead ? (
           <section className={`${LANE_BOX} ${OLUMI_BORDER}`} data-testid="frame-read">
             <div className="flex items-center gap-2 text-info">
               <OlumiMark />
@@ -281,7 +288,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={readParts} at={`${at}.answer`} /></p>
           </section>
         ) : null}
-        {renderFinding(surface === 'frame')}
+        {renderFinding(hasRead)}
         <ReasoningPath cards={path} model={model} editOf={aimEdit} />
         <div className="grid grid-flow-row gap-3 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
           <RestsOn option={path.find((card) => card.family === 'option')} />
@@ -329,7 +336,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
               {limits.length === 0 ? null : <div className="grid gap-2"><span className={LABEL}>{FRAME_WORDS.limits}</span><ul className="m-0 grid list-none gap-3 p-0" data-testid="frame-limits">{limits.map(renderAim)}</ul></div>}
             </section>
           )}
-          {renderFinding(surface === 'frame')}
+          {renderFinding(false)}
           {renderRoutes(routes)}
           {graph(more)}
         </>
