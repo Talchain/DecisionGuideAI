@@ -254,8 +254,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const turn = view.chat?.[answerIndex]
     const answer = turn?.answer
     const at = `chat.${answerIndex}.answer`
-    const lead = answer?.answer ?? []
-    const hasLead = lead.some((part) => 'text' in part && part.text.trim() !== '')
+    const readParts = answer?.answer ?? []
     const next = answer?.next
     const offers = chatQuestionsAllOf(model).filter((q) => q.choices != null)
     const about = [...new Set(next?.about)].flatMap((id) => model.cards.find((card) => card.id === id) ?? [])
@@ -272,16 +271,17 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const brief = view.chat?.[0]?.said
     return (
       <div className="mx-auto grid w-full gap-3 px-4 pb-4 pt-4 lg:px-6" data-testid="frame-page">
-        {hasLead ? (
+        {readParts.some((part) => 'text' in part && part.text.trim() !== '') ? (
           <section className={`${LANE_BOX} ${OLUMI_BORDER}`} data-testid="frame-read">
             <div className="flex items-center gap-2 text-info">
               <OlumiMark />
               <h2 className={`${typography.viewPanelHeading} m-0`}>{FRAME_WORDS.read}</h2>
               <span className={typography.viewPanelMeta}>{FRAME_WORDS.provisional}</span>
             </div>
-            <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={lead} at={`${at}.answer`} /></p>
+            <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={readParts} at={`${at}.answer`} /></p>
           </section>
-        ) : renderFinding(surface === 'frame')}
+        ) : null}
+        {renderFinding(surface === 'frame')}
         <ReasoningPath cards={path} model={model} editOf={aimEdit} />
         <div className="grid grid-flow-row gap-3 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
           <RestsOn option={path.find((card) => card.family === 'option')} />
