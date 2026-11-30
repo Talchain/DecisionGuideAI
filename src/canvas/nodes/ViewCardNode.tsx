@@ -242,7 +242,9 @@ export function ViewCard({ card, model = null, reducedPx = 0, selected = false, 
   // A headline core marks `shared` (every option says the same, "No chance yet"), or any option's "no chance yet" while no option has a
   // chance (layout.ts optionsNotYet), is the panel's to say, once (J1 step 3): not on each card.
   const optionFace = card.family === 'option' && card.headline != null && card.headline.text !== '' && card.headline.shared !== true && !(notYet && card.headline.state === 'none') ? card.headline : null
-  const more = card.status !== null || (card.reason !== null && !says) || card.premises.length > 0 || changed || (optionFace !== null && card.rows.length > 0)
+  const optionWhy = optionFace !== null && (optionFace.state === 'chance' || optionFace.state === 'fixed') &&
+    typeof optionFace.why === 'string' && optionFace.why !== '' && optionFace.why !== optionFace.title ? optionFace.why : null
+  const more = card.status !== null || (card.reason !== null && !says) || card.premises.length > 0 || changed || (optionFace !== null && card.rows.length > 0) || optionWhy !== null
   // More than one aim (an option's chance rows, one per aim): its lead chance names its aim on the face too (Paul: "can't tell which aim a
   // chance is for"; DL/PL 7 Nov). With one aim it stays for readers and on hover (fitA2).
   const aims = card.rows.filter((r) => r.kind === 'chance').length
@@ -439,6 +441,7 @@ export function ViewCard({ card, model = null, reducedPx = 0, selected = false, 
           {theirs === null ? null : <p className={`${typography.viewPanelMeta} font-medium`} data-provenance={id} title={theirs.title} data-view={`${id}.author.text`}>{theirs.text}</p>}
           {card.badge === null || !card.badge.open ? null : <p className={`text-right ${typography.viewPanelMeta}`} data-badge-open={id}><Badge cardId={id} badge={card.badge} at={id} /></p>}
           {optionFace === null ? null : <div className="space-y-1" data-option-rows={id}>{rowsDrawn}</div>}
+          {optionWhy === null ? null : <p className="whitespace-pre-line text-text-body" data-option-why={id} data-view={`${id}.headline.why`}>{optionWhy}</p>}
           {/* Core writes the change a line per field ("Proposed change\nlow 10 → 15\n…"): its lines kept. */}
           {changed ? <p className="whitespace-pre-line" data-view={`${id}.change.title`}>{card.change!.title}</p> : null}
           {card.status === null ? null : <p data-view={`${id}.status`}>{card.status}</p>}
