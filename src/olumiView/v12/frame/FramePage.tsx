@@ -8,6 +8,7 @@ import { Hover, HoverButton } from '../../look/Hover'
 import type { View, ViewCard, ViewModel, ViewTurn } from '../../client'
 import { askHandlersOf, QuestionLine, Words } from '../../ViewChat'
 import { OlumiAsks } from '../chat/OlumiAsks'
+import { richText } from '../chat/richText'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import { authorWordsOf, OlumiMark, PersonMark, whoseOf } from '../cards/marks'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_OUTLINE_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
@@ -227,11 +228,10 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
       </div>
     </section>
   )
-  const renderFinding = (hasRead: boolean) => {
+  const renderFinding = () => {
     if (currentFinding !== null) {
       return surface === 'frame' ? <div data-view="run.finding"><FindingLine model={model} at="frame" /></div> : null
     }
-    if (hasRead) return null
     const finding = findingOf(model)
     return finding === null ? null : (
       <p className={`${BODY} whitespace-pre-wrap break-words`} data-testid="frame-finding">
@@ -260,8 +260,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const turn = view.chat?.[answerIndex]
     const answer = turn?.answer
     const at = `chat.${answerIndex}.answer`
-    const readParts = answer?.answer ?? []
-    const hasRead = readParts.some((part) => 'text' in part && part.text.trim() !== '')
+    const opening = answer?.lead?.opening
     const next = answer?.next
     const offers = chatQuestionsAllOf(model).filter((q) => q.choices != null)
     const about = [...new Set(next?.about)].flatMap((id) => model.cards.find((card) => card.id === id) ?? [])
@@ -277,18 +276,18 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     // A saved chat row pairs the person's words with Olumi's answer.
     const brief = view.chat?.[0]?.said
     return (
-      <div className="mx-auto grid w-full gap-3 px-4 pb-4 pt-4 lg:px-6" data-testid="frame-page">
-        {hasRead ? (
+      <div className="mx-auto grid w-full gap-3 px-4 pb-4 pt-16 lg:px-6" data-testid="frame-page">
+        {opening?.trim() ? (
           <section className={`${LANE_BOX} ${OLUMI_BORDER}`} data-testid="frame-read">
             <div className="flex items-center gap-2 text-info">
               <OlumiMark />
               <h2 className={`${typography.viewPanelHeading} m-0`}>{FRAME_WORDS.read}</h2>
               <span className={typography.viewPanelMeta}>{FRAME_WORDS.provisional}</span>
             </div>
-            <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={readParts} at={`${at}.answer`} /></p>
+            <p className={`${typography.viewPanelHeadline} m-0 line-clamp-3 whitespace-pre-wrap break-words text-text-header`} data-view={`${at}.lead.opening`}>{richText(opening)}</p>
           </section>
         ) : null}
-        {renderFinding(hasRead)}
+        {renderFinding()}
         <ReasoningPath cards={path} model={model} editOf={aimEdit} />
         <div className="grid grid-flow-row gap-3 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
           <RestsOn option={path.find((card) => card.family === 'option')} />
@@ -336,7 +335,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
               {limits.length === 0 ? null : <div className="grid gap-2"><span className={LABEL}>{FRAME_WORDS.limits}</span><ul className="m-0 grid list-none gap-3 p-0" data-testid="frame-limits">{limits.map(renderAim)}</ul></div>}
             </section>
           )}
-          {renderFinding(false)}
+          {renderFinding()}
           {renderRoutes(routes)}
           {graph(more)}
         </>

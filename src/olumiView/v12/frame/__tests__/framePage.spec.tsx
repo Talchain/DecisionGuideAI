@@ -221,7 +221,12 @@ describe('the lane’s reasoning frame', () => {
   }
   const first = fx.chat[0]!
   const reply = first.answer!
-  const answer = { ...reply, answer: [{ text: 'Capacity depends on training.' }, { cite: 'Training estimate' }],
+  const opening = '## Capacity depends on **training**. Check when the team can start.'
+  const findingText = 'In this model, bringing in help has about a 51% chance of meeting the aim.'
+  const laterParagraphs = ['Check whether training can happen in parallel.', 'Confirm the cost with the team.']
+  const answer = { ...reply,
+    answer: [{ text: [opening, findingText, ...laterParagraphs].join('\n\n') }],
+    lead: { opening, points: ['A point reserved for the chat.'] },
     next: { ...reply.next, label: nextLabel, text: nextParts, about: [other.id, route.id, 'missing', factor.id] } }
   const make = ({ cards = [mine, olumiAim, route, secondRoute, factor, other, limit], links = [], latest = answer }: {
     cards?: ViewCard[]
@@ -346,17 +351,24 @@ describe('the lane’s reasoning frame', () => {
     }
   })
 
-  it('uses the latest answered turn’s answer and citation and shows the Frame finding when the read is empty', () => {
+  it('renders only the latest answered turn’s opening with rich text and a three-line clamp', () => {
     page(make())
     const read = screen.getByTestId('frame-read')
     expect(read).toHaveTextContent(FRAME_WORDS.read)
     expect(read).toHaveTextContent(FRAME_WORDS.provisional)
     expect(read.querySelector('[data-olumi-mark]')).not.toBeNull()
-    expect(read.querySelector('[data-view="chat.1.answer.answer.0.text"]')).toHaveTextContent('Capacity depends on training.')
-    expect(read.querySelector('[data-view-cite="chat.1.answer.answer.1.cite"]')).toHaveAttribute('aria-label', 'Training estimate')
-    expect(screen.queryByTestId('frame-finding')).toBeNull()
-    cleanup()
-    const v = make({ latest: { ...answer, answer: [] } })
+    const lead = read.querySelector('[data-view="chat.1.answer.lead.opening"]')
+    expect(lead?.textContent).toBe('Capacity depends on training. Check when the team can start.')
+    expect(lead).toHaveClass('line-clamp-3')
+    const frame = screen.getByTestId('frame-page')
+    expect(frame).not.toHaveTextContent('##')
+    expect(frame).not.toHaveTextContent('**')
+    for (const paragraph of laterParagraphs) expect(frame).not.toHaveTextContent(paragraph)
+    expect(frame).not.toHaveTextContent(answer.lead.points[0]!)
+  })
+
+  it.each([undefined, '', ' \n '])('shows the Frame finding without a read when the opening is %j', (opening) => {
+    const v = make({ latest: { ...answer, lead: opening === undefined ? undefined : { opening, points: [] } } })
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
     v.model!.run = { ...v.model!.run!, finding }
     page(v)
@@ -364,18 +376,20 @@ describe('the lane’s reasoning frame', () => {
     expect(document.querySelector('[data-finding="frame"] [data-view="run.finding"]')).toHaveTextContent(finding.text)
   })
 
-  it('shows the read and the finding together when the Frame owns the finding', () => {
+  it('shows the finding exactly once alongside the read when the Frame owns it', () => {
     const v = make()
-    const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
+    const finding = { text: findingText, title: 'Current finding', figure: null, needs: null }
     v.model!.run = { ...v.model!.run!, finding }
     page(v)
-    expect(screen.getByTestId('frame-read')).toHaveTextContent('Capacity depends on training.')
-    expect(screen.getByTestId('frame-page').querySelector('[data-finding="frame"]')).toHaveTextContent(finding.text)
+    expect(screen.getByTestId('frame-read')).not.toHaveTextContent(findingText)
+    const frame = screen.getByTestId('frame-page')
+    expect(frame.querySelector('[data-finding="frame"]')).toHaveTextContent(findingText)
+    expect(frame.textContent?.split(findingText)).toHaveLength(2)
   })
 
   it('leaves the no-lead finding to the visible Olumi panel when it owns the finding', () => {
     const withResult = { ...route, headline: { state: 'chance' } } as unknown as ViewCard
-    const v = make({ cards: [mine, withResult], latest: { ...answer, answer: [] } })
+    const v = make({ cards: [mine, withResult], latest: { ...answer, lead: undefined } })
     v.model!.run = { ...v.model!.run!, finding: { text: 'The panel finding', title: 'Current finding', figure: null, needs: null } }
     expect(findingSurfaceOf(v, { olumiFronted: true, frameShown: true })).toBe('panel')
     useDockFrontsOlumi.getState().set(true)
