@@ -3,16 +3,22 @@
  * Fields are invented over the effects fixture's own cards.
  */
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import type { View, ViewCard } from '../../../client'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
+import { requestAsk } from '../../../../canvas/ui/inspector-v2/askSemantic'
 import { useViewStore } from '../../../store'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { FRAME_WORDS, FramePage, moreCardsWords } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
 import { useFrameStage } from '../useFrameStage'
+
+vi.mock('../../../../canvas/ui/inspector-v2/askSemantic', async (original) => ({
+  ...await original<typeof import('../../../../canvas/ui/inspector-v2/askSemantic')>(),
+  requestAsk: vi.fn(),
+}))
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/r5/effects.view3.json'), 'utf8'))
 const base = fx.model!.cards.find((c) => c.family === 'goal')!
@@ -25,8 +31,12 @@ const olumiAim = card({ id: 'aim_olumi', family: 'goal', heading: 'Payback time 
 const limit = card({ id: 'lim_cap', family: 'limit', heading: 'Spend cap', bound: bound('at most £5,000', OLUMI), author: { by: 'person', text: 'Olumi’s wording of what you said', title: '' } })
 const route = card({ id: 'opt_a', family: 'option', heading: 'Carry on as now', olumi: OLUMI })
 
-beforeEach(() => { useFrameStage.setState({ open: false, armedFor: null }); useLaneInspector.setState({ current: null }) })
-afterEach(cleanup)
+beforeEach(() => {
+  vi.stubEnv('VITE_OLUMI_CORE', '0')
+  useFrameStage.setState({ open: false, armedFor: null })
+  useLaneInspector.setState({ current: null })
+})
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks() })
 // The page is drawn as FrameStage draws it: the View is the store's and the Frame is open (findingSurfaceOf names the Frame for the finding).
 const page = (v: View) => { useViewStore.setState({ view: v } as never); useFrameStage.setState({ open: true }); return render(<FramePage view={v} onClose={() => undefined} />) }
 
@@ -190,5 +200,168 @@ describe('the stage', () => {
     expect(screen.getByTestId('frame-stage')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('frame-stage')).toBeNull()
+  })
+})
+
+describe('the lane’s reasoning frame', () => {
+  const factor = card({ id: 'capacity', family: 'quantity', heading: 'Team capacity' })
+  const other = card({ id: 'timing', family: 'quantity', heading: 'Time to train' })
+  const secondRoute = card({ id: 'opt_b', family: 'option', heading: 'Bring in help' })
+  const nextLabel = 'Clarify scope'
+  const nextParts = [{ text: 'Ask the team about capacity. ' }, { cite: 'Team brief' }, { text: '\nAsk about timing.' }]
+  const nextPlain = 'Ask the team about capacity. \nAsk about timing.'
+  const mockClipboard = (writeText: Clipboard['writeText']) => {
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+  }
+  const first = fx.chat[0]!
+  const reply = first.answer!
+  const answer = { ...reply, answer: [{ text: 'Capacity depends on training.' }, { cite: 'Training estimate' }],
+    next: { ...reply.next, label: nextLabel, text: nextParts, about: [other.id, route.id, 'missing', factor.id] } }
+  const make = ({ cards = [mine, olumiAim, route, secondRoute, factor, other, limit], links = [], latest = answer }: {
+    cards?: ViewCard[]
+    links?: ViewLink[]
+    latest?: ViewTurn['answer']
+  } = {}): View => ({
+    ...viewOf(cards, { links }),
+    chat: [first, { ...first, id: first.id + 1, said: 'A later contribution.', answer: latest },
+      { ...first, id: first.id + 2, said: 'An unanswered contribution.', answer: null }],
+  })
+
+  beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
+
+  it('uses the latest answered turn’s answer and citation, with the finding as fallback', () => {
+    page(make())
+    const read = screen.getByTestId('frame-read')
+    expect(read).toHaveTextContent(FRAME_WORDS.read)
+    expect(read).toHaveTextContent(FRAME_WORDS.provisional)
+    expect(read.querySelector('[data-olumi-mark]')).not.toBeNull()
+    expect(read.querySelector('[data-view="chat.1.answer.answer.0.text"]')).toHaveTextContent('Capacity depends on training.')
+    expect(read.querySelector('[data-view-cite="chat.1.answer.answer.1.cite"]')).toHaveAttribute('aria-label', 'Training estimate')
+    expect(screen.queryByTestId('frame-finding')).toBeNull()
+    cleanup()
+    const v = make({ latest: { ...answer, answer: [] } })
+    const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
+    v.model!.run = { ...v.model!.run!, finding }
+    page(v)
+    expect(screen.queryByTestId('frame-read')).toBeNull()
+    expect(document.querySelector('[data-finding="frame"] [data-view="run.finding"]')).toHaveTextContent(finding.text)
+  })
+
+  it('resolves about cards, puts options first and the first aim last, and draws only actual neighbour links in their direction', () => {
+    const link = fx.model!.links[0]!
+    page(make({ links: [
+      { ...link, from: other.id, to: route.id },
+      { ...link, from: factor.id, to: mine.id },
+      { ...link, from: route.id, to: mine.id },
+    ] }))
+    const cards = screen.getAllByTestId('frame-path-card')
+    expect(cards.map((el) => el.dataset.cardId)).toEqual([route.id, other.id, factor.id, mine.id])
+    expect(cards[0]?.querySelector('[data-node-shape="option"]')).not.toBeNull()
+    expect(cards[0]?.querySelector('[data-olumi-mark]')).not.toBeNull()
+    expect(cards[3]?.querySelector('[data-node-shape="goal"]')).not.toBeNull()
+    expect(cards[3]?.querySelector('[data-person-mark]')).not.toBeNull()
+    const links = screen.getAllByTestId('frame-path-link')
+    expect(links.map((el) => [el.dataset.from, el.dataset.to])).toEqual([[other.id, route.id], [factor.id, mine.id]])
+    expect(links[0]?.previousElementSibling).toBe(cards[0])
+    expect(links[1]?.previousElementSibling).toBe(cards[2])
+  })
+
+  it('draws no path when about is empty and no connectors when links are empty', () => {
+    page(make({ latest: { ...answer, stories: [{ text: 'A pre-mortem story', rests_on: [factor.id], option: route.id, in_control: false }], next: { ...answer.next, about: [] } } }))
+    expect(screen.queryByTestId('frame-path')).toBeNull()
+    expect(screen.queryByText('A pre-mortem story')).toBeNull()
+    cleanup()
+    page(make())
+    expect(screen.getByTestId('frame-path')).toBeInTheDocument()
+    expect(screen.queryByTestId('frame-path-link')).toBeNull()
+  })
+
+  it('uses only the path option’s labelled premises and maps their provenance to the marks', async () => {
+    page(make())
+    expect(screen.queryByText(FRAME_WORDS.restsOn)).toBeNull()
+    cleanup()
+    const rests_on = [
+      { id: 'o', whose: 'olumi', label: 'Training range', author: 'Olumi’s estimate' },
+      { id: 'p', whose: 'theirs', label: 'Current capacity', author: 'Team’s figure' },
+      { id: 'm', whose: 'mixed', label: 'Shared estimate', author: 'Team’s figure with Olumi’s range' },
+    ] as const
+    page(make({ cards: [mine, factor, { ...route, rests_on: [...rests_on] }] }))
+    expect(screen.getByText(FRAME_WORDS.restsOn)).toBeInTheDocument()
+    for (const item of rests_on) {
+      const label = screen.getByText(item.label)
+      expect(label).toHaveAttribute('data-view', `${route.id}.rests_on.${item.id}.label`)
+      const row = label.closest('li')!
+      expect(Boolean(row.querySelector('[data-olumi-mark]'))).toBe(item.whose !== 'theirs')
+      expect(Boolean(row.querySelector('[data-person-mark]'))).toBe(item.whose !== 'olumi')
+      if (item.whose !== 'theirs') expect(row).toHaveClass('border-info', 'border-solid')
+    }
+    fireEvent.pointerEnter(screen.getByText('Training range').parentElement!)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent('Olumi’s estimate')
+    expect(tip).toHaveAttribute('data-view', `${route.id}.rests_on.o.author`)
+  })
+
+  it('shows the next label and Words, copies only the plain text, and hands the same text to Ask Olumi', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mockClipboard(writeText)
+    page(make())
+    expect(screen.getByText(nextLabel)).toHaveAttribute('data-view', 'chat.1.answer.next.label')
+    expect(screen.getByText('Ask the team about capacity.')).toHaveAttribute('data-view', 'chat.1.answer.next.text.0.text')
+    const copy = screen.getByRole('button', { name: FRAME_WORDS.copy })
+    expect(copy).toHaveClass('bg-success')
+    fireEvent.click(copy)
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith(nextPlain)
+    await screen.findByRole('button', { name: FRAME_WORDS.copied })
+    expect(requestAsk).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: FRAME_WORDS.ask }))
+    expect(requestAsk).toHaveBeenCalledTimes(1)
+    expect(requestAsk).toHaveBeenCalledWith({ text: nextPlain, label: nextPlain, source: 'frame' })
+  })
+
+  it('selects the exact plain next text when clipboard permission is denied', async () => {
+    mockClipboard(vi.fn().mockRejectedValue(new Error('denied')))
+    page(make())
+    fireEvent.click(screen.getByRole('button', { name: FRAME_WORDS.copy }))
+    const fallback = await screen.findByRole('textbox', { name: FRAME_WORDS.nextStep }) as HTMLTextAreaElement
+    await waitFor(() => expect(fallback).toHaveFocus())
+    expect(fallback.value.slice(fallback.selectionStart, fallback.selectionEnd)).toBe(nextPlain)
+    expect(screen.queryByRole('button', { name: FRAME_WORDS.copied })).toBeNull()
+  })
+
+  it('keeps the first brief and remaining model context below the path, with traceable words and solid Olumi borders', () => {
+    page(make())
+    const brief = screen.getByText(first.said)
+    expect(brief).toHaveAttribute('data-view', 'chat.0.said')
+    expect(brief).toHaveClass('line-clamp-6')
+    expect(brief.closest('details')).not.toHaveAttribute('open')
+    const context = screen.getByRole('heading', { name: FRAME_WORDS.context }).parentElement!
+    expect(within(context).getByTestId('frame-question')).toHaveAttribute('data-view', 'model.question.text')
+    expect(within(context).queryByText(mine.heading)).toBeNull()
+    expect(within(context).queryByText(route.heading)).toBeNull()
+    expect(within(context).getByText(secondRoute.heading)).toHaveAttribute('data-view', `${secondRoute.id}.heading`)
+    expect(within(context).getByTestId('frame-more')).toHaveTextContent(moreCardsWords(1))
+    expect(within(context).getByRole('button', { name: FRAME_WORDS.fullGraph })).toBeInTheDocument()
+    for (const item of [screen.getByTestId('frame-read'), screen.getAllByTestId('frame-path-card')[0], screen.getByTestId('frame-card-aim_olumi'),
+      screen.getByText(FRAME_WORDS.nextStep, { selector: 'h3' }).parentElement]) {
+      expect(item).toHaveClass('border-solid', 'border-info')
+      expect(item).not.toHaveClass('border-dashed')
+    }
+    const walker = document.createTreeWalker(screen.getByTestId('frame-page'), NodeFilter.SHOW_TEXT)
+    const untraced: string[] = []
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const value = node.textContent?.trim() ?? ''
+      if (value && !Object.values<string>(FRAME_WORDS).includes(value) && !node.parentElement?.closest('[data-view], [data-view-cite]')) untraced.push(value)
+    }
+    expect(untraced).toEqual([])
+  })
+
+  it('keeps the older question-first look off the lane even with an answer present', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
+    page(make())
+    expect(screen.getByTestId('frame-page').firstElementChild).toContainElement(screen.getByTestId('frame-question'))
+    expect(screen.getByTestId('frame-route-opt_a')).toHaveClass('border-dashed')
+    expect(screen.queryByTestId('frame-read')).toBeNull()
+    expect(screen.queryByTestId('frame-path')).toBeNull()
   })
 })
