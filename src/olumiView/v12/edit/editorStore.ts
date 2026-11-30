@@ -1,0 +1,63 @@
+import { useLayoutEffect } from 'react'
+import { create } from 'zustand'
+import { useWrites } from '../../../olumiCore/team/writes'
+
+type Editor = { key: string; host: string; writeKey: string; opener?: HTMLElement }
+type Draft = {
+  values: Record<string, string>
+  error?: string | null
+  receipt?: string | null
+  trying?: boolean
+}
+
+type State = {
+  active: Editor | null
+  focusReturn: Editor | null
+  drafts: Readonly<Record<string, Draft>>
+  start: (editor: Editor) => boolean
+  release: (cancel?: boolean, restore?: boolean) => void
+  update: (key: string, patch: Partial<Draft>) => void
+  forget: (key: string) => void
+}
+
+export const EMPTY_DRAFT: Draft = { values: {} }
+export const editorBusy = (active = useLaneEditor.getState().active): boolean =>
+  active !== null && useWrites.getState().sending[active.writeKey] === true
+
+export const useLaneEditor = create<State>()((set, get) => ({
+  active: null,
+  focusReturn: null,
+  drafts: {},
+  start: (active) => {
+    if (editorBusy()) return false
+    set({ active, focusReturn: null })
+    return true
+  },
+  release: (cancel = false, restore = false) => {
+    const { active, forget } = get()
+    if (active === null) return
+    if (cancel) forget(active.key)
+    set({ active: null, focusReturn: restore && active.opener !== undefined ? active : null })
+  },
+  update: (key, patch) => set((state) => ({
+    drafts: { ...state.drafts, [key]: { ...(state.drafts[key] ?? EMPTY_DRAFT), ...patch } },
+  })),
+  forget: (key) => set((state) => {
+    if (!(key in state.drafts)) return state
+    const { [key]: removed, ...drafts } = state.drafts
+    return { drafts }
+  }),
+}))
+
+/** The opener is revealed by the same commit that closes the editor. */
+export function useEditorFocusReturn(host: string, key: string): void {
+  const returning = useLaneEditor((state) => {
+    const pending = state.focusReturn
+    return pending?.host === host && pending.key === key ? pending : null
+  })
+  useLayoutEffect(() => {
+    if (returning === null || useLaneEditor.getState().focusReturn !== returning) return
+    useLaneEditor.setState({ focusReturn: null })
+    if (returning.opener?.isConnected) returning.opener.focus({ preventScroll: true })
+  }, [returning])
+}

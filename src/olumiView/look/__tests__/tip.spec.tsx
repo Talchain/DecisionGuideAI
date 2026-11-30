@@ -9,10 +9,6 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ToastProvider } from '../../../canvas/ToastContext'
-import { LaneInspector } from '../../v12/edit/LaneInspector'
-import { useLaneInspector } from '../../v12/edit/inspectorStore'
-import { install, uninstall } from '../../v12/edit/__tests__/harness'
 import { Tip, TIP_GAP, TIP_DELAY, rowTipOf, useAnchoredTip } from '../Tip'
 import { installPlaceHost } from '../placeHost'
 import { lanePlaceHost } from '../placeReaders'
@@ -228,88 +224,4 @@ describe('one tip on the screen at a time (Codex round 4: a card\'s tip and an i
     } finally { vi.useRealTimers() }
   })
 
-  it('a card part tip hides the hover preview, closing it restores the preview, and pinned details stay visible', () => {
-    vi.stubEnv('VITE_OLUMI_CORE', '1')
-    vi.useFakeTimers()
-    install()
-    const restorePlaceHost = installPlaceHost(lanePlaceHost)
-    const target = { kind: 'card', id: 'starting_customers' } as const
-    try {
-      useLaneInspector.getState().setPeek(target)
-      render(<ToastProvider>
-        <div className="react-flow">
-          <div className="react-flow__node" data-id={target.id}>
-            <Anchored words="Icon words" testid="card-part" />
-          </div>
-        </div>
-        <LaneInspector />
-      </ToastProvider>)
-      const part = screen.getByTestId('card-part')
-      const openTip = () => {
-        fireEvent.pointerEnter(part)
-        act(() => { vi.advanceTimersByTime(TIP_DELAY) })
-      }
-      expect(screen.queryByTestId('lane-peek')).not.toBeNull()
-      openTip()
-      expect(screen.queryByTestId('lane-tip')).not.toBeNull()
-      expect(screen.queryByTestId('lane-peek')).toBeNull()
-      fireEvent.pointerLeave(part, { relatedTarget: part.parentElement })
-      expect(screen.queryByTestId('lane-tip')).toBeNull()
-      expect(screen.queryByTestId('lane-peek')).not.toBeNull()
-
-      act(() => { useLaneInspector.getState().open(target) })
-      openTip()
-      expect(screen.queryByTestId('lane-tip')).not.toBeNull()
-      expect(screen.queryByTestId('lane-inspector')).not.toBeNull()
-    } finally {
-      cleanup()
-      restorePlaceHost()
-      useLaneInspector.setState({ current: null, peek: null })
-      uninstall()
-      vi.useRealTimers()
-      vi.unstubAllEnvs()
-    }
-  })
-
-  it('a tip with a stand-in anchor opens inside the window margin and leaves the hover preview visible', () => {
-    const anchor = { getBoundingClientRect: () => rect(100, 0, 20, 20), matches: () => true }
-    function StandInTrigger() {
-      const t = useAnchoredTip('Icon words')
-      return <button type="button" data-testid="stand-in-trigger" onFocus={(event) => {
-        t.handlers.onFocus(Object.create(event, { currentTarget: { value: anchor } }))
-      }}>{t.tip}</button>
-    }
-
-    vi.stubEnv('VITE_OLUMI_CORE', '1')
-    vi.useFakeTimers()
-    install()
-    const restorePlaceHost = installPlaceHost(lanePlaceHost)
-    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.matches('.react-flow__node')) return rect(250, 150, 100, 40)
-      return rect(0, 0, 80, 32)
-    })
-    const target = { kind: 'card', id: 'starting_customers' } as const
-    try {
-      useLaneInspector.getState().setPeek(target)
-      render(<ToastProvider>
-        <div className="react-flow">
-          <div className="react-flow__node" data-id={target.id}><StandInTrigger /></div>
-        </div>
-        <LaneInspector />
-      </ToastProvider>)
-      expect(screen.getByTestId('lane-peek')).toBeVisible()
-      fireEvent.focus(screen.getByTestId('stand-in-trigger'))
-      act(() => { vi.advanceTimersByTime(TIP_DELAY) })
-      expect(tipPosition()).toEqual([`${120 + TIP_GAP}px`, `${TIP_GAP}px`])
-      expect(screen.getByTestId('lane-peek')).toBeVisible()
-    } finally {
-      cleanup()
-      spy.mockRestore()
-      restorePlaceHost()
-      useLaneInspector.setState({ current: null, peek: null })
-      uninstall()
-      vi.useRealTimers()
-      vi.unstubAllEnvs()
-    }
-  })
 })

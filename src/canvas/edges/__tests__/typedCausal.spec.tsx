@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Position, ReactFlowProvider } from '@xyflow/react'
@@ -10,7 +10,7 @@ import type { View, ViewLink } from '../../../olumiView/client'
 import { useViewStore } from '../../../olumiView/store'
 import { DOUBT_DASH, effectStroke } from '../../../olumiView/v12/links/styles'
 import { applied } from '../../../olumiView/v12/links/__tests__/applied'
-import { TIP_DELAY } from '../../../olumiView/look/Tip'
+import { BOARD_NOTE_DELAY } from '../../../olumiView/look/Tip'
 import type { KeyItem } from '../../../olumiView/v12/fields/fields'
 import proposal from '../../../olumiView/golden/proposal.view.json'
 
@@ -30,9 +30,9 @@ const draw = (c: Causal | null, changes: Partial<ViewLink> & { label_key?: unkno
   const p = r.querySelector<SVGPathElement>('path.react-flow__edge-path')!
   return { r, p }
 }
-afterEach(() => { cleanup(); useViewStore.setState({ view: null }); vi.useRealTimers() })
-/** The link's one Tip, opened by the pointer on the link's own element and read after the shared 150 ms. */
-const tipOf = (el: Element) => { vi.useFakeTimers(); fireEvent.pointerEnter(el); act(() => { vi.advanceTimersByTime(TIP_DELAY) }); return screen.queryByRole('tooltip') }
+beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
+afterEach(() => { cleanup(); useViewStore.setState({ view: null }); vi.useRealTimers(); vi.unstubAllEnvs() })
+const tipOf = (el: Element) => { vi.useFakeTimers(); fireEvent.pointerEnter(el); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) }); return screen.queryByTestId('board-note') }
 
 describe('a link renders the typed causal meaning, with no inferred strength scale', () => {
   // DS edge polarity: a modelled effect's colour is its direction (positive, negative, neutral for none/unknown); an arrowhead; no +/- glyph. The
@@ -61,15 +61,19 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     expect([applied(pending.p).stroke, applied(pending.p).strokeDasharray]).toEqual([effectStroke('increases'), undefined])
     expect(pending.r.querySelector('g[data-view-link]')?.getAttribute('data-proposed')).toBe('true')
     cleanup()
-    const disputed = draw(causal('decreases', 'sized', true), { doubt: true })
+    const belief = causal('decreases', 'sized', true)
+    const disputed = draw(belief, { doubt: true })
     expect(applied(disputed.p).strokeDasharray).toBe(DOUBT_DASH)
     expect(disputed.r.querySelector('g[data-view-link]')?.getAttribute('data-causal-disputed')).toBe('true')
-    // The link's name and its one Tip carry core's words: the typed belief's text, its author's title and the link's own title (no native title, no SVG <title>).
+    // The accessible name retains source titles. The note shows the served causal wording and author line.
     const name = disputed.r.querySelector('g[data-view-link]')?.getAttribute('aria-label') ?? ''
     expect(name).toContain('Sam supplied this provisional link.')
     expect(name).toContain('The original source words.')
     expect(disputed.r.querySelector('g[data-view-link] > title')).toBeNull()
-    expect(tipOf(disputed.r.querySelector('g[data-view-link]')!)?.textContent).toContain('The original source words.')
+    const note = tipOf(disputed.r.querySelector('g[data-view-link]')!)
+    expect(note).toHaveTextContent(belief.text)
+    expect(note).toHaveTextContent(belief.author!.text)
+    expect(note).not.toHaveTextContent('The original source words.')
   })
   it('the same default line width holds for different supplied magnitudes: no relative width is manufactured (R1, 16 Nov: the default is production\'s thinnest rung, 2 px)', () => {
     for (const n of [1e-12, 1e12]) {
@@ -82,7 +86,7 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     const got = draw(c, { doubt: true })
     expect([applied(got.p).stroke, applied(got.p).strokeDasharray]).toEqual([effectStroke('increases'), DOUBT_DASH])
     expect(got.r.querySelector('[data-view-link-olumi-mark]')).toBeNull()
-    expect(tipOf(got.r.querySelector('[data-view-link]')!)?.textContent).toContain('Olumi proposed this link.')
+    expect(tipOf(got.r.querySelector('[data-view-link]')!)).toHaveTextContent(c.author.text)
     expect(got.r.querySelector('[data-view-link-sign]')).toBeNull()
   })
   it('draws fixture links without midpoint authorship marks and keeps Core attribution in their tips', () => {
@@ -92,7 +96,8 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     for (const link of links) {
       const { r } = draw(link.causal, link)
       expect(r.querySelector('[data-view-link-olumi-mark]')).toBeNull()
-      expect(tipOf(r.querySelector('[data-view-link]')!)?.textContent).toContain(link.causal!.author!.title)
+      const note = tipOf(r.querySelector('[data-view-link]')!)
+      expect(note?.querySelector('[data-view="links.0.causal.author.text"]')?.textContent).toBe(link.causal!.author!.text)
       cleanup()
       vi.useRealTimers()
     }
@@ -112,7 +117,7 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     expect(glyph).toHaveAccessibleName('challenge')
     expect(glyph).not.toHaveAttribute('title')
     expect(applied(glyph).pointerEvents, 'the label layer is pointer-less; the glyph takes the pointer by its class').toBe('auto')
-    expect(tipOf(glyph)?.textContent, 'the pointer on the glyph opens the link\'s one Tip, which says core\'s legend word').toContain('challenge')
+    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
   })
   it.each(['❝', '✓', '⊢'])('the legacy %s glyph carries the word core supplies in its key', (label) => {
     const view = structuredClone(proposal)
@@ -123,7 +128,7 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     expect(glyph).toHaveAccessibleName(entry.text)
     expect(glyph).not.toHaveAttribute('title')
     expect(applied(glyph).pointerEvents).toBe('auto')
-    expect(tipOf(glyph)?.textContent).toContain(entry.text)
+    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
   })
   // Typed field 12 (19 Nov): core names the key item a mark draws (`label_key`); the rows above have no field, as an older core sends, and read by glyph.
   const withKey = (edit?: (key: KeyItem[]) => void) => {
@@ -150,7 +155,7 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     const ev = glyphOf(draw(null, { label: '✓', label_key: 'evidence' }).r)
     expect(ev).toHaveAccessibleName('evidence')
     expect(ev).not.toHaveAttribute('title')
-    expect(tipOf(ev)?.textContent).toContain('evidence')
+    expect(tipOf(ev)).toHaveTextContent('The original source words.')
   })
   it('a label_key core\'s key does not hold, or one that is not a string, gives no key word and is never matched by glyph', () => {
     withKey()
@@ -167,6 +172,6 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     const glyph = draw(null, { label: '§' }).r.querySelector('[data-view="links.0.label"]') as HTMLElement
     expect(glyph).toHaveAccessibleName('provisional note')
     expect(glyph).not.toHaveAttribute('title')
-    expect(tipOf(glyph)?.textContent).toContain('provisional note')
+    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
   })
 })

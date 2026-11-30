@@ -1,6 +1,6 @@
 # Editing
 
-This page says how a person changes the model today. It also sets out the editing model that Codex proposed in its audit of 22 Nov 2026, which Paul has not yet ruled on. The audit was checked against the code at `9aa1b195`.
+This page records the current editing paths and the delivery order Paul approved. The original coverage audit was checked against `9aa1b195`.
 
 ## What a person can do today
 
@@ -26,21 +26,18 @@ The table is drawn from the audit's coverage matrix.
 
 **Undo** takes back one level of your own latest direct edit, while it is still the newest version and no proposal is pending. It does not take back an approved Olumi proposal or a private contribution, and there is no saved redo.
 
-**The ways into an edit are scattered.**
-
-- Rename has three editors with five ways in.
-- Adding has three forms.
-- Removing a link has four ways in and three confirmations.
-- Frame's Edit opens the sheet behind the Frame stage (layer 1250 over 60), so the person cannot reach it.
-
 Checked in code:
 
 - The board has no link handles (`nodesConnectable={false}`, `ViewCanvas.tsx`).
 - The board has no Delete key (`deleteKeyCode` is null).
 
-## The proposed model
+## Graph editing step A
 
-This model waits for Paul's ruling (Open decisions, rows 6 and 7).
+Paul approved step A on 30 November 2026. Resting on a card or focusing it with the keyboard shows a read-only note with served context. A click pins the sheet, which keeps authorship and the folded source. Click an editable figure or use F2 or a double-click on the title to edit on the card. The same field uses one draft, base version and write path on the board and in the sheet. Enter saves and Try remains a secondary button. Escape cancels the active edit and restores focus when its opener is visible.
+
+## The editing model
+
+Paul approved the first two delivery stages on 23 November 2026 (Open decisions, rows 6 and 7).
 
 **Select an element, and its sheet holds everything about it that can be edited.**
 
@@ -52,14 +49,14 @@ This model waits for Paul's ruling (Open decisions, rows 6 and 7).
 - A calculated result shows its inputs and workings and is clearly read-only.
 - A private figure says whose it is and whether it has been revealed.
 
-**Proposed rules for every edit.**
+**Rules for editing.**
 
 - Click or Enter pins the sheet, and Tab reaches its fields.
 - Shift+F10 and ⋯ offer the same actions.
 - Delete opens the same dependency review as the menu does.
 - Escape cancels the current edit and returns focus.
 - Save and Try are separate, explicit buttons that work on the same draft.
-  - Enter never changes meaning depending on how the edit was opened.
+  - Enter saves the edit.
   - Try runs on a copy of the model, and Keep then saves the same change.
 - One draft per element and field survives a change of selection and any error the person can recover from.
 - **Undo.**
@@ -67,11 +64,11 @@ This model waits for Paul's ruling (Open decisions, rows 6 and 7).
   - Undo keeps teammates' later work and authorship intact.
 - **Core.** Core checks the person, base, references and units on every write. It mints the ids and saves atomically.
 
-## Proposed delivery order
+## Delivery order
 
 | Step | What a person gets | Status |
 |---|---|---|
-| 1. Make today's edits coherent | One rename editor, one Add menu and one link-removal confirmation. Frame and Model rows open the exact field. | Proposed. Part of it is in place: every figure edit already goes through one value row. |
-| 2. Change the model's structure directly | Draw and reconnect links. Delete cards with their dependencies shown. Change a card's kind where that is valid. | Proposed. Needs new Core operations. |
-| 3. Edit what an option does and how a result works | Option settings, unit changes with conversion, aim measures and formulas. | Proposed. Needs new Core operations. |
-| 4. Control your own contribution | Revise, withdraw or supersede your own private figure, and correct it after it is revealed. | Proposed. Needs new Core operations. |
+| 1. Make today's edits coherent | One rename editor, one Add menu and one link-removal confirmation. Frame and Model rows open the exact field. | Built for the lane. Graph editing step A adds direct figure and title editing and a shared editor state. |
+| 2. Change the model's structure directly | Draw and reconnect links. Delete cards with their dependencies shown. Change a card's kind where that is valid. | Needs new Core operations. |
+| 3. Edit what an option does and how a result works | Option settings, unit changes with conversion, aim measures and formulas. | Needs new Core operations. |
+| 4. Control your own contribution | Revise, withdraw or supersede your own private figure, and correct it after it is revealed. | Needs new Core operations. |

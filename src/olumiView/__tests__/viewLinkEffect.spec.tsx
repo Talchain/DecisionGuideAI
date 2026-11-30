@@ -1,6 +1,5 @@
 /**
- * R1 P1 (Codex on d169a9dc1): a link core sizes (`links[].effect`, core 685e725: its strength in core's words) says it on the line, with
- * core's hover. The bakery View from the wire: two links with an empty label and an effect.
+ * The bakery View supplies two links with effect wording on the line. Their board notes read the causal fields.
  */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,9 +12,10 @@ import { applied } from '../v12/links/__tests__/applied'
 import { ViewLinkEdge } from '../../canvas/edges/ViewLinkEdge'
 import { EdgeLabelLayer } from './edgeLabelLayer'
 import { focusedLinkOf, useViewFocusLink } from '../canvas'
+import { BOARD_NOTE_DELAY } from '../look/Tip'
 
 const model = (JSON.parse(readFileSync(path.resolve('src/olumiView/golden/bakery.view.json'), 'utf8')) as View).model!
-afterEach(() => { cleanup(); useViewFocusLink.setState({ id: null }); vi.useRealTimers() })
+afterEach(() => { cleanup(); useViewFocusLink.setState({ id: null }); vi.useRealTimers(); vi.unstubAllEnvs() })
 /** The edge with only the props it reads (React Flow passes the rest). */
 const Edge = ViewLinkEdge as unknown as (p: Record<string, unknown>) => JSX.Element
 // R25 (2A): strength words show while the link is selected (or focused, or an end card active); these rows read a selected link.
@@ -28,18 +28,21 @@ const edge = (i: number, selected = true) => render(
 
 describe('a link core sizes says its strength on the line', () => {
   const sized = model.links.flatMap((l, i) => (l.effect != null ? [i] : []))
-  it('bakery: each link with an effect draws its words, with core\'s hover', () => {
+  it('bakery: each effect draws its words and the note reads the causal wording and author', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     expect(sized.length).toBe(2)
     for (const i of sized) {
+      const link = model.links[i]!
       const t = edge(i).querySelector(`[data-view="links.${i}.effect.text"]`)
-      expect(t?.textContent, `links.${i}`).toBe(model.links[i]!.effect!.text)
-      // Core's hover is the one Tip (150 ms), never a native title (panel-visual rule 4).
+      expect(t?.textContent, `links.${i}`).toBe(link.effect!.text)
       expect(t?.getAttribute('title'), `links.${i}`).toBeNull()
       vi.useFakeTimers()
       fireEvent.pointerEnter(t!)
-      act(() => { vi.advanceTimersByTime(150) })
-      // The link's one Tip says all of core's words for it, each once: its own title and the effect's text and title among them.
-      expect(screen.getByRole('tooltip').textContent, `links.${i}`).toContain(model.links[i]!.effect!.title!)
+      act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+      const note = screen.getByTestId('board-note')
+      expect(note.querySelector(`[data-view="links.${i}.causal.text"]`)?.textContent).toBe(link.causal!.text)
+      expect(note.querySelector(`[data-view="links.${i}.causal.author.text"]`)?.textContent).toBe(link.causal!.author!.text)
+      expect(note).not.toHaveTextContent(link.effect!.title!)
       vi.useRealTimers()
       cleanup()
     }

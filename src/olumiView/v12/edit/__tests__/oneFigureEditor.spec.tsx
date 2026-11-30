@@ -334,14 +334,14 @@ describe('surfaces step 5 review fixes: what the control asked for is kept, the 
     render(<><FigureEdit id={PLAIN} edit={cardOf(PLAIN).figure!.edit as never} place="analysis-lead" glyph words={false} primary="try" label="Try a figure for X" {...(tab !== undefined ? { tab: tab as never } : {})} /><Layer /></>)
     fireEvent.click(screen.getByTestId(`analysis-lead-edit-${PLAIN}`))
   }
-  it('S5-13 "Try a figure for X" keeps its primary: Enter runs Try without saving, nothing is posted to the write route, and Set is the secondary', async () => {
+  it('S5-13 Enter saves even when the opener invited a try', async () => {
     openTry()
     fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '150' } })
-    expect(screen.getByTestId('inspector-figure-try')).toHaveAttribute('type', 'submit')
-    expect(screen.getByTestId('inspector-figure-set')).toHaveAttribute('type', 'button')
-    fireEvent.submit(screen.getByTestId('inspector-your-figure')) // Enter in the field submits the form
-    await waitFor(() => expect(posts().length).toBeGreaterThan(0))
-    expect(posts().every((p) => !p.path.endsWith('/edit')), 'nothing posted to the edit route').toBe(true)
+    expect(screen.getByTestId('inspector-figure-try')).toHaveAttribute('type', 'button')
+    expect(screen.getByTestId('inspector-figure-set')).toHaveAttribute('type', 'submit')
+    fireEvent.keyDown(screen.getByTestId('inspector-figure-typed'), { key: 'Enter' })
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0]!.path).toMatch(/\/edit$/)
   })
   it('S5-13b contrast: opened without a primary, Enter still saves', async () => {
     await ROUTES[0]!.go('plain')

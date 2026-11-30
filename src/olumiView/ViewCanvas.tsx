@@ -8,6 +8,7 @@
  * once the causal layout is in, and framed again if the new zoom changed the board, at most three times and never over the person's own
  * pan or zoom. The dock, the note and the zoom controls are the legacy canvas's own components, unchanged.
  */
+import { openFaceRename } from './v12/edit/renameCard'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   Background, BackgroundVariant, ReactFlow, ReactFlowProvider, getNodesBounds, useReactFlow, useStore, useStoreApi, type Node, type NodeChange, type Viewport,
@@ -539,6 +540,11 @@ function ViewFlow() {
           if (opensCardDetails(n.id)) useLaneInspector.getState().open({ kind: 'card', id: n.id })
         }}
         onKeyDown={isOlumiCoreLane() ? (e) => {
+          if (e.key === 'F2' && e.target instanceof HTMLElement && e.target.classList.contains('react-flow__node')) {
+            const id = e.target.getAttribute('data-id')
+            if (id !== null && openFaceRename(id, e.target)) e.preventDefault()
+            return
+          }
           if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.classList.contains('react-flow__node')) {
             const id = e.target.getAttribute('data-id')
             if (id === null || !opensCardDetails(id)) return

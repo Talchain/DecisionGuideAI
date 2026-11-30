@@ -38,7 +38,7 @@ beforeEach(() => {
   serve(core)
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000000', sid: view.id, view, status: 'ready', error: null, stale: false, at: null })
 })
-afterEach(() => { cleanup(); setTeamFetch(null); resetDifferences(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, peek: null }); delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; vi.restoreAllMocks() })
+afterEach(() => { cleanup(); setTeamFetch(null); resetDifferences(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }); delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; vi.restoreAllMocks() })
 
 const details = (card: string) => {
   useLaneInspector.getState().open({ kind: 'card', id: card })
@@ -79,7 +79,7 @@ describe('a revealed difference on the card it is about', () => {
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: CARD }, section: 'differ' })
   })
 
-  it('surfaces step A: opened from the mark, "Where you differ" is drawn open; opened by a press on the card it is a closed fold whose line is core\'s sentence; previewed, it is that one sentence and nothing to open', async () => {
+  it('surfaces step A: opened from the mark, "Where you differ" is drawn open; opened by a press on the card it is a closed fold whose line is core\'s sentence', async () => {
     const m = render(<CardDisputeMark card={CARD} />)
     fireEvent.click(await waitFor(() => { const b = m.container.querySelector(`[data-differ-mark="${CARD}"]`); expect(b).not.toBeNull(); return b as HTMLElement }))
     const brought: Element[] = []
@@ -101,12 +101,6 @@ describe('a revealed difference on the card it is about', () => {
     expect(toggle.querySelector('[data-differ-status-text]')).toHaveClass('line-clamp-2')
     // Core's sentence runs to many lines: the chevron and the mark stay on its first line (seen on the built page at its middle, 140 px down).
     expect(toggle).toHaveClass('items-start')
-    cleanup(); useLaneInspector.setState({ current: null, peek: { kind: 'card', id: CARD } })
-    render(<ToastProvider><LaneInspector /></ToastProvider>)
-    const line = await screen.findByTestId('lane-differ-line')
-    expect(line.textContent).toBe(figure.status_text)
-    expect(screen.queryByTestId('lane-differ'), 'a preview has nothing to open').toBeNull()
-    expect(document.querySelector('[data-testid="lane-peek"] [data-differ-side], [data-testid="lane-peek"] [data-differ-chance]')).toBeNull()
   })
 
   it('surfaces step A: opened from the mark, a second press on the same card keeps "Where you differ" open (the section is not shut under the reader); CONTRAST another card\'s details start with no section', async () => {
@@ -123,7 +117,7 @@ describe('a revealed difference on the card it is about', () => {
     details(CARD)
     const differ = await screen.findByTestId('lane-differ')
     const follows = (a: Element, b: Element | null) => b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    expect(follows(screen.getByTestId('lane-inspector-value'), differ)).toBe(true)
+    expect(follows(screen.getByTestId('inspector-your-figure'), differ)).toBe(true)
     expect(follows(differ, screen.getByTestId('lane-inspector-actions'))).toBe(true)
     const from = screen.queryByTestId('lane-inspector-from')
     if (view.model!.cards.find((c) => c.id === CARD)!.detail !== '') expect(follows(differ, from), 'before the fold').toBe(true)

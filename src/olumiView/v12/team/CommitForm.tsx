@@ -14,7 +14,7 @@ import { isForThisPage, useMe } from '../../../olumiCore/me'
 import { ExpectationEntry, expectationOf } from '../learning/ExpectationEntry'
 import { seedWords } from '../../plainWords'
 import { OkIcon, OkIconButton } from '../../look/icons'
-import { VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
+import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
 
 /**
  * V12 Funding-Commit, "Record what you will do": the board's three questions and one primary button, on the EXISTING commitment write
@@ -68,12 +68,12 @@ export function openCommitTo(sid: string, view: View, option: string): void {
 }
 
 /** The "Commit to this" press for an option's details: drawn only where this page may commit (the approved model, never a past version). */
-export function CommitToThisButton({ option }: { option: string }): JSX.Element | null {
+export function CommitToThisButton({ option, secondary = false }: { option: string; secondary?: boolean }): JSX.Element | null {
   const reach = useCommitReach()
   if (reach === null || reach.view.version === null || reach.view.proposal !== null) return null
   return (
     <button type="button" data-testid="lane-inspector-commit" onClick={() => openCommitTo(reach.sid, reach.view, option)}
-      className={VIEW_CHIP_PRIMARY_CLASS}>
+      className={secondary ? VIEW_CHIP_CLASS : VIEW_CHIP_PRIMARY_CLASS}>
       <OkIcon id="commit-action" size={14} decorative inherit />{COMMIT_WORDS.commitToThis}
     </button>
   )

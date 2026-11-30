@@ -15,7 +15,7 @@ import { ViewLinkEdge } from '../../canvas/edges/ViewLinkEdge'
 import { useViewHover } from '../canvas'
 import { EdgeLabelLayer } from './edgeLabelLayer'
 import { applied } from '../v12/links/__tests__/applied'
-import { TIP_DELAY } from '../look/Tip'
+import { BOARD_NOTE_DELAY } from '../look/Tip'
 import { DOUBT_DASH } from '../v12/links/styles'
 import { useEscapeLayer } from '../v12/edit/escapeLayers'
 
@@ -83,7 +83,7 @@ describe('#3 a link keeps its meaning', () => {
     render(<OlderSurface />)
     const g = edge(links[0]!).querySelector('g[data-view-link]')!
     fireEvent.pointerEnter(g)
-    act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('tooltip')).toBeNull()
@@ -92,20 +92,21 @@ describe('#3 a link keeps its meaning', () => {
     expect(closeOlder).toHaveBeenCalledTimes(1)
   })
 
-  it('its hover is core\'s title, its kind is on the path, and a doubted link is dashed while a firm one is not', () => {
+  it('its note uses Core wording, its kind is on the path, and only the doubted link is dashed', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const doubted = links.find((l) => l.doubt)!, firm = links.find((l) => !l.doubt)!
     for (const l of [doubted, firm]) {
       const c = edge(l)
-      // A typed causal link's words are its causal text, its author's title, then core's own title (ViewLinkEdge `title`); an untyped one's is core's title alone. They are the
-      // link's name and its one Tip (no native title, no SVG <title>): the Tip says each of core's words once, the effect's after them.
+      // The accessible name retains the source titles. The note reads the causal wording with the link title as fallback.
       const expected = l.causal == null ? l.title : [l.causal.text, l.causal.author?.title, l.title].filter(Boolean).join('\n')
       const gEl = c.querySelector('g[data-view-link]')!
       expect(gEl.getAttribute('aria-label')).toBe(expected)
       expect(gEl.querySelector(':scope > title')).toBeNull()
-      vi.useFakeTimers(); fireEvent.pointerEnter(gEl); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
-      const said = screen.getByRole('tooltip').textContent ?? ''
-      for (const word of expected.split('\n')) expect(said, word).toContain(word)
-      expect(said).toContain(l.title)
+      vi.useFakeTimers(); fireEvent.pointerEnter(gEl); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+      const note = screen.getByTestId('board-note')
+      const wording = l.causal?.text ? 'causal.text' : 'title'
+      expect(note.querySelector(`[data-view="links.0.${wording}"]`)?.textContent).toBe(l.causal?.text || l.title)
+      if (l.causal?.text) expect(note.querySelector('[data-view="links.0.title"]')).toBeNull()
       fireEvent.pointerLeave(gEl); vi.useRealTimers()
       expect(c.querySelector('g[data-view-link]')?.getAttribute('data-kind')).toBe(l.kind)
       // Dashed means doubt (the J1 gate's links draw the dash as 5 5): bound to dashed or not, not to one pattern's bytes.

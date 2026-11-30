@@ -5,9 +5,9 @@ These rules cover anything that floats over the board or the panel: menus, tips,
 ## One thing open at a time
 
 - Open at most one menu at a time. Opening a menu closes the one before it, and pressing the same opener again closes its own menu. This is built into `Menu` through `menuArbiter.ts`.
-- Hold at most one editing surface at a time. The sheet store, `inspectorStore.ts`, holds a single slot: details, menu, form, editor or add. A new surface replaces the open one, except while that one is saving.
+- Hold at most one editing surface at a time. The inspector store holds the canvas surface. The editor store holds the active title or value field and its drafts across the board and the sheet. A save in flight keeps its surface open.
 - Show one tip at a time. A new tip closes the last one.
-- Never show a hover preview while a menu or editing surface is open.
+- Suppress board notes while a menu, sheet or editor is open.
 - Still to do: chrome menus use a second mechanism, `MENU_EXCLUSIVE_EVENT`, and the Add and Ask Olumi menus join neither mechanism. Moving them onto `Menu` makes the rule hold everywhere.
 
 ## Focus and Escape
@@ -42,9 +42,12 @@ These rules cover anything that floats over the board or the panel: menus, tips,
 
 ## Hover and pinned
 
-- **A card's hover is a peek.** Resting on a card for 400ms opens the same box that a click pins. The peek is read-only.
-- **A click pins it.** Pinned, the box holds its editable rows. Closing a pinned box does not fall back to the peek.
-- **Tips open after 150ms** of pointer rest, or straight away on keyboard focus. Pressing the control closes its tip.
+- **A card's hover is a note.** Resting for 400 ms or focusing the card with the keyboard shows served context in the light Tip. This includes outgoing effects, what the card rests on, open questions and disputes, and the names of worked inputs where supplied. The note has no title, kind, figure or controls. A card with no eligible lines has no note.
+- **A link's note** opens on the same timing and shows its endpoints, sign, wording, strength and author where Core supplies them. The causal wording takes precedence over the link title. The author line and strength come from the served author and size fields.
+- An open menu, sheet or editor suppresses board notes.
+- **A single click pins the details sheet.** The sheet holds the editable rows and authorship. “Where this comes from” starts folded.
+- **Edit on the face.** Click an editable figure or use F2 or a double-click on the title. Enter saves. Escape cancels the edit and returns focus.
+- **Control tips open after 150 ms** of pointer rest. Pressing the control closes its tip.
 - **Use only the light Tip** (`Hover`, `HoverButton`, `OkIconButton`). Never use a native `title`, and never the dark `Tooltip` on lane surfaces.
 
 ## Reduced motion

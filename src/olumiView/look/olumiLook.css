@@ -193,7 +193,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
   --ok-float-inset: var(--ok-gap-inset);
   --ok-float-stack: var(--ok-gap-stack);
 }
-/* The lane box sits beside the React Flow surface and shares its size across peek and pinned states. */
+/* The pinned sheet sits beside the React Flow surface. */
 .ok-lane-box { width: 280px; max-height: min(60vh, var(--lane-details-h, 60vh)); }
 /* R7 (16 Nov): a card whose figure waits draws its working open, IN the card's flow (its height is part of the board's layout), not as a pop-out. */
 .olumi-look .ok-steps.ok-steps-inline[open] > ol { position: static; width: auto; margin: var(--ok-gap-stack) 0 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }

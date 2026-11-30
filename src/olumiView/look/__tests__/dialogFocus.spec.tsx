@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   useVersionsPanelStore.getState().close()
-  useLaneInspector.setState({ current: null, drafts: {}, peek: null })
+  useLaneInspector.setState({ current: null, drafts: {} })
   localStorage.clear()
   uninstall()
   vi.unstubAllEnvs()

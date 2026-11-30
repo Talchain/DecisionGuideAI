@@ -59,8 +59,8 @@ export const FORM_MIN_SHOWN = 160
 type Size = { width: number; height: number }
 type Corner = { left: number; top: number; near?: boolean }
 
-export function placeBeside(anchor: Rect, own: Element | null, size: Size, free: Rect, minShown = MIN_SHOWN, keep?: Corner, reserve?: number): Placed {
-  return placeBesideAmong(anchor, own, size, free, openBoxes(), minShown, keep, reserve)
+export function placeBeside(anchor: Rect, own: Element | null, size: Size, free: Rect, minShown = MIN_SHOWN, keep?: Corner): Placed {
+  return placeBesideAmong(anchor, own, size, free, openBoxes(), minShown, keep)
 }
 
 function insetCanvas(free: Rect): Rect {
@@ -72,18 +72,15 @@ function insetCanvas(free: Rect): Rect {
   }
 }
 
-function placeBesideAmong(anchor: Rect, own: Element | null, size: Size, free: Rect, open: readonly Rect[], minShown: number, keep?: Corner, reserve?: number): Placed {
-  return placeNear(anchor, size, { region: insetCanvas(free), open, cards: canvasCardRects(own), limit: 48, shrink: true, minShown, keep, reserve })
+function placeBesideAmong(anchor: Rect, own: Element | null, size: Size, free: Rect, open: readonly Rect[], minShown: number, keep?: Corner): Placed {
+  return placeNear(anchor, size, { region: insetCanvas(free), open, cards: canvasCardRects(own), limit: 48, shrink: true, minShown, keep })
 }
 
 /** A larger move places the box afresh beside the item's new position. */
 export const KEEP_REACH = 64
 
-/** The height a preview's place is chosen for: where the box it becomes when pinned will stand, so a press changes what the box holds and not where it is. */
-export const PEEK_RESERVE = 360
-
 /** Place before paint, then follow the item, available space and content size. */
-export function stayBeside(get: () => HTMLElement | null, target: DetailsTarget, vars: { x: string; y: string; h: string }, fallbackWidth = DETAILS_WIDTH, minShown = MIN_SHOWN, reserve?: () => number): () => void {
+export function stayBeside(get: () => HTMLElement | null, target: DetailsTarget, vars: { x: string; y: string; h: string }, fallbackWidth = DETAILS_WIDTH, minShown = MIN_SHOWN): () => void {
   let raf = 0, last = '', lastWhere = '', natural: number | null = null, dirty = true
   let stood: { ax: number; ay: number; free: string; left: number; top: number; placed: number; near: boolean } | null = null
   const watch = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { dirty = true })
@@ -118,8 +115,7 @@ export function stayBeside(get: () => HTMLElement | null, target: DetailsTarget,
       dirty = false
       lastWhere = where
       const size = { width: rect.width > 0 ? rect.width : fallbackWidth, height: natural }
-      const reserved = reserve?.() ?? 0
-      const key = `${where}|${size.width}|${size.height}|${reserved}`
+      const key = `${where}|${size.width}|${size.height}`
       if (key !== last) {
         last = key
         const dx = anchor === null || stood === null ? 0 : anchor.left - stood.ax
@@ -132,11 +128,11 @@ export function stayBeside(get: () => HTMLElement | null, target: DetailsTarget,
         const room = Math.max(minShown, free.bottom - free.top - 2 * HOVER_CARD_GAP)
         let p = anchor === null
           ? { left: free.left + HOVER_CARD_GAP, top: free.top + HOVER_CARD_GAP, maxHeight: size.height > room ? room : null, near: false }
-          : placeBesideAmong(anchor, own, size, free, open, minShown, keep, reserved)
+          : placeBesideAmong(anchor, own, size, free, open, minShown, keep)
         if (anchor !== null && keep !== undefined && stood !== null && (dx !== 0 || dy !== 0) && Math.min(size.height, p.maxHeight ?? size.height) < stood.placed) {
           // Give a moving box room for the height it already showed when the canvas floor would cut it.
           const lifted = insetCanvas(free).bottom - stood.placed
-          p = placeBesideAmong(anchor, own, size, free, open, minShown, lifted < keep.top ? { left: keep.left, top: lifted } : undefined, reserved)
+          p = placeBesideAmong(anchor, own, size, free, open, minShown, lifted < keep.top ? { left: keep.left, top: lifted } : undefined)
         }
 
         stood = anchor === null ? null : { ax: anchor.left, ay: anchor.top, free: freeKey, left: p.left, top: p.top, placed: Math.min(size.height, p.maxHeight ?? size.height), near: p.near }

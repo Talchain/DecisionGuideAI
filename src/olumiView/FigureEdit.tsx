@@ -281,7 +281,7 @@ export function canOfferFigureEdit(view: View | null, sid: string | null, me: Me
  * is then only the way there: the pencil (or the aim's own words) opens the details of the card it names with that row's field focused. The editor that stood
  * under the card, and the ones in the panel and the chat, are the older look's: where the lane is off, `FigureEditInPlace` is this control exactly as it was.
  */
-function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab, primary, opener, solid = false }: FigureEditProps): JSX.Element | null {
+function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab, opener, solid = false }: FigureEditProps): JSX.Element | null {
   useViewStore((s) => s.at) // redrawn when the version on screen changes, so the pencil's title never goes stale
   const sid = useViewStore((s) => s.sid)
   const view = useViewStore((s) => s.view)
@@ -296,11 +296,11 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
   const tip = useAnchoredTip(!edit ? undefined : opener !== undefined || glyph !== undefined ? why ?? edit.ask : why)
   // Set aside and edit (R25): the card this was set aside for opens its Value row at once, with the set-aside said there.
   const [asideFor] = useState(() => place === 'view-figure' && useAsideEdit.getState().id === id)
-  useEffect(() => { if (asideFor) { useAsideEdit.setState({ id: null }); useLaneInspector.getState().openFigure({ kind: 'card', id }, 'aside', { ...(primary !== undefined ? { primary } : {}), ...(tab !== undefined ? { tab } : {}) }) } }, [asideFor, id])
+  useEffect(() => { if (asideFor) { useAsideEdit.setState({ id: null }); useLaneInspector.getState().openFigure({ kind: 'card', id }, 'aside', { ...(tab !== undefined ? { tab } : {}) }) } }, [asideFor, id])
   // DL 09:50Z (1): another card's words that open this figure's editor (`opener`) are drawn as plain words where no editor is offered here, never dropped.
   if (!canOfferFigureEdit(view, sid, me, edit)) return opener ?? null
   // A press the gate refuses says why, in the gate's own words (core's, or the existing sentence for a past version or another person's page), as the hover already did.
-  const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, 'value', { ...(primary !== undefined ? { primary } : {}), ...(tab !== undefined ? { tab } : {}) }) }
+  const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, 'value', { ...(tab !== undefined ? { tab } : {}) }) }
   if (opener !== undefined) {
     return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
   }

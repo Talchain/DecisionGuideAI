@@ -12,7 +12,6 @@ type Options = {
   keep?: KeptCorner
   minShown?: number
   shrink?: boolean
-  reserve?: number
 }
 type Placement = Corner & { maxHeight: number | null; near: boolean }
 
@@ -28,11 +27,10 @@ const distance = (a: Rect, b: Rect) => Math.hypot(
 )
 
 /** Places a box in screen coordinates. Shared edges are clear, and distance is measured between the rectangles. */
-export function placeNear(anchor: Rect, { width, height }: Size, { region, open, cards, gap = 8, limit, keep, minShown = 1, shrink = false, reserve = 0 }: Options): Placement {
+export function placeNear(anchor: Rect, { width, height }: Size, { region, open, cards, gap = 8, limit, keep, minShown = 1, shrink = false }: Options): Placement {
   const obstacles = [anchor, ...open]
   const minHeight = shrink ? Math.min(height, minShown) : height
   const usableHeight = height / 2
-  const roomLimit = Math.max(height, reserve)
   const lastLeft = region.right - width
   const boxAt = (left: number, top: number, shown: number): Rect => ({ left, top, right: left + width, bottom: top + shown })
   const result = (left: number, top: number, shown: number, near: boolean): Placement => ({
@@ -75,7 +73,7 @@ export function placeNear(anchor: Rect, { width, height }: Size, { region, open,
       if (shown <= bestShown) return
     } else {
       const covered = cards.reduce((total, card) => total + overlap(box, card), 0)
-      const room = shrink ? heightAt(left, top, [{ ...anchor, top: anchor.top - gap }, ...open], roomLimit) : height
+      const room = shrink ? heightAt(left, top, [{ ...anchor, top: anchor.top - gap }, ...open]) : height
       const offCards = covered === 0
       const sameCardClearance = offCards === (bestCovered === 0)
       const preferred = sameCardClearance ? room > bestRoom || (room === bestRoom && covered < bestCovered) : offCards

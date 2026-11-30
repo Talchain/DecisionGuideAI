@@ -1069,15 +1069,18 @@ describe.each([true, false])('one grouped card footer with the Olumi look %s', (
           if (mark !== undefined) {
             expect(mark.closest(level === 'simple' ? '[data-simple-foot]' : '.ok-dt-foot')).not.toBeNull()
             expect(mark).not.toHaveAttribute('tabindex')
+            expect(mark).toHaveAttribute('aria-label', lines.join('\n'))
             expect(hover(mark)).toBe(lines.join('\n'))
-            const host = el.querySelector<HTMLElement>('[data-testid="card-tab-stop"]')!
-            vi.useFakeTimers()
-            try {
-              act(() => host.focus())
-              act(() => vi.advanceTimersByTime(TIP_DELAY))
-              expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toBe(lines.join('\n'))
-              act(() => host.blur())
-            } finally { vi.useRealTimers() }
+            if (!olumiLook) {
+              const host = el.querySelector<HTMLElement>('[data-testid="card-tab-stop"]')!
+              vi.useFakeTimers()
+              try {
+                act(() => host.focus())
+                act(() => vi.advanceTimersByTime(TIP_DELAY))
+                expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toBe(lines.join('\n'))
+                act(() => host.blur())
+              } finally { vi.useRealTimers() }
+            }
           }
           cleanup()
         }

@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Position, ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import type { View, ViewLink } from '../../../client'
 import { useViewStore } from '../../../store'
@@ -14,7 +14,7 @@ import { DIRECTION_NOT_SETTLED, DOUBT_DASH, EDGE_NEUTRAL, EFFECT_STROKES, GOLD, 
 import { effectMidpoint } from '../geometry'
 import { setDefaultLevel, useSimpleLevel } from '../../simpleStore'
 import { useFocusPath } from '../../bands/focusPath'
-import { TIP_DELAY } from '../../../look/Tip'
+import { BOARD_NOTE_DELAY } from '../../../look/Tip'
 import { ICONS } from '../../../look/icons'
 import { installPlaceHost } from '../../../look/placeHost'
 import { lanePlaceHost } from '../../../look/placeReaders'
@@ -380,17 +380,19 @@ describe('the midpoint mark (panel-visual system L2)', () => {
     }
     expect(new Set(Object.values(classes)).size, 'six directions, six icons').toBe(6)
   })
-  it('L2b the link is named by core\'s words (title, causal.text, author title), and its Tip says them with the effect\'s text and title once each; a mark core gave no words for says its registry entry\'s words, written nowhere in the edge', () => {
+  it('L2b the link is named by core\'s words (title, causal.text, author title), and the board note uses causal wording and the direction mark', () => {
     vi.useFakeTimers()
     const l = dir('raises', { effect: { text: 'a lot', title: 'About a lot more per week' }, title: 'Core\'s link title' } as Partial<ViewLink>); l.causal!.text = 'More A raises B'
     const c = draw(l)
     expect(g(c).getAttribute('aria-label')).toBe('More A raises B\nCore\'s link title')
-    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
-    expect(screen.getByRole('tooltip').textContent, 'core\'s words, deduplicated, in order').toBe('More A raises B\nCore\'s link title\na lot\nAbout a lot more per week')
+    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+    expect(screen.getByTestId('board-note')).toHaveTextContent('More A raises B')
+    expect(screen.getByTestId('board-note')).not.toHaveTextContent('Core\'s link title')
     cleanup()
-    const lower = draw(dir('lowers'))
-    fireEvent.pointerEnter(g(lower)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
-    expect([g(lower).getAttribute('aria-label'), screen.getByRole('tooltip').textContent]).toEqual([ICONS['link-lowers'].hover, ICONS['link-lowers'].hover])
+    const lower = draw(dir('lowers', { causal: { ...base.causal!, sign: 'decreases' } }))
+    fireEvent.pointerEnter(g(lower)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+    expect(g(lower)).toHaveAttribute('aria-label', ICONS['link-lowers'].hover)
+    expect(within(screen.getByTestId('board-note')).getByRole('img', { name: ICONS['link-lowers'].hover })).toBeInTheDocument()
     cleanup()
     const n = draw(none())
     expect(g(n).getAttribute('aria-label')).toBe(ICONS['link-none'].hover)
@@ -419,16 +421,15 @@ describe('the midpoint mark (panel-visual system L2)', () => {
 
 describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for the pointer and for focus', () => {
   const dir = (extra: Partial<ViewLink> = {}) => ({ ...withCausal('increases'), title: '', direction: 'raises', effect: { text: 'a lot', title: 'About a lot more per week' }, ...extra }) as unknown as ViewLink
-  const WORDS = 'More A raises B\na lot\nAbout a lot more per week'
+  const WORDS = 'More A raises B'
   const withText = () => { const l = dir(); l.causal!.text = 'More A raises B'; return l }
   const tips = () => screen.queryAllByRole('tooltip')
-  it('the pointer on the line opens the Tip after exactly 150 ms with core\'s words, and leaving closes it at once; no native title is written anywhere on the link', () => {
+  it('the pointer on the line opens the note after 400 ms and leaving closes it at once', () => {
     vi.useFakeTimers()
     const c = draw(withText())
-    expect(TIP_DELAY).toBe(150)
     fireEvent.pointerEnter(g(c))
-    act(() => { vi.advanceTimersByTime(TIP_DELAY - 1) })
-    expect(tips(), 'not yet at 149 ms').toHaveLength(0)
+    act(() => { vi.advanceTimersByTime(399) })
+    expect(tips()).toHaveLength(0)
     act(() => { vi.advanceTimersByTime(1) })
     expect(screen.getByRole('tooltip').textContent).toBe(WORDS)
     expect(g(c).getAttribute('aria-describedby'), 'the link is described by the open Tip').toBe(screen.getByRole('tooltip').id)
@@ -445,7 +446,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
       if (this.matches('aside[aria-label="Outputs dock"]')) return new DOMRect(650, 0, 350, 800)
       if (this.matches('[data-view-link-mark]')) return new DOMRect(630, 200, 12, 12)
       if (this.matches('.react-flow__node')) return new DOMRect(500, 150, 125, 70)
-      if (this.matches('[data-testid="lane-tip"]')) return new DOMRect(0, 0, 100, 40)
+      if (this.matches('[data-testid="board-note"]')) return new DOMRect(0, 0, 100, 40)
       return new DOMRect()
     })
     try {
@@ -461,7 +462,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
         </div>
       </>)
       fireEvent.pointerEnter(g(container))
-      act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+      act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
       const { style } = screen.getByRole('tooltip')
       expect([style.getPropertyValue('--tip-x'), style.getPropertyValue('--tip-y')]).toEqual(['542px', '220px'])
     } finally {
@@ -475,25 +476,25 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     const only = (extra: object) => ({ ...first, doubt: false, alert: false, proposed: false, causal: null, kind: 'plain', label: '', effect: null, title: 'What core says of this link', ...extra }) as unknown as ViewLink
     for (const l of [only({ role: null }), only({ role: 'input' }), only({ role: 'measures' }), only({ role: 'size' })]) {
       const c = draw(l)
-      fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+      fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
       expect([screen.getByRole('tooltip').textContent, g(c).getAttribute('aria-label')], String((l as { role: unknown }).role)).toEqual(['What core says of this link', 'What core says of this link'])
       cleanup()
     }
     // CONTRAST: a link core sent no words for, and no mark for, opens nothing.
     const c = draw(only({ role: null, title: '' }))
-    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(tips()).toHaveLength(0)
   })
   it('Escape closes the Tip whichever way it opened', () => {
     vi.useFakeTimers()
     const c = draw(withText())
-    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(tips()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(tips()).toHaveLength(0)
     cleanup()
     draw(withText())
-    act(() => { useViewFocusLink.setState({ id: 'e' }) }); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    act(() => { useViewFocusLink.setState({ id: 'e' }) })
     expect(tips()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(tips(), 'a focused link\'s Tip too').toHaveLength(0)
@@ -502,14 +503,14 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     vi.useFakeTimers()
     const c = draw(withText())
     act(() => { useViewFocusLink.setState({ id: 'e' }) })
-    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(tips()).toHaveLength(1)
     fireEvent.pointerLeave(g(c))
     expect(tips(), 'focus still holds it').toHaveLength(1)
     act(() => { useViewFocusLink.setState({ id: null }) })
     expect(tips(), 'closes with the focus').toHaveLength(0)
   })
-  it('a link with keyboard focus opens the same Tip after the same 150 ms, anchored to the mark, and the Tip follows the mark when the board is panned or zoomed', () => {
+  it('a link with keyboard focus opens the same Tip immediately, anchored to the mark, and the Tip follows the mark when the board is panned or zoomed', () => {
     vi.useFakeTimers()
     let at = { left: 100, top: 50, width: 12, height: 12 }
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -518,14 +519,11 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     })
     draw(dir())
     act(() => { useViewFocusLink.setState({ id: 'e' }) })
-    expect(tips(), 'focus alone is not instant').toHaveLength(0)
-    act(() => { vi.advanceTimersByTime(TIP_DELAY) })
     expect(screen.getByRole('tooltip').style.getPropertyValue('--tip-x')).toBe(`${100 + 12 + 8}px`)
     // The board is panned: the Tip keeps its first measure, so it closes as a scroll closes it, and the focused link opens it again where the mark now is.
     at = { left: 300, top: 220, width: 12, height: 12 }
     act(() => { flow!.setState({ transform: [40, 30, 1.5] }) })
-    expect(tips(), 'closed by the pan').toHaveLength(0)
-    act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    expect(tips()).toHaveLength(1)
     expect([screen.getByRole('tooltip').style.getPropertyValue('--tip-x'), screen.getByRole('tooltip').style.getPropertyValue('--tip-y')]).toEqual([`${300 + 12 + 8}px`, '220px'])
     act(() => { useViewFocusLink.setState({ id: null }) })
     expect(tips(), 'closes with the focus').toHaveLength(0)
@@ -546,7 +544,6 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     // Real keyboard focus on the wrapper: the Tip opens only on a focus ring (`:focus-visible`), which a store write alone does not give it.
     act(() => { wrapper.focus() })
     act(() => { useViewFocusLink.setState({ id: 'e' }) })
-    act(() => { vi.advanceTimersByTime(TIP_DELAY) })
     const id = screen.getByRole('tooltip').id
     expect(wrapper.getAttribute('aria-describedby')).toBe(`words-0 ${id}`)
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -556,7 +553,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
   it('a pan while the pointer rests on the link closes its Tip too (the pointer\'s Tip is no longer left detached)', () => {
     vi.useFakeTimers()
     const c = draw(withText())
-    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+    fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(tips()).toHaveLength(1)
     act(() => { flow!.setState({ transform: [10, 10, 1] }) })
     expect(tips()).toHaveLength(0)
