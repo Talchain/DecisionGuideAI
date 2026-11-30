@@ -172,6 +172,7 @@ const OLUMI_OWNED_BLUE_ALLOWLIST = {
   'olumiView/v12/cards/marks.tsx': ['text-info'], // Olumi's change glyph.
   'olumiView/v12/chat/OlumiAsks.tsx': ['border-info/30', 'bg-info', 'bg-info/30'], // Olumi's question and its question progress marks.
   'olumiView/v12/chat/richText.tsx': ['text-info'], // A source link rendered inside Olumi's reply.
+  'olumiView/v12/frame/FramePage.tsx': ['text-info'], // Frame A: Olumi's read (its lead and mark) and the heading of a card that is Olumi's own.
   'olumiView/v12/journey/JourneyRecord.tsx': ['border-info/40', 'text-info'], // Olumi-authored timeline entries and its kept suggestions.
 }
 const FLOATING_TOOLBAR_LANE_BLUE_ALLOWLIST = {
