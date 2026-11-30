@@ -10,6 +10,7 @@ import type { ViewCard } from '../../client'
 import { Hover } from '../../look/Hover'
 import { ICONS, LabelledIcon, OkIcon, type IconId } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
+import { cardAttributionText } from '../edit/boardNoteLines'
 import { authorWordsOf, whoseOf, type AuthorFact } from './authorFacts'
 import { ADOPTED_LEAD } from './words'
 
@@ -57,10 +58,7 @@ export function CardAuthorMark({ facts }: { facts: readonly AuthorFact[] }): JSX
   const olumi = facts.some((fact) => fact.whose !== 'person')
   const person = facts.some((fact) => fact.whose !== 'olumi')
   const whose = olumi && person ? 'mixed' : olumi ? 'olumi' : 'person'
-  const words = facts.map(({ about, words, adoptedBy }) => {
-    const line = `${about} · ${words}`
-    return adoptedBy === undefined ? line : `${line} · ${ADOPTED_LEAD} ${adoptedBy}`
-  }).join('\n')
+  const words = cardAttributionText(facts)
   return (
     <Named words={words} className="ok-author" primaryOnHostFocus attrs={{ 'data-card-author-mark': whose }}>
       {olumi ? <OlumiMark /> : null}

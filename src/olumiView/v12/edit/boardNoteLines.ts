@@ -1,6 +1,8 @@
 import type { ViewCard, ViewLink, ViewModel } from '../../client'
 import { QUESTION } from '../../layout'
 import type { IconId } from '../../look/icons'
+import type { AuthorFact } from '../cards/authorFacts'
+import { ADOPTED_LEAD } from '../cards/words'
 import { linkKey } from '../fields/fields'
 
 type NoteText = { text: string; at: string }
@@ -11,6 +13,13 @@ const directions = { raises: 'link-raises', lowers: 'link-lowers', depends: 'lin
 const authors = { theirs: ['person-mark'], olumi: ['olumi-mark'], mixed: ['person-mark', 'olumi-mark'] } as const
 
 const present = (text: string | undefined | null): text is string => text != null && text !== ''
+
+export function cardAttributionText(facts: readonly AuthorFact[]): string {
+  return facts.map(({ about, words, adoptedBy }) => {
+    const line = `${about} · ${words}`
+    return adoptedBy === undefined ? line : `${line} · ${ADOPTED_LEAD} ${adoptedBy}`
+  }).join('\n')
+}
 
 export function cardNoteLines(card: ViewCard, effects: readonly BoardNoteLine[], questions: readonly BoardNoteLine[]): readonly BoardNoteLine[] {
   const line = (text: string | undefined, path: string, marks?: readonly IconId[]): BoardNoteLine[] =>

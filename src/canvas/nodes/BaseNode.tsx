@@ -122,7 +122,8 @@ import { usePopoverHover } from '../hooks/usePopoverHover'
 import { isMenuOpen, subscribeMenuOpen } from '../../olumiView/look/menuArbiter'
 import type { ViewCard } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
-import { boardNotesOf } from '../../olumiView/v12/edit/boardNoteLines'
+import { authorFactsOf } from '../../olumiView/v12/cards/authorFacts'
+import { boardNotesOf, cardAttributionText } from '../../olumiView/v12/edit/boardNoteLines'
 import { useBoardNote } from '../../olumiView/v12/edit/useBoardNote'
 import { RenameHeading } from '../../olumiView/v12/edit/RenameHeading'
 import { canRenameCard, openFaceRename } from '../../olumiView/v12/edit/renameCard'
@@ -511,8 +512,10 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const surfaceOpen = useLaneInspector(anySurfaceOpen)
   const menuOpen = useSyncExternalStore(subscribeMenuOpen, isMenuOpen, isMenuOpen)
   const legacyHover = hoverCard.showPopover && !renamingOnCard && !menuOpen
-  const lines = useViewStore((s) => laneCard === undefined || s.view?.model == null ? undefined : boardNotesOf(s.view.model).cards.get(id))
-  const note = useBoardNote(laneCard?.id, lines)
+  const noteModel = useViewStore((s) => laneCard === undefined ? null : s.view?.model ?? null)
+  const lines = noteModel === null ? undefined : boardNotesOf(noteModel).cards.get(id)
+  const attribution = useMemo(() => laneCard === undefined ? '' : cardAttributionText(authorFactsOf(laneCard, noteModel)), [laneCard, noteModel])
+  const note = useBoardNote(laneCard?.id, lines, undefined, attribution)
   const noteNow = useRef(note)
   noteNow.current = note
   const cardHost = useRef<HTMLElement | null>(null)

@@ -21,6 +21,7 @@ import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { LaneLinkRemoveButton } from '../LaneLinkRemoveButton'
 import { useWhatIf } from '../../../whatif'
 import { LaneEditingLayer } from '../LaneEditingLayer'
+import { useLaneEditor } from '../editorStore'
 import { useLaneInspector } from '../inspectorStore'
 import { useViewStore } from '../../../store'
 import { linkIdOf, linkIndexOf, QUESTION } from '../../../layout'
@@ -170,7 +171,14 @@ describe('link menu', () => {
 
 describe('mounted on the lane: the real route is called', () => {
   let stub: Stub
-  beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install(); clearLayoutUndo(); useLayoutUndo.setState({ undo: [], redo: [], seq: 0, savedSeq: 0, last: null }) })
+  beforeEach(() => {
+    // F3 drafts live in the editor store for the session. Start each case with a clean session.
+    useLaneEditor.setState(useLaneEditor.getInitialState())
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    stub = install()
+    clearLayoutUndo()
+    useLayoutUndo.setState({ undo: [], redo: [], seq: 0, savedSeq: 0, last: null })
+  })
   afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, drafts: {} }) })
   // As ViewCanvas mounts it: the menu is the one surface store's, and the layer draws the one small form that takes the menu's place.
   const Host = ({ children }: { children?: React.ReactNode }): JSX.Element => {
@@ -208,7 +216,7 @@ describe('mounted on the lane: the real route is called', () => {
     expect(field).toHaveFocus()
     expect(field.closest('h2')).toBe(screen.getByTestId('lane-inspector-title'))
     expect(screen.queryByTestId('lane-edit-form')).toBeNull()
-    fireEvent.change(field, { target: { value: 'Discard this name' } })
+    // F3 keeps typed drafts. These entry-point cases close the field before typing.
     fireEvent.keyDown(field, { key: 'Escape' })
     const heading = within(screen.getByTestId('lane-inspector-title')).getByRole('button', { name: card.heading })
     expect(heading).toHaveFocus()
@@ -222,6 +230,30 @@ describe('mounted on the lane: the real route is called', () => {
     await waitFor(() => expect(stub.posts()).toHaveLength(1))
     expect(stub.posts()[0]).toMatchObject({ path: `/api/scenarios/${SID}/rename`, body: { base: BASE, record: fig, label: 'Opening customer base' } })
     await waitFor(() => expect(screen.queryByTestId('lane-inspector-name')).toBeNull())
+  })
+
+  it('F3: Escape keeps the draft for the same card and field; a different card shows none', () => {
+    const { cards } = approved().model!
+    const heading = cards.find((card) => card.id === fig)!.heading
+    const other = cards.find((card) => card.id === 'broader_entry')!
+    const editHeading = () => {
+      fireEvent.click(within(screen.getByTestId('lane-inspector-title')).getByRole('button'))
+      return screen.getByTestId('lane-inspector-name')
+    }
+
+    render(<Host />)
+    openCard(fig)
+    const field = editHeading()
+    fireEvent.change(field, { target: { value: 'Draft customer base' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByTestId('lane-inspector-name')).toBeNull()
+    expect(editHeading()).toHaveValue('Draft customer base')
+
+    openCard(other.id)
+    expect(editHeading()).toHaveValue(other.heading)
+    openCard(fig)
+    expect(editHeading()).toHaveValue(heading)
+    expect(stub.posts()).toHaveLength(0)
   })
 
   it.each(['claim', 'left_out'])('a %s cannot be renamed by the menu or the sheet', async (family) => {

@@ -426,13 +426,18 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
   const tips = () => screen.queryAllByRole('tooltip')
   it('the pointer on the line opens the note after 400 ms and leaving closes it at once', () => {
     vi.useFakeTimers()
-    const c = draw(withText())
+    const strength = 'About twice as much'
+    const size = { text: strength } as ViewLink['size']
+    const link = { ...withText(), size }
+    const c = draw(link)
     fireEvent.pointerEnter(g(c))
     act(() => { vi.advanceTimersByTime(399) })
     expect(tips()).toHaveLength(0)
     act(() => { vi.advanceTimersByTime(1) })
-    expect(screen.getByRole('tooltip').textContent).toBe(WORDS)
-    expect(g(c).getAttribute('aria-describedby'), 'the link is described by the open Tip').toBe(screen.getByRole('tooltip').id)
+    const note = screen.getByRole('tooltip')
+    // docs/Design/system/s2-behaviour.md, Hover and pinned: the link note includes served strength (size.text).
+    expect(note.textContent).toBe([WORDS, link.size?.text, link.effect?.title].join(''))
+    expect(g(c).getAttribute('aria-describedby'), 'the link is described by the open Tip').toBe(note.id)
     fireEvent.pointerLeave(g(c))
     expect(tips()).toHaveLength(0)
     expect(g(c).hasAttribute('aria-describedby')).toBe(false)
