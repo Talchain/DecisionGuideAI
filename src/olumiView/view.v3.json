@@ -6942,6 +6942,27 @@
            ],
            "additionalProperties": false
           }
+         },
+         "alternative": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string",
+            "const": "c3"
+           },
+           "label": {
+            "type": "string"
+           },
+           "value": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "id",
+           "label",
+           "value"
+          ],
+          "additionalProperties": false
          }
         },
         "required": [

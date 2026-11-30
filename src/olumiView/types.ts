@@ -1244,6 +1244,11 @@ export type View = {
         label: string
         value: number | null
       }>
+      alternative?: {
+        id: "c3"
+        label: string
+        value: number
+      }
     }>
     trial_questions?: Array<{
       id: string

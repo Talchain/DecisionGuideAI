@@ -27,7 +27,7 @@ import { useLaneInspector } from '../edit/inspectorStore'
 import { useViewStore } from '../../store'
 
 /** `answers`: core's typed question id (question-answer CONTRACT §2) when core sent this question typed: the answer is bound to it by identity. */
-type ChoiceId = 'c1' | 'c2'
+type ChoiceId = 'c1' | 'c2' | 'c3'
 export interface AskedQuestion {
   readonly key: string; readonly view: string; readonly text: string; readonly id: string | null; readonly edit: object | null; readonly answers?: string | null
   readonly choices?: readonly { id: ChoiceId; label: string; /** null: core's "Something else" on an offered deadline (no figure). */ value?: number | null }[] | null
@@ -70,6 +70,8 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: 
   const [sending, setSending] = useState(false)
   const [choosing, setChoosing] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  // PL 0544.2: a deadline's second meaning (c3) is shown only once its "Something else" (c2) was pressed on this question, on this page; never before.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   // One surface at a time (Paul, 19 Nov): a card's pop-over opening folds this answer box. What was typed stays in `drafts`, and the question stays as one row.
   const popover = useLaneInspector((s) => (s.current?.kind === 'details' ? s.current.n : null))
   useEffect(() => { if (popover !== null) setOpen(false) }, [popover])
@@ -97,8 +99,10 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: 
     setChoosing(mine)
     try {
       if (await onChoose(q, choice)) setAtKey(questions[i + 1]?.key ?? null)
+      else if (choice === 'c2' && q.choices?.some((c) => c.id === 'c3')) setRevealed((r) => new Set(r).add(mine))
     } finally { setChoosing(null) }
   }
+  const shown = q.choices?.filter((c) => c.id !== 'c3' || revealed.has(mine)) ?? null
   return (
     <section className={`${typography.viewPanelBody} space-y-3 rounded-md border border-info/30 bg-panel p-3`} data-testid="view-model-question" aria-label={head} data-asked={i + 1} data-asked-of={n} data-open={open ? '' : undefined}>
       <p className="sr-only">{head}</p>
@@ -130,9 +134,9 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose }: 
       </div>
       {!open ? null : (
         <div id="view-question-open" className="space-y-3" data-testid="view-question-open">
-          {q.answers == null || q.choices == null || onChoose === undefined || (held && choosing !== mine) ? null : (
+          {q.answers == null || shown == null || onChoose === undefined || (held && choosing !== mine) ? null : (
             <div role="group" aria-label={q.text} aria-busy={choosing === mine} className="flex flex-wrap items-center gap-1">
-              {q.choices.map(({ id, label }) => <button key={id} type="button" className={USE_CLASS} disabled={sending || choosing !== null} onClick={() => void choose(id)}>{label}</button>)}
+              {shown.map(({ id, label }) => <button key={id} type="button" className={USE_CLASS} data-choice={id} disabled={sending || choosing !== null} onClick={() => void choose(id)}>{label}</button>)}
             </div>
           )}
           {own ? null : (

@@ -9,6 +9,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { OlumiAsks, resetRemovedQuestions, type AskedQuestion } from '../OlumiAsks'
+import { questionsOf } from '../../../reasoning/answer'
 
 const ask = (k: string): AskedQuestion => ({ key: 'c:' + k, view: 'model.coaching_questions.' + k, text: `Question ${k}?`, id: null, edit: null, answers: null })
 const A = ask('A'), B = ask('B'), C = ask('C')
@@ -82,5 +83,52 @@ describe('Core’s offered answers', () => {
     fireEvent.click(view.getByTestId('view-question-toggle'))
     expect(view.queryByRole('group', { name: offered.text })).toBeNull()
     expect(view.getByTestId('view-question-answer')).toBeVisible()
+  })
+})
+
+describe('PL 0544.2: a deadline’s second meaning is revealed only by “Something else”', () => {
+  const C1 = { id: 'c1' as const, label: 'Yes: “Wait of 10 days or less” happens 10 days from now at the latest', value: 10 }
+  const C2 = { id: 'c2' as const, label: 'Something else', value: null }
+  const C3 = { id: 'c3' as const, label: 'Use 10 days as the maximum for “Wait for a check-up at the end of March”: 10 days or less meets it', value: 10 }
+  const due: AskedQuestion = { ...A, answers: 'typed-due', choices: [C1, C2, C3] }
+  const shownChoices = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('[role="group"] button')].map((b) => b.dataset.choice)
+  it('hidden until c2 is pressed, then shown beside c1/c2; selecting it sends c3 and moves on; a question without it never shows one', async () => {
+    // c2 writes nothing (false); c3 sets it (true).
+    const onChoose = vi.fn(async (_q: AskedQuestion, choice: string) => choice !== 'c2')
+    const view = render(<OlumiAsks questions={[due, B]} scope="s_test" held={false} body={(q) => q.text} onAnswer={async () => true} onChoose={onChoose} />)
+    fireEvent.click(view.getByTestId('view-question-toggle'))
+    expect(shownChoices(view.container)).toEqual(['c1', 'c2'])
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: C2.label })) })
+    expect(shownChoices(view.container)).toEqual(['c1', 'c2', 'c3'])
+    expect(chosen(view.container)).toBe('Question A?')
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: C3.label })) })
+    expect(onChoose.mock.calls.map(([, c]) => c)).toEqual(['c2', 'c3'])
+    expect(chosen(view.container)).toBe('Question B?')
+    cleanup()
+    // CONTRAST: c1 pressed first never reveals it; and a question with only c1/c2 (an older offer) shows no third button after c2.
+    const two: AskedQuestion = { ...A, answers: 'typed-two', choices: [C1, C2] }
+    const v2 = render(<OlumiAsks questions={[two]} scope="s_test" held={false} body={(q) => q.text} onAnswer={async () => true} onChoose={async () => false} />)
+    fireEvent.click(v2.getByTestId('view-question-toggle'))
+    await act(async () => { fireEvent.click(v2.getByRole('button', { name: C2.label })) })
+    expect(shownChoices(v2.container)).toEqual(['c1', 'c2'])
+    cleanup()
+    const v3 = render(<OlumiAsks questions={[due]} scope="s_test" held={false} body={(q) => q.text} onAnswer={async () => true} onChoose={async () => false} />)
+    fireEvent.click(v3.getByTestId('view-question-toggle'))
+    await act(async () => { fireEvent.click(v3.getByRole('button', { name: C1.label })) })
+    expect(shownChoices(v3.container)).toEqual(['c1', 'c2'])
+  })
+})
+
+describe('PL 0544.2: core’s `alternative` read as the third choice of a `due` question only', () => {
+  const two = [{ id: 'c1', label: 'Yes: latest', value: 10 }, { id: 'c2', label: 'Something else', value: null }]
+  const alt = { id: 'c3', label: 'Use 10 days as the maximum', value: 10 }
+  const read = (q: Record<string, unknown>) => questionsOf({ questions: [{ id: 'q1', text: 'T?', about: 'r_9', unit: 'day', ...q }] } as never)[0]?.choices?.map((c) => c.id) ?? null
+  it('kept after c1/c2 on a due offer; ignored when malformed, on a value question, or where the two choices are not served', () => {
+    expect(read({ role: 'due', choices: two, alternative: alt })).toEqual(['c1', 'c2', 'c3'])
+    expect(read({ role: 'due', choices: two })).toEqual(['c1', 'c2'])
+    expect(read({ role: 'due', choices: two, alternative: { ...alt, value: null } })).toEqual(['c1', 'c2'])
+    expect(read({ role: 'due', choices: two, alternative: { ...alt, id: 'c2' } })).toEqual(['c1', 'c2'])
+    expect(read({ role: 'value', choices: [{ id: 'c1', label: '12', value: 12 }, { id: 'c2', label: '20', value: 20 }], alternative: alt })).toEqual(['c1', 'c2'])
+    expect(read({ role: 'due', alternative: alt })).toBeNull()
   })
 })
