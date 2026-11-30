@@ -87,22 +87,30 @@ const noneWords = (r: Row): string | null => {
   const w = (r as { state_text?: string | null }).state_text || r.text
   return w != null && w !== '' ? w : null
 }
-/** What a person can read of a row beside its words: its hover's title and question, and Olumi's mark (marks.tsx ResultRow). */
+/** Rows for aims other than the headline's, with their positions in Core's rows. */
+export function otherRows(card: ViewCard) {
+  const head = card.headline?.aim_id ?? null
+  return card.rows.map((r, i) => ({ r, i })).filter(({ r }) => r.aim_id != null && r.aim_id !== head)
+}
+
+/** Older View payloads can include this attribution on a withheld row too. */
+export const rowAuthorMark = (r: Row): Mark | null => (r as Row & { olumi?: Mark | null }).olumi ?? null
+
+/** The row's hover, question and attribution must agree before it can be shared. */
 const readOf = (r: Row) => {
-  const x = r as { title?: string | null; question?: string | null; olumi?: Mark | null; likely?: Mark | null }
-  return { title: x.title ?? '', question: x.question ?? '', olumi: x.olumi ?? null, likely: x.likely ?? null }
+  const x = r as { title?: string | null; question?: string | null; likely?: Mark | null }
+  return { title: x.title ?? '', question: x.question ?? '', olumi: rowAuthorMark(r), likely: x.likely ?? null }
 }
 
 /**
  * Per aim an option's other rows name (rows[].aim_id, other than its headline's): the state every option says alike for that aim, when every
  * option has such a row, none of them is worked out, and their words AND title AND question AND Olumi mark are equal (a row with a likely-value
  * mark is never shared: the said-once line has no place for it). Said once on that aim's card, with the shared title and question its hover and
- * the shared Olumi mark beside it; the option rows say nothing of it. Rows that differ in any of these are each drawn, with their own hover.
+ * the shared attribution in the foot; the option rows say nothing of it. Rows that differ in any of these are each drawn, with their own hover.
  */
-export function sharedRowStates(model: ViewModel | null): ReadonlyMap<string, Said> {
+export function sharedRowStates(model: ViewModel | null, lane = isOlumiCoreLane()): ReadonlyMap<string, Said> {
   const opts = optionsOf(model), out = new Map<string, Said>()
   if (opts.length < 2) return out
-  const lane = isOlumiCoreLane()
   const aims = new Set(opts.flatMap((c) => c.rows.flatMap((r) => (r.aim_id != null && r.aim_id !== (c.headline?.aim_id ?? null) ? [r.aim_id] : []))))
   for (const aim of aims) {
     const rows = opts.flatMap((c) => {

@@ -1,7 +1,6 @@
 /**
  * DL-424 (13 Nov): at 1128x707 the whole board opens on the far (one-line) face, and the chance line was cut mid-word ("about 3% chance, on Ol…",
- * the served 9687fe63 at zoom 0.416). The far line is core's chance words whole ("about 3% chance"), with core's Olumi mark for the figure it
- * rests on, titled with Core's full sentence. A withheld chance uses an empty outline with Core's reason in hover.
+ * the served 9687fe63 at zoom 0.416). The far line is core's chance words whole ("about 3% chance"), with Core’s full sentence on hover. A withheld chance uses an empty outline with Core's reason in hover.
  * Real path: CoreCard with the v4 live draft's cards (fixtures/live-v4-cards.json, s_037fa202ee78), on the far rung as the canvas sets it.
  * Read from BaseNode's far line and bound by card id.
  */
@@ -34,13 +33,12 @@ const mount = (id: string, rung: 'line' | 'full') => {
 const far = (id: string) => { const { card, c } = mount(id, 'line'); return { card, line: within(c).getByTestId('node-lod-line') } }
 
 describe('the far face draws a chance whole (DL-424)', () => {
-  it('a chance resting on Olumi\'s assumption: core\'s chance words whole, then core\'s Olumi mark titled with core\'s full sentence', async () => {
+  it('a chance resting on Olumi\'s assumption: Core’s chance words whole and the assumption in the line’s tip', async () => {
     const { card, line } = far('keep_sending_cold_emails_and_seeking_warm_connections')
     expect(card.headline!.text, 'precondition: core\'s face line carries the assumption clause').toBe("about 3% chance, on Olumi's assumption for 'Time until funding is secured now'")
     expect(within(line).getByTestId('node-lod-line-text').textContent).toBe('about 3% chance')
-    const rested = LIVE.find((c) => c.id === 'time_until_funding_is_secured_now')!
-    const mark = line.querySelector<HTMLElement>(`[data-view="${card.id}.far.olumi.glyph"]`)!
-    expect([mark.textContent, mark.getAttribute('aria-label'), await tipOf(mark)]).toEqual([rested.olumi!.glyph, card.headline!.title, card.headline!.title])
+    expect(line.querySelector(`[data-view="${card.id}.far.olumi.glyph"]`)).toBeNull()
+    expect((await tipOf(line)).split('\n')).toContain(card.headline!.title)
   })
 
   it('shows an empty dashed outline for a withheld chance and keeps Core’s whole reason in hover', async () => {

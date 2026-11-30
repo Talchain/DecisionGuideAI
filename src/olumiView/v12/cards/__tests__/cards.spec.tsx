@@ -28,8 +28,10 @@ import { cardKindOf, dsKindOf } from '../kind'
 import { letterAt, optionLetters } from '../letters'
 import { TIP_DELAY } from '../../../look/Tip'
 import { ICONS } from '../../../look/icons'
-import { AuthorMark, cardMarksOf, QuestionMark, LIMIT_MEANS, MARK_CAP, MORE_MARKS, OLUMI_ASKS, WORTH_ICON, worthCheckingOf, worthMarksOf } from '../marks'
+import { AuthorMark, cardMarksOf, OlumiAsksMark, QuestionMark, LIMIT_MEANS, MARK_CAP, MORE_MARKS, OLUMI_ASKS, WORTH_ICON, worthCheckingOf, worthMarksOf } from '../marks'
+import { tipOnFocus } from '../../../__tests__/tipHelpers'
 import { chanceParts, headlineChanceRow, onceWords, sharedNoChanceOf, unsizedWords } from '../words'
+import { authorFactsOf } from '../authorFacts'
 import { needsOf } from '../../fields/fields'
 
 const load = (f: string) => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures', f), 'utf8')) as View
@@ -41,12 +43,13 @@ const withCard = (v: View, card: ViewCard): View => ({ ...v, model: { ...v.model
 
 const Node = CoreCard as unknown as (p: NodeProps) => JSX.Element
 /** The real card, at a level, on a View. */
-const draw = (view: View, id: string, level: Level = 'working'): HTMLElement => {
+const draw = (view: View, id: string, level: Level = 'working', focusable = false): HTMLElement => {
   setDefaultLevel(level)
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
   useMe.setState({ me: { id: view.you_id, name: view.you }, status: 'ready' })
-  return render(<ReactFlowProvider><Node {...({ id, type: 'viewCard', data: { card: cardOf(view, id) }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
-    positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as unknown as NodeProps)} /></ReactFlowProvider>).container
+  const node = <ReactFlowProvider><Node {...({ id, type: 'viewCard', data: { card: cardOf(view, id) }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
+    positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as unknown as NodeProps)} /></ReactFlowProvider>
+  return render(focusable ? <div className="react-flow__node" tabIndex={0} data-testid="card-tab-stop">{node}</div> : node).container
 }
 /** What the one Tip says for a mark: the pointer comes to rest on it and the delay passes. A mark's hover is this, never a native `title` (system rule 3, 20 Nov). */
 const hover = (mark: HTMLElement): string | null => {
@@ -423,52 +426,54 @@ describe('chance qualifiers and Olumi’s mark', () => {
     expect([row.aim_id, headlineChanceRow(cardOf(ASKED, 'second_oven'))]).toEqual([o.headline!.aim_id, null])
   })
 
-  it('Q2 Simple keeps Olumi’s mark beside the chance and puts the qualifier in hover', () => {
+  it('Q2 Simple puts chance authorship in the foot and the qualifier in hover', () => {
     const el = draw(EU, o.id, 'simple')
     const words = el.querySelector<HTMLElement>(`[data-simple-chance="${o.id}"]`)!, qual = el.querySelector<HTMLElement>(`[data-simple-qual="${o.id}"]`)!
     expect(words.textContent).toBe(parts.head)
     expect(el.textContent).not.toContain(parts.qualifier)
     expect(hover(qual)?.split('\n').slice(0, 2)).toEqual([parts.head, parts.qualifier])
     expect(row.olumi, 'precondition: the chance rests on Olumi\'s figures').not.toBeNull()
-    expect(words.querySelector('[data-olumi-mark]')?.getAttribute('aria-label')).toBe(row.olumi!.title)
+    expect(words.querySelector('[data-olumi-mark]')).toBeNull()
+    expect(el.querySelector('[data-simple-foot] [data-card-author-mark]')?.getAttribute('aria-label')).toContain(`${row.aim} · ${row.olumi!.title}`)
   })
 
-  // CHANGED BY DESIGN (Detailed redesign, Paul 17 Nov: each fact said once on the board, whose it is a mark; v12/detailed): every option here carries the same clause, so the
-  // question's rail says it once and the option keeps Olumi's mark beside its number; a clause of its own is its line, Olumi's mark leading.
-  it('Q3 Detailed: a clause every option carries is said once (no qualifier line; Olumi\'s mark beside the number); a clause of the option\'s own is its line, led by Olumi\'s mark; core\'s text glyph is never drawn', () => {
+  it('Q3 Detailed keeps shared and option-specific qualifier wording, with chance authorship in the foot', () => {
     const el = draw(EU, o.id)
-    expect([el.querySelector(`[data-view="${o.id}.headline.qualifier"]`), el.querySelector(`[data-view="${o.id}.row.olumi"] [data-olumi-mark]`)?.getAttribute('aria-label')]).toEqual([null, row.olumi!.title])
+    expect([el.querySelector(`[data-view="${o.id}.headline.qualifier"]`), el.querySelector(`[data-card-author-mark]`)?.getAttribute('aria-label')]).toEqual([null, expect.stringContaining(row.olumi!.title)])
     expect(el.querySelector(`[data-view="${o.id}.row.olumi.glyph"]`)).toBeNull(); cleanup()
     const CLAUSE = 'on an invented condition of this option alone'
     const mine = draw(withCard(EU, { ...o, headline: { ...o.headline!, text: `${parts.head}, ${CLAUSE}` } }), o.id)
     const qual = mine.querySelector<HTMLElement>(`[data-view="${o.id}.headline.qualifier"]`)!
-    expect([qual.textContent, qual.querySelector('[data-olumi-mark]')?.getAttribute('aria-label')]).toEqual([CLAUSE, row.olumi!.title])
+    expect([qual.textContent, qual.querySelector('[data-olumi-mark]')]).toEqual([CLAUSE, null])
+    expect(mine.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).toContain(row.olumi!.title)
     expect(mine.querySelector(`[data-view="${o.id}.row.olumi.glyph"]`)).toBeNull()
   })
 
-  it('Q4 CONTRAST: a chance with no clause has no qualifier line; its mark stays beside the number (core\'s glyph in Detailed, Olumi\'s mark in Simple)', () => {
+  it('Q4 a chance with no clause keeps its value and carries authorship in the foot on both faces', () => {
     const plain = cardOf(FACE, 'second_oven'), r = headlineChanceRow(plain)!
     expect(r.olumi).not.toBeNull()
     const detailed = draw(FACE, plain.id)
-    // CHANGED BY DESIGN (Detailed redesign, Paul 17 Nov: marks, not text glyphs): Olumi's mark beside the number in Detailed too, core's words its name.
-    expect([detailed.querySelector(`[data-view="${plain.id}.headline.qualifier"]`), detailed.querySelector(`[data-view="${plain.id}.row.olumi"] [data-olumi-mark]`)?.getAttribute('aria-label')]).toEqual([null, r.olumi!.title]); cleanup()
-    const simple = draw(FACE, plain.id, 'simple').querySelector<HTMLElement>(`[data-simple-chance="${plain.id}"]`)!
-    expect([simple.querySelector('[data-simple-qual]'), simple.textContent, simple.querySelector('[data-olumi-mark]')?.getAttribute('aria-label')]).toEqual([null, r.value, r.olumi!.title]); cleanup()
+    expect([detailed.querySelector(`[data-view="${plain.id}.headline.qualifier"]`), detailed.querySelector(`[data-card-author-mark]`)?.getAttribute('aria-label')]).toEqual([null, expect.stringContaining(r.olumi!.title)]); cleanup()
+    const face = draw(FACE, plain.id, 'simple')
+    const simple = face.querySelector<HTMLElement>(`[data-simple-chance="${plain.id}"]`)!
+    expect([simple.querySelector('[data-simple-qual]'), simple.textContent, simple.querySelector('[data-olumi-mark]')]).toEqual([null, r.value, null])
+    expect(face.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).toContain(r.olumi!.title)
+    cleanup()
     const own = cardOf(FACE, 'carry_on')
     expect(headlineChanceRow(own)!.olumi, 'precondition: a chance on the person\'s own figures').toBeNull()
     expect(draw(FACE, own.id, 'simple').querySelector(`[data-simple-chance="${own.id}"] [data-olumi-mark]`), 'no mark where core sets none').toBeNull()
   })
 })
 
-describe('"Olumi has a question about this" is Olumi\'s mark, named by core\'s own label', () => {
+describe('"Olumi has a question about this" uses the question bubble', () => {
   const next = CAPACITY.chat.find((t) => t.answer?.next.newest === true)!.answer!.next
 
-  it('A1 Simple: the card core puts its step beside wears Olumi\'s mark in a ring, named by core\'s label; never a speech bubble', () => {
+  it('A1 Simple: the card named by Core\'s step wears the question bubble with Core\'s label', () => {
     expect([next.at !== null, next.label !== ''], 'precondition: core names a card and a label').toEqual([true, true])
     const mark = draw(CAPACITY, next.at!, 'simple').querySelector<HTMLElement>(`[data-olumi-asks="${next.at}"]`)!
     expect([mark.getAttribute('aria-label'), mark.hasAttribute('title'), hover(mark), mark.getAttribute('data-simple-note')]).toEqual([next.label, false, next.label, next.at])
-    expect(mark.querySelector('[data-icon="olumi-ai"]')).not.toBeNull()
-    expect(mark.querySelector('.lucide-message-circle')).toBeNull()
+    expect(mark.querySelector('svg.lucide-message-circle-question')).not.toBeNull()
+    expect(mark.querySelector('[data-icon="olumi-ai"]')).toBeNull()
   })
 
   it('A2 CONTRAST: another card of the same View wears none; where core sends no label the mark has its fixed name', () => {
@@ -477,35 +482,46 @@ describe('"Olumi has a question about this" is Olumi\'s mark, named by core\'s o
     const el = render(<SimpleFace card={other} model={CAPACITY.model} noted notedWords="" />).container
     expect(el.querySelector(`[data-olumi-asks="${other.id}"]`)?.getAttribute('aria-label')).toBe(OLUMI_ASKS)
   })
+
+  it('A3 keyboard focus on the containing card opens the mark\'s name', async () => {
+    const { container } = render(<div className="react-flow__node" tabIndex={0}><OlumiAsksMark id={next.at!} words={next.label} /></div>)
+    const host = container.querySelector<HTMLElement>('.react-flow__node')!
+    expect(await tipOnFocus(host)).toBe(next.label)
+  })
 })
 
 describe('authorship: Olumi\'s mark and a person\'s are distinct on the card, core\'s author words on hover', () => {
   const olumis = cardOf(EU, 'horizon'), theirs = cardOf(EU, 'starting_customers')
-  const said = (c: ViewCard) => `${c.author!.text} · ${c.author!.title}`
+  const said = (c: ViewCard) => `${c.heading} · ${c.author!.text} · ${c.author!.title}`
 
   it('M1 Simple: Olumi\'s card wears Olumi\'s mark and no person, a person\'s card the person\'s and no Olumi; each named by core\'s author words', () => {
     expect([olumis.author!.by, theirs.author!.by]).toEqual(['olumi', 'person'])
-    const a = draw(EU, olumis.id, 'simple').querySelector<HTMLElement>('[data-simple-author]')!
-    expect([a.getAttribute('data-simple-author'), a.querySelector('[data-olumi-mark] [data-icon="olumi-ai"]') !== null, a.querySelector('[data-person-mark]'), a.getAttribute('aria-label'), hover(a)]).toEqual(['olumi', true, null, said(olumis), said(olumis)]); cleanup()
-    const b = draw(EU, theirs.id, 'simple').querySelector<HTMLElement>('[data-simple-author]')!
-    expect([b.getAttribute('data-simple-author'), b.querySelector('[data-person-mark]') !== null, b.querySelector('[data-olumi-mark]'), b.getAttribute('aria-label'), hover(b)]).toEqual(['person', true, null, said(theirs), said(theirs)])
+    const a = draw(EU, olumis.id, 'simple').querySelector<HTMLElement>('[data-card-author-mark]')!
+    expect(a).toHaveAttribute('data-card-author-mark', 'olumi')
+    expect(a.querySelector('[data-olumi-mark] [data-icon="olumi-ai"]')).not.toBeNull()
+    expect(a.querySelector('[data-person-mark]')).toBeNull()
+    expect(a.getAttribute('aria-label')).toContain(said(olumis))
+    expect(hover(a)).toBe(a.getAttribute('aria-label'))
+    cleanup()
+    const b = draw(EU, theirs.id, 'simple').querySelector<HTMLElement>('[data-card-author-mark]')!
+    expect([b.getAttribute('data-card-author-mark'), b.querySelector('[data-person-mark]') !== null, b.querySelector('[data-olumi-mark]'), b.getAttribute('aria-label'), hover(b)]).toEqual(['person', true, null, said(theirs), said(theirs)])
   })
 
   // CHANGED BY DESIGN (Detailed redesign, Paul 17 Nov: each fact said once on the board, whose it is a mark; v12/detailed): the author line is the mark alone, core's author
   // words its name and hover, as Simple draws it.
   it('M2 Detailed: whose a card is, is the same mark as Simple, core\'s author words its name; the words are not drawn', () => {
     const a = draw(EU, olumis.id).querySelector<HTMLElement>(`[data-core-author="${olumis.id}"]`)!
-    expect([a.querySelector('[data-author-mark]')?.getAttribute('data-author-mark'), a.querySelector('[data-olumi-mark]') !== null, a.textContent, a.querySelector('[data-author-mark]')?.getAttribute('aria-label')?.startsWith(olumis.author!.text)]).toEqual(['olumi', true, '', true]); cleanup()
+    expect([a.querySelector('[data-card-author-mark]')?.getAttribute('data-card-author-mark'), a.querySelector('[data-olumi-mark]') !== null, a.textContent, a.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')?.includes(olumis.author!.text)]).toEqual(['olumi', true, '', true]); cleanup()
     const b = draw(EU, theirs.id).querySelector<HTMLElement>(`[data-core-author="${theirs.id}"]`)!
-    expect([b.querySelector('[data-author-mark]')?.getAttribute('data-author-mark'), b.querySelector('[data-person-mark]') !== null, b.querySelector('[data-olumi-mark]'), b.textContent]).toEqual(['person', true, null, ''])
+    expect([b.querySelector('[data-card-author-mark]')?.getAttribute('data-card-author-mark'), b.querySelector('[data-person-mark]') !== null, b.querySelector('[data-olumi-mark]'), b.textContent]).toEqual(['person', true, null, ''])
   })
 
   it('M3 a card core says is mixed wears both marks; a card with no author and no Olumi mark wears none', () => {
     const mixed = { ...theirs, author: { ...theirs.author!, by: 'mixed' as const } }
-    const m = render(<SimpleFace card={mixed} model={EU.model} noted={false} />).container.querySelector<HTMLElement>('[data-simple-author="mixed"]')!
+    const m = render(<SimpleFace card={mixed} model={EU.model} noted={false} />).container.querySelector<HTMLElement>('[data-card-author-mark="mixed"]')!
     expect([m.querySelector('[data-olumi-mark]') !== null, m.querySelector('[data-person-mark]') !== null]).toEqual([true, true]); cleanup()
     const none = { ...theirs, author: null, olumi: null }
-    expect(render(<SimpleFace card={none} model={EU.model} noted={false} />).container.querySelector('[data-author-mark]')).toBeNull()
+    expect(render(<SimpleFace card={none} model={EU.model} noted={false} />).container.querySelector('[data-card-author-mark]')).toBeNull()
   })
 })
 
@@ -537,9 +553,19 @@ describe('figure values at rest', () => {
       expect(within(draw(FACE, card.id, level)).queryByTestId('card-adopted')).toBeNull()
       cleanup()
       lane.mockReturnValue(false)
-      const original = faceOf(draw(FACE, card.id, level), card.id).outerHTML
-      cleanup()
-      expect(faceOf(draw(adopted, card.id, level), card.id).outerHTML).toBe(original)
+      const older = draw(adopted, card.id, level, true)
+      expect(within(older).queryByTestId('card-adopted')).toBeNull()
+      const mark = older.querySelector<HTMLElement>('[data-card-author-mark]')!
+      const attribution = `${card.heading} · ${question} · Olumi’s suggestion, chosen by Bea`
+      expect(hover(mark)).toContain(attribution)
+      const host = within(older).getByTestId('card-tab-stop')
+      vi.useFakeTimers()
+      try {
+        act(() => host.focus())
+        act(() => vi.advanceTimersByTime(TIP_DELAY))
+        expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toContain(attribution)
+        act(() => host.blur())
+      } finally { vi.useRealTimers() }
     } finally { lane.mockRestore() }
   })
 
@@ -891,7 +917,7 @@ describe('the Simple foot\'s state marks (Paul, 17 Nov: the author mark, at most
 describe('C1 the card foot has one order on both faces: state marks, then count badges, then whose it is LAST', () => {
   const UNUSED = "Olumi's analysis doesn't use this figure yet, so changing it won't move any chance."
   const WORTH = [{ code: 'estimate_held_as_one_figure', title: 'A single figure', text: 'Held as one number.', rests_on: [], olumi: true }]
-  const kindOf = (e: Element): string => (e.hasAttribute('data-option-baseline') ? 'baseline' : e.hasAttribute('data-card-more') ? 'more' : e.hasAttribute('data-card-mark') ? 'state' : e.hasAttribute('data-count') ? 'count' : e.hasAttribute('data-author-mark') ? 'author' : '?')
+  const kindOf = (e: Element): string => (e.hasAttribute('data-option-baseline') ? 'baseline' : e.hasAttribute('data-card-more') ? 'more' : e.hasAttribute('data-card-mark') ? 'state' : e.hasAttribute('data-count') ? 'count' : e.hasAttribute('data-card-author-mark') ? 'author' : '?')
   const rank = { baseline: 0, state: 1, more: 2, count: 3, author: 4, '?': 9 } as const
   it('F1 Simple: baseline and the state marks (with "+N") come first, the count badge after them, the author mark last; CONTRAST: the author mark is not first', () => {
     expect(cardOf(ASKED, 'carry_on').author?.by, 'precondition: the card has an author, so its mark is drawn').toBe('person')
@@ -899,7 +925,7 @@ describe('C1 the card foot has one order on both faces: state marks, then count 
     const count = <p className="ok-count" data-count="">2 folded</p>
     const { container } = render(<SimpleFace card={base} model={withCard(ASKED, base).model} noted={false} extra={count} />)
     const foot = container.querySelector(`[data-simple-foot="${base.id}"]`)!
-    const order = [...foot.querySelectorAll('[data-option-baseline], [data-card-mark], [data-card-more], [data-count], [data-author-mark]')].map(kindOf)
+    const order = [...foot.querySelectorAll('[data-option-baseline], [data-card-mark], [data-card-more], [data-count], [data-card-author-mark]')].map(kindOf)
     expect(order.every((k) => k !== '?')).toBe(true)
     expect(order, 'a fixed order: nothing of a later kind before an earlier one').toEqual([...order].sort((a, b) => rank[a as keyof typeof rank] - rank[b as keyof typeof rank]))
     expect([order[0], order.at(-1), order.includes('more'), order.includes('count')]).toEqual(['baseline', 'author', true, true])
@@ -984,7 +1010,7 @@ describe('C7 the figure pencil follows the View edit contract', () => {
       useViewStore.setState({ sid: view.id, view: { ...view, model } })
       const face = render(<SimpleFace card={card} model={model} noted={false} olumiLook />)
       expect(face.getByTestId('view-aim-edit-sales_target')).toBeVisible()
-      expect(face.getByRole('img', { name: olumi.title })).toBeVisible()
+      expect(face.container.querySelector('[data-simple-foot] [data-card-author-mark]')?.getAttribute('aria-label')).toContain(olumi.title)
       if (withQuestion) {
         expect(face.getByRole('button', { name: question.text })).toBeVisible()
       } else {
@@ -1010,6 +1036,53 @@ describe('C7 the figure pencil follows the View edit contract', () => {
     } finally {
       lane.mockRestore()
     }
+  })
+})
+
+describe.each([true, false])('one grouped card footer with the Olumi look %s', (olumiLook) => {
+  const consulting = load('v11/consulting-proposal.view3.json')
+  const launch = load('core-38eebca9/app-launch.view3.json')
+  it.each(['simple', 'working'] as const)('keeps one legacy European entry authorship mark on %s', (level) => {
+    const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
+    try {
+      const view = load('real/european-22cards.view3.json')
+      const card = cardOf(view, 'entry_interpretation')
+      const marks = draw(view, card.id, level).querySelectorAll('[data-card-author-mark]')
+      expect(marks).toHaveLength(1)
+      expect(marks[0]).toHaveAttribute('aria-label', `${card.heading} · ${card.olumi!.title}`)
+    } finally { lane.mockRestore() }
+  })
+  it.each(['simple', 'working'] as const)('keeps every fixture attribution available on %s', (level) => {
+    const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
+    try {
+      for (const view of [consulting, EU, FACE, ASKED, CAPACITY, launch]) {
+        const model = view.model!
+        for (const card of model.cards) {
+          const el = draw(view, card.id, level, true)
+          const marks = el.querySelectorAll<HTMLElement>('[data-card-author-mark]')
+          const lines = authorFactsOf(card, model).map(({ about, words, adoptedBy }) =>
+            [about, words, adoptedBy === undefined ? undefined : `Olumi’s suggestion, chosen by ${adoptedBy}`].filter(Boolean).join(' · '),
+          )
+          expect(marks, card.id).toHaveLength(lines.length === 0 ? 0 : 1)
+          expect(el.querySelectorAll('[data-olumi-mark]:not([data-card-author-mark] *)')).toHaveLength(0)
+          const mark = marks[0]
+          if (mark !== undefined) {
+            expect(mark.closest(level === 'simple' ? '[data-simple-foot]' : '.ok-dt-foot')).not.toBeNull()
+            expect(mark).not.toHaveAttribute('tabindex')
+            expect(hover(mark)).toBe(lines.join('\n'))
+            const host = el.querySelector<HTMLElement>('[data-testid="card-tab-stop"]')!
+            vi.useFakeTimers()
+            try {
+              act(() => host.focus())
+              act(() => vi.advanceTimersByTime(TIP_DELAY))
+              expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toBe(lines.join('\n'))
+              act(() => host.blur())
+            } finally { vi.useRealTimers() }
+          }
+          cleanup()
+        }
+      }
+    } finally { lane.mockRestore() }
   })
 })
 

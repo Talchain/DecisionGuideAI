@@ -422,24 +422,35 @@ export function OkIcon({ id, size = defaultSize(), words, variant, active, inher
 const INTERACTIVE = 'button, a[href], input, select, textarea, summary, [tabindex], [role="button"], [role="menuitem"], [role="tab"], [role="link"], [role="checkbox"], [role="switch"]'
 
 /** An icon alone: an image named by aria-label whose words show through the one Tip (150 ms, beside it), never a native title. It takes keyboard focus so the words are reachable. Inside an interactive ancestor it takes none (one focus stop, the ancestor): the Tip then opens on that ancestor's keyboard focus (standing beside it and describing it while open) and on the pointer resting on the icon itself, so a card's own tip and an icon's tip inside it never open together. */
-export function LabelledIcon({ label, cls, testid, focusable = true, attrs, children }: { label: string; cls: string; testid?: string; focusable?: boolean; /** Pass-through attributes (data marks) for the span. */ attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }) {
+export function LabelledIcon({ label, cls, testid, focusable = true, primaryOnHostFocus = false, attrs, children }: { label: string; cls: string; testid?: string; focusable?: boolean; primaryOnHostFocus?: boolean; /** Pass-through attributes (data marks) for the span. */ attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }) {
   const { handlers, tip, describedBy } = useAnchoredTip(label)
   const el = useRef<HTMLSpanElement>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => { setHost(el.current?.parentElement?.closest<HTMLElement>(INTERACTIVE) ?? null) }, [])
+  useLayoutEffect(() => {
+    const parent = el.current?.parentElement
+    const nearest = parent?.closest<HTMLElement>(INTERACTIVE)
+    // The Simple face has its own details stop inside the canvas card.
+    const card = primaryOnHostFocus ? parent?.closest<HTMLElement>('.react-flow__node[tabindex]') : null
+    const host = primaryOnHostFocus && nearest?.hasAttribute('data-simple-card')
+      ? nearest.parentElement?.closest<HTMLElement>(INTERACTIVE)
+      : nearest
+    setHost(card ?? host ?? null)
+  }, [primaryOnHostFocus])
   const latest = useRef(handlers)
   latest.current = handlers
   useEffect(() => {
     if (host === null) return
     const at = { currentTarget: host } as unknown as SyntheticEvent<HTMLElement>
-    const onFocus = () => latest.current.onFocus(at)
+    // A primary icon opens after secondary icons listening to the host's focus event.
+    const focusEvent = primaryOnHostFocus ? 'focusin' : 'focus'
+    const onFocus = (event: Event) => { if (event.target === host) latest.current.onFocus(at) }
     const onBlur = () => latest.current.onBlur()
     const onKey = (e: Event) => latest.current.onKeyDown({ key: (e as KeyboardEvent).key } as never)
-    host.addEventListener('focus', onFocus); host.addEventListener('blur', onBlur); host.addEventListener('keydown', onKey)
+    host.addEventListener(focusEvent, onFocus); host.addEventListener('blur', onBlur); host.addEventListener('keydown', onKey)
     return () => {
-      host.removeEventListener('focus', onFocus); host.removeEventListener('blur', onBlur); host.removeEventListener('keydown', onKey)
+      host.removeEventListener(focusEvent, onFocus); host.removeEventListener('blur', onBlur); host.removeEventListener('keydown', onKey)
     }
-  }, [host])
+  }, [host, primaryOnHostFocus])
   // While open the ancestor (the one focus stop) carries the description; the previous value is put back on close.
   useEffect(() => {
     if (host === null || describedBy === undefined) return

@@ -151,12 +151,13 @@ describe('Simple receiving face', () => {
 })
 
 describe('Working receiving face', () => {
-  it('W1 shows the bound opener, the bar’s working-level author mark and the question', () => {
-    const target = drawWorking(modelOf(true))
+  it('W1 shows the bound opener, the bar’s attribution in the foot and the question', () => {
+    const model = modelOf(true)
+    const target = drawWorking(model)
     const face = within(target)
     expect(face.getByTestId(opener)).toHaveTextContent(bound.text)
-    expect(target.querySelector('.ok-target [data-author-mark="olumi"]')).toBeVisible()
-    expect(target.querySelector('.ok-target [data-simple-author]')).toBeNull()
+    expect(target.querySelector('.ok-target [data-olumi-mark]')).toBeNull()
+    expect(target.closest('[data-core-card]')?.querySelector('.ok-dt-foot [data-card-author-mark]')?.getAttribute('aria-label')).toContain(model.cards.find((c) => c.id === BAR)!.author!.text)
     expect(face.getByRole('button', { name: label })).toBeVisible()
     expect(face.getByTestId(opener).compareDocumentPosition(face.getByRole('button', { name: label })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

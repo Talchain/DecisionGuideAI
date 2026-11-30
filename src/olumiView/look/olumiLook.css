@@ -61,7 +61,6 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 .olumi-look .ok-card-gap-stack { gap: var(--ok-gap-stack); }
 .olumi-look .ok-card-gap-chance { column-gap: var(--ok-gap-stack); row-gap: var(--ok-gap-tight); }
 .olumi-look .ok-card-band-gap { gap: calc(var(--ok-gap-tight) / 4); }
-.olumi-look .ok-card-mark-after { margin-left: var(--ok-gap-tight); }
 .olumi-look .ok-card-saved-icon { margin-right: calc(var(--ok-gap-tight) * 1.5); }
 .olumi-look .ok-card-badge-inset { padding-inline: var(--ok-gap-tight); }
 .olumi-look .ok-card-driver-inset { padding-inline: calc(var(--ok-gap-tight) * 1.5); }
@@ -532,7 +531,6 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 .olumi-look .ok-dt-olumi { color: var(--info); }
 .olumi-look .ok-dt-whole { position: relative; display: inline-flex; }
 .olumi-look .ok-dt-whole[hidden] { display: none; }
-.olumi-look .ok-dt-num-mark { display: inline-flex; margin-left: var(--ok-gap-tight); vertical-align: -0.1em; }
 /* The working (look/WorkedSteps) as the calculator mark: core's words stay its name and hover, read by a screen reader, not drawn. */
 .olumi-look [data-ok-detailed] .ok-dt-foot .ok-steps > summary {
   display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border-radius: 8px; text-decoration: none; color: var(--text-light);
@@ -690,7 +688,6 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 /* The line: the one 2 px width (L3: no width implies a strength), in screen px so zooming out does not thin it. Four classes deep so React Flow's own selected-edge stroke never wins. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-line { stroke: var(--link-tone); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-dotted { stroke-dasharray: 0.1 6; stroke-linecap: round; }
-.olumi-look .ok-link-stub { fill: none; stroke: var(--edge-neutral); stroke-width: 2px; stroke-dasharray: 8 100; }
 /* Doubt is the dash, and it wins over the dots when a reason link is doubted. */
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-doubt { stroke-dasharray: 5 4; stroke-linecap: butt; }
 .olumi-look .ok-link-end { fill: var(--link-tone); }
@@ -808,22 +805,6 @@ button.ok-team-quiet[aria-disabled='true'] { cursor: not-allowed; text-decoratio
 .ok-lane-palette .ok-dt-strip-lane:not(:has(.ok-dt-strip-band)) .ok-dt-strip-mid {
   background: var(--option);
 }
-.ok-lane-palette [data-simple-band]:has(.ok-band-author) { position: relative; }
-/* Simple uses the card's end padding. Detailed uses the gap before the value. */
-.ok-lane-palette [data-simple-band] > .ok-band-author { margin-inline-start: calc(var(--ok-gap-tight) / 2); }
-.ok-lane-palette .ok-band-author {
-  position: absolute;
-  inset-inline-start: 100%;
-  inset-block-start: 50%;
-  display: inline-flex;
-  translate: 0 -50%;
-  pointer-events: none;
-}
-.ok-lane-palette .ok-band-author svg {
-  width: var(--ok-gap-stack);
-  height: var(--ok-gap-stack);
-}
-
 .ok-lane-palette .ok-dt-rail-whisker,
 .ok-lane-palette .olumi-look .ok-track > .ok-band,
 .ok-lane-palette .ok-an-span,

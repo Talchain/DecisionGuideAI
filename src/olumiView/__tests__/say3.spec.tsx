@@ -92,7 +92,7 @@ describe('2. an aim\'s measured bound is drawn once', () => {
     expect(c.querySelector('.ok-pill.ok-bound')?.textContent).toBe('at least 100 tickets/week')
     expect(c.textContent).not.toContain(QUOTE)
     expect(await tipOf(c.querySelector<HTMLElement>('[data-simple-description]')!)).toContain(QUOTE)
-    expect(await tipOf(c.querySelector<HTMLElement>('[data-simple-author]')!)).toContain(QUOTE)
+    expect(await tipOf(c.querySelector<HTMLElement>('[data-card-author-mark]')!)).toContain(QUOTE)
   })
 
   it('A2 keeps descriptions in hover with either bound state', async () => {

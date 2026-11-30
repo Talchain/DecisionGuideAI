@@ -10,17 +10,20 @@ import type { ViewCard } from '../../client'
 import { Hover } from '../../look/Hover'
 import { ICONS, LabelledIcon, OkIcon, type IconId } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
+import { authorWordsOf, whoseOf, type AuthorFact } from './authorFacts'
 import { ADOPTED_LEAD } from './words'
+
+export { authorWordsOf, whoseOf, type Whose } from './authorFacts'
 
 export function AdoptedLine({ adopted }: { adopted: NonNullable<ViewCard['adopted']> }): JSX.Element {
   return <Hover as="p" words={adopted.question} className={`${typography.viewLabel} ok-quiet min-w-0 basis-full break-words text-text-light`} data-testid="card-adopted">{ADOPTED_LEAD} {adopted.by}</Hover>
 }
 
 /** A mark with words is an image named by them whose hover is the one Tip (150 ms, keyboard focus too; never a native `title`), the registry's own LabelledIcon (look/icons.tsx: inside a focusable card the card is the one tab stop and its focus opens the tip); one with none is decoration. */
-function Named({ words, className, attrs, children }: { words: string | null | undefined; className: string; attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }): JSX.Element {
+function Named({ words, className, primaryOnHostFocus, attrs, children }: { words: string | null | undefined; className: string; primaryOnHostFocus?: boolean; attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }): JSX.Element {
   return words == null || words === ''
     ? <span className={className} {...attrs} aria-hidden>{children}</span>
-    : <LabelledIcon label={words} cls={className} attrs={attrs}>{children}</LabelledIcon>
+    : <LabelledIcon label={words} cls={className} primaryOnHostFocus={primaryOnHostFocus} attrs={attrs}>{children}</LabelledIcon>
 }
 
 type MarkProps = { readonly words?: string | null }
@@ -36,19 +39,6 @@ export const PersonMark = ({ words }: MarkProps): JSX.Element => (
   <Named words={words} className="ok-am ok-am-person" attrs={{ 'data-person-mark': '' }}><OkIcon id="person-mark" size={MARK_SIZE} decorative inherit /></Named>
 )
 
-export type Whose = 'olumi' | 'person' | 'mixed'
-/** Whose a card is, from core's `author.by` (`brief` is the person's own words); a card with no author line is Olumi's only where core marks
- *  it so. Null where core says neither: no mark is made up. */
-export function whoseOf(card: ViewCard): Whose | null {
-  const by = card.author?.by
-  if (by === 'olumi' || (by == null && card.olumi != null)) return 'olumi'
-  if (by === 'mixed') return 'mixed'
-  return by == null ? null : 'person'
-}
-/** Core's author words for the hover: its line, then its title (the quote, or Olumi's reason). */
-export const authorWordsOf = (card: ViewCard): string | null =>
-  [card.author?.text, card.author?.title].filter((x): x is string => x != null && x !== '').join(' · ') || card.olumi?.title || null
-
 /** The authorship mark on a card: Olumi's mark or a person's, both where core says the card is mixed; core's author words on hover. */
 export function AuthorMark({ card, simple = false }: { card: ViewCard; simple?: boolean }): JSX.Element | null {
   const whose = whoseOf(card)
@@ -57,6 +47,24 @@ export function AuthorMark({ card, simple = false }: { card: ViewCard; simple?: 
     <Named words={authorWordsOf(card)} className="ok-author" attrs={{ 'data-author-mark': whose, ...(simple ? { 'data-simple-author': whose } : {}) }}>
       {whose === 'person' ? null : <OlumiMark />}
       {whose === 'olumi' ? null : <PersonMark />}
+    </Named>
+  )
+}
+
+/** The card foot's single authorship group, named by all of its Core facts. */
+export function CardAuthorMark({ facts }: { facts: readonly AuthorFact[] }): JSX.Element | null {
+  if (facts.length === 0) return null
+  const olumi = facts.some((fact) => fact.whose !== 'person')
+  const person = facts.some((fact) => fact.whose !== 'olumi')
+  const whose = olumi && person ? 'mixed' : olumi ? 'olumi' : 'person'
+  const words = facts.map(({ about, words, adoptedBy }) => {
+    const line = `${about} · ${words}`
+    return adoptedBy === undefined ? line : `${line} · ${ADOPTED_LEAD} ${adoptedBy}`
+  }).join('\n')
+  return (
+    <Named words={words} className="ok-author" primaryOnHostFocus attrs={{ 'data-card-author-mark': whose }}>
+      {olumi ? <OlumiMark /> : null}
+      {person ? <PersonMark /> : null}
     </Named>
   )
 }
@@ -95,10 +103,10 @@ export const LimitTag = ({ id, model }: { id: string; model: KeyModel }): JSX.El
 
 /** Fixed UI chrome: the name of Olumi's question mark where core sends no label for its next step. */
 export const OLUMI_ASKS = 'Olumi has a question about this: see the chat'
-/** "Olumi has a question about this": a ring holding Olumi's mark, named by core's own label for the step where it sends one. */
+/** "Olumi has a question about this": the question bubble, named by Core's label for the step where it sends one. */
 export const OlumiAsksMark = ({ id, words }: { id: string; words?: string | null }): JSX.Element => {
   const name = words != null && words !== '' ? words : OLUMI_ASKS
-  return <Named words={name} className="ok-asks" attrs={{ 'data-olumi-asks': id, 'data-simple-note': id }}><OkIcon id="olumi-mark" size={MARK_SIZE} decorative inherit /></Named>
+  return <Named words={name} className="ok-asks" attrs={{ 'data-olumi-asks': id, 'data-simple-note': id }}><OkIcon id="ask-about-this" size={MARK_SIZE} decorative inherit /></Named>
 }
 
 /** A listed question's number on the card it is about (C4, restored 20 Nov): the number the question has in the panel's list (layout.ts chatQuestionsOf), the question's words its

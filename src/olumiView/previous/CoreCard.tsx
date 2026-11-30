@@ -56,9 +56,10 @@ import { cardKindOf, isAssumptionShape } from '../v12/cards/kind'
 import { optionLetters } from '../v12/cards/letters'
 import { ConditionalBar, RangeBar } from '../v12/scale'
 import { NotSavedTag } from '../v12/inspect/NotSaved'
-import { AdoptedLine, AuthorMark, BaselinePill, CardMarks, ConditionTag, KindTag, LimitTag, OlumiAsksMark, OlumiMark, QuestionMark, whoseOf } from '../v12/cards/marks'
+import { AdoptedLine, BaselinePill, CardAuthorMark, CardMarks, ConditionTag, KindTag, LimitTag, OlumiAsksMark, QuestionMark } from '../v12/cards/marks'
+import { authorFactsOf } from '../v12/cards/authorFacts'
 import { OkIcon } from '../look/icons'
-import { bareReasonOfHeadline, chanceParts, headlineWithheldRowIndex, noChanceLineOf, onceWords, sharedNoChanceOf, unsizedWords, withheldCardIds, withheldField, withheldWords } from '../v12/cards/words'
+import { bareReasonOfHeadline, chanceParts, headlineChanceRow, headlineWithheldRowIndex, noChanceLineOf, onceWords, sharedNoChanceOf, unsizedWords, withheldCardIds, withheldField, withheldWords } from '../v12/cards/words'
 import { fixedParts } from '../v12/cards/words'
 
 // Which of core's fields says why a chance is withheld, and its words: v12/cards/words.ts (one source for both faces); named here as before.
@@ -178,21 +179,13 @@ function farFaceOf(card: ViewCard, model: ViewModel | null) {
 /**
  * DL-424 (13 Nov, 1128 whole board): on the one-line far face a chance is never cut mid-word ("about 3% chance, on Ol…"). Core makes the chance
  * line in one place (core src/view/run-lines.ts chanceFace: `${bare} chance` then its clauses, each after ", "): the far line is core's chance
- * words up to the first of those clauses, whole; what it rests on is the far mark beside it (`farMarkOf`) and core's full sentence is on the
- * hover and the opened card. A line that is not in that shape is drawn as core sent it. No words of the UI's own.
+ * words up to the first of those clauses, whole. Core’s full sentence is on the hover and the opened card. A line that is not in that shape
+ * is drawn as Core sent it.
  */
 export function farChanceOf(card: ViewCard): string | null {
   if (card.family !== 'option' || card.headline?.state !== 'chance') return null
   const parts = chanceParts(card.headline.text)
   return parts.qualifier === null ? null : parts.head
-}
-
-/** The far face's Olumi mark for a chance resting on Olumi's assumption (DL-424): core's own glyph for Olumi's figure it rests on (that card's
- *  `olumi.glyph`), titled with core's full sentence for the chance. */
-export function farMarkOf(card: ViewCard, cards: readonly ViewCard[]): { glyph: string; title: string } | null {
-  if (card.family !== 'option' || card.headline?.state !== 'chance') return null
-  const glyph = (card.rests_on ?? []).filter((r) => r.whose === 'olumi').map((r) => cards.find((c) => c.id === r.id)?.olumi?.glyph).find((g) => g != null && g !== '')
-  return glyph === undefined ? null : { glyph, title: card.headline.title }
 }
 
 /** The hover that goes with `leadLineOf`: core's own title for the same thing (the goal, conditions and precision behind a chance; the bound's and
@@ -256,6 +249,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   // The card is the one the node carries (canvas.ts drawViewCanvas: core's own card, never a copy), else the View's: one snapshot with the node.
   const carried = (props.data as { card?: ViewCard }).card
   const card = id === QUESTION ? null : carried ?? model?.cards.find((c) => c.id === id) ?? null
+  const authorFacts = useMemo(() => card === null ? [] : authorFactsOf(card, model), [card, model])
   // Hosted nodes carry Core's record, so the layout can supply the same kind to every face.
   const hosted = (props.data as { kind?: string }).kind === undefined
   const viewNow = useViewStore((s) => s.view)
@@ -289,7 +283,6 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   const data = useMemo(() => (hosted ? { ...props.data, label, kind, type: kind, core: true, coreValue, coreAbout, ...(card !== null && isOlumiCoreLane() ? { peek: true } : {}), glyphKind: dsKind, glyphDashed: isAssumptionShape(shape?.shape), ...(simple ? { compact: true } : {}), ...(id === QUESTION ? { railInset: true } : {}) } : props.data), [hosted, props.data, label, kind, coreValue?.text, coreValue?.source, coreAbout?.join('\n'), simple, id, dsKind, shape?.shape, card === null])
   const lead = card === null ? null : leadLineOf(card)
   const farFace = card !== null && olumiLook ? farFaceOf(card, model) : null
-  const farMark = card === null || (farFace === null && farChanceOf(card) === null) ? null : farMarkOf(card, model?.cards ?? [])
   const olumi = card?.author?.by === 'olumi'
   // The frame says three things, each on its own channel, as the retired cards did: dashes only where core doubts it; Olumi's blue where
   // Olumi proposes it (the card, or the question); core's orange where it is challenged (RULING 6's link rule, on the card).
@@ -424,17 +417,15 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     if (h !== null && h.state === 'chance' && setAside) return null
     if (h !== null && h.state === 'chance') {
       const head = farChanceOf(card), qual = head === null ? null : h.text.slice(head.length + 2)
-      const row = card.rows.find((r) => r.kind === 'chance' && r.aim_id === h.aim_id) as { likely?: { glyph: string; title: string } | null; olumi?: { glyph: string; title: string } | null; chance?: number | null } | undefined
-      // The qualifier is its own line, core's words after the number, with Olumi's mark where the chance rests on Olumi's figures; where every
-      // option carries the same qualifier the question's rail says it once (said.ts sharedQualifier) and the card keeps the mark beside the number.
+      const row = headlineChanceRow(card)
       const qualified = qual !== null && qual !== '' && said.qualifier === null
       return (
         <Hover as="div" focusable={false} className={`flex flex-col ${stack}`} data-core-lead={id} data-ok-face="chance" words={hover}>
           <p className="ok-chance"><span data-core-lead-clamp={id}>{head ?? h.text}</span>
             {row?.likely == null ? null : <Glyph at={`${id}.likely`} mark={row.likely} className="ok-mark" />}
-            {row?.olumi == null || qualified ? null : <span className="ok-dt-num-mark" data-view={`${id}.row.olumi`}><OlumiMark words={row.olumi.title} /></span>}{trail}</p>
+            {row?.olumi == null ? null : <span data-view={`${id}.row.olumi`} />}{trail}</p>
           <ChanceBand card={card} />
-          {qualified ? <Hover as="p" focusable={false} className="ok-qual" words={qual!} data-view={`${id}.headline.qualifier`}>{row?.olumi == null ? null : <OlumiMark words={row.olumi.title} />}{qual}</Hover> : null}
+          {qualified ? <Hover as="p" focusable={false} className="ok-qual" words={qual!} data-view={`${id}.headline.qualifier`}>{qual}</Hover> : null}
           <RestsShareFill card={card} />
         </Hover>
       )
@@ -483,12 +474,12 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     if (card.figure !== null && lead === card.figure.text) return (
       <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="figure" words={hover}>
         <p><span className={`ok-fig ${estimate || olumi ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>{lead}</span>
-          {estimate && !olumi && card.olumi != null ? <span className="ok-dt-num-mark" data-view={`${id}.olumi`}><OlumiMark words={card.olumi.title} /></span> : null}{trail}</p>
+          {estimate && !olumi && card.olumi != null ? <span data-view={`${id}.olumi`} /> : null}{trail}</p>
         {olumiLook && card.family === 'quantity' && card.adopted != null ? <AdoptedLine adopted={card.adopted} /> : null}
       </Hover>
     )
     if (card.bound != null && showsBound) {
-      const mark = card.bound.olumi == null ? null : <span className="ok-dt-num-mark" data-view={`${id}.bound.olumi`}><OlumiMark words={card.bound.olumi.title} /></span>
+      const boundAttributionPath = card.bound.olumi == null ? undefined : `${id}.bound.olumi`
       if (measureQuestion !== null) {
         const bar = model === null ? null : barCardOf(model, id)
         if (bar !== null && model !== null) {
@@ -496,7 +487,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
           const words = <span data-core-lead-clamp={id}>{lead}</span>
           return (
             <div className={`flex min-w-0 items-center ${tight}`} data-core-lead={id} data-ok-face="target">
-              <div className="ok-target">{editor === null ? words : <FigureEdit id={bar.id} edit={bar.figure!.edit ?? null} place="view-aim" opener={words} />}{whoseOf(bar) !== null ? <AuthorMark card={bar} /> : null}</div>
+              <div className="ok-target" data-view={boundAttributionPath}>{editor === null ? words : <FigureEdit id={bar.id} edit={bar.figure!.edit ?? null} place="view-aim" opener={words} />}</div>
               <GoalMeasureLine question={measureQuestion} className="ok-quiet min-w-0 flex-1 break-words" />
             </div>
           )
@@ -504,19 +495,19 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
         return (
           <div className={`flex min-w-0 items-center ${tight}`} data-core-lead={id} data-ok-face="target">
             <GoalMeasureLine question={measureQuestion} className="ok-quiet min-w-0 flex-1 break-words" />
-            {mark}
+            {boundAttributionPath === undefined ? null : <span data-view={boundAttributionPath} />}
           </div>
         )
       }
       // DL 06:57Z (1): the aim's question opens its target figure's own editor, found by core's `target` line (targets.ts); nothing where core
-      // offers no edit. Where Olumi proposed the target, Olumi's mark beside it, core's words its name.
+      // offers no edit.
       const target = model === null || model.edit_base === null ? null : targetCardOf(model, card)
       const words = <span data-core-lead-clamp={id}>{lead}</span>
       return (
         <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="target" words={hover} className={target === null ? undefined : 'relative'}>
           {target === null
-            ? <p className="ok-target">{words}{mark}{trail}</p>
-            : <div className="ok-target"><FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={words} />{mark}{trail}</div>}
+            ? <p className="ok-target" data-view={boundAttributionPath}>{words}{trail}</p>
+            : <div className="ok-target" data-view={boundAttributionPath}><FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={words} />{trail}</div>}
         </Hover>
       )
     }
@@ -537,7 +528,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
         '--ok-slot': hosted && width !== undefined ? `${width}px` : undefined,
       } as CSSProperties}>
     <BaseNode {...props} data={data} olumiLook={olumiLook} maxWidth={hosted ? (id === QUESTION ? width : width ?? CARD_WIDTH) : undefined} nodeType={kind} icon={NODE_REGISTRY[kind].icon} incompleteStatedOnCard lodMetric={card === null ? null : farFace === null ? farChanceOf(card) ?? lead ?? (card.figure?.text || null) : farLineOf(card)} lodWords={farFace?.words} lodMetricIsValue={farFace?.isLimit} cornerSlot={(() => { const first = card !== null && card.driver != null ? <ViewDriverBadge card={card} /> : triedMark; return first === null && cornerMarks === null ? undefined : <>{first}{cornerMarks}</> })()}
-      lodMark={farFace?.mark == null && farMark === null ? restsFar : <>{restsFar}{farFace?.mark}<Glyph at={`${id}.far.olumi`} mark={farMark} className={`${typography.viewLabel} ok-card-far-mark text-info shrink-0`} /></>}
+      lodMark={farFace?.mark == null ? restsFar : <>{restsFar}{farFace.mark}</>}
       titleOverride={titleOverride} borderClassOverride={frame}>
       {card === null ? (simple
         // V12 Simple: the question as a slim pill with what core folded behind it (its notes, one line, pressed to open them on the canvas); its
@@ -583,7 +574,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
           {(card.values?.length ?? 0) > 1 ? <StatedFigure id={id} card={card} /> : null}
           {/* Each option's worked-out value, by its letter on one shared axis (v12/detailed/charts.tsx); an option core could not calculate is its
               letter, an outlined lane and core's real reason. Not while the figure waits: its face says so once. */}
-          {card.family === 'option' || card.figure?.state === 'waits' ? null : <Strips card={card} model={model} olumiLook={olumiLook} />}
+          {card.family === 'option' || card.figure?.state === 'waits' ? null : <Strips card={card} model={model} />}
           {tryOn?.kind !== 'tried' ? null : (
             // TM-27: the figure tried, as the person typed it, in place on its card (core's words for the edit on hover); core's own sentence
             // when the copy could not run; and the way back, which drops the try (nothing was saved). The person's act: ink, never Olumi's blue.
@@ -634,7 +625,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
             {viewNow === null ? null : <WorkedSteps view={viewNow} id={id} floating={olumiLook} />}
             {badge === null ? null : <BadgeCount cardId={id} badge={badge} at={id} />}
             {cueOnAuthor ? editCue : null}
-            <span className="ok-dt-whose" data-core-author={id}><AuthorMark card={card} /></span>
+            <span className="ok-dt-whose" data-core-author={id}><CardAuthorMark facts={authorFacts} /></span>
           </div>
           </>}
         </div>

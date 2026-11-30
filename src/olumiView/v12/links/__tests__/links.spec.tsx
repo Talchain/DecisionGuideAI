@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Position, ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import type { View, ViewLink } from '../../../client'
 import { useViewStore } from '../../../store'
-import { useViewFocusLink, useViewHover } from '../../../canvas'
+import { useViewFocusCard, useViewFocusLink, useViewHover } from '../../../canvas'
 import { ViewLinkEdge } from '../../../../canvas/edges/ViewLinkEdge'
 import { EdgeLabelLayer } from '../../../__tests__/edgeLabelLayer'
 import { DIRECTION_NOT_SETTLED, DOUBT_DASH, EDGE_NEUTRAL, EFFECT_STROKES, GOLD, INK, INPUT_GREY, LINK_STYLES, PLAIN_WIDTH, TONE_TOKEN, linkStyle, toneOf } from '../styles'
@@ -98,10 +98,11 @@ describe('a modelled effect', () => {
     const c = draw(withCausal('increases', { proposed: true }))
     expect(applied(line(c)).strokeDasharray, 'proposed is no dash').toBeUndefined()
   })
-  it('a link Olumi proposed carries Olumi\'s mark on the line, not a dash', () => {
+  it('a link Olumi proposed keeps its attribution in the link name and its undashed style', () => {
     const l = withCausal('increases'); l.causal!.author = { by: 'olumi', text: '', title: 'Olumi proposed this' }
     const c = draw(l)
-    expect(c.querySelector('[data-view-link-olumi-mark="links.0"]')).not.toBeNull()
+    expect(c.querySelector('[data-view-link-olumi-mark]')).toBeNull()
+    expect(c.querySelector('[data-view-link]')).toHaveAttribute('aria-label', expect.stringContaining('Olumi proposed this'))
     expect(applied(line(c)).strokeDasharray).toBeUndefined()
     cleanup()
     expect(draw(withCausal('increases')).querySelector('[data-view-link-olumi-mark]')).toBeNull()
@@ -255,7 +256,7 @@ describe('the lit path (21 Nov): highlight without fading', () => {
   })
 })
 
-describe('every link is drawn at rest (panel-visual system L1)', () => {
+describe('ordinary links are drawn at rest (panel-visual system L1)', () => {
   const reason = (extra: Partial<ViewLink> = {}) => ({ ...first, from: 'a', to: 'b', kind: 'reason', role: 'reason', causal: null, doubt: false, alert: false, proposed: false, ...extra }) as unknown as ViewLink
   const causal = () => ({ ...withCausal('increases'), from: 'a', to: 'b' }) as ViewLink
   it('L1a a reason link is drawn at rest on Simple and on Detailed, with nothing hovered or selected; so is its causal neighbour', () => {
@@ -290,39 +291,72 @@ describe('every link is drawn at rest (panel-visual system L1)', () => {
   })
 })
 
-it('shows a consideration stub at rest in Core Simple and the full line on source selection or in Detailed', () => {
-  const previousSid = useViewStore.getState().sid
+it('draws a consideration link in full or not at all', () => {
+  const previous = {
+    view: useViewStore.getState(),
+    level: useSimpleLevel.getState(),
+    hover: useViewHover.getState(),
+    cardFocus: useViewFocusCard.getState(),
+    linkFocus: useViewFocusLink.getState(),
+    focusPath: useFocusPath.getState(),
+  }
   const sid = 'consideration-edge-spec'
   const link: ViewLink = {
     ...first, from: 'second_oven', to: 'sell_360', kind: 'reason', label: '', title: 'Considered against this aim',
   }
+  const nodes = [{ id: link.from, x: 0, y: 0 }, { id: link.to, x: 100, y: 100 }]
+  const simpleLevel = { levels: { [sid]: 'simple' as const } }
   vi.stubEnv('VITE_OLUMI_CORE', '1')
   try {
     useViewStore.setState({ sid, view })
-    useSimpleLevel.setState({ levels: { [sid]: 'simple' } })
-    const c = draw(link, [{ id: link.from, x: 0, y: 0 }, { id: link.to, x: 100, y: 100 }])
-    const stub = c.querySelector('[data-link-stub="links.0"]')!
-    expect(stub).toHaveAttribute('pathLength', '100')
-    expect(applied(stub).strokeDasharray).toBe('8 100')
-    expect(line(c)).toBeNull()
-    expect(c.querySelector('[data-view-link-words]')).toBeNull()
+    useSimpleLevel.setState(simpleLevel)
+    useViewHover.setState({ id: null })
+    useViewFocusCard.setState({ id: null })
+    useViewFocusLink.setState({ id: null })
+    useFocusPath.setState({ path: null })
+    const c = draw(link, nodes)
+    const initialNodes = flow!.getState().nodes
 
-    const selectSource = (selected: boolean) => act(() => {
-      const { nodes, setNodes } = flow!.getState()
-      setNodes(nodes.map((node) => node.id === link.from ? { ...node, selected } : node))
-    })
-    selectSource(true)
-    expect(line(c)).toHaveClass('ok-link-dotted')
-    expect(c.querySelector('[data-link-stub]')).toBeNull()
+    const expectAtRest = (when: string) => {
+      expect(c.querySelector('path'), when).toBeNull()
+      expect(c.querySelector('[data-view-link-words]'), when).toBeNull()
+      expect(c.querySelector('[data-link-stub]'), when).toBeNull()
+    }
+    const reveal = (name: string, show: () => void, clear: () => void) => {
+      act(show)
+      expect(line(c), name).toHaveClass('ok-link-dotted')
+      expect(g(c), name).toHaveAccessibleName(link.title)
+      act(clear)
+      expectAtRest(`after clearing ${name}`)
+    }
 
-    selectSource(false)
-    expect(c.querySelector('[data-link-stub]')).not.toBeNull()
-    act(() => useSimpleLevel.setState({ levels: { [sid]: 'working' } }))
-    expect(line(c)).toHaveClass('ok-link-dotted')
-    expect(c.querySelector('[data-link-stub]')).toBeNull()
+    expectAtRest('Simple at rest')
+    try {
+      for (const id of [link.from, link.to]) {
+        reveal(`hover on ${id}`, () => useViewHover.setState({ id }), () => useViewHover.setState({ id: null }))
+        reveal(`selection on ${id}`,
+          () => flow!.getState().setNodes(initialNodes.map((node) => node.id === id ? { ...node, selected: true } : node)),
+          () => flow!.getState().setNodes(initialNodes))
+        reveal(`keyboard focus on ${id}`, () => useViewFocusCard.setState({ id }), () => useViewFocusCard.setState({ id: null }))
+      }
+      reveal('link focus', () => useViewFocusLink.setState({ id: 'e' }), () => useViewFocusLink.setState({ id: null }))
+      reveal('lit path', () => useFocusPath.setState({ path: new Set([link.from, link.to]) }), () => useFocusPath.setState({ path: null }))
+      reveal('Detailed', () => useSimpleLevel.setState({ levels: { [sid]: 'working' } }), () => useSimpleLevel.setState(simpleLevel))
+    } finally {
+      act(() => flow!.getState().setNodes(initialNodes))
+    }
+
+    cleanup()
+    const ordinaryReason = { ...link, label: '+' }
+    expect(line(draw(ordinaryReason, nodes))).toHaveClass('ok-link-dotted')
   } finally {
     cleanup()
-    useViewStore.setState({ sid: previousSid })
+    useViewStore.setState({ sid: previous.view.sid, view: previous.view.view })
+    useSimpleLevel.setState(previous.level)
+    useViewHover.setState(previous.hover)
+    useViewFocusCard.setState(previous.cardFocus)
+    useViewFocusLink.setState(previous.linkFocus)
+    useFocusPath.setState(previous.focusPath)
     vi.unstubAllEnvs()
   }
 })
