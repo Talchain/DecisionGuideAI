@@ -318,6 +318,7 @@ describe('the lane’s reasoning frame', () => {
     expect(read.querySelector('[data-olumi-mark]')).not.toBeNull()
     expect(read.querySelector('[data-view="chat.1.answer.answer.0.text"]')).toHaveTextContent('Capacity depends on training.')
     expect(read.querySelector('[data-view-cite="chat.1.answer.answer.1.cite"]')).toHaveAttribute('aria-label', 'Training estimate')
+    expect(screen.queryByTestId('frame-finding')).toBeNull()
     cleanup()
     const v = make({ latest: { ...answer, answer: [] } })
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
