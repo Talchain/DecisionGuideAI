@@ -351,6 +351,17 @@ describe('the lane’s reasoning frame', () => {
     expect(useLaneInspector.getState().current).toMatchObject({ target: { kind: 'card', id: mine.id } })
   })
 
+  // A2-A3 (a), the E journey's route: an on-path aim whose bar is a figure Core lets them edit (a confirmed deadline) opens THAT bar's figure editor, never the aim's details or another record.
+  it('the on-path aim with an editable bar: its Edit opens that bar’s figure editor', () => {
+    const bar = card({ id: 'deadline_bar', family: 'quantity', heading: `Deadline: ${mine.heading}`, bar_of: mine.id,
+      figure: { text: '10 weeks', title: '10 weeks', edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
+    const v = make({ cards: [mine, bar, olumiAim, route, secondRoute, factor, other, limit] })
+    page({ ...v, model: { ...v.model!, edit_base: 13 } })
+    const path = screen.getByTestId('frame-path')
+    fireEvent.click(within(path).getByTestId(`frame-edit-${mine.id}`))
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
+  })
+
   it('resolves about cards, puts options first and the first aim last, and draws only actual neighbour links in their direction', () => {
     const link = fx.model!.links[0]!
     page(make({ links: [
