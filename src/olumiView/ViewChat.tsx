@@ -1397,11 +1397,11 @@ const opKey = (uuid: string | null, kind: string, text: string) => `${uuid ?? '-
 const messageKind = (about: string | null, press: PressKind | null) => about === null ? 'message' : `message:${about}${press === null ? '' : `:${press}`}`
 
 /** One write of `text`, with its op id kept until core has it; true when it went through. `uuid`: the scenario it belongs to (the page's). */
-async function write(kind: string, text: string, f: (op: string) => Promise<unknown>, changesModel = false, uuid = useViewStore.getState().uuid): Promise<boolean> {
+async function write(kind: string, text: string, f: (op: string) => Promise<unknown>, changesModel = false, uuid = useViewStore.getState().uuid, notice?: (text: string | null) => void): Promise<boolean> {
   const key = opKey(uuid, kind, text)
   const op = useViewChat.getState().ops.get(key) ?? newOp()
   useViewChat.setState({ ops: new Map(useViewChat.getState().ops).set(key, op) })
-  const sent = await act(() => f(op), changesModel)
+  const sent = await act(() => f(op), changesModel, notice)
   if (sent) { const left = new Map(useViewChat.getState().ops); left.delete(key); useViewChat.setState({ ops: left }) }
   return sent
 }
@@ -1410,14 +1410,20 @@ export function askHandlersOf(editBase: number | null | undefined): Pick<Paramet
   return {
     // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
     // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
-    onAnswer: (q, answer) => { const id = q.answers ?? null, sid = useViewStore.getState().sid; return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op)) },
+    onAnswer: (q, answer, notice) => {
+      const id = q.answers ?? null, sid = useViewStore.getState().sid
+      if (q.role === 'route_time') return q.correctDuration && isOlumiCoreLane() && id !== null && sid !== null && editBase != null
+        ? write(`route-time-correction:${editBase}:${id}`, answer, (op) => answerChoice(sid, editBase, id, 'c2', op, answer), true, undefined, notice)
+        : Promise.resolve(false)
+      return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op))
+    },
     onChoose: !isOlumiCoreLane() || editBase == null ? undefined : async (q, choice) => {
       const id = q.answers, sid = useViewStore.getState().sid
       const offered = q.choices?.find((item) => item.id === choice)
       if (id == null || sid === null || offered === undefined) return false
       const sent = await write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
       // "Something else" on an offered deadline (core's c2, no figure) writes nothing in core: the question stays where it is, for their own words.
-      return sent && offered.value !== null
+      return sent && (q.role === 'route_time' || offered.value !== null)
     },
   }
 }

@@ -30,7 +30,9 @@ import { useViewStore } from '../../store'
 type ChoiceId = 'c1' | 'c2' | 'c3'
 export interface AskedQuestion {
   readonly key: string; readonly view: string; readonly text: string; readonly id: string | null; readonly edit: object | null; readonly answers?: string | null
-  readonly choices?: readonly { id: ChoiceId; label: string; /** null: core's "Something else" on an offered deadline (no figure). */ value?: number | null }[] | null
+  readonly choices?: readonly { id: ChoiceId; label: string; value?: number | null }[] | null
+  readonly role?: 'value' | 'due' | 'measure' | 'route_time' | null
+  readonly correctDuration?: boolean
 }
 
 export const USE_THIS = 'Use this'
@@ -61,7 +63,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   /** Nothing is sent while a write holds the conversation. */
   held: boolean
   /** The person's words for this question, through the conversation's own send; true once sent. */
-  onAnswer: (q: AskedQuestion, answer: string) => Promise<boolean>
+  onAnswer: (q: AskedQuestion, answer: string, notice?: (text: string | null) => void) => Promise<boolean>
   onChoose?: (q: AskedQuestion, choice: ChoiceId) => Promise<boolean>
   /** Opens at rest (the first screen's offer, DL 30 Nov); every other caller keeps the folded default. */
   defaultOpen?: boolean
@@ -69,6 +71,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   // The chosen question by its identity, not its place: core drops a question once it has its answer, so a place would skip the next one (buddy, 24 Nov).
   const [atKey, setAtKey] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
+  const [correctionNotice, setCorrectionNotice] = useState<{ key: string; text: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [choosing, setChoosing] = useState<string | null>(null)
   const [open, setOpen] = useState(defaultOpen)
@@ -86,6 +89,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   const i = found >= 0 ? found : 0, q = questions[i]!
   const head = n === 1 ? 'Olumi’s question' : 'Olumi’s questions'
   const own = q.id !== null && q.edit !== null
+  const canAnswer = !own && (q.role !== 'route_time' || (q.correctDuration && onChoose !== undefined))
   const mine = draftKeyOf(scope, q)
   const typed = drafts[mine] ?? ''
   const testid = (k: number) => (k === 0 ? 'view-model-question-text' : `view-model-question-text-${k}`)
@@ -93,14 +97,16 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
     if (sending || held || typed.trim() === '') return
     setSending(true)
     try {
-      if (await onAnswer(q, typed)) { setDrafts((d) => ({ ...d, [mine]: '' })); setAtKey(questions[i + 1]?.key ?? null) }
+      const note = (text: string | null) => setCorrectionNotice(text === null ? null : { key: mine, text })
+      const wrote = await (q.correctDuration ? onAnswer(q, typed, note) : onAnswer(q, typed))
+      if (wrote) { setDrafts((d) => ({ ...d, [mine]: '' })); setAtKey(q.correctDuration ? null : questions[i + 1]?.key ?? null) }
     } finally { setSending(false) }
   }
   const choose = async (choice: ChoiceId) => {
     if (onChoose === undefined || held || sending || choosing !== null) return
     setChoosing(mine)
     try {
-      if (await onChoose(q, choice)) setAtKey(questions[i + 1]?.key ?? null)
+      if (await onChoose(q, choice)) setAtKey(q.role === 'route_time' && choice === 'c2' ? null : questions[i + 1]?.key ?? null)
       else if (choice === 'c2' && q.choices?.some((c) => c.id === 'c3')) setRevealed((r) => new Set(r).add(mine))
     } finally { setChoosing(null) }
   }
@@ -122,7 +128,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
                   <button type="button" onClick={() => setAtKey(x.key)} aria-label={`Question ${k + 1} of ${n}`} data-testid={`view-question-pick-${k}`}
                     className={`${controls.chipIcon} ${HIT_44} mt-0.5 flex-none text-center ${k === i ? 'font-medium text-text-header' : 'text-text-light'}`}>{k + 1}</button>
                 )}
-                <div className="min-w-0 flex-1" data-testid={testid(k)} data-view={x.view} data-question-id={x.id ?? undefined}>{body(x)}</div>
+                <div className={`min-w-0 flex-1${x.role === 'route_time' ? ' whitespace-pre-wrap' : ''}`} data-testid={testid(k)} data-view={x.view} data-question-id={x.id ?? undefined}>{body(x)}</div>
               </li>
             ))}
           </ol>
@@ -141,13 +147,15 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
               {shown.map(({ id, label }) => <button key={id} type="button" className={USE_CLASS} data-choice={id} disabled={sending || choosing !== null} onClick={() => void choose(id)}>{label}</button>)}
             </div>
           )}
-          {own ? null : (
-            <textarea rows={2} value={typed} disabled={held || sending} aria-label={q.text} placeholder={ANSWER_PLACEHOLDER} data-testid="view-question-answer"
+          {!canAnswer ? null : (
+            <textarea rows={2} value={typed} disabled={held || sending || choosing !== null} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
+              placeholder={q.correctDuration ? 'For example, 7 weeks' : ANSWER_PLACEHOLDER} data-testid="view-question-answer"
               onChange={(e) => { const v = e.target.value; setDrafts((d) => ({ ...d, [mine]: v })) }}
               className={`${typography.viewPanelBody} block w-full resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body outline-none focus:border-text-light`} />
           )}
+          {correctionNotice?.key === mine ? <p role="alert">{correctionNotice.text}</p> : null}
           <div className="flex flex-wrap items-center gap-1">
-            {own || typed.trim() === '' ? null : <button type="button" disabled={held || sending} onClick={() => void use()} className={USE_CLASS} data-testid="view-question-use">{USE_THIS}</button>}
+            {!canAnswer || typed.trim() === '' ? null : <button type="button" disabled={held || sending || choosing !== null} onClick={() => void use()} className={USE_CLASS} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : USE_THIS}</button>}
             {i >= n - 1 ? null : <OkIconButton id="skip-question" tone="ghost" testid="view-question-skip" onClick={() => setAtKey(questions[i + 1]?.key ?? null)} />}
           </div>
         </div>

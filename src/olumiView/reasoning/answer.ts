@@ -17,7 +17,8 @@ import { call } from '../../olumiCore/team/api'
 type Choice = NonNullable<NonNullable<ViewModel['questions']>[number]['choices']>[number] | NonNullable<NonNullable<ViewModel['questions']>[number]['alternative']>
 
 /** `at`: the question's place in core's `model.questions` (its View path), kept even where an unreadable entry before it is skipped. */
-export type Question = { id: string; text: string; about: string | null; role: 'value' | 'due' | 'measure' | null; unit: 'day' | 'week' | 'month' | 'year' | null; at: number; choices: readonly Choice[] | null }
+type Role = NonNullable<ViewModel['questions']>[number]['role']
+export type Question = { id: string; text: string; about: string | null; role: Role; unit: 'day' | 'week' | 'month' | 'year' | null; at: number; choices: readonly Choice[] | null; correctDuration: boolean }
 export type Examination = {
   id: string; question_id: string; question: string; about: string | null
   supplied: { by: string; by_id: string | null; text: string; at: string }
@@ -28,11 +29,12 @@ const strOrNull = (x: unknown): x is string | null => x === null || typeof x ===
 
 /** Core's two offered choices. `value`: two figures, as before. `due` (a deadline offered for confirmation, core contract/deadline-offer.ts): c1 is core's words for the exact deadline with its
  *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words. */
-function choicesOf(raw: unknown, role: 'value' | 'due', alternative?: unknown): readonly Choice[] | null {
+function choicesOf(raw: unknown, role: 'value' | 'due' | 'route_time', alternative?: unknown): readonly Choice[] | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [first, second] = raw as [Partial<Choice> | null, Partial<Choice> | null]
   const two: Choice[] | null = first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) &&
-    typeof first.value === 'number' && (role === 'due' ? second.value === null : typeof second.value === 'number')
+    (role === 'route_time' ? first.value === null : typeof first.value === 'number') &&
+    (role === 'value' ? typeof second.value === 'number' : second.value === null)
     ? [{ id: first.id, label: first.label, value: first.value }, { id: second.id, label: second.label, value: second.value ?? null }]
     : null
   // A deadline offered with a second meaning (core's `alternative`, c3): kept after c1/c2, only on a `due` question whose c2 is "Something else" (no figure).
@@ -48,9 +50,11 @@ export function questionsOf(model: ViewModel): Question[] {
     if (q === null || typeof q !== 'object') return []
     const o = q as Record<string, unknown>
     if (!isStr(o.id) || o.id === '' || !isStr(o.text) || o.text === '' || !strOrNull(o.about ?? null)) return []
-    const role = o.role === 'value' || o.role === 'due' || o.role === 'measure' ? o.role : null
+    const role = o.role === 'value' || o.role === 'due' || o.role === 'measure' || o.role === 'route_time' ? o.role : null
     const unit = o.unit === 'day' || o.unit === 'week' || o.unit === 'month' || o.unit === 'year' ? o.unit : null
-    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices: role === 'value' || role === 'due' ? choicesOf(o.choices, role, o.alternative) : null }]
+    const choices = role === 'value' || role === 'due' || role === 'route_time' ? choicesOf(o.choices, role, o.alternative) : null
+    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices,
+      correctDuration: role === 'route_time' && choices !== null && o.correct_duration === true }]
   })
 }
 
@@ -83,6 +87,6 @@ export function examinedOf(view: unknown): Examination[] {
 export const answerQuestion = (sid: string, question_id: string, text: string, op: string) =>
   call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { question_id, text, op })
 
-export const answerChoice = (sid: string, base: number, question_id: string, choice: Choice['id'], op: string) =>
-  call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { base, question_id, choice, op })
+export const answerChoice = (sid: string, base: number, question_id: string, choice: Choice['id'], op: string, correction?: string) =>
+  call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { base, question_id, choice, op, ...(correction === undefined ? {} : { correction }) })
 

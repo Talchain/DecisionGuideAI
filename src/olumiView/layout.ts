@@ -1369,7 +1369,8 @@ export function chatQuestionsAllOf(model: ViewModel | null | undefined) {
   // bound by identity (never by its words). Else the coaching texts, as before.
   const typed = model == null ? [] : questionsOf(model)
   const coaching = typed.length > 0
-    ? typed.map((q) => ({ key: 'q:' + q.id, view: 'model.questions.' + q.at + '.text', text: q.text, id: null, edit: null, answers: q.id as string | null, choices: q.choices }))
+    ? typed.map((q) => ({ key: 'q:' + q.id, view: 'model.questions.' + q.at + '.text', text: q.text, id: null, edit: null, answers: q.id as string | null, choices: q.choices,
+      role: q.role, correctDuration: q.correctDuration }))
     : (model?.coaching_questions ?? []).flatMap((text, at) => text === '' ? [] : [{
       key: 'c:' + at, view: 'model.coaching_questions.' + at, text, id: null, edit: null, answers: null as string | null, choices: null,
     }])

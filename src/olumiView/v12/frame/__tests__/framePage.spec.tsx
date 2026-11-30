@@ -272,6 +272,42 @@ describe('the lane’s reasoning frame', () => {
     }
   })
 
+  it('opens route-time correction, sends only the selected item and confirms the re-offer', async () => {
+    const v = make()
+    const batch = {
+      id: 'route-times', text: 'Contractor X: 6 weeks (“For support only, Contractor X quotes 6 weeks.”)', about: route.id,
+      role: 'route_time', unit: null, choices: [{ id: 'c1', label: 'Yes, all of these', value: null }, { id: 'c2', label: 'Something else', value: null }],
+    } satisfies TypedQuestion
+    const first = { ...batch, id: 'first-time', correct_duration: true as const,
+      choices: [{ id: 'c1' as const, label: 'Yes', value: null }, { id: 'c2' as const, label: 'Set aside', value: null }] }
+    const reopened = { ...first, id: 'corrected-time', text: 'Contractor X: 7 weeks (“7 weeks”)' }
+    const { sid, at, modelChanged } = useViewStore.getState()
+    const refresh = vi.fn().mockResolvedValue(true)
+    useViewStore.setState({ sid: v.id, at: null, modelChanged: refresh })
+    try {
+      const atVersion = (edit_base: number, questions: TypedQuestion[]) => ({ ...v, model: { ...v.model!, edit_base, questions } })
+      const { rerender } = page(atVersion(13, [batch]))
+      const offer = within(screen.getByTestId('view-model-question'))
+      expect(offer.getByTestId('view-model-question-text')).toHaveTextContent(batch.text)
+      expect(offer.queryByRole('textbox')).toBeNull()
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: 'Something else' })) })
+      expect(answerChoice).toHaveBeenNthCalledWith(1, v.id, 13, batch.id, 'c2', expect.any(String))
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      rerender(<FramePage view={atVersion(14, [first])} onClose={() => undefined} />)
+      fireEvent.change(offer.getByRole('textbox', { name: 'Corrected duration' }), { target: { value: '7 weeks' } })
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: 'Review correction' })) })
+      expect(answerChoice).toHaveBeenNthCalledWith(2, v.id, 14, first.id, 'c2', expect.any(String), '7 weeks')
+
+      rerender(<FramePage view={atVersion(15, [reopened])} onClose={() => undefined} />)
+      expect(offer.getByTestId('view-model-question-text')).toHaveTextContent(reopened.text)
+      await act(async () => { fireEvent.click(offer.getByRole('button', { name: 'Yes' })) })
+      expect(answerChoice).toHaveBeenNthCalledWith(3, v.id, 15, reopened.id, 'c1', expect.any(String))
+    } finally {
+      useViewStore.setState({ sid, at, modelChanged })
+    }
+  })
+
   // L41 (PL 1105 witness rows, restore PL 0544.2): the offer is visible at first; "Something else" writes nothing and reveals the named maximum; only its explicit selection posts it.
   it('the inline offer: visible at first with c1/c2 only; "Something else" reveals Core’s named maximum; only selecting it sends c3', async () => {
     const ceiling = { id: 'c3' as const, label: 'Use 10 days as the maximum for “Wait for a check-up at the end of March”: 10 days or less meets it', value: 10 }

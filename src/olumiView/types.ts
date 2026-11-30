@@ -1237,7 +1237,8 @@ export type View = {
       id: string
       text: string
       about: string | null
-      role: "value" | "due" | "measure" | null
+      role: "value" | "due" | "measure" | "route_time" | null
+      correct_duration?: true
       unit: "day" | "week" | "month" | "year" | null
       choices?: Array<{
         id: "c1" | "c2"
