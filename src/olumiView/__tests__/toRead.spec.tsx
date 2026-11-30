@@ -1,9 +1,9 @@
 /**
  * The review reads core's `proposal.to_read` (olumi.view/3, additive 16 Nov; core src/view/changes.ts ToRead; test 019: "the 32-change review
- * makes finding the decisive changes laborious"). Where core sends it, the list is core's `lines` (or its `groups`) in core's order, and the person's
+ * makes finding the decisive changes laborious"). Where core sends it, the list draws core's `lines`, with kind grouping and core's order within each kind, and the person's
  * own points the proposal only notes are core's ONE sentence, folded until Show all. Ticks and approve keep the same ids: approve takes the whole
  * `changes`. Absent (an older core, a gated viewer), or not a whole split of `changes`, today's list is drawn.
- * Identity only: every line is bound by its index into `changes` (`data-view="proposal.changes.N.text"`), never by its words.
+ * Identity only: every line is bound by its index into `changes` (`data-change-name="proposal.changes.N"`), never by its words.
  */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -36,7 +36,7 @@ const showOpen = (view: View) => {
   return c
 }
 /** The change lines drawn, by their index into `changes`, in the order they are on the page. */
-const drawn = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-view^="proposal.changes."][data-view$=".text"]')).map((e) => Number(e.getAttribute('data-view')!.split('.')[2]))
+const drawn = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-change-name^="proposal.changes."]')).map((e) => Number(e.getAttribute('data-change-name')!.split('.')[2]))
 beforeEach(() => {
   posts = []
   useUIStore.setState({ activeOutputTab: 'olumi' } as never)
@@ -67,8 +67,11 @@ describe('the review reads core\'s to_read', () => {
     const c = showOpen({ ...toRead({ lines: [2, 0], groups: [{ heading: 'TR heading', lines: [2, 0] }], noted: { text: NOTED, lines: [1] } }), })
     expect(c.querySelector('[data-view="proposal.to_read.groups.0.heading"]')?.textContent).toBe('TR heading')
     expect(c.querySelector('[data-view^="proposal.groups."]'), 'proposal.groups is not drawn where to_read is').toBeNull()
-    fireEvent.click(c.querySelector('[data-testid="view-change-group-box-0"] summary')!)
     expect(drawn(c)).toEqual([2, 0])
+    fireEvent.click(screen.getByTestId('view-change-group-0'))
+    expect(screen.getByTestId('view-change-tick-0')).toBeChecked()
+    expect(screen.getByTestId('view-change-tick-2')).toBeChecked()
+    expect(screen.queryByTestId('view-change-tick-1')).toBeNull()
   })
 
   it('approve keeps the same ids: Approve is the whole proposal (`base` alone), noted lines included; Approve ticked sends every id ticked, a noted one too, in core\'s order', async () => {

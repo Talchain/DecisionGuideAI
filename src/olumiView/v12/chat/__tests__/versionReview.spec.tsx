@@ -5,7 +5,8 @@ import { afterEach, expect, it } from 'vitest'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View } from '../../../client'
 import { useViewStore } from '../../../store'
-import { REVIEW_LABEL, ViewChat } from '../../../ViewChat'
+import { Proposal, REVIEW_LABEL, ViewChat } from '../../../ViewChat'
+import { BadgeCount } from '../../detailed/marks'
 import * as proposalAsk from '../proposalAsk'
 
 const saved: View = JSON.parse(readFileSync('src/olumiView/golden/capacity-v3.view.json', 'utf8'))
@@ -41,7 +42,7 @@ afterEach(() => {
   useUIStore.setState(useUIStore.getInitialState())
 })
 
-it('opens the saved version foot source and reads Core’s lines in order, with their detail and Olumi mark', () => {
+it('opens the saved version foot source and keeps unresolved lines verbatim, with their detail and Olumi mark', () => {
   show()
   const foot = screen.getByTestId('view-chat-foot-version')
   const row = screen.getByTestId('view-version-review')
@@ -60,8 +61,8 @@ it('opens the saved version foot source and reads Core’s lines in order, with 
   fireEvent.click(toggle)
   expect(row).toHaveAttribute('data-open', 'true')
   const list = within(row).getByTestId('view-changes')
-  const lines = [...list.children]
-  expect(lines).toHaveLength(changes.length)
+  const lines = changes.map((change) => list.querySelector(`[data-change="${change.top ? 'top' : 'rec'}:${change.id}"]`))
+  expect(list.querySelectorAll('[data-change]')).toHaveLength(changes.length)
   changes.forEach(({ text }, i) => {
     expect(lines[i]?.querySelector(`[data-view="version.review.changes.${i}.text"]`)?.textContent).toBe(text)
   })
@@ -72,10 +73,9 @@ it('opens the saved version foot source and reads Core’s lines in order, with 
   expect(detailToggle.nextElementSibling).toContainElement(paragraph)
   expect(paragraph.textContent).toBe(changes[0]!.detail)
   expect(detailToggle).toHaveAttribute('aria-expanded', 'false')
-  const mark = lines[1]!.querySelector('[data-view="version.review.changes.1.olumi.glyph"]')
-  expect(mark?.textContent).toBe(changes[1]!.olumi!.glyph)
+  const mark = lines[1]!.querySelector('[data-olumi-mark]')
   expect(mark).toHaveAttribute('aria-label', changes[1]!.olumi!.title)
-  expect(list.querySelectorAll('[data-view$=".olumi.glyph"]')).toHaveLength(1)
+  expect(list.querySelectorAll('[data-olumi-mark]')).toHaveLength(1)
 })
 
 it('reads the saved list without any proposal or approval controls', () => {
@@ -187,26 +187,85 @@ it('omits the saved review for absent, null, empty, and v2-shaped versions', () 
   }
 })
 
-it('folds over twelve saved changes under Core’s headings in their served order without checkboxes', () => {
+it('shows all saved changes in the kind group despite served bulk groups and has no selection controls', () => {
   const many = Array.from({ length: 13 }, (_, i) => ({ ...changes[2]!, id: `staff-${i}`, text: `Add staffing constraint ${i}.` }))
   const groups = [
     { heading: 'Staffing on weekdays', lines: [6, 0, 3, 1, 5, 2, 4] },
     { heading: 'Staffing at weekends', lines: [7, 8, 9, 10, 11, 12] },
   ]
   show({ ...saved, proposal: null, version: reviewed({ changes: many, groups }) })
-  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
   const list = openList()
-  const folds = [...list.querySelectorAll(':scope > li > [data-ds="panel-section"]')]
-  expect(folds).toHaveLength(groups.length)
-  groups.forEach(({ heading, lines }, i) => {
-    const fold = folds[i]!
-    const toggle = fold.querySelector(`button[data-view="version.review.groups.${i}.heading"]`)
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle?.textContent).toBe(heading)
-    expect([...fold.querySelectorAll('[data-change]')].map((line) => line.textContent)).toEqual(lines.map((j) => many[j]!.text))
-  })
+  const aim = list.querySelector('[data-change-kind="aim"]')!
+  expect(within(aim as HTMLElement).getByRole('heading')).toHaveTextContent('Aim 13')
+  expect([...aim.querySelectorAll('[data-change-name]')].map((line) => line.textContent)).toEqual(many.map((change) => change.text))
   expect(list.querySelector('input[type="checkbox"]')).toBeNull()
-  expect(list.querySelector('[data-testid^="view-change-tick-"], [data-testid^="view-change-group-"]')).toBeNull()
+})
+
+it('shares the aim-first list, provenance, and brief across proposal, saved version and card preview', () => {
+  const brief = 'We need to launch this quarter.'
+  const card = saved.model!.cards[0]!
+  const cards: NonNullable<View['model']>['cards'] = [
+    { ...card, id: 'aim-id', family: 'goal', heading: 'Launch this quarter', author: { by: 'brief', text: 'From the brief', title: brief }, olumi: null },
+    { ...card, id: 'option-id', family: 'option', heading: 'Hire a developer', author: { by: 'olumi', text: 'Proposed by Olumi', title: '' }, olumi: null },
+    { ...card, id: 'risk-id', family: 'risk', heading: 'Time to ramp up', author: null, olumi: null },
+    { ...card, id: 'factor-id', family: 'quantity', heading: 'Development capacity', author: null, olumi: null },
+  ]
+  const rows = [
+    { id: 'removed-id', family: 'claim', text: '− claim: A removed record', detail: '' },
+    { id: 'link-id', family: 'relation', text: '+ link: Old link name', detail: '' },
+    { id: 'factor-id', family: 'quantity', text: '+ figure: Old factor', detail: '' },
+    { id: 'risk-id', family: 'risk', text: '+ risk: Old risk', detail: 'Time before contributing changed from 2 to 4 weeks.' },
+    { id: 'option-id', family: 'option', text: '+ option: Old option', detail: brief },
+    { id: 'aim-id', family: 'quantity', text: '+ aim: Theirs: Old aim', detail: brief },
+  ].map((row) => ({ ...row, top: false, olumi: null, together: null, needs: [] }))
+  const link = { ...saved.model!.links[0]!, from: 'option-id', to: 'aim-id', records: ['link-id'] }
+  const view = { ...saved, brief, brief_by: 'writer', members: [{ id: 'writer', name: 'Paul' }],
+    model: { ...saved.model!, cards, links: [link] }, proposal: null, version: reviewed({ changes: rows, groups: null }) }
+  const readList = (list: HTMLElement) => {
+    expect(list.querySelectorAll('[data-view="brief"]')).toHaveLength(1)
+    expect(list.querySelector('[data-change-brief]')).toHaveTextContent('Paul’s brief')
+    expect(list.textContent?.split(brief)).toHaveLength(2)
+    expect(list).not.toHaveTextContent(/\+ |Theirs:/)
+    expect(list.querySelector('[data-change="rec:aim-id"] [data-person-mark]')).not.toBeNull()
+    expect(list.querySelector('[data-change="rec:option-id"] [data-olumi-mark]')).not.toBeNull()
+    expect(within(list).queryByRole('button', { name: 'Launch this quarter' })).toBeNull()
+    const toggle = within(list).getByRole('button', { name: 'Time to ramp up' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(within(list).getByText(rows[3]!.detail)).toBeVisible()
+    return [...list.querySelectorAll('[data-change-kind]')].map((group) => [
+      group.getAttribute('data-change-kind'),
+      [...group.querySelectorAll('[data-change-name]')].map((name) => name.textContent?.replace(/\s+/g, ' ')),
+    ])
+  }
+
+  show(view)
+  const savedList = readList(openList())
+  expect(savedList).toEqual([
+    ['aim', ['Launch this quarter']], ['options', ['Hire a developer']], ['risks', ['Time to ramp up']],
+    ['factors', ['Development capacity']], ['links', ['Hire a developer to Launch this quarter']], ['other', ['− claim: A removed record']],
+  ])
+  cleanup()
+
+  const proposal = { ...pending.proposal!, base: null, changes: rows, groups: null }
+  useViewStore.setState({ view: { ...view, proposal } })
+  render(<Proposal p={proposal} busy={false} evidence={[]} />)
+  expect(readList(screen.getByTestId('view-changes'))).toEqual(savedList)
+  cleanup()
+
+  useViewStore.setState({ view })
+  const badge = { records: rows.map((row) => row.id).reverse(), text: '6 changes', label: 'Review changes', title: '+ Figure: old list',
+    open: false, proposed: false, change: '', words: '6 changes', face: '6 changes', icon: '' }
+  render(<BadgeCount cardId={card.id} badge={badge} at={card.id} />)
+  const chip = screen.getByRole('button', { name: 'Review changes' })
+  expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
+  fireEvent.click(chip)
+  const preview = screen.getByTestId('view-badge-changes')
+  expect(preview.closest('[popover]')?.id).toBe(chip.getAttribute('popovertarget'))
+  expect(readList(preview)).toEqual(savedList)
+  fireEvent.keyDown(preview, { key: 'Escape' })
+  expect(screen.queryByTestId('view-badge-changes')).toBeNull()
+  expect(chip).toHaveFocus()
 })
 
 it('names the open saved list by Core\'s version label', () => {

@@ -18,3 +18,13 @@ The "What you said" line in the panel. It counts the figures from what the perso
 - `src/olumiView/v12/chat/IntakeSheet.tsx`
 
 This preview is a static rendition at UI `9aa1b195`, with example content.
+
+## Change lists
+
+The proposal, saved version review and card change preview use the same aim-first list. Sections stay open and show a kind marker and count in this order: Aim, Options, Risks, Factors, Links, Other. A row shows the full model heading and a person or Olumi mark where Core supplies attribution. Link rows use the names of their endpoints. When the current View cannot resolve a record, its Core change text is shown verbatim.
+
+A brief-derived review opens with a single quote and names its writer when Core identifies them. A row can unfold to show distinct detail, such as a before-and-after value. Detail that exactly matches the brief already shown is omitted. The groups, separators and typography use the shared design tokens.
+
+Proposal reviews keep row checkboxes, Core's bulk selection, dependency reasons, optional link omissions and refusal feedback. The card chip opens the changes associated with its folded record IDs. Its preview also offers the existing board disclosure action.
+
+The shared list lives in `src/olumiView/v12/changes/ChangeList.tsx`.

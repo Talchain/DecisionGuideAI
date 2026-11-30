@@ -360,7 +360,7 @@ describe('Detailed: marks, not sentences', () => {
     expect(await badgeOf(HIRING, PLAIN)).toEqual({ drawn: '● = +7', words: [[`${PLAIN}.badge.text`, '● = +7']], name: 'Show 7 notes behind this', hover: ['5 figures, 2 calculations', 'Figure: Tech leads added'], proposed: false, count: null })
     // A fold core sends a face for, holding two proposed additions: core's face, then core's change marker.
     expect(await badgeOf(PENDING, CHANGED)).toEqual({ drawn: '1 figure, 1 calculation+', words: [[`${CHANGED}.badge.face`, '1 figure, 1 calculation'], [`${CHANGED}.badge.change`, '+']], name: 'Show 2 notes behind this, 2 proposed changes +',
-      hover: ['+ 1 figure, 1 calculation', '+ Figure: Monthly spending changed: Cut monthly spending to extend the runway'], proposed: true, count: null })
+      hover: ['+ 1 figure, 1 calculation'], proposed: true, count: null })
     // CONTRAST: the same fold once nothing in it is proposed: no marker anywhere, the name is core's label alone.
     const c = cardOf(PENDING, CHANGED), settled = withCard(PENDING, { ...c, badge: { ...c.badge!, proposed: false, change: '' } } as ViewCard)
     expect(await badgeOf(settled, CHANGED)).toEqual({ drawn: '1 figure, 1 calculation', words: [[`${CHANGED}.badge.face`, '1 figure, 1 calculation']], name: 'Show 2 notes behind this, 2 proposed changes', hover: ['1 figure, 1 calculation', '+ Figure: Monthly spending changed: Cut monthly spending to extend the runway'], proposed: false, count: null })

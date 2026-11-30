@@ -19,6 +19,7 @@ import { tipOf } from './tipHelpers'
 
 const golden: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden', 'proposal.view.json'), 'utf8'))
 const p = golden.proposal!
+const nameOf = (change: typeof p.changes[number]) => golden.model!.cards.find((card) => card.id === change.id)!.heading
 
 let posts: Array<{ path: string; body: unknown }> = []
 const show = (view: View) => {
@@ -43,9 +44,9 @@ describe('partial approval', () => {
     expect(p.changes.length).toBe(2)
     const c = showOpen(golden)
     p.changes.forEach((ch, i) => {
-      expect(c.querySelector(`[data-view="proposal.changes.${i}.text"]`)?.textContent).toBe(ch.text)
+      expect(c.querySelector(`[data-change-name="proposal.changes.${i}"]`)?.textContent).toBe(nameOf(ch))
       expect(c.querySelector(`[data-view="proposal.changes.${i}.detail"]`)?.textContent).toBe(ch.detail)
-      expect(screen.getByTestId(`view-change-tick-${i}`).getAttribute('aria-label')).toBe(`Choose ${ch.text}`)
+      expect(screen.getByTestId(`view-change-tick-${i}`).getAttribute('aria-label')).toBe(`Choose ${nameOf(ch)}`)
     })
     expect(screen.getByTestId('view-approve-ticked')).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(screen.getByTestId('view-change-tick-1'))
@@ -72,7 +73,7 @@ describe('partial approval', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]!.body).toEqual({ base: p.base, only: [changes[0]!.id], only_top: [changes[0]!.id] })
   })
-  it('a group box says when only SOME of its lines are ticked (a closed group never hides a part selection): mixed with one of two, checked with both, clear with none', () => {
+  it('a group box says when only SOME of its lines are ticked: mixed with one of two, checked with both, clear with none', () => {
     const changes = [p.changes[0]!, { ...p.changes[0]!, top: true, family: 'question', text: '↻ title', detail: '' }]
     showOpen({ ...golden, proposal: { ...p, changes, groups: [{ heading: 'Everything', lines: [0, 1] }] } })
     const box = () => screen.getByTestId('view-change-group-0') as HTMLInputElement
@@ -86,18 +87,15 @@ describe('partial approval', () => {
     expect(state(), 'none again').toEqual([false, false, false])
   })
 
-  it('DL 11 Nov, now inside the one-row review (contract 3): once the review is opened, a grouped proposal rests with every group closed, its heading and tick in view; a group opens on press and shows each of core\'s lines', () => {
+  it('shows all kind groups and preserves the served bulk checkbox across groups', () => {
     const changes = [p.changes[0]!, { ...p.changes[0]!, top: true, family: 'question', text: '↻ title', detail: '' }]
     show({ ...golden, proposal: { ...p, changes, groups: [{ heading: 'Everything', lines: [0, 1] }] } })
-    // Contract 3: the proposal is drawn only when the person opens the review; the rule the row binds is the same, one level down.
     const review = screen.getByTestId('view-proposal-review')
     expect(isOpen(review)).toBe(false)
     setOpen(review, true)
-    const box = screen.getByTestId('view-change-group-box-0') as HTMLDetailsElement
-    expect(box.open).toBe(false)
-    expect(screen.getByText('Everything')).toBeVisible()
-    expect(screen.getByTestId('view-change-group-0'), 'the group\'s own tick is in the resting view').toBeVisible()
-    box.open = true
+    expect(screen.getByTestId('view-change-group-0')).toHaveAccessibleName('Choose every change under Everything')
+    expect(screen.getByTestId('view-change-tick-0').closest('[data-change-kind]')).toHaveAttribute('data-change-kind', 'factors')
+    expect(screen.getByTestId('view-change-tick-1').closest('[data-change-kind]')).toHaveAttribute('data-change-kind', 'other')
     expect(screen.getByTestId('view-change-tick-0')).toBeVisible()
     expect(screen.getByTestId('view-change-tick-1')).toBeVisible()
   })
@@ -200,19 +198,17 @@ describe('partial approval', () => {
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]!.body).toEqual({ base: p.base, only: ['h', 'n'], only_top: [] })
   })
-  it('every omission is said beside the approve controls, OUTSIDE any group (Codex root 22:08Z): a group ticked while CLOSED still shows, before the press, what Approve ticked will leave off; the payload is the same. CONTRAST: nothing left off, nothing said', async () => {
+  it('every omission is said beside the approve controls when a served bulk checkbox selects a claim: what Approve ticked will leave off; the payload is the same. CONTRAST: nothing left off, nothing said', async () => {
     const grouped = boundary() as unknown as { proposal: { groups: unknown } }
     grouped.proposal.groups = [{ heading: 'Statements', lines: [0] }, { heading: 'Olumi’s additions', lines: [1, 2, 3] }]
     showOpen(grouped as unknown as View)
-    const group0 = screen.getByTestId('view-change-group-box-0') as HTMLDetailsElement
-    expect(group0.open, 'fixture: the group is closed').toBe(false)
     expect(screen.queryByTestId('view-proposal-leave-off')).toBeNull()
-    // The statements group ticked from its CLOSED heading: the claim is chosen, Olumi's note (in the other, closed group) is not.
+    // The statements bulk checkbox selects the claim without also selecting its optional association.
     fireEvent.click(screen.getByTestId('view-change-group-0'))
     const box = screen.getByTestId('view-proposal-leave-off')
     // In the card's foot with the actions (kept in view together by the stylesheet), never inside a group.
-    expect([group0.open, box.closest('details'), box.textContent, box.closest('[data-testid="view-proposal-foot"]')?.contains(screen.getByTestId('view-proposal-actions'))])
-      .toEqual([false, null, `${WILL_LEAVE_OFF}their claim · ${LEAVE_OFF_SEP} Olumi’s note`, true])
+    expect([box.closest('[data-change-kind]'), box.textContent, box.closest('[data-testid="view-proposal-foot"]')?.contains(screen.getByTestId('view-proposal-actions'))])
+      .toEqual([null, `${WILL_LEAVE_OFF}their claim · ${LEAVE_OFF_SEP} Olumi’s note`, true])
     // CONTRAST: the note ticked too, nothing is left off, nothing is said; untick it again and it is said again.
     fireEvent.click(screen.getByTestId('view-change-tick-1'))
     expect(screen.queryByTestId('view-proposal-leave-off')).toBeNull()
@@ -307,7 +303,7 @@ describe('partial approval', () => {
     cleanup()
     // One line is the whole proposal: the line is drawn, with no tick and no second Approve.
     const one = showOpen({ ...golden, proposal: { ...p, changes: [p.changes[0]!] } })
-    expect(one.querySelector('[data-view="proposal.changes.0.text"]')?.textContent).toBe(p.changes[0]!.text)
+    expect(one.querySelector('[data-change-name="proposal.changes.0"]')?.textContent).toBe(nameOf(p.changes[0]!))
     expect(one.querySelector('[data-testid^="view-change-tick-"]')).toBeNull()
     expect(screen.queryByTestId('view-approve-ticked')).toBeNull()
     cleanup()
@@ -411,7 +407,7 @@ describe('contract 3: the waiting proposal is one row, closed at rest', () => {
     setOpen(review(), true)
     expect(screen.getByTestId('view-changes')).toBeVisible()
     p.changes.forEach((ch, i) => {
-      expect(c.querySelector(`[data-view="proposal.changes.${i}.text"]`)?.textContent).toBe(ch.text)
+      expect(c.querySelector(`[data-change-name="proposal.changes.${i}"]`)?.textContent).toBe(nameOf(ch))
       expect(screen.getByTestId(`view-change-tick-${i}`)).toBeVisible()
     })
     expect(screen.getByTestId('view-proposal-actions')).toBeVisible()

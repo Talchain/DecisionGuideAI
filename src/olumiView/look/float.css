@@ -11,3 +11,12 @@
 .ok-tip-compact {
   --ok-float-inset: var(--space-1) var(--space-2);
 }
+
+@supports (position-area: bottom) {
+  .ok-change-preview:popover-open {
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin: var(--space-1);
+  }
+}

@@ -10,7 +10,6 @@
  * closing the dock loses neither (review 00052).
  */
 import { PanelSection } from './ds/panel'
-import { useAnchoredTip } from './look/Tip'
 import { create } from 'zustand'
 import { FindingLine } from './FindingLine'
 import { useFindingSurface } from './findingSurface'
@@ -84,6 +83,9 @@ import { KeptIdeas } from './v12/chat/KeptIdeas'
 import { ChatFootRow } from './v12/chat/ChatFootRow'
 import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearVersionAsk, useProposalAsk, useVersionAsk } from './v12/chat/proposalAsk'
 import { versionReviewOf } from './v12/chat/versionReview'
+import { ChangeList, type ChangeSelection } from './v12/changes/ChangeList'
+import { changeKey as keyOf, changeRowOf, reviewBrief } from './v12/changes/changeRows'
+
 import { REVIEW_CHANGES } from './v12/edit/editGate'
 import { CatchUp } from './v12/journey/CatchUp'
 import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
@@ -649,12 +651,8 @@ export function TurnInFlight({ turn, me, view, shown = false, replyVisible = fal
 
 /** The change card for the proposal Olumi holds, with core's words and marks, and the two acts on it. */
 type Change = NonNullable<View['proposal']>['changes'][number]
-/** A line's key: its id and whether it is a top-level field, since a record named like a field gives two lines with one id (API v1.9). */
-const keyOf = (c: Change) => `${c.top ? 'top' : 'rec'}:${c.id}`
-/** Chrome label before core's own text of the ticked line(s) that need this one. */
-export const NEEDED_BY = 'Needed by:'
-/** Chrome labels of the review's dependency lines: a ticked statement or note kept without an optional link (never said to be the person's own: the kept record keeps its author); a line core's refusal says the ticked lines need. */
-export const KEPT_WITHOUT = 'Kept without:', REFUSAL_NEEDS = 'What you ticked needs this:', TICK_NEEDED = 'Tick what these need'
+export { NEEDED_BY, KEPT_WITHOUT, REFUSAL_NEEDS } from './v12/changes/ChangeList'
+export const TICK_NEEDED = 'Tick what these need'
 /** Said above the approve controls while any ticked line would be approved without an optional link: what pressing Approve ticked will leave off. */
 export const WILL_LEAVE_OFF = 'Approving the ticked changes will leave off these links:', LEAVE_OFF_SEP = 'without'
 /**
@@ -671,42 +669,6 @@ export const needsOf = (c: unknown): Need[] => { const n = (c as { needs?: unkno
 /** The lines core's refusal names (409 `{ code: 'needs', needs: [{ of, id, top, kind, why }] }`), by typed id; none for any other refusal. Its words are never read. */
 const refusedNeedsOf = (e: unknown): Need[] => { if (!(e instanceof TeamApiError) || e.code !== 'needs') return []; const n = (e.body as { needs?: unknown } | null)?.needs; return Array.isArray(n) ? n.flatMap(needOf) : [] }
 
-/**
- * One change line of core's change card (View `proposal.changes`, L8): its tick, core's line, and what a tap opens (`detail`), with Olumi's
- * mark on a line of Olumi's. Every word is core's.
- */
-function ChangeLine({ c, i, ticked, toggle, busy, neededBy = [], reasons = [], without = [], refused = [], oneOf = null, at = 'proposal.changes' }: { c: Change; i: number; ticked: boolean | null; toggle: (c: Change) => void; busy: boolean; /** Core's text of each TICKED line that is approved only with this one: why this line is ticked. */ neededBy?: readonly string[]; /** Core's `why` of each such need, with where core sent it (`needs[k].why` of the line that needs this one). */ reasons?: readonly { at: string; why: string }[]; /** The optional associations this ticked line is kept WITHOUT: core's text of each left-off line and core's why. */ without?: readonly { at: string; text: string; why: string }[]; /** Core's why for each need its refusal named this line for. */ refused?: readonly string[]; /** A ticked line that needs one of several lines, none ticked yet: core's why for it, with where core sent it. */ oneOf?: { at: string; why: string } | null; at?: string }) {
-  // R4 (core v1.13): a line approved only with others carries core's why as its hover, verbatim (`together.why`).
-  const why = c.together?.why ?? null
-  // The fold button is the one tab stop for a line with detail. Its heading carries the combined Tip.
-  const detailed = c.detail !== ''
-  const olumiWords = c.olumi === null ? null : c.olumi.title
-  const summaryTip = useAnchoredTip([why, olumiWords].filter((w): w is string => w !== null && w !== '').join('\n') || undefined)
-  const line = <><Hover words={detailed ? null : why} data-view={`${at}.${i}.text`} data-view-hover={why === null ? undefined : `${at}.${i}.together.why`}>{c.text}</Hover>{c.olumi === null ? null : <> <Hover words={detailed ? null : c.olumi.title} aria-label={c.olumi.title} data-view={`${at}.${i}.olumi.glyph`}>{c.olumi.glyph}</Hover></>}</>
-  return (
-    <li className="flex items-start gap-2" data-change={keyOf(c)}>
-      {/* R25 (24px targets): the box sits in a 24px label, the label the target. */}
-      {ticked === null ? null : <label className="inline-flex min-h-[24px] min-w-[24px] flex-none cursor-pointer items-center justify-center" data-target-for={`view-change-tick-${i}`}><input type="checkbox" checked={ticked} disabled={busy} onChange={() => toggle(c)} aria-label={`Choose ${c.text}`} data-testid={`view-change-tick-${i}`} /></label>}
-      <div className="min-w-0">
-        {c.detail === '' ? <span>{line}</span> : (
-          <><PanelSection variant="quiet" fold="closed" heading={line} toggle={{ ...summaryTip.handlers, 'aria-describedby': summaryTip.describedBy }}>
-            <p className="whitespace-pre-line text-text-light" data-view={`${at}.${i}.detail`}>{c.detail}</p>
-          </PanelSection>{summaryTip.tip}</>
-        )}
-        {/* A tick that brings other lines with it is never silent (015; Codex root 21:32Z): once ticked, the line says core's why at rest (its hover
-            before), and each line it brought says which ticked line needs it, by that line's own words from core. */}
-        {ticked === true && why !== null ? <p className="m-0 text-text-light" data-view={`${at}.${i}.together.why`} data-testid={`view-change-why-${i}`}>{why}</p> : null}
-        {ticked === true && neededBy.length > 0 ? <p className="m-0 text-text-light" data-testid={`view-change-needed-by-${i}`}>{NEEDED_BY} {neededBy.join(' · ')}</p> : null}
-        {ticked === true ? reasons.map((r) => <p key={r.at} className="m-0 text-text-light" data-view={r.at} data-change-reason="">{r.why}</p>) : null}
-        {/* An optional link left off: said on the kept line before it is approved, in core's words, never silently; the line keeps its own author mark. */}
-        {ticked === true ? without.map((w) => <p key={w.at} className="m-0 text-text-light" data-view={w.at} data-testid={`view-change-without-${i}`}>{KEPT_WITHOUT} {w.text}{w.why === '' ? null : <> · {w.why}</>}</p>) : null}
-        {ticked === true && oneOf !== null ? <p className="m-0 text-text-light" data-view={oneOf.at} data-testid={`view-change-one-of-${i}`}>{oneOf.why}</p> : null}
-        {refused.length === 0 ? null : <p className="m-0 text-text-header" data-testid={`view-change-refused-${i}`}>{REFUSAL_NEEDS}{refused.filter((w) => w !== '').map((w, k) => <span key={k}> {w}</span>)}</p>}
-      </div>
-    </li>
-  )
-}
-
 /** Said once above the readings Olumi offers: what the choice is, and that nothing is saved before Approve (a reload returns every choice to the original). */
 // ORDER-UI-5 (3), DL-408: said of EVERY offered choice, so it claims nothing about where each came from. Core says that beneath each, in its own
 // words (core src/view/model.ts readingMark): "Olumi read your message as …" for a reading of someone's words, "Olumi's general, unverified
@@ -722,7 +684,7 @@ export const APPROVE_WORD = 'Approve'
 export const READINGS_CHANGED = 'Your choices changed after an approval that did not go through, so nothing was sent. That approval may have been saved: reload the page to see what the model holds, or put the choices back as they were and press Approve again.'
 
 /**
- * The proposal, as core's change card: its heading, the change list (flat, or under core's group headings over 12), and Approve (the whole
+ * The proposal, as core's change card: its heading, the kind-grouped change list, and Approve (the whole
  * card), Approve ticked (exactly the ticked lines, core's `only` / `only_top`) and Set aside. A proposal held without a list has Approve alone.
  *
  * A reading of Olumi's (a mark with core's `reading.id`) carries a two-way choice, neither chosen until the person chooses. On approval the
@@ -763,9 +725,12 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
   const from = p.from == null ? null : { by: p.from.by ?? null, text: evidence.find((e) => e.id === p.from!.evidence)?.text ?? null }
   // A core before L8 serves no list (absent, never []): its card has Approve alone, as a proposal held without a list.
   const changes = p.changes ?? [], groups = p.groups ?? null
-  // Test 019 (the 32-change review): where core says how the proposal reads (`to_read`), the list is core's `lines` (or its `groups`) in core's order, and the
-  // person's own points it only notes are core's ONE sentence, folded until Show all. Nothing is ranked or hidden by the page: every index of `changes` is in
-  // exactly one of the two, or `toReadOf` gives null and today's list is drawn. Ticks and approve keep the same ids (approve takes the whole `changes`).
+  const reviewView = useViewStore((s) => s.view)
+  const model = reviewView?.model
+  const brief = reviewBrief(reviewView, changes, p.base === null)
+  const nameOf = (change: Change) => changeRowOf(model, change).name
+  // Core's `to_read` identifies which lines need review and which were only noted. The noted points stay behind Show all.
+  // The same indices drive selection and approval regardless of how the list is grouped.
   const read = toReadOf(p, changes.length)
   const [showNoted, setShowNoted] = useState(false)
   // One line is the whole proposal: ticking it would only repeat Approve, so there are ticks from two lines (4 Nov drive at 1280).
@@ -808,7 +773,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
   const leftOff = (c: Change): Need[] => (c.top || !ticked.has(keyOf(c)) ? [] : needsOf(c).filter((n) => n.kind === 'optional' && !n.top && records.has(n.id) && !ticked.has(keyOf(records.get(n.id)!))))
   const without = changes.flatMap((c) => { const off = leftOff(c); return off.length === 0 ? [] : [{ id: c.id, concerns: off.map((n) => n.id) }] })
   const picked = without.length === 0 ? pick : { ...pick, without }
-  // Which ticked lines are approved only with this one (it is in their partners or their required needs): core's own text of each, and core's why.
+  // Which ticked lines need this one through their partners or required needs, with Core's reasons.
   const needers = (c: Change) => (c.top ? [] : changes.flatMap((o, oi) => (o !== c && ticked.has(keyOf(o)) && (requiredOf(o).includes(c.id) || (o.together?.ids ?? []).includes(c.id)) ? [{ o, oi }] : [])))
   // A noted line that is chosen (ticked, or pulled in as another's partner) or that core's refusal names is never folded out of sight: the fold stays open.
   const notedHeld = read?.noted != null && read.noted.lines.some((i) => { const c = changes[i]!; return ticked.has(keyOf(c)) || (!c.top && missing.some((n) => !n.top && n.id === c.id)) })
@@ -816,14 +781,15 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
   if (notedHeld && !showNoted) setShowNoted(true)
   const notedOpen = showNoted || notedHeld
   const shownGroups = read === null ? groups : read.groups, groupAt = read === null ? 'proposal.groups' : 'proposal.to_read.groups'
-  const line = (i: number) => {
-    const c = changes[i]!, on = tickable ? ticked.has(keyOf(c)) : null, by = tickable ? needers(c) : []
+  const selection = (i: number): ChangeSelection | undefined => {
+    if (!tickable) return undefined
+    const c = changes[i]!, by = needers(c)
     const reasons = by.flatMap(({ o, oi }) => needsOf(o).flatMap((n, k) => (n.id === c.id && n.kind === 'required' && n.why !== '' ? [{ at: `proposal.changes.${oi}.needs.${k}.why`, why: n.why }] : [])))
-    const off = tickable ? needsOf(c).flatMap((n, k) => (leftOff(c).some((x) => x.id === n.id) ? [{ at: `proposal.changes.${i}.needs.${k}.why`, text: records.get(n.id)!.text, why: n.why }] : [])) : []
+    const off = needsOf(c).flatMap((n, k) => (leftOff(c).some((x) => x.id === n.id) ? [{ at: `proposal.changes.${i}.needs.${k}.why`, text: nameOf(records.get(n.id)!), why: n.why }] : []))
     const refusedFor = c.top ? [] : missing.flatMap((n) => (n.id === c.id && !n.top ? [n.why] : []))
     const ones = needsOf(c).map((n, k) => ({ n, k })).filter(({ n }) => n.kind === 'one_of' && !n.top)
-    const oneOf = !tickable || ones.length === 0 || ones.some(({ n }) => records.has(n.id) && ticked.has(keyOf(records.get(n.id)!))) || ones[0]!.n.why === '' ? null : { at: `proposal.changes.${i}.needs.${ones[0]!.k}.why`, why: ones[0]!.n.why }
-    return <ChangeLine key={keyOf(c)} c={c} i={i} ticked={on} toggle={toggle} busy={busy} neededBy={by.map(({ o }) => o.text)} reasons={reasons} without={off} refused={refusedFor} oneOf={oneOf} />
+    const oneOf = ones.length === 0 || ones.some(({ n }) => records.has(n.id) && ticked.has(keyOf(records.get(n.id)!))) || ones[0]!.n.why === '' ? null : { at: `proposal.changes.${i}.needs.${ones[0]!.k}.why`, why: ones[0]!.n.why }
+    return { ticked: ticked.has(keyOf(c)), toggle: () => toggle(c), busy, neededBy: by.map(({ o }) => nameOf(o)), reasons, without: off, refused: refusedFor, oneOf }
   }
   const verdict = verdictOf(p)
   // THE FILLED BUTTON FOLLOWS THE TICKS (Codex root 21:10Z, 18 Nov, the native partial-approve read: with lines ticked the filled Approve still took the
@@ -952,41 +918,30 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
           </fieldset>]
         )
       })}
-      {changes.length === 0 || closed ? null : shownGroups === null
-        ? <ul className="m-0 grid list-none gap-1 p-0" data-testid="view-changes">{(read === null ? changes.map((_, i) => i) : read.lines).map(line)}</ul>
-        : (
-          <ul className="m-0 grid list-none gap-1 p-0" data-testid="view-changes">
-            {shownGroups.map((g, gi) => {
-              const all = g.lines.length > 0 && g.lines.every((i) => changes[i] !== undefined && ticked.has(keyOf(changes[i]!)))
-              // Some but not all of its lines are ticked (a line ticked inside it, or pulled in as another line's partner while the group is closed): the
-              // box shows the mixed state, so a closed group never hides that part of it is chosen.
-              const part = !all && g.lines.some((i) => changes[i] !== undefined && ticked.has(keyOf(changes[i]!)))
-              return (
-                <li key={gi}>
-                  {/* Closed at rest, a group opens on press (DL 11 Nov, replacing PL 7 Nov's open groups: 36 lines filled the panel). The heading
-                      is core's, with its count and whose they are; Approve still approves every line, ticked or not, and a group's tick chooses it whole. */}
-                  {/* panel-parts-allow: native-details a checkbox inside its summary; a button cannot hold it */}
-                  <details data-testid={`view-change-group-box-${gi}`}>
-                    <summary className="cursor-pointer">
-                      <label className="mr-1 inline-flex min-h-[24px] min-w-[24px] cursor-pointer items-center justify-center align-middle" onClick={(e) => e.stopPropagation()} data-target-for={`view-change-group-${gi}`}>
-                        <input type="checkbox" checked={all} ref={(el) => { if (el !== null) el.indeterminate = part }} data-group-part={part ? '' : undefined} disabled={busy} onClick={(e) => e.stopPropagation()} onChange={() => toggleGroup(g.lines, !all)}
-                          aria-label={`Choose every change under ${g.heading}`} data-testid={`view-change-group-${gi}`} />
-                      </label>
-                      <span className="font-medium text-text-header" data-view={`${groupAt}.${gi}.heading`}>{g.heading}</span>
-                    </summary>
-                    <ul className="m-0 mt-1 grid list-none gap-1 p-0 pl-3">{g.lines.map(line)}</ul>
-                  </details>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+      {changes.length === 0 || closed ? null : (
+        <ChangeList changes={changes} model={model} at="proposal.changes" lines={read?.lines} brief={brief} selection={selection}
+          bulkSelection={shownGroups?.length ? (
+            <div className="flex flex-wrap gap-2" aria-label="Choose groups" role="group">
+              {shownGroups.map((g, gi) => {
+                const all = g.lines.length > 0 && g.lines.every((i) => changes[i] !== undefined && ticked.has(keyOf(changes[i]!)))
+                const part = !all && g.lines.some((i) => changes[i] !== undefined && ticked.has(keyOf(changes[i]!)))
+                return (
+                  <label key={gi} className="inline-flex min-h-6 cursor-pointer items-center gap-1" data-target-for={`view-change-group-${gi}`}>
+                    <input type="checkbox" checked={all} ref={(el) => { if (el !== null) el.indeterminate = part }} data-group-part={part ? '' : undefined} disabled={busy}
+                      onChange={() => toggleGroup(g.lines, !all)} aria-label={`Choose every change under ${g.heading}`} data-testid={`view-change-group-${gi}`} />
+                    <span data-view={`${groupAt}.${gi}.heading`}>{g.heading}</span>
+                  </label>
+                )
+              })}
+            </div>
+          ) : null} />
+      )}
       {/* Core's one sentence for the person's own points the proposal only notes (`to_read.noted.text`), and the fold of their lines (chrome words). */}
       {changes.length === 0 || closed || read?.noted == null ? null : (
         <div className="grid gap-1" data-testid="view-noted">
           <p className="m-0 text-text-light"><span data-view="proposal.to_read.noted.text">{read.noted.text}</span>
             {notedHeld ? null : <> <button type="button" aria-expanded={notedOpen} onClick={() => setShowNoted((o) => !o)} className={`${controls.chipText} text-text-body underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} data-testid="view-noted-show-all">{notedOpen ? NOTED_SHOW_FEWER : NOTED_SHOW_ALL}</button></>}</p>
-          {notedOpen ? <ul className="m-0 grid list-none gap-1 p-0" data-testid="view-noted-lines">{read.noted.lines.map(line)}</ul> : null}
+          {notedOpen ? <ChangeList changes={changes} model={model} at="proposal.changes" lines={read.noted.lines} brief={brief} showBrief={false} selection={selection} testId="view-noted-lines" /> : null}
         </div>
       )}
       {/* V11 change 6: core's verdict on the change, before any approval (./verdict.ts). Not supported: core's words, what would support it,
@@ -1009,13 +964,12 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
       {/* The foot of the card, kept in view however long the list (olumiLook.css `.ok-actions-foot`): what Approve ticked will leave off, core's refusal and the
           actions, together, so nothing the approval states is ever scrolled out of sight while its button is in view (Codex root 22:08Z). */}
       <div className="ok-actions-foot space-y-2" data-testid="view-proposal-foot">
-      {/* Every omission the approval would state, said beside the controls that send it and outside any group (Codex root 22:08Z: a group ticked while
-          closed hid the per-line note, so Approve ticked could send a choice the person never saw). Core's text of each kept line and each left-off link. */}
+      {/* Keep the optional omissions beside the approval that sends them. */}
       {closed || !tickable || without.length === 0 ? null : (
         <div className="text-text-light" data-testid="view-proposal-leave-off">
           <p className="m-0">{WILL_LEAVE_OFF}</p>
           <ul className="m-0 grid list-none gap-0.5 p-0 pl-3">
-            {without.flatMap((w) => w.concerns.map((id) => <li key={`${w.id}>${id}`} data-leave-off={`${w.id}>${id}`}>{records.get(w.id)?.text} · {LEAVE_OFF_SEP} {records.get(id)?.text}</li>))}
+            {without.flatMap((w) => w.concerns.map((id) => <li key={`${w.id}>${id}`} data-leave-off={`${w.id}>${id}`}>{nameOf(records.get(w.id)!)} · {LEAVE_OFF_SEP} {nameOf(records.get(id)!)}</li>))}
           </ul>
         </div>
       )}
@@ -1933,7 +1887,8 @@ export function ProposalReview({ p, busy, view }: { p: NonNullable<View['proposa
 }
 
 function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versionReviewOf>> }) {
-  const { version, changes, groups } = review
+  const { version, changes } = review
+  const view = useViewStore((s) => s.view)
   const [open, setOpen] = useState(false)
   const { id, n } = useVersionAsk()
   const lastAsk = useRef(n)
@@ -1947,10 +1902,6 @@ function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versi
   }, [id, n, version.id])
 
   const body = `view-version-body-${version.id}`
-  const line = (i: number) => {
-    const change: Change = { ...changes[i]!, together: null, needs: [] }
-    return <ChangeLine key={keyOf(change)} c={change} i={i} ticked={null} toggle={() => undefined} busy={false} at="version.review.changes" />
-  }
   return (
     <div className={`${typography.viewPanelBody} space-y-2`} data-testid="view-version-review" data-open={open ? 'true' : 'false'}>
       <div className="flex min-h-7 items-center gap-2">
@@ -1962,15 +1913,8 @@ function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versi
         </button>
       </div>
       <div id={body}>
-        {!open ? null : <ul className="m-0 max-h-[min(34vh,12rem)] list-none space-y-1 overflow-y-auto break-words p-0" tabIndex={0} data-testid="view-changes" aria-labelledby={`view-version-label-${version.id}`}>
-          {groups === null ? changes.map((_, i) => line(i)) : groups.map((group, i) => (
-            <li key={i}>
-              <PanelSection variant="quiet" fold="closed" heading={group.heading} toggle={{ 'data-view': `version.review.groups.${i}.heading` }}>
-                <ul className="m-0 grid list-none gap-1 p-0 pl-3">{group.lines.map(line)}</ul>
-              </PanelSection>
-            </li>
-          ))}
-        </ul>}
+        {open ? <ChangeList changes={changes} model={view?.model} at="version.review.changes"
+          brief={reviewBrief(view, changes, view?.version?.n === 1)} labelledBy={`view-version-label-${version.id}`} /> : null}
       </div>
     </div>
   )

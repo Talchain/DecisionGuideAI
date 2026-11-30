@@ -3,7 +3,6 @@ import { VIEW_SCHEMA, type View } from '../../client'
 // Additive v3 field served by Core before the generated schema mirror includes it.
 type ServedReview = {
   changes: Pick<NonNullable<View['proposal']>['changes'][number], 'id' | 'top' | 'text' | 'detail' | 'family' | 'olumi'>[]
-  groups: NonNullable<View['proposal']>['groups']
   turn?: number
 }
 
@@ -15,7 +14,6 @@ export function versionReviewOf(view: View | null | undefined) {
   return {
     version: { id: version.id, label: version.label },
     changes: review.changes,
-    groups: review.groups,
     turn: typeof review.turn === 'number' ? review.turn : null,
   }
 }
