@@ -339,6 +339,18 @@ describe('the lane’s reasoning frame', () => {
     expect(screen.getByTestId('frame-page').querySelector('[data-finding]')).toBeNull()
   })
 
+  // PL 1142: the aim on the path is not repeated under Model context, so its own Edit (the action its row has) is drawn on its path card; it opens THAT aim, never another record.
+  it('the aim on the path keeps its own Edit, on its path card, opening that aim; no other path card gets one', () => {
+    page(make())
+    const path = screen.getByTestId('frame-path'), aimCard = within(path).getAllByTestId('frame-path-card').find((el) => el.dataset.cardId === mine.id)!
+    const edits = within(path).getAllByRole('button').filter((b) => b.dataset.testid?.startsWith('frame-edit-'))
+    expect(edits.map((b) => b.dataset.testid)).toEqual([`frame-edit-${mine.id}`])
+    expect(within(aimCard).getByTestId(`frame-edit-${mine.id}`).getAttribute('aria-label')).toBe(`${FRAME_WORDS.edit}: ${mine.heading}`)
+    expect(screen.getAllByTestId(`frame-edit-${mine.id}`)).toHaveLength(1)
+    fireEvent.click(within(aimCard).getByTestId(`frame-edit-${mine.id}`))
+    expect(useLaneInspector.getState().current).toMatchObject({ target: { kind: 'card', id: mine.id } })
+  })
+
   it('resolves about cards, puts options first and the first aim last, and draws only actual neighbour links in their direction', () => {
     const link = fx.model!.links[0]!
     page(make({ links: [

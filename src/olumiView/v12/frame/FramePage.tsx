@@ -104,13 +104,15 @@ function Aim({ card, onEdit, lane }: { card: ViewCard; onEdit: (() => void) | nu
   )
 }
 
-function ReasoningPath({ cards, model }: { cards: ViewCard[]; model: ViewModel }): JSX.Element | null {
+/** `editOf`: an aim's own edit action, the one its row in Model context has (the owner's figure editor where they may edit it, else its details). An aim on the path is not
+ *  repeated there, so its Edit is drawn here instead (PL 1142: the owner's route "Question → Edit beside the aim" is kept). */
+function ReasoningPath({ cards, model, editOf }: { cards: ViewCard[]; model: ViewModel; editOf: (card: ViewCard) => (() => void) | null }): JSX.Element | null {
   if (cards.length === 0) return null
   return (
     <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row" data-testid="frame-path" data-view="model.cards">
       {cards.map((card, i) => {
         const prev = cards[i - 1]?.id
-        const own = card.olumi != null || whoseOf(card) === 'olumi'
+        const own = card.olumi != null || whoseOf(card) === 'olumi', edit = card.family === 'goal' ? editOf(card) : null
         return (
           <Fragment key={card.id}>
             {model.links.map((link, index) => {
@@ -130,6 +132,8 @@ function ReasoningPath({ cards, model }: { cards: ViewCard[]; model: ViewModel }
                 <Mark card={card} bound={false} path />
               </div>
               <h3 className={`${typography.viewPanelHeadline} m-0 break-words ${own ? 'text-info' : 'text-text-header'}`} data-view={`${card.id}.heading`}>{card.heading}</h3>
+              {edit === null ? null : <button type="button" className={`${VIEW_CHIP_CLASS} self-start`} data-testid={`frame-edit-${card.id}`} data-view={`${card.id}.heading`}
+                aria-label={`${FRAME_WORDS.edit}: ${card.heading}`} onClick={edit}>{FRAME_WORDS.edit}</button>}
             </div>
           </Fragment>
         )
@@ -198,18 +202,18 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
   const lane = isOlumiCoreLane()
   const focus = lane ? 'focus-visible:ring-text-header' : OLDER_FOCUS
   if (model == null) return null
-  const renderAim = (card: ViewCard) => {
+  const aimEdit = (card: ViewCard): (() => void) | null => {
     const bar = barCardOf(model, card.id)
     const target = bar === null ? targetCardOf(model, card) : bar.figure?.edit == null ? null : bar
     const openDetails = () => {
       const opened = useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: card.id } })
       if (lane && opened) onClose()
     }
-    const edit = !lane || target === null ? openDetails : base === null ? null : () => {
+    return !lane || target === null ? openDetails : base === null ? null : () => {
       if (useLaneInspector.getState().openFigure({ kind: 'card', id: target.id })) onClose()
     }
-    return <Aim key={card.id} card={card} onEdit={edit} lane={lane} />
   }
+  const renderAim = (card: ViewCard) => <Aim key={card.id} card={card} onEdit={aimEdit(card)} lane={lane} />
   const q = model.question
   const aims = model.cards.filter((c) => c.family === 'goal'), limits = model.cards.filter((c) => c.family === 'limit'), routes = model.cards.filter((c) => c.family === 'option')
   const more = model.cards.length - aims.length - limits.length - routes.length
@@ -278,7 +282,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <p className={`${typography.viewPanelHeadline} m-0 whitespace-pre-wrap break-words text-info`} data-view={`${at}.answer`}><Words parts={lead} at={`${at}.answer`} /></p>
           </section>
         ) : renderFinding(surface === 'frame')}
-        <ReasoningPath cards={path} model={model} />
+        <ReasoningPath cards={path} model={model} editOf={aimEdit} />
         <div className="grid grid-flow-row gap-3 empty:hidden lg:grid-flow-col lg:auto-cols-fr">
           <RestsOn option={path.find((card) => card.family === 'option')} />
           {next == null ? null : <NextStep key={turn?.id} next={next} at={`${at}.next`} />}
