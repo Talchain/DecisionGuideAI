@@ -1,11 +1,11 @@
-import { isOlumiCoreLane } from '../olumiCore/lane'
-import { CardValueRow } from './v12/inspect/ValueRow'
 /**
  * Paul's acceptance step 2 (9 Nov witness on core f28da2b4): a figure the person typed that each option overrides (a per-option card: every
  * option keeps its own value, `values[]`) is still drawn, whole, in core's words, above the options' rows, so the edit visibly lands. Equal
  * to an option's row it is not said twice. Only a figure a person stated (core's `author`, not Olumi's): a worked-out figure's run-on
  * sentence stays off the face (R3 pristine). A person's figure is never Olumi's colour.
  */
+import { isOlumiCoreLane } from '../olumiCore/lane'
+import { CardValueRow } from './v12/inspect/ValueRow'
 import { Hover } from './look/Hover'
 import type { ViewCard } from './client'
 

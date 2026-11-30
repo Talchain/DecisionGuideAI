@@ -33,7 +33,7 @@ Checked in code:
 
 ## Graph editing step A
 
-Paul approved step A on 30 November 2026. Resting on a card or focusing it with the keyboard shows a read-only note with served context. A click pins the sheet, which keeps authorship and the folded source. Click an editable figure or use F2 or a double-click on the title to edit on the card. The same field uses one draft, base version and write path on the board and in the sheet. Enter saves and Try remains a secondary button. Escape cancels the active edit and restores focus when its opener is visible.
+Paul approved step A on 30 November 2026. Resting on a card or focusing it with the keyboard shows a read-only note with served context. A click pins the sheet, which keeps authorship and the folded source. Click an editable figure or use F2 or a double-click on the title to edit on the card. The same field uses one draft, base version and write path on the board and in the sheet. Enter saves a direct edit. “Try a figure” opens the field for a what-if only. Escape cancels the active edit, retains the typed draft and restores focus when its opener is visible.
 
 ## The editing model
 
@@ -55,10 +55,9 @@ Paul approved the first two delivery stages on 23 November 2026 (Open decisions,
 - Shift+F10 and ⋯ offer the same actions.
 - Delete opens the same dependency review as the menu does.
 - Escape cancels the current edit and returns focus.
-- Save and Try are separate, explicit buttons that work on the same draft.
-  - Enter saves the edit.
-  - Try runs on a copy of the model, and Keep then saves the same change.
-- One draft per element and field survives a change of selection and any error the person can recover from.
+- Direct edits can save with Enter or run a what-if with the separate Try button. When the opener says “Try a figure”, the button and Enter both run the what-if on a copy.
+- To keep a tried change, use “Ask Olumi to propose”. It fills the composer for the person to review and send. The shared model changes when the resulting proposal card is approved.
+- An unfinished title or value draft survives closing and reopening the same field, a change of selection and recoverable errors. Starting a different edit clears it.
 - **Undo.**
   - Every new direct change ships with its undo, reachable from its receipt and through Cmd/Ctrl+Z.
   - Undo keeps teammates' later work and authorship intact.

@@ -26,7 +26,11 @@ import type { View } from '../../../client'
 import { approved, install, uninstall } from './harness'
 
 vi.mock('../../../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
-vi.mock('../../../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttentionCard: () => null }))
+// Use the attention note's board shell without depending on its placement measurements.
+const attention = vi.hoisted(() => ({ visible: false }))
+vi.mock('../../../../canvas/components/OlumiAttentionCard', () => ({
+  OlumiAttentionCard: () => attention.visible ? <div className="ok-float" role="complementary" aria-label="Olumi on the board" /> : null,
+}))
 const lane = vi.hoisted(() => ({ on: true }))
 vi.mock('../../../../olumiCore/lane', async (real) => ({ ...(await real<object>()), isOlumiCoreLane: () => lane.on }))
 vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
@@ -34,7 +38,7 @@ vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ 
 vi.mock('../../../../canvas/nodes/shared/savedGraph', () => ({ useSavedGraphRead: () => ({ status: 'none' }), useSavedGraph: () => null }))
 
 beforeAll(() => { ;(window as unknown as { DOMMatrixReadOnly?: unknown }).DOMMatrixReadOnly ??= class { m22 = 1 } })
-afterEach(() => { lane.on = true; cleanup(); useLaneInspector.getState().close(); vi.useRealTimers(); uninstall(); useViewChat.setState({ armed: null, text: '' }); useCanvasStore.setState({ nodes: [], edges: [] }) })
+afterEach(() => { lane.on = true; attention.visible = false; cleanup(); useLaneInspector.getState().close(); vi.useRealTimers(); uninstall(); useViewChat.setState({ armed: null, text: '' }); useCanvasStore.setState({ nodes: [], edges: [] }) })
 
 const FIG = 'starting_customers', FIG2 = 'customer_target', OPT = 'broader_entry', OTHER = 'single_country_test'
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
@@ -280,7 +284,7 @@ describe('surfaces step 2: one thing open at a time', () => {
     expect(useViewChat.getState().armed, 'the first Escape cancelled the edit and left the challenge waiting').toBe('opposite')
   })
 
-  it('ONE-12 "Your figure" is per card: typed on card A and the panel retargeted to card B, B starts from its own (empty) draft, A\'s words are kept for A, and Change on B never posts A\'s number', async () => {
+  it('ONE-12 "Your figure" is per card: selecting another card without starting an edit preserves the draft for the original card', async () => {
     await board()
     const calls: string[] = []
     setTeamFetch((async (u: unknown, init?: RequestInit) => {
@@ -757,10 +761,12 @@ describe('Graph editing step A', () => {
   }
   const box = () => document.querySelector<HTMLElement>('[data-box-card]')
 
-  it('shows a read-only note after resting, and a single click pins the sheet', async () => {
+  it('shows a read-only note while Olumi’s attention note is on the board, and a single click pins the sheet', async () => {
+    attention.visible = true
     const view = approved()
     view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
     await board(false, view)
+    expect(screen.getByRole('complementary', { name: 'Olumi on the board' })).toBeVisible()
     vi.useFakeTimers()
     fireEvent.mouseEnter(node(FIG2).querySelector('[role="group"]')!)
     act(() => { vi.advanceTimersByTime(399) })
@@ -804,8 +810,8 @@ describe('Graph editing step A', () => {
     expect(opener).toHaveFocus()
   })
 
-  it('cancels an in-place figure, returns focus and shares a draft when the sheet takes over', async () => {
-    await board()
+  it('cancels an in-place figure without saving, returns focus and restores the draft on the face and sheet', async () => {
+    const stub = await board()
     const opener = screen.getByTestId(`face-value-${FIG}`)
     fireEvent.click(opener)
     const typed = () => screen.getByTestId('inspector-figure-typed')
@@ -815,7 +821,8 @@ describe('Graph editing step A', () => {
     expect(opener).toHaveFocus()
     expect(screen.queryByTestId('inspector-figure-typed')).toBeNull()
     fireEvent.click(opener)
-    expect(typed()).toHaveValue('')
+    expect(typed()).toHaveValue('460')
+    expect(stub.posts()).toEqual([])
     fireEvent.change(typed(), { target: { value: '470' } })
     act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: FIG }) })
     expect(typed()).toHaveValue('470')
@@ -823,8 +830,8 @@ describe('Graph editing step A', () => {
     expect(box()).toContainElement(typed())
   })
 
-  it('opens rename with F2 or a title double-click and restores focus on Escape', async () => {
-    await board()
+  it('opens rename with F2 or a title double-click and Escape keeps the draft without saving', async () => {
+    const stub = await board()
     const host = node(FIG)
     act(() => host.focus())
     fireEvent.keyDown(host, { key: 'F2' })
@@ -839,7 +846,8 @@ describe('Graph editing step A', () => {
     fireEvent.click(title, { detail: 1 })
     fireEvent.click(title, { detail: 2 })
     fireEvent.doubleClick(title)
-    expect(screen.getByTestId('face-name')).toHaveValue(approved().model!.cards.find((c) => c.id === FIG)!.heading)
+    expect(screen.getByTestId('face-name')).toHaveValue('Unsaved name')
+    expect(stub.posts()).toEqual([])
     expect(box()).toBeNull()
   })
 

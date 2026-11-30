@@ -10,13 +10,13 @@ Click a card or link to pin its sheet. The sheet holds the editable fields, auth
 - **Heading**: the editable card name in `panelHeader`. Card and figure authorship stay visible, with marks for held Olumi changes.
 - **Close**: a 28px square.
 - **Body**: `space-y-3`. Row labels are `viewPanelMeta`, 64px wide. “Where this comes from” starts folded with `py-2.5`.
-- **Value row**: `grid gap-2`. Enter saves the draft. “Try without saving” is a separate secondary action. The draft, base version and receipt follow the field across the face and sheet.
+- **Value row**: `grid gap-2`. Enter saves a direct edit. “Try without saving” is a separate secondary action. When opened from “Try a figure”, the row offers only Try and Enter runs the what-if. The draft, base version and receipt follow the field across the face and sheet. An unmeasured bound opens its target’s field in the sheet from both board views.
 - **Actions**: `VIEW_CHIP_CLASS` chips plus a More icon button.
 
 ## Behaviour
 
 - Placed by `placeBeside`: beside the card, or below or above it, never covering it, and 8px from every edge.
-- Escape cancels an active edit and restores focus as soon as its opener is visible. With no active edit, Escape closes the sheet and clears the selection.
+- Escape cancels an active edit and restores focus as soon as its opener is visible. Reopening the same title or value field restores its draft until a different edit starts. With no active edit, Escape closes the sheet and clears the selection.
 
 ## Code
 

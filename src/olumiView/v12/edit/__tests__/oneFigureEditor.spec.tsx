@@ -23,6 +23,7 @@ import { useMe } from '../../../../olumiCore/me'
 import { useViewStore } from '../../../store'
 import type { View } from '../../../client'
 import { LaneEditingLayer } from '../LaneEditingLayer'
+import { useLaneEditor } from '../editorStore'
 import { useLaneInspector } from '../inspectorStore'
 import { RISK_EDIT, SID, approved } from './harness'
 
@@ -54,7 +55,7 @@ function install(view: View = approved()): void {
 const lane = (on: boolean): void => { vi.stubEnv('VITE_OLUMI_CORE', on ? '1' : '0') }
 beforeEach(() => { lane(true); install() })
 afterEach(() => {
-  cleanup(); setTeamFetch(null); resetWrites(); resetModelTab(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, drafts: {} })
+  cleanup(); useLaneEditor.setState({ active: null, focusReturn: null, lastKey: null, drafts: {} }); setTeamFetch(null); resetWrites(); resetModelTab(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, drafts: {} })
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null }); useMe.setState({ me: null } as never)
 })
 
@@ -166,18 +167,31 @@ describe('surfaces step 5: one figure editor, the details panel\'s Value row', (
     expect(posts()).toHaveLength(1)
   })
 
-  it('S5-5 the typing is kept per card: A\'s words are there when the panel comes back to A, and B starts empty (a risk\'s chance too)', async () => {
-    useLaneInspector.getState().openFigure({ kind: 'card', id: PLAIN }); render(<Layer />)
-    fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '777' } })
-    act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: OTHER }) })
-    expect((screen.getByTestId('inspector-figure-typed') as HTMLInputElement).value).toBe('')
+  it('S5-5 Escape cancels a sheet edit without saving and reopening the same field restores the draft', async () => {
+    await ROUTES[0]!.go('plain')
+    const input = screen.getByTestId('inspector-figure-typed')
+    fireEvent.change(input, { target: { value: '777' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(useLaneEditor.getState().active).toBeNull()
+    expect(screen.getByTestId('inspector-figure-set')).toBeDisabled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(posts()).toEqual([])
+    fireEvent.click(screen.getByTestId(`view-figure-edit-${PLAIN}`))
+    expect(screen.getByTestId('inspector-figure-typed')).toHaveValue('777')
+    expectOne('plain')
+  })
+
+  it('S5-5b starting a different edit clears the cancelled draft', async () => {
+    await ROUTES[0]!.go('plain')
+    const input = screen.getByTestId('inspector-figure-typed')
+    fireEvent.change(input, { target: { value: '777' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
     act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: RISK }) })
-    fireEvent.change(screen.getByTestId('inspector-figure-chance'), { target: { value: '30%' } })
-    act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: PLAIN }) })
-    expect((screen.getByTestId('inspector-figure-typed') as HTMLInputElement).value).toBe('777')
-    act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: RISK }) })
-    expect((screen.getByTestId('inspector-figure-chance') as HTMLInputElement).value).toBe('30%')
-    expect(posts()).toHaveLength(0)
+    expectOne('risk')
+    expect(screen.getByTestId('inspector-figure-chance')).toHaveValue('')
+    fireEvent.click(screen.getByTestId(`view-figure-edit-${PLAIN}`))
+    expect(screen.getByTestId('inspector-figure-typed')).toHaveValue('')
+    expect(posts()).toEqual([])
   })
 
   it('S5-6 the version it opened on is kept: after the model moves, Set still posts the old base until "Use the latest version" is pressed', async () => {
@@ -334,14 +348,22 @@ describe('surfaces step 5 review fixes: what the control asked for is kept, the 
     render(<><FigureEdit id={PLAIN} edit={cardOf(PLAIN).figure!.edit as never} place="analysis-lead" glyph words={false} primary="try" label="Try a figure for X" {...(tab !== undefined ? { tab: tab as never } : {})} /><Layer /></>)
     fireEvent.click(screen.getByTestId(`analysis-lead-edit-${PLAIN}`))
   }
-  it('S5-13 Enter saves even when the opener invited a try', async () => {
+  it.each(['Try', 'Enter'])('S5-13 %s from Try a figure leaves the saved model deep-equal', async (submit) => {
+    const saved = structuredClone(useViewStore.getState().view!.model)
     openTry()
-    fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '150' } })
-    expect(screen.getByTestId('inspector-figure-try')).toHaveAttribute('type', 'button')
-    expect(screen.getByTestId('inspector-figure-set')).toHaveAttribute('type', 'submit')
-    fireEvent.keyDown(screen.getByTestId('inspector-figure-typed'), { key: 'Enter' })
-    await waitFor(() => expect(posts()).toHaveLength(1))
-    expect(posts()[0]!.path).toMatch(/\/edit$/)
+    const field = screen.getByTestId('inspector-figure-typed')
+    fireEvent.change(field, { target: { value: '150' } })
+    const tryButton = screen.getByTestId('inspector-figure-try')
+    expect(tryButton).toHaveAttribute('type', 'submit')
+    expect(screen.queryByTestId('inspector-figure-set')).toBeNull()
+    if (submit === 'Try') fireEvent.click(tryButton)
+    else fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(screen.queryByTestId('lane-inspector')).toBeNull())
+    expect(posts()).toEqual([{
+      method: 'POST', path: `/api/scenarios/${SID}/whatif`,
+      body: { base: saved!.edit_base, variants: [{ edits: [{ quantity: PLAIN, typed: '150' }] }] },
+    }])
+    expect(useViewStore.getState().view!.model).toEqual(saved)
   })
   it('S5-13b contrast: opened without a primary, Enter still saves', async () => {
     await ROUTES[0]!.go('plain')

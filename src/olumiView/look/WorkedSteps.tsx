@@ -8,6 +8,8 @@
  * project, and this display therefore does not draw: the relation's form (sum, product, stock: how the steps combine) and each term's input
  * figure per option. Named in the channel with this card (DL-529 slice 2); nothing is inferred from the link titles' words.
  */
+import { useState, type ComponentPropsWithoutRef } from 'react'
+import { useLocalBoardSheet } from '../v12/edit/inspectorStore'
 import type { View, ViewCard, ViewLink } from '../client'
 import { FigureEdit } from '../FigureEdit'
 import { Hover } from './Hover'
@@ -88,9 +90,15 @@ function Operand({ s, option, coefficient = false }: { s: Omit<CoreStep, 'role'>
   )
 }
 
-function CoreWorked({ card, worked, option, mine, open, inline, listClassName }: { card: ViewCard; worked: CoreWorkedOf; option?: string; mine?: ReadonlySet<string>; open?: boolean; inline?: boolean; listClassName: string }): JSX.Element {
+function WorkedDisclosure({ floating, open, ...props }: ComponentPropsWithoutRef<'details'> & { floating: boolean }) {
+  const [expanded, setExpanded] = useState(open ?? false)
+  useLocalBoardSheet(floating && expanded)
+  return <details {...props} open={open} onToggle={(event) => setExpanded(event.currentTarget.open)} />
+}
+
+function CoreWorked({ card, worked, option, mine, open, inline, listClassName, floating }: { floating: boolean; card: ViewCard; worked: CoreWorkedOf; option?: string; mine?: ReadonlySet<string>; open?: boolean; inline?: boolean; listClassName: string }): JSX.Element {
   return (
-    <details className={`ok-steps nodrag nowheel ${inline ? 'ok-steps-inline' : ''}`} data-view={`${card.id}.worked`} data-worked-form={worked.form} open={open}>
+    <WorkedDisclosure floating={floating} className={`ok-steps nodrag nowheel ${inline ? 'ok-steps-inline' : ''}`} data-view={`${card.id}.worked`} data-worked-form={worked.form} open={open}>
       <Hover as="summary" words={WORKED_OUT} focusable={false}><span>{WORKED_OUT}</span></Hover>
       <ol className={listClassName}>
         {worked.steps.map((s, i) => {
@@ -108,7 +116,7 @@ function CoreWorked({ card, worked, option, mine, open, inline, listClassName }:
           )
         })}
       </ol>
-    </details>
+    </WorkedDisclosure>
   )
 }
 
@@ -122,14 +130,15 @@ export function movedByWorked(view: View, option: string): string[] {
  *  flow (a card whose figure waits, R7, 16 Nov: its working IS what the person can act on), never a pop-out over the row below. */
 export function WorkedSteps({ view, id, mine, option, open, inline, floating }: { view: View; id: string; mine?: ReadonlySet<string>; option?: string; open?: boolean; inline?: boolean; floating?: boolean }): JSX.Element | null {
   const card = view.model?.cards.find((c) => c.id === id) ?? null
-  const listClassName = floating && !inline ? 'ok-float grid' : 'grid gap-3'
-  if (card?.worked != null) return <CoreWorked card={card} worked={card.worked} option={option} mine={mine} open={open} inline={inline} listClassName={listClassName} />
+  const floats = floating === true && !inline
+  const listClassName = floats ? 'ok-float grid' : 'grid gap-3'
+  if (card?.worked != null) return <CoreWorked card={card} worked={card.worked} option={option} mine={mine} open={open} inline={inline} listClassName={listClassName} floating={floats} />
   const worked = workedStepsOf(view, id)
   if (worked.length === 0) return null
   return (
     <>
       {worked.map(({ relation, steps }) => (
-        <details key={relation.id} className={`ok-steps nodrag nowheel ${inline ? 'ok-steps-inline' : ''}`} data-view={`${id}.worked.${relation.id}`} open={open}>
+        <WorkedDisclosure floating={floats} key={relation.id} className={`ok-steps nodrag nowheel ${inline ? 'ok-steps-inline' : ''}`} data-view={`${id}.worked.${relation.id}`} open={open}>
           <Hover as="summary" words={relation.label} focusable={false}><span>{relation.label}</span></Hover>
           <ol className={listClassName}>
             {steps.map(({ link, from, effectCard }, i) => {
@@ -148,7 +157,7 @@ export function WorkedSteps({ view, id, mine, option, open, inline, floating }: 
               )
             })}
           </ol>
-        </details>
+        </WorkedDisclosure>
       ))}
     </>
   )

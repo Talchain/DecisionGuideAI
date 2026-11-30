@@ -259,7 +259,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
           {bound.measured ? <div className="ok-pill ok-bound min-w-0">
             {target === null ? boundText : lane ? onFace(boundText, target) : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={boundText} />}
           </div> : <>
-            {target === null ? quietBound : lane ? onFace(quietBound, target) : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={quietBound} />}
+            {target === null ? quietBound : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={quietBound} />}
           </>}
         </Hover>
       )

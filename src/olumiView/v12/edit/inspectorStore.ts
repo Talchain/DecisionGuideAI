@@ -1,4 +1,5 @@
 /** The canvas's pinned sheet, menu or form. The active title and value field live in editorStore. */
+import { useId, useLayoutEffect } from 'react'
 import { create } from 'zustand'
 import type { ContextTarget } from '../../../canvas/contextMenu/types'
 import { useWrites } from '../../../olumiCore/team/writes'
@@ -15,7 +16,7 @@ export type DetailsTarget = { readonly kind: 'card' | 'link'; readonly id: strin
 export type Point = { readonly x: number; readonly y: number }
 
 export type Surface =
-  | { readonly kind: 'details'; readonly target: DetailsTarget; /** Surfaces step 5: a figure control opened these details to change the figure: the Value row's field takes focus (`aside`: the pending change was just set aside, and it says so). */ readonly edit?: 'value' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details was a mark about one section: it is drawn open. */ readonly section?: 'differ' }
+  | { readonly kind: 'details'; readonly target: DetailsTarget; /** Focus the shared field. `try` opens it for a what-if only. `aside` says the pending change was set aside. */ readonly edit?: 'value' | 'try' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details was a mark about one section: it is drawn open. */ readonly section?: 'differ' }
   | { readonly kind: 'add-menu'; readonly opener: HTMLElement }
   | { readonly kind: 'menu'; readonly target: ContextTarget }
   | { readonly kind: 'form'; readonly spec: EditSpec; readonly anchor?: Point; /** The lane's form stands beside this card or link, or is centred when absent. */ readonly beside?: DetailsTarget; readonly opener?: HTMLElement; readonly busyKey: string }
@@ -28,10 +29,11 @@ export type Drafts = Readonly<Record<string, Readonly<Record<string, string>>>>
 type State = {
   readonly current: Showing | null
   readonly drafts: Drafts
+  readonly localSheets: ReadonlySet<string>
   /** Details panel: show a card or link. (Kept as the name the canvas, the bands and the specs already use.) */
   readonly open: (t: DetailsTarget) => void
   /** Pin the sheet and focus the shared value field. */
-  readonly openFigure: (t: DetailsTarget, how?: 'value' | 'aside', opts?: { readonly tab?: OutputTab }) => boolean
+  readonly openFigure: (t: DetailsTarget, how?: 'value' | 'try' | 'aside', opts?: { readonly tab?: OutputTab }) => boolean
   /** Show any surface in place of whatever is open. False, nothing changed, when the open one is saving. */
   readonly show: (s: Surface) => boolean
   /** Close the open surface if it is of this kind (and, for an editor, this key): a surface lets go of itself, whatever else is open stays. */
@@ -67,11 +69,12 @@ const busyKeysOf = (s: Showing | null): string[] => {
 export const surfaceBusy = (s: Showing | null): boolean => busyKeysOf(s).some((k) => useWrites.getState().sending[k] === true)
 
 export const useLaneInspector = create<State>()((set, get) => ({
-  current: null, drafts: {},
+  current: null, drafts: {}, localSheets: new Set(),
   open: (target) => { get().show({ kind: 'details', target }) },
   openFigure: (target, how = 'value', opts = {}) => get().show({ kind: 'details', target, edit: how, ...(opts.tab !== undefined ? { tab: opts.tab } : {}) }),
   show: (s) => {
     const cur = get().current
+    // A write in flight keeps its surface until it settles.
     if (surfaceBusy(cur) || editorBusy()) return false
     useLaneEditor.getState().release()
     // The same item's details asked for again (a second press on its card): the section a mark opened stays open, never shut under the reader.
@@ -96,7 +99,7 @@ export const useLaneInspector = create<State>()((set, get) => ({
   dismiss: (explicit) => {
     const c = get().current
     if (editorBusy() || surfaceBusy(c)) return true
-    if (c === null && useLaneEditor.getState().active !== null) { useLaneEditor.getState().release(explicit, explicit); return true }
+    if (c === null && useLaneEditor.getState().active !== null) { useLaneEditor.getState().release(explicit); return true }
     if (c === null) return false
     useLaneEditor.getState().release()
     if (explicit && c.kind === 'form') get().forgetDraft(draftKeyOf(c.spec))
@@ -121,7 +124,19 @@ export const draftKeyOf = (spec: EditSpec): string => {
 
 /** The details panel's target, or null while something else (or nothing) is open. */
 export const detailsOf = (s: { readonly current: Showing | null }): DetailsTarget | null => (s.current !== null && s.current.kind === 'details' ? s.current.target : null)
-export const anySurfaceOpen = (s: { readonly current: Showing | null }): boolean => s.current !== null
+export const anySurfaceOpen = (s: Pick<State, 'current' | 'localSheets'>): boolean => s.current !== null || s.localSheets.size > 0
+
+/** A sheet that manages its own open state registers while it covers the board. */
+export function useLocalBoardSheet(open: boolean): void {
+  const id = useId()
+  useLayoutEffect(() => {
+    if (!open) return
+    useLaneInspector.setState(({ localSheets }) => ({ localSheets: new Set([...localSheets, id]) }))
+    return () => useLaneInspector.setState(({ localSheets }) => ({
+      localSheets: new Set([...localSheets].filter((sheet) => sheet !== id)),
+    }))
+  }, [id, open])
+}
 
 /** A board edit takes the inspector's place while it has focus. */
 export function prepareFaceEdit(): boolean {

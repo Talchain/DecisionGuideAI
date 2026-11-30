@@ -266,7 +266,8 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const gRef = useRef<SVGGElement | null>(null)
   const markEl = useRef<HTMLSpanElement | null>(null)
   const headings = lane && model != null ? boardNotesOf(model).headings : NO_HEADINGS
-  const noteLines = useMemo(() => lane && !atRest ? linkNoteLines(link, headings, `links.${i}`) : undefined, [lane, atRest, link, headings, i])
+  const key = model?.key
+  const noteLines = useMemo(() => lane && !atRest ? linkNoteLines(link, headings, `links.${i}`, key) : undefined, [lane, atRest, link, headings, i, key])
   const linkTip = useBoardNote(lane && !atRest ? id : undefined, noteLines, lane ? undefined : tipWords)
   const tipNow = useRef(linkTip); tipNow.current = linkTip
   // The hook anchors on `event.currentTarget`, which here is the link's `<g>` (or a focus target outside it), so the Tip is anchored by a stand-in that answers

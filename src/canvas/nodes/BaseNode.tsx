@@ -1043,7 +1043,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   // W4 (C13): the core route refuses a rename on a program board (only a figure or a goal's target saves), so its title
   // does not rename on the card (as the inspector's does not, #3008). Until the saved read answers, nothing is offered.
   const laneRenames = laneCard !== undefined && canRenameCard(laneCard)
-  const titleRenames = livingOnly === null && programState === 'not_program'
+  const titleRenames = laneCard === undefined && livingOnly === null && programState === 'not_program'
 
   // A core card (olumiView/previous/CoreCard.tsx): what is missing is said by core, in the card's body, never by this frame's own rule; and
   // its name is core's, drawn whole at full size (nothing of core's is cut; only the zoomed-out face shows less, and says so).
@@ -2791,7 +2791,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
               audit #13); the accessible name still carries the rename
               affordance. The name no longer carries `data-node-tooltip`, which
               would make the pop-up yield while the pointer rests on the name. */}
-          {renamingOnCard && !lodBodyHidden ? (
+          {laneCard === undefined && renamingOnCard && !lodBodyHidden ? (
             <div
               data-testid="node-title-rename"
               className="nodrag nopan"

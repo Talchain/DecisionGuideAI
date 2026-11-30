@@ -115,6 +115,7 @@ function Connections({ card }: { card: ViewCard }): JSX.Element | null {
 
 function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const target = useLaneInspector(detailsOf)
+  // The shared editor holds an unfinished draft when the sheet closes or hands the field back to the board.
   const editingValue = useLaneEditor((s) => s.active?.host.startsWith('sheet:value:') === true)
   const renaming = useLaneEditor((s) => s.active?.host.startsWith('sheet:name:') === true)
   const section = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' ? s.current.section ?? null : null))

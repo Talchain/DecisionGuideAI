@@ -13,9 +13,10 @@ type Draft = {
 type State = {
   active: Editor | null
   focusReturn: Editor | null
+  lastKey: string | null
   drafts: Readonly<Record<string, Draft>>
   start: (editor: Editor) => boolean
-  release: (cancel?: boolean, restore?: boolean) => void
+  release: (restore?: boolean) => void
   update: (key: string, patch: Partial<Draft>) => void
   forget: (key: string) => void
 }
@@ -27,21 +28,27 @@ export const editorBusy = (active = useLaneEditor.getState().active): boolean =>
 export const useLaneEditor = create<State>()((set, get) => ({
   active: null,
   focusReturn: null,
+  lastKey: null,
   drafts: {},
   start: (active) => {
     if (editorBusy()) return false
-    set({ active, focusReturn: null })
+    // Closing an edit keeps its draft. Only starting a different field retires it.
+    set((state) => ({
+      active,
+      focusReturn: null,
+      lastKey: active.key,
+      drafts: state.lastKey === active.key ? state.drafts : {},
+    }))
     return true
   },
-  release: (cancel = false, restore = false) => {
-    const { active, forget } = get()
+  release: (restore = false) => {
+    const { active } = get()
     if (active === null) return
-    if (cancel) forget(active.key)
     set({ active: null, focusReturn: restore && active.opener !== undefined ? active : null })
   },
-  update: (key, patch) => set((state) => ({
+  update: (key, patch) => set((state) => state.lastKey === key ? {
     drafts: { ...state.drafts, [key]: { ...(state.drafts[key] ?? EMPTY_DRAFT), ...patch } },
-  })),
+  } : state),
   forget: (key) => set((state) => {
     if (!(key in state.drafts)) return state
     const { [key]: removed, ...drafts } = state.drafts

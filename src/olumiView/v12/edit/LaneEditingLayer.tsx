@@ -40,7 +40,7 @@ export function isTypingTarget(t: EventTarget | null): boolean {
 function escapeSurface(): void {
   const store = useLaneInspector.getState(), open = store.current
   if (useLaneEditor.getState().active !== null) {
-    if (!editorBusy()) useLaneEditor.getState().release(true, true)
+    if (!editorBusy()) useLaneEditor.getState().release(true)
     return
   }
   if (open === null) return

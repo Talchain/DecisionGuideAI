@@ -24,7 +24,7 @@ export const BOARD_NOTE_DELAY = 400
 export const TIP_CLASS = `pointer-events-none fixed left-[var(--tip-x,0px)] top-[var(--tip-y,0px)] ${CANVAS_LAYER_CLASS.menuTooltip} ok-tip whitespace-pre-line break-words ${typography.viewPanelMeta} text-text-body`
 
 export type TipSpacing = 'peek' | 'list'
-export type TipLine = { text: string; at: string; mark?: ReactNode }
+export type TipLine = { text: string; at: string; heading?: { text: string; at: string }; markAt?: string; mark?: ReactNode }
 
 function anchorElement(anchor: HTMLElement | undefined): HTMLElement | undefined {
   return typeof anchor?.closest === 'function' ? anchor : undefined
@@ -53,7 +53,10 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
   if (anchorRect === null || (text === '' && !lines?.length)) return null
   if (note !== undefined) return (
     <div ref={el} id={id} role="tooltip" data-testid="board-note" data-note-for={note} className={`${TIP_CLASS} ok-float flex flex-col`}>
-      {lines?.map((line) => <span key={line.at} data-view={line.at} className="flex items-start gap-1">{line.mark}<span className="min-w-0">{line.text}</span></span>)}
+      {lines?.map((line) => <span key={line.markAt ?? line.at} className="flex items-start gap-1">{line.mark}<span className="min-w-0">
+        {line.heading === undefined ? null : <><span data-view={line.heading.at}>{line.heading.text}</span><span>{' · '}</span></>}
+        <span data-view={line.at}>{line.text}</span>
+      </span></span>)}
     </div>
   )
   const [head = '', ...rest] = lines?.map((line) => line.text) ?? text.split('\n')
@@ -88,10 +91,9 @@ export function useTipDelay(delay = TIP_DELAY) {
   const close = useRef<() => void>(() => {})
   close.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setActive(null) }
   const mine = useRef(() => close.current())
-  const showTooltip = (text: string, element: HTMLElement, itemId?: string, immediate = false, canOpen?: () => boolean) => {
+  const showTooltip = (text: string, element: HTMLElement, itemId?: string, immediate = false) => {
     if (timer.current) clearTimeout(timer.current)
     const show = () => {
-      if (canOpen?.() === false) return
       const current = openTip
       if (current !== null && current.close !== mine.current) {
         if (current.focusedNote && current.element === element && !immediate) return
@@ -133,7 +135,7 @@ export function useTipDismissOnMove(shown: boolean, hide: () => void) {
  * transformed ancestor moves it). Opens on the pointer's rest (mouse and pen) and on keyboard focus; closes on leave, blur, Escape, or `dismiss()`
  * (call it on press). `describedBy` is the tip's id while it is open.
  */
-export function useAnchoredTip(words: string | undefined, spacing?: TipSpacing, icon?: ReactNode, at?: string, lines?: readonly TipLine[], note?: { id: string; blocked: boolean; canOpen?: () => boolean }) {
+export function useAnchoredTip(words: string | undefined, spacing?: TipSpacing, icon?: ReactNode, at?: string, lines?: readonly TipLine[], note?: { id: string; blocked: boolean }) {
   const id = useId()
   const { activeTooltip, showTooltip, hideTooltip } = useTipDelay(note === undefined ? TIP_DELAY : BOARD_NOTE_DELAY)
   // Two ways to be active, tracked apart: the tip closes only when neither is left (or on Escape / press / scroll / resize).
@@ -141,7 +143,7 @@ export function useAnchoredTip(words: string | undefined, spacing?: TipSpacing, 
   const text = words ?? ''
   const available = !note?.blocked && (text !== '' || Boolean(lines?.length))
   const open = (e: SyntheticEvent<HTMLElement>, immediate = false) => {
-    if (available) showTooltip(text, e.currentTarget, undefined, immediate, note?.canOpen)
+    if (available) showTooltip(text, e.currentTarget, undefined, immediate)
   }
   const release = (source: 'pointer' | 'focus') => { sources.current[source] = false; if (!sources.current.pointer && !sources.current.focus) hideTooltip() }
   const dismiss = () => { sources.current.pointer = false; sources.current.focus = false; hideTooltip() }

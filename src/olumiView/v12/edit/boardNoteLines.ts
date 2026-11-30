@@ -1,8 +1,10 @@
 import type { ViewCard, ViewLink, ViewModel } from '../../client'
 import { QUESTION } from '../../layout'
 import type { IconId } from '../../look/icons'
+import { linkKey } from '../fields/fields'
 
-export type BoardNoteLine = { text: string; at: string; marks?: readonly IconId[] }
+type NoteText = { text: string; at: string }
+export type BoardNoteLine = NoteText & { heading?: NoteText; marks?: readonly IconId[]; markAt?: string }
 
 const signs = { increases: 'link-raises', decreases: 'link-lowers', none: 'link-none', unknown: 'link-unknown' } as const
 const directions = { raises: 'link-raises', lowers: 'link-lowers', depends: 'link-depends', disputed: 'link-disputed', unknown: 'link-unknown' } as const
@@ -26,32 +28,36 @@ export function cardNoteLines(card: ViewCard, effects: readonly BoardNoteLine[],
   ]
 }
 
-export function effectNoteLine(link: ViewLink, target: string | undefined, at: string): BoardNoteLine | null {
-  if (!present(target)) return null
-  if (present(link.causal?.text)) return { text: `${target} · ${link.causal.text}`, at: `${at}.causal.text` }
+export function effectNoteLine(link: ViewLink, target: NoteText | undefined, at: string): BoardNoteLine | null {
+  if (target === undefined || !present(target.text)) return null
+  if (present(link.causal?.text)) return { text: link.causal.text, at: `${at}.causal.text`, heading: target }
   const mark = link.causal?.sign == null ? undefined : signs[link.causal.sign]
-  return mark === undefined ? null : { text: target, at: `${at}.causal.sign`, marks: [mark] }
+  return mark === undefined ? null : { ...target, marks: [mark], markAt: `${at}.causal.sign` }
 }
 
-export function linkNoteLines(link: ViewLink, headings: ReadonlyMap<string, string>, at: string): readonly BoardNoteLine[] {
+export function linkNoteLines(link: ViewLink, headings: ReadonlyMap<string, string>, at: string, key: ViewModel['key'] = []): readonly BoardNoteLine[] {
   const ends = [headings.get(link.from), headings.get(link.to)].filter(present).join(' → ')
   const mark = link.causal?.sign == null ? undefined : signs[link.causal.sign]
   const direction = mark ?? (link.direction == null ? undefined : directions[link.direction])
   const wording = present(link.causal?.text) ? link.causal.text : link.title
+  const keyItem = link.causal == null ? linkKey(link, key).item : null
   return [
     ...(!ends && direction === undefined ? [] : [{ text: ends, at, marks: direction === undefined ? undefined : [direction] }]),
     ...(present(wording) ? [{ text: wording, at: `${at}.${present(link.causal?.text) ? 'causal.text' : 'title'}` }] : []),
+    ...(present(keyItem?.text) && keyItem.text !== wording ? [{ text: keyItem.text, at: `key.${key.indexOf(keyItem)}.text` }] : []),
     ...(present(link.size?.text) ? [{ text: link.size.text, at: `${at}.size.text` }] : []),
+    ...(present(link.effect?.title) && link.effect.title !== wording && link.effect.title !== link.size?.text ? [{ text: link.effect.title, at: `${at}.effect.title` }] : []),
     ...(present(link.causal?.author?.text) ? [{ text: link.causal.author.text, at: `${at}.causal.author.text` }] : []),
   ]
 }
 
 export function indexBoardNotes(model: ViewModel) {
-  const headings = new Map(model.cards.map((card) => [card.id, card.heading]))
-  headings.set(QUESTION, model.question.text)
+  const targets = new Map(model.cards.map((card) => [card.id, { text: card.heading, at: `${card.id}.heading` }]))
+  targets.set(QUESTION, { text: model.question.text, at: 'question.text' })
   for (const card of model.cards) {
-    for (const id of card.badge?.records ?? []) if (!headings.has(id)) headings.set(id, card.heading)
+    for (const id of card.badge?.records ?? []) if (!targets.has(id)) targets.set(id, targets.get(card.id)!)
   }
+  const headings = new Map(Array.from(targets, ([id, target]) => [id, target.text]))
   const effects = new Map<string, BoardNoteLine[]>()
   const questions = new Map<string, BoardNoteLine[]>()
   const add = (index: Map<string, BoardNoteLine[]>, id: string, line: BoardNoteLine) => {
@@ -61,7 +67,7 @@ export function indexBoardNotes(model: ViewModel) {
   }
   model.links.forEach((link, i) => {
     const at = `links.${i}`
-    const effect = effectNoteLine(link, headings.get(link.to), at)
+    const effect = effectNoteLine(link, targets.get(link.to), at)
     if (effect !== null) add(effects, link.from, effect)
   })
   model.questions?.forEach(({ about, text }, i) => {

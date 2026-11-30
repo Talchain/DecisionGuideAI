@@ -18,7 +18,7 @@ export function startRename(card: ViewCard, gate: Extract<EditGate, { ok: true }
   const key = keyOf(gate.sid, card.id)
   const editor = useLaneEditor.getState()
   if (!editor.start({ key, host: hostOf(card.id, face), writeKey: key, opener })) return false
-  editor.update(key, { values: editor.drafts[key]?.values ?? { label: card.heading, base: String(gate.base) }, error: null })
+  editor.update(key, { values: useLaneEditor.getState().drafts[key]?.values ?? { label: card.heading, base: String(gate.base) }, error: null })
   return true
 }
 
@@ -61,8 +61,8 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
       const shown = await readAfterSave(sid)
       if (shown === 'failed') { editor.update(draftKey, { error: FORM_WORDS.notShown }); return }
       if (shown === 'moved') return
-      if (useLaneEditor.getState().active === active) editor.release(true, true)
-      else editor.forget(draftKey)
+      editor.forget(draftKey)
+      if (useLaneEditor.getState().active === active) editor.release(true)
     } catch (e) {
       editor.update(draftKey, { error: e instanceof TeamApiError ? e.message : FORM_WORDS.failed })
     }
@@ -77,7 +77,7 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
           e.stopPropagation()
           if (e.nativeEvent.isComposing) return
           if (e.key === 'Escape' || e.key === 'Enter') e.preventDefault()
-          if (e.key === 'Escape' && !sending) useLaneEditor.getState().release(true, true)
+          if (e.key === 'Escape' && !sending) useLaneEditor.getState().release(true)
           if (e.key === 'Enter') void save()
         }} />
       {draft.error == null ? null : <span role="alert" className={`${typography.viewPanelMeta} block text-warning-ink`}>{draft.error}</span>}

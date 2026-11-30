@@ -42,7 +42,7 @@ describe('a link core sizes says its strength on the line', () => {
       const note = screen.getByTestId('board-note')
       expect(note.querySelector(`[data-view="links.${i}.causal.text"]`)?.textContent).toBe(link.causal!.text)
       expect(note.querySelector(`[data-view="links.${i}.causal.author.text"]`)?.textContent).toBe(link.causal!.author!.text)
-      expect(note).not.toHaveTextContent(link.effect!.title!)
+      expect(note.querySelector(`[data-view="links.${i}.effect.title"]`)?.textContent).toBe(link.effect!.title)
       vi.useRealTimers()
       cleanup()
     }

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { OkIcon } from './look/icons'
 import { GlyphMark, HoverButton } from './look/Hover'
+import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { useDialogFocus } from './look/useDialogFocus'
 import { SUMMARY_MEASURE, typography } from '../styles/typography'
 import { DECISION_BRIEF_TRIGGER_LABEL } from '../canvas/decisionBrief/DecisionBriefTrigger'
@@ -61,6 +62,7 @@ export function SummaryDocument({ summary }: { summary: Summary }) {
 export function SummaryPage({ sid, at, onClose, trigger }: { sid: string; at: number | null; onClose: () => void; trigger?: RefObject<HTMLButtonElement> }) {
   const [state, setState] = useState<{ summary: Summary } | { error: string } | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  useLocalBoardSheet(true)
   const { dialogRef, onKeyDown } = useDialogFocus<HTMLDivElement>({
     initialFocus: () => closeRef.current,
     opener: () => trigger?.current,

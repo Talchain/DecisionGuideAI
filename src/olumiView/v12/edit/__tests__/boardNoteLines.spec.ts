@@ -4,21 +4,22 @@ import { cardNoteLines, effectNoteLine, indexBoardNotes, linkNoteLines } from '.
 
 const card = { id: 'from', heading: 'Source heading', rests_on: [] } as unknown as ViewCard
 const link = { from: 'from', to: 'to', title: '', causal: null } as ViewLink
+const target = { text: 'Target heading', at: 'to.heading' }
 const headings = new Map([['from', 'Source heading'], ['to', 'Target heading']])
 const causal = { text: 'Core’s causal words', sign: 'increases' } as NonNullable<ViewLink['causal']>
 const read = (patch: Partial<ViewCard>) => cardNoteLines({ ...card, ...patch }, [], [])
 
 describe('Board note fields', () => {
   it('uses causal wording whole beside the outgoing target heading', () => {
-    expect(effectNoteLine({ ...link, causal }, 'Target heading', 'links.0')).toMatchObject({ text: 'Target heading · Core’s causal words' })
+    expect(effectNoteLine({ ...link, causal }, target, 'links.0')).toMatchObject({ heading: target, text: 'Core’s causal words', at: 'links.0.causal.text' })
   })
 
   it('uses the served sign when wording is absent', () => {
-    expect(effectNoteLine({ ...link, causal: { ...causal, text: '' } }, 'Target heading', 'links.0')).toMatchObject({ text: 'Target heading', marks: ['link-raises'] })
+    expect(effectNoteLine({ ...link, causal: { ...causal, text: '' } }, target, 'links.0')).toMatchObject({ ...target, marks: ['link-raises'], markAt: 'links.0.causal.sign' })
   })
 
   it('omits effects with no causal fields or no target heading', () => {
-    expect(effectNoteLine(link, 'Target heading', 'links.0')).toBeNull()
+    expect(effectNoteLine(link, target, 'links.0')).toBeNull()
     expect(effectNoteLine({ ...link, causal }, undefined, 'links.0')).toBeNull()
   })
 

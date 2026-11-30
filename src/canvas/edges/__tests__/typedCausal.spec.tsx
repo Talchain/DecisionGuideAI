@@ -117,7 +117,9 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     expect(glyph).toHaveAccessibleName('challenge')
     expect(glyph).not.toHaveAttribute('title')
     expect(applied(glyph).pointerEvents, 'the label layer is pointer-less; the glyph takes the pointer by its class').toBe('auto')
-    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
+    const note = tipOf(glyph)
+    expect(note).toHaveTextContent('The original source words.')
+    expect(note?.querySelector('[data-view^="key."]')?.textContent).toBe('challenge')
   })
   it.each(['❝', '✓', '⊢'])('the legacy %s glyph carries the word core supplies in its key', (label) => {
     const view = structuredClone(proposal)
@@ -128,7 +130,9 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     expect(glyph).toHaveAccessibleName(entry.text)
     expect(glyph).not.toHaveAttribute('title')
     expect(applied(glyph).pointerEvents).toBe('auto')
-    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
+    const note = tipOf(glyph)
+    expect(note).toHaveTextContent('The original source words.')
+    expect(note?.querySelector('[data-view^="key."]')?.textContent).toBe(entry.text)
   })
   // Typed field 12 (19 Nov): core names the key item a mark draws (`label_key`); the rows above have no field, as an older core sends, and read by glyph.
   const withKey = (edit?: (key: KeyItem[]) => void) => {
@@ -155,7 +159,9 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     const ev = glyphOf(draw(null, { label: '✓', label_key: 'evidence' }).r)
     expect(ev).toHaveAccessibleName('evidence')
     expect(ev).not.toHaveAttribute('title')
-    expect(tipOf(ev)).toHaveTextContent('The original source words.')
+    const note = tipOf(ev)
+    expect(note).toHaveTextContent('The original source words.')
+    expect(note?.querySelector('[data-view^="key."]')?.textContent).toBe('evidence')
   })
   it('a label_key core\'s key does not hold, or one that is not a string, gives no key word and is never matched by glyph', () => {
     withKey()
@@ -172,6 +178,8 @@ describe('a link renders the typed causal meaning, with no inferred strength sca
     const glyph = draw(null, { label: '§' }).r.querySelector('[data-view="links.0.label"]') as HTMLElement
     expect(glyph).toHaveAccessibleName('provisional note')
     expect(glyph).not.toHaveAttribute('title')
-    expect(tipOf(glyph)).toHaveTextContent('The original source words.')
+    const note = tipOf(glyph)
+    expect(note).toHaveTextContent('The original source words.')
+    expect(note?.querySelector('[data-view^="key."]')?.textContent).toBe('provisional note')
   })
 })

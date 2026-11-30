@@ -31,6 +31,8 @@ const fieldsOf = (edit: NonNullable<CoreEdit>): Field[] => (isSizeEdit(edit)
   : [{ key: 'typed', label: edit.prompt, hint: edit.ask, optional: false }])
 
 const BASE_KEY = 'base'
+const hasTypedValue = (values: Record<string, string>): boolean =>
+  Object.entries(values).some(([key, value]) => key !== BASE_KEY && value.trim() !== '')
 
 export function CardValueRow({ card, face, children }: { card: ViewCard; face?: string; children?: ReactNode }) {
   return <ValueRow item={{ kind: 'card', id: card.id, edit: card.figure?.edit ?? null, subject: card.heading, olumis: isOlumis(card) }} face={face} opener={children} />
@@ -48,7 +50,7 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
   const edit = item.edit ?? seen.current
   const sizeEdit = edit != null && isSizeEdit(edit) ? edit : null
   const size = sizeEdit !== null
-  // Both surfaces share the draft and its base version. Keep a link draft bound to the authority that opened it.
+  // Both surfaces share the draft and its pinned base until a different field starts. A link draft belongs to the authority that opened it.
   const draftKey = drawnLink !== undefined
     ? `${sid}:inspector-strength:${id}:${canonicalJson({ remove: drawnLink.link.remove, edit: drawnLink.link.size?.edit })}`
     : sizeEdit !== null ? `${sid}:size:${sizeEdit.record}` : `${sid}:inspector-figure:${id}`
@@ -59,17 +61,19 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
   useEditorFocusReturn(host, draftKey)
   const sending = useWriteSending(key)
   const first = useRef<HTMLInputElement | null>(null)
-  const typedAny = Object.entries(values).some(([k, v]) => k !== BASE_KEY && v.trim() !== '')
+  const typedAny = hasTypedValue(values)
   const pinned = values[BASE_KEY] === undefined ? null : Number(values[BASE_KEY])
   const editor = useLaneEditor.getState()
   const store = (next: Record<string, string>): void => editor.update(draftKey, { values: next })
   const setError = (error: string | null): void => editor.update(draftKey, { error })
-  const asked = useLaneInspector((s) => (face === undefined && s.current?.kind === 'details' && (s.current.edit === 'value' || s.current.edit === 'aside') && s.current.target.kind === kind && s.current.target.id === id ? s.current : null))
+  const asked = useLaneInspector((s) => (face === undefined && s.current?.kind === 'details' && (s.current.edit === 'value' || s.current.edit === 'try' || s.current.edit === 'aside') && s.current.target.kind === kind && s.current.target.id === id ? s.current : null))
+  const tryOnly = asked?.edit === 'try'
   const fresh = active !== null && asked?.edit === 'aside'
   const tab = asked?.tab ?? 'results'
   const start = (from?: HTMLElement): boolean => {
     if (!editor.start({ key: draftKey, host, writeKey: key, opener: from })) return false
-    if (!typedAny && live !== null) store({ [BASE_KEY]: String(live) })
+    const draft = useLaneEditor.getState().drafts[draftKey]
+    if (live !== null && (draft === undefined || !hasTypedValue(draft.values))) store({ [BASE_KEY]: String(live) })
     return true
   }
   useEffect(() => {
@@ -95,14 +99,14 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
   const base = pinned ?? live
   const spec = (b: number): EditSpec | null => (sizeEdit === null ? null : { kind: 'size', sid, base: b, edit: sizeEdit, subject: item.subject, ...(drawnLink === undefined ? {} : { linkControl: drawnLink }) })
   const ready = fields.every((f) => f.optional || (values[f.key] ?? '').trim() !== '') && fields.some((f) => (values[f.key] ?? '').trim() !== '')
-  const can = ready && !sending && !trying && linkCanAct && !withdrawn && live !== null && base !== null
+  const can = active !== null && ready && !sending && !trying && linkCanAct && !withdrawn && live !== null && base !== null
   const set = (field: string, value: string): void => editor.update(draftKey, {
-    values: { ...values, [field]: value, ...(pinned === null && live !== null ? { [BASE_KEY]: String(live) } : {}) },
+    values: { ...useLaneEditor.getState().drafts[draftKey]?.values, [field]: value },
     error: null,
     receipt: null,
   })
   const save = async (): Promise<void> => {
-    if (!can || base === null) return
+    if (tryOnly || !can || base === null || useLaneEditor.getState().active !== active) return
     const state = useViewStore.getState()
     if (drawnLink !== undefined && (state.sid !== sid || !resolveLinkControl(state.view?.model, drawnLink).ok)) return
     editor.update(draftKey, { error: null, receipt: null })
@@ -111,7 +115,7 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
       const shown = sized !== null ? (await submitEdit(sized, values), await useViewStore.getState().modelChanged()) : await setFigure(sid, base, id, values['typed'] ?? '')
       if (shown) {
         editor.update(draftKey, { values: {}, receipt: VALUE_WORDS.saved })
-        if (face !== undefined && useLaneEditor.getState().active === active) editor.release(false, true)
+        if (face !== undefined && useLaneEditor.getState().active === active) editor.release(true)
       } else setError(SAVED_NOT_SHOWN)
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : FORM_WORDS.failed)
@@ -119,7 +123,7 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
   }
   /** The same figure on a copy, nothing saved (core's what-if); its answer is drawn over the chances, so the panel lets go of the board. What was typed is kept for a second look. */
   const tryIt = async (): Promise<void> => {
-    if (!can || base === null || size) return
+    if (!can || base === null || size || useLaneEditor.getState().active !== active) return
     setError(null); editor.update(draftKey, { trying: true })
     const showing = useLaneInspector.getState().current
     try {
@@ -127,12 +131,13 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
       if (useLaneInspector.getState().current === showing && useLaneEditor.getState().active === active) {
         useUIStore.getState().forceActivateOutputTab(tab)
         if (face === undefined) useLaneInspector.getState().close('details')
-        else editor.release(false, true)
+        else editor.release(true)
       }
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was tried.')
     } finally { editor.update(draftKey, { trying: false }) }
   }
+  const submit = tryOnly ? tryIt : save
   // No version to edit (Olumi's change is held, or an earlier version is drawn): the field says so in core's words and sends nothing.
   const gate = editGateNow()
   const heldNote = live === null ? view.model_words?.withdrawnHeld ?? (gate.ok ? null : gate.why) : null
@@ -151,12 +156,15 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
       {face !== undefined && active === null ? receipt : (
         <form className={`grid min-w-0 ${face === undefined ? 'gap-2' : 'ok-card-gap-stack nodrag nopan'}`} data-card-action="" data-testid="inspector-your-figure" data-value-row={`${kind}:${id}`} aria-busy={sending || undefined}
           onClick={(e) => e.stopPropagation()}
-          onSubmit={(e) => { e.preventDefault(); void save() }} onKeyDown={(e) => {
+          onSubmit={(e) => { e.preventDefault(); void submit() }} onKeyDown={(e) => {
             if (e.key !== 'Escape') { e.stopPropagation(); return }
             if (active === null || e.nativeEvent.isComposing) return
             e.stopPropagation()
             e.preventDefault()
-            if (!sending) editor.release(true, true)
+            if (!sending) {
+              if (active.opener === undefined && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+              editor.release(true)
+            }
           }}>
           {fresh ? <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-aside">{ASIDE_WORDS.done}</p> : null}
           {fields.map((f, i) => (
@@ -170,9 +178,12 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
                   e.preventDefault()
-                  void save()
+                  void submit()
                 }}
-                onChange={(e) => set(f.key, e.target.value)}
+                onChange={(e) => {
+                  if (active === null && !start()) return
+                  set(f.key, e.target.value)
+                }}
                 className={`${face === undefined ? typography.viewPanelBody : typography.viewValue} w-full rounded-sm border border-field bg-panel text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${face === undefined ? 'px-2 py-1' : 'ok-card-badge-inset'}`} />
             </div>
           ))}
@@ -188,9 +199,9 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
           {/* The buttons are drawn once there is something to send: a Set (or Try) beside an empty field is a control dimmed at rest with no reason. Enter in the field still submits. */}
           {!typedAny ? null : (
             <div className={`flex flex-wrap ${face === undefined ? 'gap-2' : 'ok-card-gap-stack'}`}>
-              <button type="submit" data-testid="inspector-figure-set" disabled={!can} className={VIEW_CHIP_PRIMARY_CLASS}>
-                {size ? VALUE_WORDS.save : item.olumis === true ? VALUE_WORDS.changeOlumi : VALUE_WORDS.change}</button>
-              {size ? null : <button type="button" data-testid="inspector-figure-try" disabled={!can} onClick={() => void tryIt()} className={VIEW_CHIP_CLASS}>{VALUE_WORDS.tryIt}</button>}
+              {tryOnly ? null : <button type="submit" data-testid="inspector-figure-set" disabled={!can} className={VIEW_CHIP_PRIMARY_CLASS}>
+                {size ? VALUE_WORDS.save : item.olumis === true ? VALUE_WORDS.changeOlumi : VALUE_WORDS.change}</button>}
+              {size ? null : <button type={tryOnly ? 'submit' : 'button'} data-testid="inspector-figure-try" disabled={!can} onClick={tryOnly ? undefined : () => void tryIt()} className={tryOnly ? VIEW_CHIP_PRIMARY_CLASS : VIEW_CHIP_CLASS}>{VALUE_WORDS.tryIt}</button>}
             </div>
           )}
         </form>
