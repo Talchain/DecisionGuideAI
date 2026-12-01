@@ -17,6 +17,8 @@ import { useMe } from '../../olumiCore/me'
 import { TurnInFlight, ViewComposer, ViewConversation, askOnPress, restorePendingTurn, useViewChat } from '../ViewChat'
 import { useCanvasStore } from '../../canvas/store'
 import { askFieldOf, pressFieldOf, pressKindFor, TEAM_DIFFERENCE_CHIP } from '../press'
+import { floorOf } from '../early'
+import { FramePage } from '../v12/frame/FramePage'
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/core-38eebca9/proposal.view3.json'), 'utf8'))
 const SID = 's_00000000000c', UUID = '00000000-0000-4000-8000-00000000000c'
@@ -125,6 +127,19 @@ describe('13b: Core\'s served build press is one action line attributed to the p
     expect(p?.textContent).toBe(`${BUILD.by} · ${BUILD.label}`)
     expect(c.querySelector('[data-testid="view-floor-said-bubble"]')).toBeNull()
     expect(c.querySelector('[data-testid="view-said-by"]')).toBeNull()
+  })
+  it('an ANSWERED floor build item keeps its press through the floor parse (floorOf), as an unanswered one does', () => {
+    const rows = floorOf({ floor: [{ job: 9, at: '2026-12-01T21:31:00Z', ...HOST, text: 'Olumi drafted the model.', press: BUILD }] })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.press).toEqual(BUILD)
+  })
+  it('the Frame\'s "Your brief" fold reads the View\'s brief, never a build item first in chat', () => {
+    const BRIEF = 'Our launch slips a month; six developers spend a quarter of their time on legacy fixes.'
+    on(fx)
+    const v = { ...fx, id: SID, brief: BRIEF, chat: [row({ ...HOST, press: BUILD, ask: 'message' })] } as View
+    const c = render(<FramePage view={v} onClose={() => {}} />).container
+    expect(c.textContent).toContain(BRIEF)
+    expect(c.querySelector('[data-view="chat.0.said"]')).toBeNull()
   })
   it('Try again on a build item never sends press build', async () => {
     const built = turnOf({ ...HOST, press: BUILD })
