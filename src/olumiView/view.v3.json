@@ -10593,7 +10593,8 @@
         "type": "string",
         "enum": [
          "explain",
-         "ask_about"
+         "ask_about",
+         "build"
         ]
        },
        "card": {
@@ -12035,7 +12036,8 @@
          "type": "string",
          "enum": [
           "explain",
-          "ask_about"
+          "ask_about",
+          "build"
          ]
         },
         "card": {

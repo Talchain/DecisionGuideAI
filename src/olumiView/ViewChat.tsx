@@ -52,7 +52,7 @@ import { noteSaved, noticeWords, useModelNotice } from './notice'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import './look/olumiLook.css'
 import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
-import { askFieldOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
+import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
 import { ReplyLead } from './v12/chat/ReplyLead'
 import { KeepChooser } from './v12/chat/KeepChooser'
 import { EarlyAnswer } from './EarlyAnswer'
@@ -1236,7 +1236,7 @@ export function sayAgain(): Promise<boolean> {
   const said = t.said
   // A pressed message is asked again as the same press about the same card (typed fields 13b, Codex ROOT 02:53:03Z): core's `turn.press`;
   // where core says the card is gone (null), neither goes, and the words are a plain message.
-  const p = pressFieldOf(t)
+  const p = clientPressOf(pressFieldOf(t))
   // A plain message sent about a card keeps that card too (typed fields 13b: core's `turn.about`, null where this reader's model lacks it, absent
   // where it was about none or on an older core, which sends it about none as before).
   const was = (t as { about?: unknown }).about

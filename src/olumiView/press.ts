@@ -11,8 +11,12 @@
  */
 import type { View } from './client'
 
+/** The kinds the page itself sends with a press (PRESS_CHIPS). */
 export type PressKind = 'explain' | 'ask_about'
-export type TurnPress = { readonly kind: PressKind; readonly card: string | null; readonly label: string }
+/** The kinds Core serves on a row (PressV3): the page's own, plus 'build', which Core sets itself for a first model built from the
+ *  conversation (Core b1818e953). The page draws it and never sends it. */
+export type ServedPressKind = PressKind | 'build'
+export type TurnPress = { readonly kind: ServedPressKind; readonly card: string | null; readonly label: string }
 export type AskKind = 'message' | 'challenge' | 'method' | 'move' | 'consider'
 const ASK_KINDS: readonly AskKind[] = ['message', 'challenge', 'method', 'move', 'consider']
 
@@ -21,7 +25,7 @@ export function pressFieldOf(row: unknown): TurnPress | null {
   const p = row !== null && typeof row === 'object' ? (row as { press?: unknown }).press : undefined
   if (p === null || typeof p !== 'object') return null
   const { kind, card, label } = p as { kind?: unknown; card?: unknown; label?: unknown }
-  if (kind !== 'explain' && kind !== 'ask_about') return null
+  if (kind !== 'explain' && kind !== 'ask_about' && kind !== 'build') return null
   if (card !== null && (typeof card !== 'string' || card === '')) return null
   if (typeof label !== 'string' || label.trim() === '') return null
   return { kind, card, label }
@@ -31,6 +35,11 @@ export function pressFieldOf(row: unknown): TurnPress | null {
 export function askFieldOf(row: unknown): AskKind | null {
   const a = row !== null && typeof row === 'object' ? (row as { ask?: unknown }).ask : undefined
   return typeof a === 'string' && (ASK_KINDS as readonly string[]).includes(a) ? (a as AskKind) : null
+}
+
+/** A served press the page may send again as its own (Try again): a 'build' press is Core's, so it is asked again as a plain message. */
+export function clientPressOf(p: TurnPress | null): (TurnPress & { readonly kind: PressKind }) | null {
+  return p === null || p.kind === 'build' ? null : (p as TurnPress & { readonly kind: PressKind })
 }
 
 /** The pressed card's heading in the model this reader is shown (core already nulls a card the reader's model lacks); null without one. */

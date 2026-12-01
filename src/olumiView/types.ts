@@ -1941,7 +1941,7 @@ export type View = {
     ask?: "message" | "challenge" | "method" | "move" | "consider"
     about?: string | null
     press?: {
-      kind: "explain" | "ask_about"
+      kind: "explain" | "ask_about" | "build"
       card: string | null
       label: string
     }
@@ -2222,7 +2222,7 @@ export type View = {
     at: string
     about?: string | null
     press?: {
-      kind: "explain" | "ask_about"
+      kind: "explain" | "ask_about" | "build"
       card: string | null
       label: string
     }
