@@ -27,4 +27,6 @@ A brief-derived review opens with a single quote and names its writer when Core 
 
 Proposal reviews keep row checkboxes, Core's bulk selection, dependency reasons, optional link omissions and refusal feedback. The card chip opens the changes associated with its folded record IDs. Its preview also offers the existing board disclosure action.
 
+The chip popover uses the same placement as tips to open beside its chip, taking nearby cards and open panels into account.
+
 The shared list lives in `src/olumiView/v12/changes/ChangeList.tsx`.

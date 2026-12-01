@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View } from '../../../client'
 import { useViewStore } from '../../../store'
 import { Proposal, REVIEW_LABEL, ViewChat } from '../../../ViewChat'
 import { BadgeCount } from '../../detailed/marks'
+import * as placement from '../../../look/placeNear'
 import * as proposalAsk from '../proposalAsk'
 
 const saved: View = JSON.parse(readFileSync('src/olumiView/golden/capacity-v3.view.json', 'utf8'))
@@ -261,11 +262,25 @@ it('shares the aim-first list, provenance, and brief across proposal, saved vers
   expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
   fireEvent.click(chip)
   const preview = screen.getByTestId('view-badge-changes')
-  expect(preview.closest('[popover]')?.id).toBe(chip.getAttribute('popovertarget'))
+  const panel = preview.closest<HTMLElement>('[popover]')!
+  expect(panel.id).toBe(chip.getAttribute('popovertarget'))
+  const placeNear = vi.spyOn(placement, 'placeNear').mockReturnValue({ left: 240, top: 160, maxHeight: 192, near: true })
+  try {
+    fireEvent(panel, Object.assign(new Event('toggle'), { newState: 'open' }))
+    expect(panel.style.getPropertyValue('--ok-change-x')).toBe('240px')
+    expect(panel.style.getPropertyValue('--ok-change-y')).toBe('160px')
+    expect(panel.style.getPropertyValue('--ok-change-h')).toBe('192px')
+  } finally {
+    placeNear.mockRestore()
+  }
   expect(readList(preview)).toEqual(savedList)
   fireEvent.keyDown(preview, { key: 'Escape' })
   expect(screen.queryByTestId('view-badge-changes')).toBeNull()
   expect(chip).toHaveFocus()
+})
+
+it('keeps chip placement independent of CSS anchor positioning', () => {
+  expect(readFileSync('src/olumiView/look/float.css', 'utf8')).not.toContain('position-area')
 })
 
 it('names the open saved list by Core\'s version label', () => {

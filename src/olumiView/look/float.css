@@ -12,11 +12,12 @@
   --ok-float-inset: var(--space-1) var(--space-2);
 }
 
-@supports (position-area: bottom) {
-  .ok-change-preview:popover-open {
-    position-area: bottom span-right;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    inset: auto;
-    margin: var(--space-1);
-  }
+/* Until placement is written, the popover opens at the viewport centre and never at the top-left corner. */
+.ok-change-preview:popover-open {
+  position: fixed;
+  inset: auto;
+  left: var(--ok-change-x, 50%);
+  top: var(--ok-change-y, 50%);
+  margin: 0;
+  max-height: var(--ok-change-h, none);
 }
