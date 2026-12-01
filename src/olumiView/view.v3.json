@@ -6887,7 +6887,8 @@
             "enum": [
              "value",
              "due",
-             "measure"
+             "measure",
+             "route_time"
             ]
            },
            {
@@ -6910,6 +6911,10 @@
             "type": "null"
            }
           ]
+         },
+         "correct_duration": {
+          "type": "boolean",
+          "const": true
          },
          "choices": {
           "minItems": 2,
@@ -10178,6 +10183,30 @@
               ],
               "additionalProperties": false
              }
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "chance",
+              "comparison"
+             ]
+            },
+            "comparison": {
+             "type": "string",
+             "enum": [
+              "most_likely",
+              "assumed",
+              "none_clearly",
+              "incomplete"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "current",
+              "pending",
+              "historical"
+             ]
             }
            },
            "required": [
@@ -11783,6 +11812,87 @@
      "type": "null"
     }
    ]
+  },
+  "review_check": {
+   "type": "object",
+   "properties": {
+    "copy": {
+     "type": "object",
+     "properties": {
+      "heading": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      },
+      "hint": {
+       "type": "string"
+      },
+      "privacy": {
+       "type": "string"
+      },
+      "save": {
+       "type": "string"
+      },
+      "saved": {
+       "type": "string"
+      },
+      "edit": {
+       "type": "string"
+      },
+      "remove": {
+       "type": "string"
+      },
+      "save_failed": {
+       "type": "string"
+      },
+      "max_chars": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "heading",
+      "question",
+      "hint",
+      "privacy",
+      "save",
+      "saved",
+      "edit",
+      "remove",
+      "save_failed",
+      "max_chars"
+     ],
+     "additionalProperties": false
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "number"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "copy",
+    "note"
+   ],
+   "additionalProperties": false
   },
   "floor": {
    "type": "array",

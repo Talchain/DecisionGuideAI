@@ -1238,8 +1238,8 @@ export type View = {
       text: string
       about: string | null
       role: "value" | "due" | "measure" | "route_time" | null
-      correct_duration?: true
       unit: "day" | "week" | "month" | "year" | null
+      correct_duration?: true
       choices?: Array<{
         id: "c1" | "c2"
         label: string
@@ -1868,6 +1868,9 @@ export type View = {
           }
           unit?: string | null
         }>
+        kind?: "chance" | "comparison"
+        comparison?: "most_likely" | "assumed" | "none_clearly" | "incomplete"
+        state?: "current" | "pending" | "historical"
       }>
       findings?: Array<string>
       first_answer?: {
@@ -2171,6 +2174,24 @@ export type View = {
       state: "building" | "applied" | "checked" | "not_in_model" | "given" | null
     }>
   } | null
+  review_check?: {
+    copy: {
+      heading: string
+      question: string
+      hint: string
+      privacy: string
+      save: string
+      saved: string
+      edit: string
+      remove: string
+      save_failed: string
+      max_chars: number
+    }
+    note: {
+      id: number
+      text: string
+    } | null
+  }
   floor?: Array<{
     job: number
     at: string
