@@ -115,7 +115,9 @@ export const floorOf = (view: unknown, alreadyShown?: { job?: number | null; tex
     const degraded = d !== null && typeof d === 'object' && typeof d.text === 'string' && d.text !== '' ? { degraded: { text: d.text as string, title: typeof d.title === 'string' ? d.title as string : d.text as string } } : {}
     // K1: a lead not drawn (it repeats the reply) keeps core's not-held line, said under the reply as the chat's turn does (leadNotHeldOf).
     const notHeld = lead === null ? leadNotHeldOf(row) : null
-    rows.push({ job: row.job, at: row.at, by, by_id, said: row.said, text: row.text, ...prose, ...(lead === null ? {} : { lead }), ...(notHeld === null ? {} : { lead_not_held: notHeld }), ...degraded })
+    // L47b: a build press rides an answered row too (Core read-view.ts floor site); read by type like the unanswered one.
+    const press = pressFieldOf(row)
+    rows.push({ job: row.job, at: row.at, by, by_id, said: row.said, text: row.text, ...(press === null ? {} : { press }), ...prose, ...(lead === null ? {} : { lead }), ...(notHeld === null ? {} : { lead_not_held: notHeld }), ...degraded })
   }
   return rows
 }

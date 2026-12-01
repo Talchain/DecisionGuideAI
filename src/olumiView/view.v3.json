@@ -10587,32 +10587,64 @@
       ]
      },
      "press": {
-      "type": "object",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "enum": [
-         "explain",
-         "ask_about",
-         "build"
-        ]
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "explain",
+           "ask_about"
+          ]
+         },
+         "card": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "label": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind",
+         "card",
+         "label"
+        ],
+        "additionalProperties": false
        },
-       "card": {
-        "type": [
-         "string",
-         "null"
-        ]
-       },
-       "label": {
-        "type": "string"
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "build"
+         },
+         "card": {
+          "type": "null"
+         },
+         "label": {
+          "type": "string"
+         },
+         "by": {
+          "type": "string"
+         },
+         "by_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind",
+         "card",
+         "label",
+         "by",
+         "by_id"
+        ],
+        "additionalProperties": false
        }
-      },
-      "required": [
-       "kind",
-       "card",
-       "label"
-      ],
-      "additionalProperties": false
+      ]
      },
      "not_held": {
       "type": "object",
@@ -12030,32 +12062,64 @@
        ]
       },
       "press": {
-       "type": "object",
-       "properties": {
-        "kind": {
-         "type": "string",
-         "enum": [
-          "explain",
-          "ask_about",
-          "build"
-         ]
+       "oneOf": [
+        {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "enum": [
+            "explain",
+            "ask_about"
+           ]
+          },
+          "card": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "label": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "kind",
+          "card",
+          "label"
+         ],
+         "additionalProperties": false
         },
-        "card": {
-         "type": [
-          "string",
-          "null"
-         ]
-        },
-        "label": {
-         "type": "string"
+        {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "const": "build"
+          },
+          "card": {
+           "type": "null"
+          },
+          "label": {
+           "type": "string"
+          },
+          "by": {
+           "type": "string"
+          },
+          "by_id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "kind",
+          "card",
+          "label",
+          "by",
+          "by_id"
+         ],
+         "additionalProperties": false
         }
-       },
-       "required": [
-        "kind",
-        "card",
-        "label"
-       ],
-       "additionalProperties": false
+       ]
       }
      },
      "required": [

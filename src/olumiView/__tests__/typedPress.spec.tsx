@@ -16,7 +16,7 @@ import { useViewStore } from '../store'
 import { useMe } from '../../olumiCore/me'
 import { TurnInFlight, ViewComposer, ViewConversation, askOnPress, restorePendingTurn, useViewChat } from '../ViewChat'
 import { useCanvasStore } from '../../canvas/store'
-import { askFieldOf, pressFieldOf, pressKindFor, TEAM_DIFFERENCE_CHIP } from '../press'
+import { askFieldOf, clientPressOf, pressFieldOf, pressKindFor, TEAM_DIFFERENCE_CHIP } from '../press'
 import { floorOf } from '../early'
 import { FramePage } from '../v12/frame/FramePage'
 
@@ -141,13 +141,13 @@ describe('13b: Core\'s served build press is one action line attributed to the p
     expect(c.textContent).toContain(BRIEF)
     expect(c.querySelector('[data-view="chat.0.said"]')).toBeNull()
   })
-  it('Try again on a build item never sends press build', async () => {
+  it('GUARD (green at base): a build item in flight is the host\'s line and offers no Try again; clientPressOf never returns a build press', () => {
     const built = turnOf({ ...HOST, press: BUILD })
     on({ ...fx, turn: built } as View)
     const c = render(<TurnInFlight turn={built} me="p_1" />).container
-    await act(async () => { fireEvent.click(c.querySelector('[data-testid="view-chat-turn-again"]')!) })
-    await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0]!.body.press).toBeUndefined()
+    expect(c.querySelector('[data-testid="view-chat-turn-again"]')).toBeNull()
+    expect(clientPressOf(BUILD)).toBeNull()
+    expect(clientPressOf(EXPLAIN)).toEqual(EXPLAIN)
   })
 })
 

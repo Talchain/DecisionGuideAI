@@ -273,8 +273,9 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     const onPath = new Set(path.map((card) => card.id))
     const otherAims = aims.filter((card) => !onPath.has(card.id))
     const otherRoutes = routes.filter((card) => !onPath.has(card.id))
-    // A saved chat row pairs the person's words with Olumi's answer.
-    const brief = view.chat?.[0]?.said
+    // The brief lives once, in Core's top-level `brief` (+ brief_by). Never a chat item: a model built from the conversation
+    // starts its chat with the host's build line (L47b; the 1 Dec UI defect).
+    const brief = typeof view.brief === 'string' ? view.brief : null
     return (
       <div className="mx-auto grid w-full gap-3 px-4 pb-4 pt-16 lg:px-6" data-testid="frame-page">
         {opening?.trim() ? (
@@ -303,7 +304,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <details className={`group ${LANE_BOX} border-panel-border`}>
               <summary className={`${H} cursor-pointer`}>
                 {FRAME_WORDS.brief}
-                <span className={`${BODY} mt-2 line-clamp-6 whitespace-pre-wrap break-words font-normal group-open:line-clamp-none`} data-view="chat.0.said">{brief}</span>
+                <span className={`${BODY} mt-2 line-clamp-6 whitespace-pre-wrap break-words font-normal group-open:line-clamp-none`} data-view="brief">{brief}</span>
               </summary>
             </details>
           )}
