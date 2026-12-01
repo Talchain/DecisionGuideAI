@@ -92,6 +92,32 @@ describe('13b: a pressed message is drawn as core\'s label and the card, never a
   })
 })
 
+// L47b (Core b1818e953, PressV3 kind 'build', server-set for a model built from the conversation; client press kinds unchanged).
+describe('13b: Core\'s served build press is drawn as its label, never as the person\'s typed line', () => {
+  const BUILD = { kind: 'build', card: null, label: 'Build a model from this' } as const
+  it('reads kind build by type; an unknown kind stays an older core', () => {
+    expect(pressFieldOf({ press: BUILD })).toEqual(BUILD)
+    expect(pressFieldOf({ press: { ...BUILD, kind: 'summarise' } })).toBeNull()
+  })
+  it('a saved chat turn with press build draws PressedLine with Core\'s label, and no typed said line', () => {
+    on(fx)
+    const c = conversation([row({ press: BUILD, said: BUILD.label, ask: 'message' })])
+    const p = c.querySelector('[data-testid="view-chat-press"]')!
+    expect(p).not.toBeNull()
+    expect(p.getAttribute('data-press')).toBe('build')
+    expect(p.textContent).toBe(BUILD.label)
+    expect(c.querySelector('[data-view$=".said"]')).toBeNull()
+  })
+  it('Try again on a build turn never sends press build, even where a card is named', async () => {
+    const built = turnOf({ press: { ...BUILD, card: CARD.id } })
+    on({ ...fx, turn: built } as View)
+    const c = render(<TurnInFlight turn={built} me="p_1" />).container
+    await act(async () => { fireEvent.click(c.querySelector('[data-testid="view-chat-turn-again"]')!) })
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]!.body.press).toBeUndefined()
+  })
+})
+
 describe('13b: Try again asks again as the same press about the same card', () => {
   it('sends about + press from `turn.press`; card null sends neither (a plain message)', async () => {
     const pressed = turnOf({ press: EXPLAIN })
