@@ -2210,6 +2210,13 @@ export type View = {
       status: "failed" | "lost"
       words: string | null
     }
+    press?: {
+      kind: "build"
+      card: null
+      label: string
+      by: string
+      by_id: string
+    }
   }>
   start?: "words"
   build_model?: {

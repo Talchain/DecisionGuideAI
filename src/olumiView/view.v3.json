@@ -11972,6 +11972,35 @@
        "words"
       ],
       "additionalProperties": false
+     },
+     "press": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "build"
+       },
+       "card": {
+        "type": "null"
+       },
+       "label": {
+        "type": "string"
+       },
+       "by": {
+        "type": "string"
+       },
+       "by_id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "card",
+       "label",
+       "by",
+       "by_id"
+      ],
+      "additionalProperties": false
      }
     },
     "required": [
