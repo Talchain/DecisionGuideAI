@@ -1,7 +1,7 @@
 /**
  * WHILE A BRIEF IS DRAFTING, THE BOARD SAYS SO, IN CORE'S WORDS (plan v3: the drafting state checked in a real browser; AI jobs, core API
  * v1.26, 8 Nov). Core accepts a brief at once and drafts it in the server; the View's `draft` carries the job's state. The empty board shows
- * `draft.words` verbatim (the stage while it runs, "Reading the brief" → "Building the model" → "Running the analysis and guidance"; the
+ * `draft.words` verbatim (the stage while it runs, "Brief saved" → "Building the model" → "Running the analysis and guidance"; the
  * plain reason when it failed or was lost), announced as a status. The board shows Core's stage words and Stop with no clock or stepping
  * shape (LP-1, reversing PL 4 Nov's seconds count). Nothing streams, nothing is
  * estimated, and no word here is the page's own but the Try again control. A failed or lost draft offers Try again: a new attempt on the
@@ -25,12 +25,13 @@ import { Button } from '../components/ui/Button'
 import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { useBesideZoom } from './BelowCue'
 import { buildModel, buildOfferOf, stopDraft, tryAgain, useViewChat } from './ViewChat'
-import { OkIcon } from './look/icons'
 import { useViewStore } from './store'
 import { retryFirstDraw, useFirstDraw } from './canvas'
 import type { View } from './client'
 import { EARLY_FAILED, earlyOf } from './early'
 import { EarlyAnswer } from './EarlyAnswer'
+import { ReviewCheck } from './ReviewCheckField'
+import { placeOf, reviewCheckKey } from './reviewCheck'
 
 type Draft = NonNullable<View['draft']>
 
@@ -101,33 +102,43 @@ function BuildOffer({ offer, secondary }: { offer: { label: string; title: strin
 function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): JSX.Element {
   const view = useViewStore((s) => s.view)
   const brief = view?.brief ?? null
+  const check = placeOf(view) === 'board' ? view?.review_check : undefined
+  const checkKey = check != null && view !== null ? reviewCheckKey(view) : null
+  const review = check != null && checkKey !== null ? <ReviewCheck key={checkKey} draftKey={checkKey} check={check} /> : null
   const running = draft.status === 'drafting'
   const busy = useViewChat((s) => s.busy)
   const right = useDockInset(), left = useBesideZoom()
   const early = earlyOf(draft)
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
-      <div role="status" aria-live="polite" className={`pointer-events-auto space-y-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px] overflow-y-auto' : early === null ? 'max-w-[420px]' : 'max-h-[80vh] max-w-[560px] overflow-y-auto'}`}>
-        <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
-          {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
-          <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
-        </p>
-        {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
-        {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+      <div className={`pointer-events-auto space-y-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
+        <div role="status" aria-live="polite" className="space-y-2">
+          <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
+            {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
+            <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
+          </p>
+          {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
+          {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+        </div>
+        {secondary && check != null ? (
+          <PanelSection key={checkKey} variant="quiet" fold="closed" fitToggle heading={check.copy.heading} toggle={{ 'data-view': 'review_check.copy.heading' }}>
+            {review}
+          </PanelSection>
+        ) : review}
         {running
           ? (draft.stop == null ? null : (
               <div className="flex items-center justify-center gap-1">
                 <HoverButton type="button" disabled={busy} words={draft.stop.title} aria-label={draft.stop.label} data-view="draft.stop.label" data-testid="view-drafting-stop" onClick={() => void stopDraft()}
                   className={VIEW_CHIP_CLASS}>
-                  <OkIcon id="stop" size={14} decorative />{draft.stop.label}
+                  {draft.stop.label}
                 </HoverButton>
               </div>
           ))
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
               className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
-          <PanelSection key={running ? 'running' : 'ended'} variant="quiet" fold={running ? 'open' : 'closed'} heading="Your brief" data-testid="view-draft-brief">
-            <p className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left text-sm leading-relaxed">{brief}</p>
+          <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
+            <p className={`${typography.bodySmall} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
           </PanelSection>
         )}
       </div>

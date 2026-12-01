@@ -31,7 +31,7 @@ const DIR = path.resolve('src/olumiView')
 const golden = (n: string): View => JSON.parse(readFileSync(path.join(DIR, 'golden', `${n}.view.json`), 'utf8'))
 /** Core's answer to an accepted brief (API v1.26): the job, running at its first stage. */
 const accepted = (sid: string) => ({ scenario: sid, proposal: null, status_url: `/api/scenarios/${sid}/jobs/2`,
-  job: { id: 2, kind: 'draft', scenario: sid, status: 'running', stage: 'reading', words: 'Reading the brief', reason: null, proposal: null, started: '2026-11-08T15:00:00.000Z', at: '2026-11-08T15:00:00.000Z' } })
+  job: { id: 2, kind: 'draft', scenario: sid, status: 'running', stage: 'reading', words: 'Brief saved', reason: null, proposal: null, started: '2026-11-08T15:00:00.000Z', at: '2026-11-08T15:00:00.000Z' } })
 const at = (v: unknown, p: string): unknown => p.split('.').reduce<unknown>((x, k) => (x === null || x === undefined ? undefined : (x as Record<string, unknown>)[k]), v)
 
 function expectBriefOnBoardAndInDock(container: HTMLElement, brief: string): void {
@@ -43,10 +43,10 @@ function expectBriefOnBoardAndInDock(container: HTMLElement, brief: string): voi
   for (let node = textNodes.nextNode(); node !== null; node = textNodes.nextNode()) {
     if (node.textContent === brief) matches.push(node.parentElement)
   }
-  // The drafting board and the open thread both show the saved brief.
+  // The open thread shows the saved brief and the board keeps it behind its fold.
   expect(matches).toEqual([foldedBrief, bubble])
-  expect(fold?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'true')
-  expect(foldedBrief).toBeVisible()
+  expect(fold?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
+  expect(foldedBrief).not.toBeVisible()
   expect(bubble).toBeVisible()
 }
 
@@ -402,7 +402,7 @@ describe('the writes go straight to core, and the View is read again', () => {
       return { tab, finishFirstRead, draftResponse }
     }
 
-    it('keeps the accepted brief read-only through the first View read, then shows it on the board and in the thread', async () => {
+    it('keeps the accepted brief read-only through the first View read, then shows it in the thread with the board fold closed', async () => {
       const brief = 'Should we raise the price of our pastries?'
       const { tab, finishFirstRead, draftResponse } = await openWithFirstReadHeld(brief)
       try {
@@ -744,7 +744,7 @@ describe('the saved brief before the first model', () => {
     useViewStore.setState({ view: null, sid: null })
   })
 
-  it('shows the brief on the board and in the open dock while running, then only the thread row in view on hand-off', () => {
+  it('keeps the board brief folded and shows it in the open dock, then hands it off to the thread row', () => {
     show({ ...associated, chat: [] })
     const { container, getAllByText } = render(surfaces())
     expectBriefOnBoardAndInDock(container, brief)
@@ -758,7 +758,7 @@ describe('the saved brief before the first model', () => {
     expect(fold(container)).toBeNull()
   })
 
-  it('cold-mounts a running View with no conversation array and shows the brief on the board and in the thread', () => {
+  it('cold-mounts a running View with no conversation array and shows the brief in the thread with the board fold closed', () => {
     show(first)
     const { container } = render(surfaces())
     expectBriefOnBoardAndInDock(container, brief)

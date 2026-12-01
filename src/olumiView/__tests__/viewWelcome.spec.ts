@@ -30,24 +30,30 @@ describe('a scenario waiting for its brief', () => {
 
 import '@testing-library/jest-dom/vitest'
 import { afterEach, vi } from 'vitest'
-import { createElement } from 'react'
+import { createElement, Fragment } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ supabase: {}, getUserId: async () => null, getSessionIdentity: async () => ({ userId: null, accessToken: null }) }))
 vi.mock('../../lib/posthog', () => ({ trackEvent: () => undefined }))
 import { useViewStore } from '../store'
 import { useCanvasStore } from '../../canvas/store'
 import { READING_WORDS, ViewWelcome } from '../ViewWelcome'
+import { DraftingBoard } from '../DraftingBoard'
 
 describe('pre-screen row 9: after Send the canvas is never blank with no words', () => {
   const keep = useViewStore.getState().refresh
   afterEach(() => { cleanup(); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none', error: null, refresh: keep } as never); useCanvasStore.setState({ currentScenarioId: null } as never) })
-  const put = (s: object) => { useCanvasStore.setState({ currentScenarioId: 'u1' } as never); useViewStore.setState({ uuid: 'u1', at: null, ...s } as never); render(createElement(ViewWelcome)) }
+  const put = (s: object) => {
+    useCanvasStore.setState({ currentScenarioId: 'u1' } as never)
+    useViewStore.setState({ uuid: 'u1', at: null, ...s } as never)
+    render(createElement(Fragment, null, createElement(ViewWelcome), createElement(DraftingBoard)))
+  }
 
-  it('core holds the scenario and its View is not read yet: one status line, no composer, no retry', () => {
+  it('an accepted brief waiting for its first View shows the opening status without a composer, retry or private check', () => {
     put({ sid: 's_1', view: null, status: 'loading', error: null })
     expect(screen.getByTestId('view-reading-words')).toHaveTextContent(READING_WORDS)
     expect(screen.queryByTestId('view-reading-again')).toBeNull()
     expect(screen.queryByTestId('view-welcome')).toBeNull()
+    expect(screen.queryByTestId('view-check')).toBeNull()
   })
   it('the read failed with no View: its reason on the canvas, and Try again reads once more', () => {
     let reads = 0

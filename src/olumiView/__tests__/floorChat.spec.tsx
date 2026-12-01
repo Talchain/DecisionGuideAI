@@ -291,10 +291,28 @@ describe('the composer while the first model builds, and after a failed build', 
   })
   it('the saved brief stays readable on the failed board (ported from the new-look line, a5ba906de): the exact words; absent brief draws nothing', () => {
     const c = show(noModel({ draft: draft('failed') }), <DraftingBoard />)
-    expect(c.querySelector('[data-testid="view-draft-brief"] p')?.textContent).toBe(BRIEF)
+    const fold = c.querySelector('[data-testid="view-draft-brief"]')!
+    fireEvent.click(fold.querySelector('button[aria-expanded]')!)
+    const words = fold.querySelector('p')
+    expect(words?.textContent).toBe(BRIEF)
+    expect(words).toBeVisible()
     cleanup()
     const none = show(noModel({ draft: draft('failed'), brief: '' }), <DraftingBoard />)
     expect(none.querySelector('[data-testid="view-draft-brief"]')).toBeNull()
+  })
+  it('keeps the same brief fold closed while drafting and after the draft fails', () => {
+    const c = show(noModel({ draft: draft('drafting') }), <DraftingBoard />)
+    const fold = c.querySelector('[data-testid="view-draft-brief"]')!
+    const toggle = fold.querySelector('button[aria-expanded]')
+    const words = fold.querySelector('p')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(words).not.toBeVisible()
+
+    act(() => useViewStore.setState({ view: noModel({ draft: draft('failed') }) }))
+    expect(c.querySelector('[data-testid="view-drafting-board"]')).toHaveAttribute('data-draft', 'failed')
+    expect(c.querySelector('[data-testid="view-draft-brief"] button[aria-expanded]')).toBe(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(words).not.toBeVisible()
   })
   it('a Try again that does not go through leaves the same scenario on screen and the composer usable', async () => {
     const c = show(noModel({ draft: draft('failed') }), <div><DraftingBoard /><ViewComposer /></div>)
