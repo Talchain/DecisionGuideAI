@@ -12,33 +12,115 @@ import { ToastProvider } from '../../canvas/ToastContext'
 import { CoreCard } from '../previous/CoreCard'
 import { LaneInspector } from '../v12/edit/LaneInspector'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
+import { useSimpleLevel } from '../v12/simpleStore'
 import { HOVER_CARD_OPEN_DELAY_MS } from '../../canvas/components/hoverCard/hoverCardPlacement'
+import { TIP_DELAY } from '../look/Tip'
 
 const read = (f: string) => JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures', f), 'utf8')) as ViewCard[]
 const EU = JSON.parse(readFileSync(path.resolve('src/olumiView/reasoning/__tests__/fixtures/european-loop9.view3.json'), 'utf8')) as View
-const LIVE = [...read('live-target-cards.json'), ...read('live-v4-cards.json')]
+const TARGET = read('live-target-cards.json')
+const V4 = read('live-v4-cards.json')
+const LIVE = [...TARGET, ...V4]
 const Node = CoreCard as unknown as (p: NodeProps) => JSX.Element
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useCanvasStore.setState({ nodes: [], edges: [] } as never) })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); useSimpleLevel.setState({ levels: {} }); useLaneInspector.setState({ current: null }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useCanvasStore.setState({ nodes: [], edges: [] } as never) })
 
-/** Hover the card as Paul hovers it, with the lane's one box mounted beside it. `sel`: what to read (the lane's preview, or the older look's pop-up). */
-const hover = (card: ViewCard, cards: ViewCard[] = LIVE, sel = '[data-testid="board-note"]'): HTMLElement | null => {
-  vi.useFakeTimers()
+const mountCard = (card: ViewCard, cards: ViewCard[]) => {
   const view = { ...EU, model: { ...EU.model!, cards: [...EU.model!.cards, ...cards] } } as View
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
   // The lane's canvas puts each card in the canvas store as canvas.ts drawViewCanvas does ({ card, label }).
   useCanvasStore.setState({ nodes: cards.map((c) => ({ id: c.id, type: 'viewCard', data: { card: c, label: c.heading }, position: { x: 0, y: 0 } })), edges: [] } as never)
-  const c = render(<ToastProvider><ReactFlowProvider><Node {...({ id: card.id, type: 'viewCard', data: { card, label: card.heading }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
+  return render(<ToastProvider><ReactFlowProvider><Node {...({ id: card.id, type: 'viewCard', data: { card, label: card.heading }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
     positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as unknown as NodeProps)} /></ReactFlowProvider><LaneInspector /></ToastProvider>).container
+}
+
+const hover = (card: ViewCard, cards: ViewCard[] = LIVE, sel = '[data-testid="board-note"]'): HTMLElement | null => {
+  vi.useFakeTimers()
+  const c = mountCard(card, cards)
   fireEvent.mouseEnter(c.querySelector('[role="group"]')!)
   act(() => { vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS + 50) })
   return document.querySelector<HTMLElement>(sel)
 }
+const faceOf = (card: ViewCard) => {
+  useSimpleLevel.setState({ levels: { [EU.id]: 'simple' } })
+  return mountCard(card, [card]).querySelector<HTMLElement>('[data-simple-card]')!
+}
+const faceTip = (anchor: HTMLElement) => {
+  vi.useFakeTimers()
+  fireEvent.pointerEnter(anchor)
+  act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+  return document.getElementById(anchor.getAttribute('aria-describedby')!)
+}
+const authorMark = (face: HTMLElement) => face.querySelector('[data-simple-foot] [data-card-author-mark]')
+const occurrences = (text: string | null | undefined, words: string) => (text ?? '').split(words).length - 1
 const part = (box: HTMLElement | null, id: string) => box?.querySelector<HTMLElement>(`[data-testid="${id}"]`) ?? null
 function pin(card: ViewCard) {
   act(() => useLaneInspector.getState().open({ kind: 'card', id: card.id }))
   return document.querySelector<HTMLElement>('[data-testid="lane-inspector"]')
 }
+
+describe('Core’s value words on the Simple card face', () => {
+  const option = LIVE.find((c) => c.id === 'keep_sending_cold_emails_and_seeking_warm_connections')!
+
+  it('H2 (face): Core’s figure and its own attribution each appear once', () => {
+    const estimate = V4.find((c) => c.id === 'time_until_funding_is_secured_now')!
+    const target = TARGET.find((c) => c.id === 'secure_funding_within_2_months_target')!
+    for (const card of [estimate, target]) {
+      const face = faceOf(card)
+      const figure = face.querySelector('[data-simple-figure-text], [data-simple-face="figure"]')
+      expect(figure?.textContent).toBe(card.figure!.text)
+      expect(occurrences(face.textContent, card.figure!.text)).toBe(1)
+      expect(authorMark(face)).toHaveAttribute('data-card-author-mark', card.author!.by)
+      expect(occurrences(authorMark(face)?.getAttribute('aria-label'), card.author!.text)).toBe(1)
+      cleanup()
+    }
+  })
+
+  it('H3 (face): Core’s unsized state and attribution each appear once, with no figure', () => {
+    const card = LIVE.find((c) => c.id === 'monthly_spending_cut_monthly_spending_to_stretch_the_cash_that_i')!
+    expect(card.figure?.text).toBe('')
+    const face = faceOf(card)
+    const state = face.querySelector<HTMLElement>('[data-simple-face="no-figure"]')!
+    expect(occurrences(faceTip(state)?.textContent, card.figure!.title)).toBe(1)
+    expect(occurrences(authorMark(face)?.getAttribute('aria-label'), card.author!.text)).toBe(1)
+    expect(face.querySelector('[data-simple-figure-text], [data-simple-face="figure"], [data-simple-face="range"]')).toBeNull()
+  })
+
+  it('H4 (face): Core’s chance headline appears once and the option’s author stays in the foot', () => {
+    expect([option.figure, option.bound, option.headline?.state]).toEqual([null, null, 'chance'])
+    const face = faceOf(option)
+    const chance = face.querySelector<HTMLElement>('[data-simple-face="chance"]')!
+    const [headline, qualifier] = option.headline!.text.split(', ', 2)
+    expect(chance.querySelector('[data-simple-chance]')?.textContent).toBe(headline)
+    expect(occurrences(face.textContent, headline!)).toBe(1)
+    const tip = faceTip(chance)
+    expect(occurrences(tip?.textContent, qualifier!)).toBe(1)
+    expect(tip).not.toHaveTextContent(option.author!.text)
+    expect(chance.querySelector('[data-card-author-mark]')).toBeNull()
+    expect(occurrences(authorMark(face)?.getAttribute('aria-label'), option.author!.text)).toBe(1)
+  })
+
+  it('H4b (face): Core’s withheld sentence appears once on the no-chance mark', () => {
+    const why = 'No chance yet: the goal has no target to meet.'
+    const card = { ...option, headline: { ...option.headline!, state: 'none' as const, text: 'No chance yet', title: why, why: null } }
+    const face = faceOf(card)
+    const state = face.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
+    const tip = faceTip(state)
+    expect(tip).toHaveTextContent(why)
+    expect(occurrences(`${face.textContent} ${tip?.textContent ?? ''}`, why)).toBe(1)
+    expect(face.querySelector('[data-simple-chance]')).toBeNull()
+  })
+
+  it('H5 (face): live cards never say “Not on record”', () => {
+    for (const card of LIVE) {
+      const face = faceOf(card)
+      expect(face, card.id).toBeInTheDocument()
+      expect(face.textContent, card.id).not.toContain('Not on record')
+      expect(face.querySelector('[aria-label*="Not on record"]'), card.id).toBeNull()
+      cleanup()
+    }
+  })
+})
 
 describe('Board notes and pinned authorship', () => {
   it('reads only served context and leaves the title and figure on the face', () => {
@@ -95,6 +177,10 @@ describe('The pinned sheet keeps approval marks on their own values', () => {
   const value = (option: string, text: string, if_approved: { glyph: string; title: string } | null) => ({ option, text, p10: 1, p50: 2, p90: 3, if_absent: [], olumi: true, if_approved })
   const calc = (values: ReturnType<typeof value>[], extra: Record<string, unknown> = {}) => ({ ...base, id: 'weekly_dispatch_hours', heading: 'Weekly dispatch hours',
     figure: { ...base.figure!, text: values.map((v) => `${OPTS.find((o) => o.id === v.option)!.heading}: ${v.text}`).join(' · '), edit: null }, values, ...extra }) as unknown as ViewCard
+  const current = () => {
+    const card = calc([value(A.id, TA, null)])
+    return { ...card, figure: { ...card.figure!, edit: { prompt: 'New figure for weekly dispatch hours', ask: 'Enter hours per week.' } } }
+  }
   const rows = (card: ViewCard): HTMLElement[] => {
     hover(card, [card])
     return [part(pin(card), 'lane-inspector-value')!]
@@ -117,14 +203,25 @@ describe('The pinned sheet keeps approval marks on their own values', () => {
       expect(row.textContent).not.toMatch(/if approved/)
     }
   })
-  it('P1-3 a single option whose value a proposal moves keeps core\'s mark (not the bare line); CONTROL a single current value is the one line, as before', () => {
+  it('P1-3 a single option whose value a proposal moves keeps core\'s mark; CONTROL a single current value keeps its editor and author in the sheet', () => {
     for (const row of rows(calc([value(B.id, TB, { glyph: '↻', title: NOW })]))) {
       expect(item(row, B.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${B.heading}: ${TB} ↻ ${NOW}`)
     }
     cleanup(); vi.useRealTimers(); useLaneInspector.setState({ current: null })
-    const one = calc([value(A.id, TA, null)])
+    const one = current()
     hover(one, [one])
-    expect(part(pin(one), 'lane-inspector-figure')).toBeNull()
+    const sheet = pin(one)
+    // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
+    expect(part(sheet, 'lane-inspector-figure')).toBeNull()
+    // GRAPH-EDITING-v2.md:22 — the editable field and its authorship stay in the sheet.
+    expect(part(sheet, 'inspector-figure-typed')).toHaveAccessibleName(one.figure.edit.prompt)
+    expect(part(sheet, 'lane-inspector-author')).toHaveTextContent(one.author!.text)
+    expect(part(sheet, 'lane-inspector-if-approved')).toBeNull()
+  })
+  it('P1-3 CONTROL (face): the single current value is on its own option band', () => {
+    const face = faceOf(current())
+    expect(face.querySelectorAll('[data-simple-band]')).toHaveLength(1)
+    expect(face.querySelector(`[data-simple-band="${A.id}"] [role="img"]`)).toHaveAccessibleName(`${A.heading} · ${TA}`)
   })
   it('P1-4 an option core could not work out is core\'s reason alone: no number and no approval mark for it; the other option keeps its own', () => {
     const WHY = '170 samples gave a time below zero'

@@ -761,6 +761,47 @@ describe('Graph editing step A', () => {
   }
   const box = () => document.querySelector<HTMLElement>('[data-box-card]')
 
+  it('A-3 (pinned): title and authorship precede change, Value and its editor, workings, connections and source', async () => {
+    const view = approved()
+    view.model!.cards = view.model!.cards.map((card) => {
+      if (card.id === OPT) return { ...card, driver: { figure: FIG, text: 'Moves with the customer base', title: 'Customer base', low: 0.2, high: 0.4 } }
+      if (card.id !== FIG) return card
+      return {
+        ...card,
+        author: { by: 'person', text: 'Ana’s figure', title: 'Set by Ana' },
+        olumi: { glyph: '◆', title: 'Olumi’s estimate' },
+        status: 'Unconfirmed',
+        change: { kind: 'changed', glyph: '↻', title: 'Held change' },
+        values: [{ option: OPT, text: '440 customers', p10: 420, p50: 440, p90: 460, if_absent: [], olumi: true,
+          if_approved: { glyph: '↻', title: 'If approved' } }],
+      }
+    })
+    await board(false, view)
+    fireEvent.click(node(FIG))
+    await settle()
+
+    const sheet = screen.getByTestId('lane-inspector')
+    // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
+    expect(within(sheet).queryByTestId('lane-inspector-kind')).toBeNull()
+    const expected = [
+      'lane-inspector-title', 'lane-inspector-authorship', 'lane-inspector-olumi', 'lane-inspector-author',
+      'lane-inspector-value-source', 'lane-inspector-status', 'lane-inspector-change', 'lane-inspector-value',
+      'inspector-your-figure', 'inspector-moves', 'lane-inspector-connections',
+      'lane-inspector-from', 'lane-inspector-actions',
+    ]
+    const orderedIds = [...expected, 'lane-inspector-add', 'lane-inspector-committed', 'lane-differ']
+    const selectors = orderedIds.map((id) => `[data-testid="${id}"]`).join(', ')
+    expect([...sheet.querySelectorAll(selectors)].map((part) => part.getAttribute('data-testid'))).toEqual(expected)
+
+    const body = sheet.querySelector('.overflow-y-auto')
+    const details = within(sheet)
+    expect(details.getByTestId('lane-inspector-value')).toContainElement(details.getByTestId('lane-inspector-figure'))
+    expect(body).toContainElement(details.getByTestId('lane-inspector-value'))
+    expect(body).not.toContainElement(details.getByTestId('lane-inspector-title'))
+    expect(body).not.toContainElement(details.getByTestId('lane-inspector-actions'))
+    expect(details.getByTestId('lane-inspector-from').querySelector('button')).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('shows a read-only note while Olumi’s attention note is on the board, and a single click pins the sheet', async () => {
     attention.visible = true
     const view = approved()

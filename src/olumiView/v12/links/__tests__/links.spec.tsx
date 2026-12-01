@@ -424,6 +424,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
   const WORDS = 'More A raises B'
   const withText = () => { const l = dir(); l.causal!.text = 'More A raises B'; return l }
   const tips = () => screen.queryAllByRole('tooltip')
+  // GRAPH-EDITING-v2.md:21 — “Resting 400ms, or keyboard focus”. See also the F7 DL ruling in WRITER-TESTFIX.md:15–18.
   it('the pointer on the line opens the note after 400 ms and leaving closes it at once', () => {
     vi.useFakeTimers()
     const strength = 'About twice as much'
@@ -490,6 +491,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     fireEvent.pointerEnter(g(c)); act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
     expect(tips()).toHaveLength(0)
   })
+  // GRAPH-EDITING-v2.md:21 and F7 (WRITER-TESTFIX.md:15–18) give focus an immediate open.
   it('Escape closes the Tip whichever way it opened', () => {
     vi.useFakeTimers()
     const c = draw(withText())
@@ -504,6 +506,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(tips(), 'a focused link\'s Tip too').toHaveLength(0)
   })
+  // GRAPH-EDITING-v2.md:21 and F7 (WRITER-TESTFIX.md:15–18) share one note between pointer rest and focus.
   it('the pointer and focus on one link are ONE Tip, not two; it stays while either holds and closes when both are gone', () => {
     vi.useFakeTimers()
     const c = draw(withText())
@@ -515,6 +518,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     act(() => { useViewFocusLink.setState({ id: null }) })
     expect(tips(), 'closes with the focus').toHaveLength(0)
   })
+  // GRAPH-EDITING-v2.md:21 — “Resting 400ms, or keyboard focus”. F7 (WRITER-TESTFIX.md:15–18) specifies immediate focus.
   it('a link with keyboard focus opens the same Tip immediately, anchored to the mark, and the Tip follows the mark when the board is panned or zoomed', () => {
     vi.useFakeTimers()
     let at = { left: 100, top: 50, width: 12, height: 12 }
@@ -534,6 +538,7 @@ describe('the hover is the shared Tip (panel-visual rule 4): one lifecycle for t
     expect(tips(), 'closes with the focus').toHaveLength(0)
     spy.mockRestore()
   })
+  // GRAPH-EDITING-v2.md:21 and F7 (WRITER-TESTFIX.md:15–18) open the note on the link's existing focus stop.
   it('under focus the Tip\'s id joins the focus target\'s (React Flow\'s edge wrapper) description, and the words id alone returns on Escape', () => {
     vi.useFakeTimers()
     const link = dir()

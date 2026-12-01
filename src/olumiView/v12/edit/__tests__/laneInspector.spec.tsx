@@ -1,12 +1,14 @@
 /** V12 details panel: core's own words for the item, only the edits core takes (each through the one form and its route), no "Take out of comparison" (no core route). */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { linkIdOf } from '../../../layout'
+import type { ViewCard } from '../../../client'
 import { useViewStore } from '../../../store'
+import { SimpleFace } from '../../SimpleFace'
 import { SID, approved, install, uninstall, type Stub } from './harness'
 
 let stub: Stub
@@ -90,17 +92,28 @@ describe('details panel', () => {
   })
   describe('a card with a held proposal', () => {
     const changeTitle = 'An invented change\nvalue 10 → 12'
+    const author = { by: 'person' as const, text: 'Ana’s figure', title: 'Set by Ana' }
+    const figureEdit = { prompt: 'New figure for pending estimate', ask: 'Enter an annual amount.' }
     const withCard = (change?: { glyph: string; title: string; kind: 'added' | 'changed' } | null) => {
       const v = approved(), m = v.model!
-      const q = {
+      const q: ViewCard = {
         ...m.cards.find((c) => c.family === 'quantity')!,
         id: 'pending_est',
         heading: 'Pending estimate',
-        figure: { text: '£12,000/year', title: 'An invented figure', edit: null },
-        change,
+        figure: { text: '£12,000/year', title: 'An invented figure', edit: figureEdit },
+        author,
+        change: change ?? null,
       }
       if (change === undefined) Reflect.deleteProperty(q, 'change')
-      useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } as never })
+      useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } })
+      return q
+    }
+
+    const expectEditorAndAuthor = () => {
+      // GRAPH-EDITING-v2.md:22 — the editable field and its authorship stay in the sheet.
+      const sheet = within(screen.getByTestId('lane-inspector'))
+      expect(sheet.getByTestId('inspector-figure-typed')).toHaveAccessibleName(figureEdit.prompt)
+      expect(sheet.getByTestId('lane-inspector-author')).toHaveTextContent(author.text)
     }
 
     it('shows the change glyph and both title lines in the pinned sheet', () => {
@@ -110,6 +123,7 @@ describe('details panel', () => {
       const pinnedChange = screen.getByTestId('lane-inspector-change')
       expect(pinnedChange, 'the pinned box identifies a changed card').toHaveAttribute('data-change-kind', 'changed')
       expect(pinnedChange.textContent, 'the pinned box shows the glyph and preserves both title lines').toBe(`↻ ${changeTitle}`)
+      expectEditorAndAuthor()
     })
 
     it('shows the addition glyph and title for an added card', () => {
@@ -119,6 +133,7 @@ describe('details panel', () => {
       const change = screen.getByTestId('lane-inspector-change')
       expect(change, 'the box identifies an added card').toHaveAttribute('data-change-kind', 'added')
       expect(change.textContent, 'the box shows the addition glyph and its title').toBe('+ An invented addition')
+      expectEditorAndAuthor()
     })
 
     it('omits the change mark when it is null', () => {
@@ -126,7 +141,9 @@ describe('details panel', () => {
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       expect(screen.queryByTestId('lane-inspector-change'), 'a null change produces no change line').toBeNull()
+      // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
       expect(screen.queryByTestId('lane-inspector-figure')).toBeNull()
+      expectEditorAndAuthor()
     })
 
     it('keeps the title when the change key is absent', () => {
@@ -135,7 +152,15 @@ describe('details panel', () => {
       mount()
       expect(screen.queryByTestId('lane-inspector-change'), 'an absent change key produces no change line').toBeNull()
       expect(screen.getByTestId('lane-inspector-title'), 'the older card still shows its title').toHaveTextContent('Pending estimate')
+      // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
       expect(screen.queryByTestId('lane-inspector-figure')).toBeNull()
+      expectEditorAndAuthor()
+    })
+
+    it.each([['null', null], ['absent', undefined]] as const)('keeps the figure on the face when change is %s', (_label, change) => {
+      const card = withCard(change)
+      const { container } = render(<SimpleFace card={card} model={useViewStore.getState().view!.model} noted={false} />)
+      expect(within(container).getByTestId(`face-value-${card.id}`)).toHaveTextContent('£12,000/year')
     })
   })
   it('closes when the item is no longer in the model', async () => {

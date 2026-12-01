@@ -20,6 +20,7 @@ const tried = (quantity = 'starting_customers', typed = '300') => {
 }
 
 describe('what-if tray actions', () => {
+  // F2 DL ruling, WRITER-FIX-2.md:12-14 (“F2 (one save path)”). Keeping a trial starts with an Olumi proposal.
   it('says What if, Proposed, Discard and Ask Olumi to propose; the proposal action is disabled with "Try a value first" until a value is tried', () => {
     render(<ViewWhatIfKey />)
     const bar = screen.getByTestId('view-whatif-bar')
@@ -28,11 +29,13 @@ describe('what-if tray actions', () => {
     expect(screen.getByTestId('view-whatif-bar-proposed')).toHaveTextContent('Proposed')
     expect(screen.getByTestId('view-whatif-bar-discard')).toBeInTheDocument()
     const keep = screen.getByTestId('view-whatif-bar-keep')
+    expect(keep).toHaveAccessibleName('Ask Olumi to propose')
     expect(keep).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('view-whatif-bar-reason')).toHaveTextContent('Try a value first')
     fireEvent.click(keep)
     expect(stub.posts()).toHaveLength(0)
   })
+  // F2 DL ruling, WRITER-FIX-2.md:12-14 (“F2 (one save path)”). Keeping a trial starts with an Olumi proposal.
   it('prefills a proposal request for the tried figure, leaving the what-if and the saved model intact', () => {
     tried('starting_customers', '300')
     const shown = useWhatIf.getState().shown

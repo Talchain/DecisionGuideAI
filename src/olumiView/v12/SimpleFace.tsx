@@ -154,10 +154,11 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     // P1 (Paul, 28 Nov): on the Olumi look the chance block shares its line with the foot (flex-1, not a full row), so a foot mark adds no line.
     if (h?.state === 'chance' && chance !== null) {
       const row = headlineChanceRow(card)
+      const qualifier = chance.qualifier !== null && !h.title.includes(chance.qualifier) ? chance.qualifier : null
       visual = (
         <Hover as="div" focusable={hasQualifier} className={`flex min-w-0 flex-wrap items-center ${olumiLook ? 'ok-card-gap-chance flex-1' : 'basis-full gap-x-2 gap-y-1'}`}
           data-simple-face="chance" data-simple-qual={hasQualifier ? id : undefined}
-          words={hasQualifier ? hoverLines(chance.head, chance.qualifier, h.title, description) : h.title || h.text}>
+          words={hasQualifier ? hoverLines(chance.head, qualifier, h.title, description) : h.title || h.text}>
           <p className={`${typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>
             {chance.head}
             {row?.olumi == null ? null : <span data-view={`${id}.row.olumi`} />}
