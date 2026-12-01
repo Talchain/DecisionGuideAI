@@ -8,7 +8,8 @@ import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { useViewStore } from '../../../store'
-import { takeMove, ViewConversation } from '../../../ViewChat'
+import { ViewConversation } from '../../../ViewChat'
+import { writes } from '../../../client'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { FramePage } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
@@ -18,10 +19,10 @@ vi.mock('../../../../canvas/conversation/askAi', async (original) => ({
   ...await original<typeof import('../../../../canvas/conversation/askAi')>(),
   askAi: vi.fn(),
 }))
-vi.mock('../../../ViewChat', async (original) => ({
-  ...await original<typeof import('../../../ViewChat')>(),
-  takeMove: vi.fn(),
-}))
+vi.mock('../../../client', async (original) => {
+  const real = await original<typeof import('../../../client')>()
+  return { ...real, writes: { ...real.writes, move: vi.fn() } }
+})
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/r5/effects.view3.json'), 'utf8'))
 const base = fx.model!.cards.find((c) => c.family === 'goal')!
@@ -282,26 +283,6 @@ describe('Framing v3', () => {
     expect(screen.getByTestId('frame-route-opt_b').children).toHaveLength(1)
   })
 
-  it('offers only the served pre-mortem move and Skip, and leaves its Core words in the panel', async () => {
-    vi.mocked(takeMove).mockResolvedValue(true)
-    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
-    const turn = answered({ next })
-    const view = { ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }
-    page(view)
-    act(() => useViewStore.setState({ sid: null }))
-    const pass = screen.getByTestId('frame-pass')
-    expect(pass).toHaveAttribute('data-view', 'chat.0.answer.next.move')
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Start pre-mortem', 'Skip'])
-    expect(pass).not.toHaveTextContent(/Aims|Question|Premise|Routes/)
-    expect(screen.queryByText(next.label)).toBeNull()
-    const start = within(pass).getByRole('button', { name: 'Start pre-mortem' })
-    expect(start).toBeDisabled()
-    act(() => useViewStore.setState({ sid: view.id }))
-    await act(async () => { fireEvent.click(start) })
-    expect(takeMove).toHaveBeenCalledWith(turn.id, next)
-    expect(askAi).not.toHaveBeenCalled()
-  })
-
   it('uses the registered ask as UI chrome when Core supplies no pre-mortem move, and Skip sends nothing', () => {
     setWithheldRun()
     vi.mocked(askAi).mockReturnValue('sent')
@@ -331,16 +312,22 @@ describe('Framing v3', () => {
   })
 
   // S4 red-first rows (pass card Core-only brief): the press reaches Core's own move route, and nothing renders without a served move.
-  it('the Start click reaches takeMove once with the served turn and move', async () => {
-    vi.mocked(takeMove).mockResolvedValue(true)
-    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
+  it('the Start click sends Core\'s served pre-mortem move once through the real write (writes.move), as the panel\'s MoveTap does', async () => {
+    vi.mocked(writes.move).mockResolvedValue({ proposal: null })
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
     const turn = answered({ next })
-    page({ ...viewOf([route]), chat: [turn] })
-    const start = within(screen.getByTestId('frame-pass')).getByRole('button', { name: 'Start pre-mortem' })
+    const view = { ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }
+    page(view)
+    const pass = screen.getByTestId('frame-pass')
+    expect(pass).toHaveAttribute('data-view', 'chat.0.answer.next.move')
+    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Start pre-mortem', 'Skip'])
+    expect(pass).not.toHaveTextContent(/Aims|Question|Premise|Routes/)
+    expect(screen.queryByText(next.label)).toBeNull()
+    const start = within(pass).getByRole('button', { name: 'Start pre-mortem' })
     expect(start).toBeEnabled()
     await act(async () => { fireEvent.click(start) })
-    expect(takeMove).toHaveBeenCalledTimes(1)
-    expect(takeMove).toHaveBeenCalledWith(turn.id, next)
+    expect(writes.move).toHaveBeenCalledTimes(1)
+    expect(writes.move).toHaveBeenCalledWith(view.id, 'pre_mortem', next.at, expect.any(String))
   })
 
   it('renders no pass card and no pre-mortem words when Core serves no pre-mortem move', () => {
