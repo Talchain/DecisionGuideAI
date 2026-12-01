@@ -168,10 +168,10 @@ export function ViewReasoning({ model, stated = false }: { model: ViewModel; bri
 }
 
 /**
- * The tab's body: the View's model as shown (`shownModel`), headed by its state (`StateStrip`): a held proposal under core's heading, or a
+ * The tab's body: the View's model as shown (`shownModel`), with the
  * what-if said once with its way back, so nothing that is not the latest approved model reads as it.
  */
 export function ViewReasoningBlock() {
   const model = useViewStore(shownModel), state = useTabState(model)
-  return model === null ? null : <><div className="px-3 pt-3 empty:hidden"><StateStrip state={state} proposalHere={false} /></div><ViewReasoning model={model} stated={state === 'whatif'} /></>
+  return model === null ? null : <><div className="px-3 pt-3 empty:hidden"><StateStrip state={state} /></div><ViewReasoning model={model} stated={state === 'whatif'} /></>
 }

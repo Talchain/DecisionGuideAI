@@ -19,13 +19,12 @@ import * as coreLane from '../../olumiCore/lane'
 import { RootLinkEdge } from '../previous/RootLinkEdge'
 import { ViewLinkEdge } from '../../canvas/edges/ViewLinkEdge'
 import { EdgeLabelLayer } from './edgeLabelLayer'
-import { HeldProposalLine } from '../ViewChances'
 import { PortAnalysisTab } from '../port/PortAnalysisTab'
 import { REASONING_LABELS, ViewReasoningBlock } from '../ViewReasoning'
 import { COMMITMENT_WORDS } from '../reasoning/TowardsCommitment'
 import { displayedDissent } from '../reasoning/dissent'
 import { checkItemsOf } from '../check/items'
-import { COMPARE_HELD, COMPARE_NONE, CoreCompareTab } from '../../olumiCore/compare'
+import { ViewModelTabBlock } from '../ViewModelTab'
 import type { NodeProps } from '@xyflow/react'
 import { CoreCard, leadLineOf } from '../previous/CoreCard'
 import { useCanvasStore } from '../../canvas/store'
@@ -87,12 +86,6 @@ describe('the graph', () => {
 })
 
 describe('the panel on a pending first model', () => {
-  it('PB3 (P3): the held proposal says core\'s heading and the version it is on apart, never run together', () => {
-    ready(EU)
-    const p = render(<HeldProposalLine />).container.querySelector('[data-testid="view-tabs-held-proposal"]')!
-    expect(p.textContent).toBe(`${EU.proposal!.heading} · ${EU.proposal!.on}`)
-  })
-
   it('PB4 (P3, redesign 18 Nov): on the pending first model no option has a chance, so the Analysis tab draws no chart and no lead, and links to Check; with no reading, it draws no empty section', () => {
     ready(EU)
     const withNeeds = render(<PortAnalysisTab />).container
@@ -121,13 +114,15 @@ describe('the panel on a pending first model', () => {
     expect(rows[0]!.querySelector('[data-view], [data-view-words]')).toBeNull()
   })
 
-  it('PB5 (P2): Compare on a first model held as Olumi\'s proposal says so, not "start a model"; CONTRAST: with no scenario it says start one', () => {
+  it('PB5: Model gives the existing Compare note for a pending first model and for no scenario', () => {
     ready(EU)
     expect(EU.version ?? null).toBeNull()
-    expect(render(<CoreCompareTab />).container.querySelector('[data-testid="core-compare-none"]')?.textContent).toBe(COMPARE_HELD)
+    expect(render(<ViewModelTabBlock latestApproved={null} />).getByTestId('view-model-tab'))
+      .toHaveTextContent("Compare starts once you approve Olumi's proposal in the chat.")
     cleanup()
     ready(null, null)
-    expect(render(<CoreCompareTab />).container.querySelector('[data-testid="core-compare-none"]')?.textContent).toBe(COMPARE_NONE)
+    expect(render(<ViewModelTabBlock latestApproved={null} />).getByTestId('view-model-tab'))
+      .toHaveTextContent('Compare starts once you approve a version.')
   })
 })
 

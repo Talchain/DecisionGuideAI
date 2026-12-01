@@ -403,16 +403,13 @@ describe('towards commitment: where views differ, what is still disputed, what i
 })
 
 describe('pending is never shown as current', () => {
-  // R25 (DL 7 Nov after Paul's 6 Nov test, superseding "a held proposal draws nothing"): a held proposal's Run is drawn under core's
-  // proposal heading and base, so it never reads as the approved Run; a stale View or a failed read still draws nothing.
-  it('a held proposal draws under core\'s heading and base; a stale View or a failed read draws nothing; the approved model draws the Run', () => {
+  it('Reasoning draws for a held proposal and for an approved model with a Run, and hides for a stale or failed View', () => {
     const held = read('proposal.view.json')
     expect(held.proposal).not.toBeNull()
     ready(held)
     const { rerender } = render(<ViewReasoningBlock />)
     expect(screen.getByTestId('view-reasoning')).not.toBeNull()
-    // say3: the proposal's dashed strip is drawn on the Analysis tab only (port/analysisTabs.spec); the Reasoning tab does not say it again.
-    expect(screen.queryByTestId('view-tabs-held-proposal')).toBeNull()
+    expect(screen.queryByTestId('proposal-review-link')).toBeNull()
     const bakery = read('bakery.view.json')
     for (const bad of [{ stale: true }, { error: 'Olumi could not be reached.' }]) {
       ready(bakery, bad)
@@ -433,13 +430,13 @@ describe('the tab says its state once, above it', () => {
   const variant = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/whatif.answer.json'), 'utf8')).variants[0] as WhatIfVariant
   const show = (base: number, sid = whatIf.id) => useWhatIf.setState({ shown: { sid, base, quantity: variant.edits[0]!.quantity, typed: '5', variant } })
 
-  it('a held proposal: the Reasoning tab draws no strip (say3: the proposal is said on Analysis and in the panel\'s foot, not on every tab); the tab itself draws', () => {
+  it('a held proposal: Reasoning draws without a proposal strip', () => {
     const held = read('proposal.view.json')
     ready(held)
-    const { container } = render(<ViewReasoningBlock />)
+    render(<ViewReasoningBlock />)
     expect(screen.getByTestId('view-reasoning')).toBeInTheDocument()
     expect(screen.queryByTestId('view-reasoning-state')).toBeNull()
-    expect(container.querySelectorAll('[data-view-proposal="heading"]')).toHaveLength(0)
+    expect(screen.queryByTestId('proposal-review-link')).toBeNull()
   })
 
   it('negative: a past version draws no strip and no sentence of the tab\'s own (core sends none for that state; DL 7 Nov)', () => {
@@ -474,16 +471,15 @@ describe('the tab says its state once, above it', () => {
     expect(screen.queryByTestId('view-whatif')).toBeNull()
   })
 
-  it('a proposal held back while a what-if is shown: the strip says the proposal, and the what-if box keeps its own label and Clear', () => {
+  it('a proposal held back while a what-if is shown: the what-if box keeps its own label and Clear', () => {
     // Core holds a proposal back from a viewer who has not given their own view (view.ts `heldProposal`): it serves `proposal`, but the
-    // canvas draws the approved version, whose `edit_base` stays set, so a what-if tried on it stays shown. Never unlabelled under the
-    // proposal's strip, where it would read as the proposal's figures.
+    // canvas draws the approved version, whose `edit_base` stays set, so a what-if tried on it stays shown.
     const held = read('proposal.view.json'), base = 41, v = { ...held, model: { ...held.model!, edit_base: base } }
     expect(held.proposal).not.toBeNull()
     ready(v)
     show(base, v.id)
     const { container } = render(<ViewReasoningBlock />)
-    expect(screen.queryByTestId('view-reasoning-state')).toBeNull() // say3: the proposal strip is Analysis's alone; the what-if box below keeps its own label
+    expect(screen.queryByTestId('view-reasoning-state')).toBeNull()
     expect(screen.queryByTestId('view-reasoning-whatif')).toBeNull()
     expect(screen.getByTestId('view-whatif-clear')).not.toBeNull()
     expect(screen.getByTestId('view-whatif').querySelector('[data-view="whatif.edits.0.words"]')!.textContent).toBe(variant.edits[0]!.words)

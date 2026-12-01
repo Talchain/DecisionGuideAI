@@ -27,3 +27,9 @@ Use these shared parts for the right-hand panel in the Olumi lane. Import them f
 - `PanelSection` takes `open` and `onToggle` when the caller owns the fold state. `variant="quiet"` is the inline fold inside running content ("+3 more", a reply's history): a meta-size toggle line, no heading; the chevron sits on the first line of a wrapping heading. It replaces native `<details>` in the panel.
 - `PanelTileGrid as="ul"` holds list items.
 - `PanelPicker buttonRef` hands each button to the caller for focus moves.
+
+## Shared actions
+
+- Check (Reasoning) has the coaching answer box. Analysis links into Check for follow-up.
+- Olumi’s pending proposal is reviewed, approved or set aside in the proposal card in chat. Analysis and Model each use a quiet `PanelRow` to open it.
+- Model uses `PanelEmpty` for the existing Compare note until the scenario has two approved versions.

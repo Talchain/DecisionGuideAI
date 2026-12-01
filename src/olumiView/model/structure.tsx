@@ -27,7 +27,7 @@ import { focusIsWith, RECIPE, sayReceipt, sayUnseen, useFocusOnDraw } from './ed
 import { ADD_TAG, FACTORS_ROW, RELATIONSHIPS_ROW, useModelTab } from './state'
 
 /** Is this control still on screen? A refusal that lands after it left (its group closed, a filter typed) is said on its group instead. */
-export function useMounted() {
+function useMounted() {
   const on = useRef(true)
   useEffect(() => { on.current = true; return () => { on.current = false } }, [])
   return on

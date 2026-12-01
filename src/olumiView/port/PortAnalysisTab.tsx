@@ -24,6 +24,7 @@ import { useUIStore } from '../../stores/uiStore'
 import { typography } from '../../styles/typography'
 import { useAnchoredTip } from '../look/Tip'
 import { GlyphMark, Hover } from '../look/Hover'
+import { ProposalReviewLink } from '../v12/chat/ProposalReviewLink'
 
 /** The tab's own chrome: the fold that holds core's long reading. */
 export const ANALYSIS_WORDS = { why: 'Why this reading' } as const
@@ -215,12 +216,15 @@ export function PortAnalysis({ model, stated = false }: { model: ViewModel; stat
   )
 }
 
-/** The tab on the lane: the View's model as shown (`shownModel`: the approved one, or a held proposal's under core's heading). */
+/** The tab on the lane: the View's model as shown. */
 export function PortAnalysisTab() {
   const model = useViewStore(shownModel), state = useTabState(model)
-  // The model's state is said once, above the tab, in the same strip the Reasoning tab draws (a held proposal, or a what-if with its way
-  // back), on the same dock gutter as the tab; nothing at rest.
-  return model === null ? null : <><div className="mb-3 empty:hidden"><StateStrip state={state} /></div><PortAnalysis model={model} stated={state === 'whatif'} /></>
+  return model === null ? null : (
+    <>
+      <div className="mb-3 empty:hidden"><ProposalReviewLink /><StateStrip state={state} /></div>
+      <PortAnalysis model={model} stated={state === 'whatif'} />
+    </>
+  )
 }
 
 export default PortAnalysisTab

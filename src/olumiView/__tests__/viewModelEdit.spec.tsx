@@ -16,7 +16,6 @@ import { setTeamFetch } from '../../olumiCore/team/api'
 import { NOT_CONFIRMED, resetWrites, useWrites } from '../../olumiCore/team/writes'
 import { useMe } from '../../olumiCore/me'
 import { useModelNotice } from '../notice'
-import { ASIDE_WORDS } from '../FigureEdit'
 import { ViewModelTab, ViewModelTabBlock } from '../ViewModelTab'
 import { FACTORS_ROW, RELATIONSHIPS_ROW, resetModelTab, useModelTab } from '../model/state'
 import { modelEditNow } from '../model/editing'
@@ -263,19 +262,16 @@ describe('a row opens its detail', () => {
 })
 
 describe('when the tab may not change the model', () => {
-  it('catch: Olumi\'s held change is said once with core\'s heading; no ✎ anywhere; setting it aside discards it and reads the View again', async () => {
-    view = { ...wire, proposal: { id: 9, base: 1, heading: 'Olumi proposes 1 change', on: 'on version 1' } as unknown as View['proposal'], model: { ...wire.model!, edit_base: null } }
+  it('a pending proposal leaves one review link and suspends direct edits', () => {
+    view = heldView(wire)
     useViewStore.setState({ view })
     const c = draw(view)
-    const held = c.querySelector('[data-testid="view-model-held"]')!
-    expect(held.querySelector('[data-view="proposal.heading"]')?.textContent).toBe('Olumi proposes 1 change')
-    expect(c.querySelectorAll('[data-model-edit-cue]').length).toBe(0)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    expect(posts()).toEqual([]) // asked first
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-confirm"]')!)
-    await waitFor(() => expect(posts().map((p) => p.path)).toEqual(['/api/proposals/9/discard']))
-    expect(posts()[0]!.body).toEqual({})
-    await waitFor(() => expect(calls.at(-1)?.path).toContain('/view'))
+    const links = c.querySelectorAll('[data-testid="proposal-review-link"]')
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveTextContent('Review Olumi’s proposal')
+    expect(c.textContent).not.toContain(view.proposal!.heading)
+    expect(c.querySelectorAll('[data-model-edit-cue]')).toHaveLength(0)
+    expect(posts()).toEqual([])
   })
 
   it('CONTRAST: on another person\'s page, or on an earlier version, nothing offers an edit', () => {
@@ -640,7 +636,7 @@ describe('the offer withdrawn while an editor is open (Olumi\'s change held mean
     openFigure(c, figure.id, '450')
     act(() => { useViewStore.setState({ view: heldView(wire) }) })
     expect(c.querySelector(`[data-model-editor="${figure.id}"]`)).toBeNull() // core offers no edit while it waits
-    expect(c.querySelector('[data-testid="view-model-held"]')).not.toBeNull()
+    expect(c.querySelector('[data-testid="proposal-review-link"]')).not.toBeNull()
     // Never silently (UI audit of 3f7817bd): the row says why, and that the typing is kept.
     expect(c.querySelector(`[data-model-editor-kept="${figure.id}"] [role="status"]`)?.textContent).toBe(wire.model_words.withdrawnHeld)
     act(() => { useViewStore.setState({ view: { ...wire, model: { ...wire.model!, edit_base: 2 } } }) }) // set aside: version 2 offered
@@ -849,36 +845,6 @@ describe('the minors of the audit', () => {
     expect(c.querySelector(`[data-model-detail="${row}"] [data-model-action="strength"]`)).not.toBeNull()
   })
 
-  it('catch: once Olumi\'s change is set aside it no longer reads as waiting, even when the View read after it fails', async () => {
-    view = heldView(wire)
-    useViewStore.setState({ view })
-    readFails = 1
-    hold()
-    const c = render(<ViewModelTabBlock />).container
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    const confirm = c.querySelector('[data-testid="view-model-held-confirm"]') as HTMLButtonElement
-    confirm.focus()
-    fireEvent.click(confirm)
-    // While core has it: the notice's own words, the pressed control inert but never disabled.
-    await waitFor(() => expect(c.querySelector('[data-testid="view-model-held-sending"]')?.textContent).toBe(wire.model_words.settingAside))
-    expect([confirm.disabled, confirm.getAttribute('aria-disabled')]).toEqual([false, 'true'])
-    release()
-    // The read failed: the tab draws no View (Codex review-ui 6) and says, in the canvas's words, that core set it aside.
-    await waitFor(() => expect(c.querySelector('[data-testid="view-model-not-current-unshown"]')?.textContent).toBe(ASIDE_WORDS.notShown))
-    const said = c.querySelector('[data-testid="view-model-not-current-unshown"]')!
-    expect(said.getAttribute('role')).toBe('alert')
-    await waitFor(() => expect(document.activeElement).toBe(said)) // focus that was on the pressed control goes to what it says
-    expect(c.textContent).not.toContain(wire.model_words.heldLead)
-    expect(c.querySelector('[data-testid="view-model-held"]')).toBeNull()
-    expect(posts().map((p) => p.path)).toEqual(['/api/proposals/9/discard'])
-    // CONTRAST: the next View that lands shows it gone, and the words go with it; nothing is sent again.
-    view = wire
-    await act(async () => { await useViewStore.getState().refresh() })
-    await waitFor(() => expect(c.querySelector('[data-testid="view-model-not-current"]')).toBeNull())
-    expect([useModelTab.getState().receipt, c.querySelector('[data-testid="view-model-held"]')]).toEqual([null, null])
-    expect(posts().length).toBe(1)
-  })
-
   it('catch: a person who moved on while core had the save keeps their focus where they put it', async () => {
     hold()
     const c = draw()
@@ -1004,15 +970,6 @@ describe('the UI audit of 3f7817bd', () => {
       expect(blue(c)).toEqual(asks)
       for (const a of asks) expect(a.className).toMatch(/(^|\s)text-info(\s|$)/)
     } finally { useGuidanceStore.setState({ _prefillChat: null }) }
-  })
-
-  it('catch: the held notice\'s own controls are grey too (Set it aside, Set aside, Keep it)', () => {
-    view = heldView(wire)
-    useViewStore.setState({ view })
-    const c = draw(view)
-    expect(c.querySelector('[data-testid="view-model-held-aside"]')!.className).not.toMatch(/text-info/)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    expect(blue(c.querySelector('[data-testid="view-model-held"]')!)).toEqual([])
   })
 
   it('catch: nothing dims: a control that cannot act keeps its full weight and a line says why (saving; another change saving; saved, not shown)', async () => {
@@ -1348,60 +1305,6 @@ describe('Codex review-ui blockers 3 and 6 (N2)', () => {
       await waitFor(() => expect(c.querySelector('[data-testid="view-model-not-current-unshown"]')?.textContent).toBe(wire.model_words.savedNotShown))
       expect(document.activeElement).toBe(chat)
     } finally { chat.remove() }
-  })
-
-  it('HIGH: setting Olumi\'s change aside is one write of the tab\'s: drawn again while core has it, the notice says so and sends nothing more', async () => {
-    view = heldView(wire)
-    useViewStore.setState({ view })
-    hold()
-    const c = block()
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-confirm"]')!)
-    await waitFor(() => expect(posts().length).toBe(1))
-    act(() => { useViewStore.setState({ stale: true }) }) // a change elsewhere (the chat): the tab draws no View for a while
-    act(() => { useViewStore.setState({ stale: false }) })
-    expect(c.querySelector('[data-testid="view-model-held-sending"]')?.textContent).toBe(wire.model_words.settingAside)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    expect(c.querySelector('[data-testid="view-model-held-confirm"]')).toBeNull() // inert while core has it
-    release()
-    await waitFor(() => expect(useModelTab.getState().busy).toBeNull())
-    expect(posts().map((p) => p.path)).toEqual(['/api/proposals/9/discard'])
-  })
-
-  it('catch: a set-aside core refuses while the tab draws no View is said there, and on the notice once it is drawn again', async () => {
-    view = heldView(wire)
-    useViewStore.setState({ view })
-    answer = { status: 409, body: { error: 'Olumi\'s change was already decided.' } }
-    hold()
-    const c = block()
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-confirm"]')!)
-    await waitFor(() => expect(posts().length).toBe(1))
-    act(() => { useViewStore.setState({ stale: true }) })
-    release()
-    await waitFor(() => expect(c.querySelector('[data-testid="view-model-not-current-unshown"]')?.textContent).toBe('Olumi\'s change was already decided.'))
-    act(() => { useViewStore.setState({ stale: false }) })
-    expect(c.querySelector('[data-testid="view-model-held-error"]')?.textContent).toBe('Olumi\'s change was already decided.')
-  })
-
-  it('catch: a set-aside refusal is said only on the change it was about; once the View no longer holds that change, it goes', async () => {
-    view = heldView(wire)
-    useViewStore.setState({ view })
-    answer = { status: 409, body: { error: 'Olumi\'s change was already decided.' } }
-    hold()
-    const c = block()
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-aside"]')!)
-    fireEvent.click(c.querySelector('[data-testid="view-model-held-confirm"]')!)
-    await waitFor(() => expect(posts().length).toBe(1))
-    act(() => { useViewStore.setState({ stale: true }) })
-    release()
-    await waitFor(() => expect(c.querySelector('[data-testid="view-model-not-current-unshown"]')?.textContent).toBe('Olumi\'s change was already decided.'))
-    act(() => { useViewStore.setState({ stale: false, view: wire }) }) // decided elsewhere meanwhile: nothing held now
-    expect(useModelTab.getState().receipt).toBeNull()
-    const next = heldView(wire)
-    act(() => { useViewStore.setState({ view: { ...next, proposal: { ...next.proposal!, id: 10 } } }) }) // Olumi holds another change
-    expect(c.querySelector('[data-testid="view-model-held"]')).not.toBeNull()
-    expect(c.querySelector('[data-testid="view-model-held-error"]')).toBeNull()
   })
 
   it('HIGH (3): a Try without saving that lands after the person is forgotten leaves nothing of it', async () => {

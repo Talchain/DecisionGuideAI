@@ -48,11 +48,6 @@ export type Receipt = { readonly row: string; readonly words: string; readonly t
 export const groupRow = (id: string): string => `group:${id}`
 export const RELATIONSHIPS_ROW = groupRow('relationships')
 export const FACTORS_ROW = groupRow('factors')
-/** Olumi's held change, set aside by the person: what that came to when no notice was on screen to say it, tied to that change (no row of
- *  the tab is this one). */
-export const HELD_PREFIX = 'tab:held:'
-export const heldRow = (id: number): string => `${HELD_PREFIX}${id}`
-
 /** An editor's own tag, for `fresh`: what it changes, never its typing. Add a figure's is `ADD_TAG`. */
 export const tagOf = (t: EditTarget): string => (t.what === 'figure' ? `${t.row}|figure|${t.quantity}` : `${t.row}|rename`)
 export const ADD_TAG = 'add-figure'

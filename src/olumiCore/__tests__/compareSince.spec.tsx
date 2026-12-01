@@ -88,7 +88,7 @@ describe('Since the version before, under a save\'s receipt in the chat (SinceVe
   it('SI3 (18 Nov redesign): the Compare tab no longer draws this card; it reads the same field into its own lists (compareTab.spec)', () => {
     const view = fixture('ui9-a6-since-v3')
     useViewStore.setState({ uuid: '00000000-0000-4000-8000-0123456789ab', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
-    render(<CoreCompareTab />)
+    render(<CoreCompareTab latest={view.version!.n} />)
     expect(screen.queryByTestId('core-compare-since')).toBeNull()
     expect(screen.getByTestId('core-compare-tab')).toBeInTheDocument()
   })

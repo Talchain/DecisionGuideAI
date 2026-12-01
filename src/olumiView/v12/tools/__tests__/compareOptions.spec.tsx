@@ -383,24 +383,16 @@ describe('Compare tab integration', () => {
     vi.stubGlobal('fetch', reads)
   })
 
-  it.each([null, 1, 2])('puts the options ahead of the legacy section with approved version %s', async (n) => {
-    useViewStore.setState({ sid: studio.id, view: { ...studio, version: n === null ? null : { ...studio.version!, n } }, at: null })
-    render(<CoreCompareTab />)
-    const legacy = screen.getByRole('heading', { name: CHROME.versions })
-    expect(tool().parentElement).toHaveAttribute('data-ds', 'panel-tool')
-    expect(tool().compareDocumentPosition(legacy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await screen.findByTestId(n === null ? 'core-compare-none' : n === 1 ? 'core-compare-one' : 'core-compare-out')
-    expect(screen.getByRole('button', { name: CHECK_WORDS.ask })).toBe(within(tool()).getByRole('button', { name: CHECK_WORDS.ask }))
-  })
+  const approved = { ...studio, version: { ...studio.version!, n: 2 } }
 
-  it('shows the option comparison when the first model is held for approval', () => {
-    const held = readView('src/olumiView/fixtures/break-even/break-even-pending.view3.json')
-    useViewStore.setState({ sid: held.id, view: held, at: null })
-    render(<CoreCompareTab />)
-    const legacy = screen.getByTestId('core-compare-none')
-    expect(tool().compareDocumentPosition(legacy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(pressed().map((button) => button.textContent))
-      .toEqual(optionCards(held.model!).slice(0, 2).map((card) => `${optionLetters(held.model).get(card.id)}${card.heading}`))
+  it('puts the options ahead of the version comparison when two versions are approved', async () => {
+    useViewStore.setState({ sid: approved.id, view: approved, at: null })
+    render(<CoreCompareTab latest={2} />)
+    const versions = screen.getByRole('heading', { name: CHROME.versions })
+    expect(tool().parentElement).toHaveAttribute('data-ds', 'panel-tool')
+    expect(tool().compareDocumentPosition(versions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await screen.findByTestId('core-compare-out')
+    expect(screen.getByRole('button', { name: CHECK_WORDS.ask })).toBe(within(tool()).getByRole('button', { name: CHECK_WORDS.ask }))
   })
 
   it('shows Core’s if-approved glyph and tip beside its held chance value', () => {
@@ -409,7 +401,7 @@ describe('Compare tab integration', () => {
     const chance = card.rows.find((row) => row.kind === 'chance')!
     const mark = chance.if_approved!
     useViewStore.setState({ sid: held.id, view: held, at: null })
-    render(<CoreCompareTab />)
+    render(<CompareOptions model={held.model!} />)
     const result = readingCell(rowOf(tableOf(chance.aim), card.heading))
     expect(within(result).getByText(chance.value)).toBeVisible()
     const glyph = within(result).getByRole('img', { name: mark.title })
@@ -418,9 +410,9 @@ describe('Compare tab integration', () => {
   })
 
   it('restores both choices when the same scenario refreshes and the options are still present', () => {
-    const view = { ...studio, version: null }
+    const view = approved
     useViewStore.setState({ sid: studio.id, view, at: null })
-    render(<CoreCompareTab />)
+    render(<CoreCompareTab latest={2} />)
     press(carryOn!)
     press(evening!)
 
@@ -438,8 +430,8 @@ describe('Compare tab integration', () => {
     { stale: true, error: null },
     { stale: false, error: 'Refresh failed' },
   ])('removes the tool and clears its rings if the model becomes stale or the refresh fails', async (unavailable) => {
-    useViewStore.setState({ sid: studio.id, view: { ...studio, version: null }, at: null, ...unavailable })
-    render(<CoreCompareTab />)
+    useViewStore.setState({ sid: studio.id, view: approved, at: null, ...unavailable })
+    render(<CoreCompareTab latest={2} />)
     expect(screen.queryByTestId('tool-compare-options')).not.toBeInTheDocument()
     expect(ringFrom).not.toHaveBeenCalled()
 
@@ -452,17 +444,15 @@ describe('Compare tab integration', () => {
     expect(ringFrom).toHaveBeenLastCalledWith('tool-compare-options', [])
   })
 
-  it('shows options while the versions are still loading and starts with the default pair on another scenario', async () => {
-    useViewStore.setState({ sid: studio.id, view: studio, at: 1 })
-    render(<CoreCompareTab />)
-    expect(screen.getByTestId('core-compare-loading')).toHaveTextContent('Reading the versions…')
+  it('starts with the default pair on another scenario', () => {
+    useViewStore.setState({ sid: approved.id, view: approved, at: null })
+    render(<CoreCompareTab latest={2} />)
     expect(pressed()).toEqual([chip(evening!), chip(weekend!)])
     press(carryOn!)
     expect(pressed()).toEqual([chip(evening!), chip(carryOn!)])
-    await screen.findByTestId('core-compare-none')
 
     const next = 's_000000000003'
-    act(() => useViewStore.setState({ sid: next, view: { ...studio, id: next, version: null }, at: null }))
+    act(() => useViewStore.setState({ sid: next, view: { ...approved, id: next } }))
     expect(pressed()).toEqual([chip(evening!), chip(weekend!)])
   })
 })

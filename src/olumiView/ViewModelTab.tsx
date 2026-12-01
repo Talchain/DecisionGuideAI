@@ -7,7 +7,7 @@
  *
  * R25 (Paul 7 Nov): the crafted tab reinstated (`model/ModelCardRow.tsx`), then made the place to change the model by hand:
  * - a figure core lets the person set carries ✎ and opens its editor where it stands; a row's press opens its detail (rename, an aim's
- *   target, its links, whose it is) and puts its card in front on the canvas; Olumi's held change is said once, with a way to set it aside;
+ *   target, its links, whose it is) and puts its card in front on the canvas;
  * - the crafted tab's one detail switch, Plain | Expert (legacy "Plain | Advanced"): Plain shows the model; Expert adds the science core
  *   sends (a figure's reading, an option's timing line, a link's strength, whose words in full, what would change an option most). What a
  *   person needs to challenge the model stays in Plain: the team's assumptions (each row's "Rests on"), Olumi's marks and companion line,
@@ -29,7 +29,7 @@ import { cardNumbersOf, drawKindOf, modelOutlineOf, type OutlineGroupId } from '
 import { shownModel, useViewStore } from './store'
 import { ModelCardRow } from './model/ModelCardRow'
 import { LinkRow } from './model/LinkRow'
-import { HeldNotice } from './model/detail'
+import { ProposalReviewLink } from './v12/chat/ProposalReviewLink'
 import { AddFigureRow, AskOlumi } from './model/structure'
 import { AskAbout } from './v12/ask/AskAbout'
 import { useModelWords } from './model/editing'
@@ -43,6 +43,16 @@ import { ModelSections } from './model/sections'
  *  model words: nothing here says anything about the model. */
 export const MODEL_OUTLINE_LABELS = { title: 'Model outline', filter: 'Filter the model…', filterName: 'Filter the model', question: 'Question:',
   expand: 'Expand all', collapse: 'Collapse all', none: 'Nothing here matches the filter.' } as const
+
+const COMPARE_NONE = 'Compare starts once you approve a version.'
+const COMPARE_HELD = "Compare starts once you approve Olumi's proposal in the chat."
+const COMPARE_ONE = 'Comparing versions needs two approved versions. Approve a change to the model to make the second.'
+
+function compareNoteOf(latest: number | null | undefined, held: boolean): string {
+  if (latest === undefined || (latest ?? 0) >= 2) return ''
+  if (latest === 1) return COMPARE_ONE
+  return held ? COMPARE_HELD : COMPARE_NONE
+}
 
 type GroupId = OutlineGroupId
 const SHAPE: Partial<Record<GroupId, 'goal' | 'option' | 'factor'>> = { goal: 'goal', options: 'option', factors: 'factor' }
@@ -130,7 +140,7 @@ function NotCurrent() {
   )
 }
 
-export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Element {
+export function ViewModelTab({ model, compareNote = '' }: { model: ViewModel | null; compareNote?: string }): JSX.Element {
   const W = useModelWords()!
   const numbers = useMemo<ReadonlyMap<string, string>>(() => (model === null ? new Map() : cardNumbersOf(model)), [model])
   // Another scenario starts with nothing open, no editor and no receipt (review a4d73faf): ids are scenario-local.
@@ -157,6 +167,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   if (model === null || outline === null) return (
     <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
       <NotCurrent />
+      <PanelEmpty scope="section" reason={compareNote} />
     </PanelTool>
   )
   const { searching, groups: shown, links, ids } = outline
@@ -185,7 +196,8 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
           <span className={`${typography.viewPanelMeta} font-medium text-text-body`}>{MODEL_OUTLINE_LABELS.question}</span>{' '}
           <span className="text-text-header" data-view="model.question.text">{model.question.text}</span>
         </p>
-        <HeldNotice />
+        <ProposalReviewLink />
+        <PanelEmpty scope="section" reason={compareNote} />
         <div className="flex justify-end">
           <button type="button" data-testid="view-model-toggle-all" aria-expanded={allOpen} aria-controls={openLists.join(' ') || undefined} onClick={() => setOpened(allOpen ? new Set() : new Set(ids))}
             className={`${controls.chipText} inline-flex items-center text-text-light underline-offset-2 hover:text-text-header hover:underline ${ACTION_FOCUS}`}>
@@ -239,11 +251,15 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
 
 /**
  * The tab's body for the scenario on screen: the View's model while it is valid (store.ts `shownModel`, the shared gate the Analysis and
- * Reasoning tabs draw from: no failed read, nothing changed since it was read), the tab saying why while it is not, or nothing before core
- * holds a View at all.
+ * Reasoning tabs draw from: no failed read, nothing changed since it was read). The Compare note can also appear before the first View.
  */
-export function ViewModelTabBlock(): JSX.Element | null {
+export function ViewModelTabBlock({ latestApproved }: { latestApproved?: number | null } = {}): JSX.Element | null {
   const model = useViewStore(shownModel)
   const hadView = useViewStore((s) => s.view !== null)
-  return model === null && !hadView ? null : <ViewModelTab model={model} />
+  const held = useViewStore((s) => s.view?.proposal != null)
+  const compareNote = compareNoteOf(latestApproved, held)
+  if (model === null && !hadView) {
+    return compareNote === '' ? null : <PanelTool testId="view-model-tab"><PanelEmpty scope="section" reason={compareNote} /></PanelTool>
+  }
+  return <ViewModelTab model={model} compareNote={compareNote} />
 }

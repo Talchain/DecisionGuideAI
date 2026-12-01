@@ -5,7 +5,7 @@ import type { ViewRun } from '../olumiView/client'
 import { PanelSection, PanelSelect, PanelTool } from '../olumiView/ds/panel'
 import { shownModel, useViewStore } from '../olumiView/store'
 import { call, TeamApiError } from './team/api'
-import { BODY, CARD, ERR, H, META, QUIET } from './team/ui'
+import { BODY, CARD, ERR, H, META } from './team/ui'
 import { Pick, SeparateRuns, SideBySide, useOtherScenarios, useOwnSides, WhatIfSave, type Group } from './scenarioCompare'
 import { focusNodeById } from '../canvas/utils/focusHelpers'
 import { useCanvasStore } from '../canvas/store'
@@ -16,11 +16,7 @@ import { drawnModelOf } from '../olumiView/layout'
 import { OkIcon } from '../olumiView/look/icons'
 import { Hover, HoverButton } from '../olumiView/look/Hover'
 import { COMPARE_OPTIONS_CHROME, CompareOptions } from '../olumiView/v12/tools/CompareOptions'
-import { isForThisPage, useMe } from './me'
 import { marksOf, useCompareMarks } from './compareMarks'
-import { revealedForYou } from '../olumiView/v12/views/differGroups'
-import { useCompare } from '../olumiView/v12/views/useCompare'
-import { COMPARE_WORDS } from '../olumiView/v12/views/WhereWeDiffer'
 
 /**
  * TWO APPROVED VERSIONS, AS CORE COMPARES THEM (olumi-core API.md v1.7, "Comparing two versions"): core's read-only
@@ -151,19 +147,20 @@ export function CoreCompare({ sid, latest, id, auto = false }: { sid: string; la
  * The scenario's latest approved version: the View's own while it is the latest, else (an earlier version drawn from the history) the last
  * of core's stored versions (`GET /versions`), never the version drawn (R1 review 2). Undefined while that read is on its way.
  */
-export function useLatestApproved(): number | null | undefined {
+export function useLatestApproved(enabled = true): number | null | undefined {
   const sid = useViewStore((s) => s.sid), at = useViewStore((s) => s.at)
   const own = useViewStore((s) => s.view?.version?.n ?? null)
   const [listed, setListed] = useState<{ key: string; n: number | null } | null>(null)
   const key = `${sid}:${at}`
   useEffect(() => {
-    if (!sid || at === null) return
+    if (!enabled || !sid || at === null) return
     let live = true
     call<{ versions: { n: number }[] }>('GET', `/api/scenarios/${encodeURIComponent(sid)}/versions`)
       .then((r) => { if (live) setListed({ key, n: r.versions.at(-1)?.n ?? null }) })
       .catch(() => { if (live) setListed({ key, n: null }) })
     return () => { live = false }
-  }, [sid, at, key])
+  }, [enabled, sid, at, key])
+  if (!enabled || !sid) return null
   if (at === null) return own
   return listed?.key === key ? listed.n : undefined
 }
@@ -232,13 +229,8 @@ export function SinceVersion({ since, movedFirst = false, dense = false }: { sin
  *    and one line counting the results that did not move.
  * Where the View's own comparison is the pair shown, core's line for the largest move is said once; where core credits no single change
  * (`sole` null) one press puts an editable question in the chat box (nothing is sent). Against a what-if or another scenario: core's
- * side-by-side (`SideBySide`). With one approved version, or none, one line.
+ * side-by-side (`SideBySide`).
  */
-export const COMPARE_NONE = 'Compare starts once you approve a version.'
-export const COMPARE_HELD = "Compare starts once you approve Olumi's proposal in the chat."
-export const COMPARE_ONE = 'Comparing versions needs two approved versions. Approve a change to the model to make the second.'
-/** With one version and something else to compare it with: only comparing VERSIONS waits for a second (Codex live read, wording). */
-export const COMPARE_ONE_VERSIONS = 'Comparing versions needs two approved versions; you can compare this one with a what-if or another scenario.'
 /** Fixed chrome: the one ask where core credits no single change. It names no figure and makes no claim about the model. */
 export const ASK_WHICH = {
   label: 'Ask Olumi which change mattered',
@@ -248,35 +240,15 @@ export const ASK_WHICH = {
 export const moreChanges = (n: number) => (n === 1 ? '1 more change' : `${n} more changes`)
 export const notMoved = (n: number) => (n === 1 ? '1 result did not move.' : `${n} results did not move.`)
 
-/**
- * The tab reads approved VERSIONS; comparing PEOPLE is the "Compare views" workspace. Where nothing is comparable yet, one press to that
- * workspace, offered only where its stage can draw (the stage's own gate: this person's page, a reveal authorised for them).
- */
-function PeopleViewsPress(): JSX.Element | null {
-  const view = useViewStore((s) => s.view)
-  const sid = useViewStore((s) => s.sid)
-  const me = useMe((s) => s.me)
-  if (sid === null || view === null || !isForThisPage(view, me) || !revealedForYou(view)) return null
-  return <div><button type="button" className={QUIET} data-testid="core-compare-people" onClick={() => useCompare.getState().show()}><OkIcon id="compare-views" size={14} decorative />{COMPARE_WORDS.control}</button></div>
-}
-
-export function CoreCompareTab(): JSX.Element {
+export function CoreCompareTab({ latest }: { latest: number }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const model = useViewStore(shownModel)
-  const held = useViewStore((s) => s.view?.proposal != null)
-  const latest = useLatestApproved()
+  if (sid === null) return null
   return (
     <PanelTool testId="core-compare-tab">
       {model === null ? null : <CompareOptions key={`options:${sid}`} model={model} />}
       <PanelSection heading={COMPARE_OPTIONS_CHROME.versions}>
-        {sid && latest === undefined
-          ? <p className={META} data-testid="core-compare-loading">Reading the versions…</p>
-          : !sid || latest == null
-            // A first model still held as Olumi's proposal is on the canvas, so "start a model" was wrong there (Paul's A11 board, 12 Nov).
-            ? <><p className={META} data-testid="core-compare-none">{sid && held ? COMPARE_HELD : COMPARE_NONE}</p><PeopleViewsPress /></>
-            // Keyed by the scenario: another scenario starts afresh, with none of this one's pick or answer. Two approved versions are needed
-            // only for version against version: with one, a saved what-if or another scenario can still be compared (Codex live read P1).
-            : <ComparePicked key={sid} sid={sid} latest={latest} />}
+        <ComparePicked key={sid} sid={sid} latest={latest} />
       </PanelSection>
     </PanelTool>
   )
@@ -287,7 +259,7 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
   const since = useViewStore((s) => s.view?.model?.run?.since ?? null)
   const others = useOtherScenarios(sid)
   const own = useOwnSides(sid)
-  const base = since !== null && since.to.n <= latest ? since.to.n : latest
+  const base = since !== null && since.to.n >= 2 && since.to.n <= latest ? since.to.n : latest
   const first = since !== null && since.to.n === base ? since.from.n : base - 1
   const [picked, setPicked] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -301,9 +273,8 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
   const scenarios: Group = { label: 'Your other scenarios', choices: (Array.isArray(others) ? others : []).map((o) => ({ value: o.id, label: o.label, title: o.title })) }
   const groups = [earlier, whatIfs, scenarios]
   const all = groups.flatMap((g) => g.choices.map((c) => c.value))
-  // The first choice: core's own pair where the View has one, else the version before; with one version, the newest what-if or the
-  // first other scenario; none at all is '' (nothing to compare yet).
-  const value = picked !== null && all.includes(picked) ? picked : base >= 2 ? `v:${first}` : all[0] ?? ''
+  // The first choice is core's own pair where the View has one, else the version before.
+  const value = picked !== null && all.includes(picked) ? picked : `v:${first}`
   const version = value.startsWith('v:') ? Number(value.slice(2)) : null
   // This side, for core's side-by-side: the scenario now when it is the latest, else that version of it.
   const self = base === latest ? sid : `${sid}@${base}`
@@ -316,11 +287,8 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
       {saving ? <div id={formId}><WhatIfSave sid={sid} onSaved={(id) => { setSaving(false); void own.reread().then(() => setPicked(id)) }} /></div> : null}
     </div>
   )
-  // One approved version and nothing else to compare it with: the one line, and the what-if press where a figure can be set.
-  if (value === '') return <><p className={BODY} data-testid="core-compare-one">{COMPARE_ONE}</p>{whatIfPress}<PeopleViewsPress /></>
   return (
     <>
-      {base < 2 ? <p className={META} data-testid="core-compare-one">{COMPARE_ONE_VERSIONS}</p> : null}
       <div className="flex min-w-0 items-center gap-2" data-testid="core-compare-picker">
         <span className={`${BODY} flex-none text-text-header`} data-testid="core-compare-base">Version {base} with</span>
         <Pick id="core-compare-with" label={`Compare version ${base} with`} groups={groups} value={value} disabled={false} onChange={setPicked} />

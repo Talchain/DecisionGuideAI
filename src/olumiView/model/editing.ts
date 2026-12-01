@@ -21,7 +21,7 @@ export type ModelEdit = {
   /** The version core takes a direct edit on; null while a proposal is held, on an earlier version, or off the person's own page. */
   readonly base: number | null
   /** Olumi's change waiting for the person: direct edits open once it is approved or set aside. */
-  readonly held: { readonly id: number; readonly heading: string; readonly on: string } | null
+  readonly held: { readonly heading: string } | null
 }
 
 type ViewNow = { readonly sid: string | null; readonly view: View | null; readonly at: number | null; readonly error: string | null; readonly stale: boolean }
@@ -32,7 +32,7 @@ function modelEditOf(s: ViewNow, me: Parameters<typeof isForThisPage>[1]): Model
   const { sid, view, at } = s
   if (sid === null || view === null || at !== null || shownModel(s) === null || !isForThisPage(view, me)) return { sid, base: null, held: null }
   const p = view.proposal
-  const held = p !== null && p.base !== null && (view.model?.edit_base ?? null) === null ? { id: p.id, heading: p.heading, on: p.on } : null
+  const held = p !== null && p.base !== null && (view.model?.edit_base ?? null) === null ? p : null
   return { sid, base: view.model?.edit_base ?? null, held }
 }
 
@@ -74,7 +74,7 @@ const READ_WAIT_MS = 20000
  * - `failed`: every read since has failed (or none settled in READ_WAIT_MS);
  * - `moved`: the page left the scenario meanwhile, so nothing is said here about it.
  */
-export async function readAfter(sid: string, read: () => Promise<boolean>, shows: () => boolean): Promise<'shown' | 'failed' | 'moved'> {
+async function readAfter(sid: string, read: () => Promise<boolean>, shows: () => boolean): Promise<'shown' | 'failed' | 'moved'> {
   if (useViewStore.getState().sid !== sid) return 'moved'
   const landed = await read()
   const verdict = () => (useViewStore.getState().sid !== sid ? 'moved' as const : landed || shows() ? 'shown' as const : 'failed' as const)

@@ -221,7 +221,7 @@ import { coreLaneShowsSurface, isOlumiCoreLane } from '../../olumiCore/lane'
 import { TeamTab } from '../../olumiCore/team/TeamTab'
 import { BriefPanel, useBriefPanelOpen, useBriefPanelShown } from '../../olumiView/BriefPanel'
 import { awaitsBriefOf } from '../../olumiView/ViewWelcome'
-import { CoreCompareTab } from '../../olumiCore/compare'
+import { CoreCompareTab, useLatestApproved } from '../../olumiCore/compare'
 import { StressTestTab } from '../../olumiView/v12/tools/StressTest' // lane C (S4, 27 Nov)
 import { shownModel, useViewStore } from '../../olumiView/store'
 import { TAB_COUNT_CLASS, useLaneTabCount } from '../../olumiView/shell/tabCounts'
@@ -491,7 +491,7 @@ export function forcedActivationEndsRail(versionChanged: boolean, resolvedTab: s
  *  component computes its own OUTPUT_TABS via useMemo at render time, so a
  *  localStorage flag flip plus a re-render is enough — no module reload
  *  required for the gating to reflect the new flag state. */
-export function getOutputTabsForParity(): WorkspaceSurfaceDescriptor[] {
+export function getOutputTabsForParity(coreCompareAvailable = false): WorkspaceSurfaceDescriptor[] {
   // ⚠ IDENTITY TRAP — READ THIS BEFORE WRITING A TEST AGAINST "THE MODEL TAB".
   // The tab a user (and every brief, roadmap row and bug report) calls "Model"
   // has id `'diagnostics'`, not `'model'`. There is no tab whose id is 'model'.
@@ -503,9 +503,8 @@ export function getOutputTabsForParity(): WorkspaceSurfaceDescriptor[] {
   // identity, never by a value another object could satisfy).
   //
   // The list itself now comes from `WORKSPACE_SURFACES` in the shell contract,
-  // where every surface declares who owns its scroll and its padding. Only the
-  // FLAG gating stays here, because flags are runtime state and the contract is
-  // a static declaration.
+  // where every surface declares who owns its scroll and its padding. Runtime
+  // flags and approved-version availability determine which tabs appear.
   //
   // The TEMPORARY 'altview' comparison tab (Paul, 12 Aug 2026) is RETIRED: it
   // hosted the V7 assessment group beside Analysis for the V7-vs-Current
@@ -524,13 +523,13 @@ export function getOutputTabsForParity(): WorkspaceSurfaceDescriptor[] {
   // to correct. `presentedSurfaces().map(s => s.id)` is asserted not to contain
   // 'journey' in `tests/ci-guards/shell-conformance.spec.ts`, and
   // `OutputsDock.dom.spec.tsx` drives the whole dock with the flag forced ON.
+  const coreLane = isOlumiCoreLane()
   return presentedSurfacesWithLane().filter(surface => {
-    // The olumi-core lane has no Reasoning or Compare backend (CEE's): hidden there, never left to 404. Its Team tab is shown there and nowhere else.
     if (!coreLaneShowsSurface(surface.id)) return false
     if (surface.id === 'olumi') return isAiPanelV2Enabled()
-    if (surface.id === 'compare') return isCompareTabEnabled()
+    if (surface.id === 'compare') return isCompareTabEnabled() && (!coreLane || coreCompareAvailable)
     return true
-  }).map(surface => isOlumiCoreLane() ? { ...surface, label: surface.laneLabel ?? surface.label } : surface)
+  }).map(surface => coreLane ? { ...surface, label: surface.laneLabel ?? surface.label } : surface)
 }
 
 /**
@@ -589,6 +588,12 @@ interface OutputsDockBodyProps {
 
 function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
+  const coreLane = isOlumiCoreLane()
+  const compareEnabled = isCompareTabEnabled()
+  const latestApproved = useLatestApproved(coreLane && compareEnabled)
+  const coreCompareLatest = latestApproved != null && latestApproved >= 2 ? latestApproved : null
+  const coreCompareAvailable = coreCompareLatest !== null
+  const compareTarget = coreLane && !coreCompareAvailable ? 'diagnostics' : 'compare'
   // ⭐ THE DEFAULT TAB, AND THE ONLY SITE THAT DECIDES WHERE A FRESH SESSION
   // LANDS. `useDockState` reaches for this default ONLY when sessionStorage
   // holds nothing valid for this key — a restored session wins outright — so
@@ -630,7 +635,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     if (state.activeTab === 'journey' && !isJourneyTabEnabled()) {
       setState(prev => ({ ...prev, activeTab: landing }))
     }
-    if (state.activeTab === 'compare' && !isCompareTabEnabled()) {
+    if (state.activeTab === 'compare' && !compareEnabled) {
       setState(prev => ({ ...prev, activeTab: landing }))
     }
     if (state.activeTab === 'olumi' && !isAiPanelV2Enabled()) {
@@ -705,13 +710,13 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     // 0.32.0 panel verbs (`open_panel` / `open_section`) ride this path via
     // `forceActivateOutputTab`, and remapping a live request here would make
     // the assistant open a surface it did not name.
-    // A surface the olumi-core lane hides (Reasoning, Compare, Model) is never opened there by a deep link either: no dead control.
-    const resolvedTab = (externalTab === 'compare' && !isCompareTabEnabled())
+    // Resolve a request for Compare to Model while the lane is waiting for approved versions.
+    const resolvedTab = (externalTab === 'compare' && !compareEnabled)
       || (externalTab === 'journey' && !isJourneyTabEnabled())
       || (externalTab === 'olumi' && !isAiPanelV2Enabled())
       || !coreLaneShowsSurface(externalTab)
       ? DEFAULT_WORKSPACE_SURFACE
-      : externalTab
+      : externalTab === 'compare' ? compareTarget : externalTab
     // A forced activation OF THE OLUMI TAB must also clear the FIRST-USE RAIL,
     // for the same reason `versionChanged` clears an overlay panel above. Since
     // 16 Aug the rail persists until an analysis result exists, and
@@ -768,7 +773,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
       if (prev.activeTab === resolvedTab && prev.isOpen) return prev
       return { ...prev, isOpen: true, activeTab: resolvedTab as OutputsDockTab }
     })
-  }, [externalTab, externalTabVersion, setState])
+  }, [externalTab, externalTabVersion, setState, compareEnabled, compareTarget])
 
 
   // Phase 1A.5: Debug controls visibility (Shift+D shortcut)
@@ -939,9 +944,10 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   // the previous product's first use did; the brief is typed in the welcome composer on the canvas (olumiView/ViewWelcome.tsx). A
   // member core holds for their own view first is not writing a brief, and a rail the person opened stays open.
   const viewUuid = useViewStore((s) => s.uuid)
-  // Only once the View store is the scenario on screen's: before that (a cold reload, its scenario not yet named) it decides nothing (00067).
+  // A drafted model can already be shown before the scenario has an approved version.
+  // Keep the dock on that model while the scenario identity settles.
   const onScreen = currentScenarioIdForRun ?? null
-  const awaitsBrief = useViewStore((s) => awaitsBriefOf(s, onScreen))
+  const awaitsBrief = useViewStore((s) => shownModel(s) === null && awaitsBriefOf(s, onScreen))
   const isFirstUse = isOlumiCoreLane()
     ? awaitsBrief && !ownViewFirst && !userExplicitlyOpenedRailRef.current
     : shouldRenderFirstUseRail({
@@ -976,9 +982,8 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   // non-click paths (programmatic setActiveOutputTab, persisted state on
   // page load) we add a guard effect below so the duplicate-readable-
   // surface invariant ("never both at once") still holds.
-  // Paul 14 Oct 2026: all five tabs shown from the start. Compare is no longer held back until a run pair
-  // exists (supersedes workstream D, 8 Oct); before then its body shows its own "No comparison yet" state.
-  const effectiveActiveTab = state.activeTab
+  // Keep the selected tab and its panel paired while the lane is waiting for approved versions.
+  const effectiveActiveTab = state.activeTab === 'compare' ? compareTarget : state.activeTab
 
   /**
    * ⭐⭐ ONE DERIVATION OF "THIS RUN START WILL FRONT THE ANALYSIS TAB", read by
@@ -1009,11 +1014,11 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   // yielding to the dock and the float-out showing nothing — which is why it is
   // `UNFLAGGED_FALLBACK_SURFACE` and not the (now Olumi) default.
   const lastNonOlumiTabRef = useRef<OutputsDockTab>(
-    state.activeTab !== 'olumi' ? state.activeTab : UNFLAGGED_FALLBACK_SURFACE,
+    effectiveActiveTab !== 'olumi' ? effectiveActiveTab : UNFLAGGED_FALLBACK_SURFACE,
   )
   useEffect(() => {
-    if (state.activeTab !== 'olumi') lastNonOlumiTabRef.current = state.activeTab
-  }, [state.activeTab])
+    if (effectiveActiveTab !== 'olumi') lastNonOlumiTabRef.current = effectiveActiveTab
+  }, [effectiveActiveTab])
   // Retire the floating/hero Olumi surface ONLY when the docked composer will
   // actually take over — i.e. dockHostsOlumi: the Olumi tab is selected AND the
   // dock is showing its body (effectiveIsOpen), not the empty-canvas/collapsed
@@ -2692,19 +2697,19 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
     if (!showComparePanel) return
 
     setState(prev => {
-      if (prev.isOpen && prev.activeTab === 'compare') {
-        return prev // Already on compare tab
+      if (prev.isOpen && prev.activeTab === compareTarget) {
+        return prev
       }
       // Mutual exclusion: close inspector when dock auto-opens
       if (!prev.isOpen) {
         window.dispatchEvent(new Event('outputs-dock-opened'))
       }
-      return { ...prev, isOpen: true, activeTab: 'compare' }
+      return { ...prev, isOpen: true, activeTab: compareTarget }
     })
 
     // Reset the flag after switching (one-shot trigger)
     setShowComparePanel(false)
-  }, [showComparePanel, setState, setShowComparePanel])
+  }, [showComparePanel, setState, setShowComparePanel, compareTarget])
 
   // Run-duration clock, kept ONLY for the `duration_ms` telemetry on the
   // completed/failed event below.
@@ -2854,12 +2859,12 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
   // OUTPUT_TABS computed per render so a localStorage flag flip is picked
   // up on the next re-render without requiring a module reload.
   const OUTPUT_TABS = useMemo<WorkspaceSurfaceDescriptor[]>(
-    () => getOutputTabsForParity(),
+    () => getOutputTabsForParity(coreCompareAvailable),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- flag accessors are stable; we re-run by value
     // No `isJourneyTabEnabled()` here: `getOutputTabsForParity` no longer reads
     // it (journey is hidden by contract), so listing it would re-run this memo
     // on a value the computation cannot consume.
-    [aiPanelV2On, isCompareTabEnabled()],
+    [aiPanelV2On, compareEnabled, coreCompareAvailable],
   )
 
   // ── Shell width, published once, derived from the live element ────────────
@@ -4423,11 +4428,11 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
               // the comparison CEE produced for the analysis on screen — the SAME reader and section the Reasoning
               // receipt uses. The old browser-derived body (`CompareTabBody`) is no longer on this path.
               // On the olumi-core lane, core's own comparison of two approved versions (`olumiCore/compare.tsx`).
-              isOlumiCoreLane()
-                ? <CoreCompareTab />
+              coreLane
+                ? coreCompareLatest !== null && <CoreCompareTab latest={coreCompareLatest} />
                 : <CompareRunPairBody responseHash={results?.hash} runOnRecordWithoutResult={runOnRecordWithoutResult} />
             )}
-            {effectiveActiveTab === 'diagnostics' && isOlumiCoreLane() && <ViewModelTabBlock />}
+            {effectiveActiveTab === 'diagnostics' && coreLane && <ViewModelTabBlock latestApproved={compareEnabled ? latestApproved : undefined} />}
             {effectiveActiveTab === 'diagnostics' && !isOlumiCoreLane() && (
               <ModelTabBody
                 showDebug={showDebug}

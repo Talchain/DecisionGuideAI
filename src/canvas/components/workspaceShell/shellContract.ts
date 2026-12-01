@@ -511,6 +511,7 @@ export const WORKSPACE_SURFACES: Record<OutputTab, WorkspaceSurfaceDescriptor> =
     // Reasoning keeps a one-line receipt that opens it. The old browser-derived body (`CompareTabBody`,
     // `deriveRunPairComparison`, `leaderClaim`, `deriveTransitions`) is off the path; its retirement is separate.
     // 20 Oct 2026: moved into Reasoning for a day, then back (Paul: "This panel is huge … overloading the Reasoning tab").
+    // On the olumi-core lane, OutputsDock presents Compare once two approved versions are available.
     presentedAsTab: true,
     hiddenReason: '',
   },

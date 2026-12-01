@@ -1,7 +1,7 @@
 /**
  * S4 lane say3 (Paul 18 Nov: "nothing said twice; a chart only when it shows a change"). Each row names what goes RED if its change is reverted.
  * 1. The Olumi tab at rest: the pinned finding is drawn only while the newest reply's headline (its typed `lead`) is not; a waiting proposal's status is not
- *    drawn beside the proposal's own foot; the dashed proposal strip is on Analysis only.
+ *    drawn beside the proposal's own foot. Analysis and Model link to the review.
  * 2. An aim's measured bound is drawn once; the person's quote (core's `author.title`) stays on its mark.
  * 3. An option core calls fixed with a chance of 0 draws words only, no empty bar.
  */
@@ -11,11 +11,13 @@ vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId
 vi.mock('@xyflow/react', async () => ({ ...(await vi.importActual<object>('@xyflow/react')), Handle: () => null }))
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { tipOf } from './tipHelpers'
 import type { View, ViewCard } from '../client'
 import { ViewChat } from '../ViewChat'
 import { ViewReasoningBlock } from '../ViewReasoning'
+import { ViewModelTabBlock } from '../ViewModelTab'
+import { clearProposalAsk } from '../v12/chat/proposalAsk'
 import { PortAnalysisTab } from '../port/PortAnalysisTab'
 import { chartGroupsOf } from '../port/pick'
 import { ChanceChart, CHART_WORDS } from '../port/ChanceChart'
@@ -42,7 +44,7 @@ const withLead = (v: View): View => {
   return c
 }
 beforeEach(() => { useUIStore.setState({ activeOutputTab: 'olumi' } as never); useDockFrontsOlumi.getState().set(true) })
-afterEach(() => { cleanup(); useDockFrontsOlumi.getState().set(false); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useMe.setState({ me: null, status: 'none' }) })
+afterEach(() => { cleanup(); clearProposalAsk(); useDockFrontsOlumi.getState().set(false); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useMe.setState({ me: null, status: 'none' }) })
 
 describe('1. the Olumi tab at rest says the one fact once', () => {
   const base = (): View => withFinding({ ...golden('bakery'), chat: session('after-find-first').chat } as View)
@@ -69,13 +71,39 @@ describe('1. the Olumi tab at rest says the one fact once', () => {
     // CHANGED BY DESIGN (P4): no proposal: the status is still not drawn as text; it is in the icon's hover (it was a visible line).
     expect([b.querySelector('[data-testid="view-chat-latest"] [data-view$=".status"]'), (await tipOf(b.querySelector<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-chat-version"] [role="img"]')!)).includes(STATUS)]).toEqual([null, true])
   })
-  it('S3 the dashed proposal strip is on Analysis only: Reasoning does not repeat it', () => {
+  it('S3 Analysis and Model each open the single chat proposal review', async () => {
     const held = golden('proposal')
-    ready(held); render(<PortAnalysisTab />)
-    expect(document.querySelectorAll('[data-testid="view-reasoning-state"]')).toHaveLength(1)
-    cleanup()
-    render(<ViewReasoningBlock />)
-    expect(document.querySelectorAll('[data-testid="view-reasoning-state"]')).toHaveLength(0)
+    ready(held)
+    const { container } = render(
+      <>
+        <div data-testid="analysis"><PortAnalysisTab /></div>
+        <ViewModelTabBlock />
+        <ViewReasoningBlock />
+        <ViewChat />
+      </>,
+    )
+    const scope = (id: string) => within(screen.getByTestId(id))
+    const analysisLink = scope('analysis').getByTestId('proposal-review-link')
+    const modelLink = scope('view-model-tab').getByTestId('proposal-review-link')
+    expect(screen.getAllByTestId('proposal-review-link')).toEqual([analysisLink, modelLink])
+    expect(container.querySelectorAll('[data-view="proposal.heading"]')).toHaveLength(1)
+    const review = screen.getByTestId('view-proposal-review')
+    expect(screen.getAllByTestId('view-proposal-review')).toEqual([review])
+    expect(screen.getAllByTestId('view-approve')).toEqual([within(review).getByTestId('view-approve')])
+    expect(screen.getAllByTestId('view-set-aside')).toEqual([within(review).getByTestId('view-set-aside')])
+    expect(screen.queryByTestId('view-reasoning-state')).toBeNull()
+    const foot = review.closest('[data-foot-source="proposal"]')
+    for (const [tab, link] of [['results', analysisLink], ['diagnostics', modelLink]] as const) {
+      expect(foot).toHaveAttribute('hidden')
+      useUIStore.setState({ activeOutputTab: tab })
+      fireEvent.click(link)
+      expect(useUIStore.getState().activeOutputTab).toBe('olumi')
+      await waitFor(() => {
+        expect(foot).not.toHaveAttribute('hidden')
+        expect(review).toHaveAttribute('data-open', 'true')
+      })
+      fireEvent.click(screen.getByTestId('view-chat-foot-proposal'))
+    }
   })
 })
 

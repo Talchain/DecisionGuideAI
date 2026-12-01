@@ -19,7 +19,7 @@ import golden from '../../olumiView/golden/european.view.json'
 import type { View } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
 import { setTeamFetch } from '../team/api'
-import { CoreCompare, CoreCompareTab } from '../compare'
+import { CoreCompare, CoreCompareTab, useLatestApproved } from '../compare'
 import { ComparePanel } from '../team/ComparePanel'
 import { CoreVersions } from '../versions'
 import { WhatChangedPanel } from '../../canvas/versions/WhatChangedPanel'
@@ -58,9 +58,9 @@ describe('the catch row: Compare is on the lane and shows a two-version scenario
     vi.resetModules()
     vi.doMock('../../flags', async (orig) => ({ ...(await orig<typeof import('../../flags')>()), isCompareTabEnabled: () => true, isAiPanelV2Enabled: () => true }))
     const { getOutputTabsForParity } = await import('../../canvas/components/OutputsDock')
-    expect(getOutputTabsForParity().map((t) => t.id)).toContain('compare') // red if lane.ts hides 'compare' again
+    expect(getOutputTabsForParity(true).map((t) => t.id)).toContain('compare') // red if lane.ts hides 'compare' again
     vi.doUnmock('../../flags')
-    render(<CoreCompareTab />)
+    render(<CoreCompareTab latest={2} />)
     await waitFor(() => expect(screen.getByTestId('core-compare-out')).toBeTruthy())
     expect(paths).toContain(`/api/scenarios/${SID}/compare?from=1&to=2`)
     // No `since` on this View: core's change lines, each in core's words, Olumi's with core's own hover on the registry mark.
@@ -77,16 +77,10 @@ describe('the catch row: Compare is on the lane and shows a two-version scenario
 })
 
 describe('the Compare tab', () => {
-  it('with one approved version says a second is needed and reads nothing', () => {
-    useViewStore.setState({ view: withVersion(1) })
-    render(<CoreCompareTab />)
-    expect(screen.getByTestId('core-compare-one')).toBeTruthy()
-    expect(paths.filter((p) => p.includes('/compare'))).toEqual([])
-  })
   it('one picker: the version shown with each earlier version, newest first; a pick is read from core at once, with no Compare button', async () => {
     useViewStore.setState({ view: withVersion(3) })
     setTeamFetch((async (u: unknown) => { const p = String(u); paths.push(p); return new Response(JSON.stringify(p.includes('/compare') ? COMPARED : p.includes('/versions') ? { versions: [...VERSIONS.versions, { ...VERSIONS.versions[1]!, id: 43, n: 3 }] } : useViewStore.getState().view), { status: 200 }) }) as unknown as typeof fetch)
-    render(<CoreCompareTab />)
+    render(<CoreCompareTab latest={3} />)
     await waitFor(() => expect(paths).toContain(`/api/scenarios/${SID}/compare?from=2&to=3`))
     expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 3 with')
     const pick = screen.getByTestId('core-compare-with')
@@ -105,7 +99,7 @@ describe('the Compare tab', () => {
 // inside its own section, stays inline and keeps who proposed and approved.
 describe('the Compare tab and the Team tab\'s compare', () => {
   it('the tab keeps "Who proposed and approved" one press away, in core\'s words, and no boxed parts; CONTRAST: the Team tab\'s compare keeps its inline lists', async () => {
-    render(<CoreCompareTab />)
+    render(<CoreCompareTab latest={2} />)
     await waitFor(() => expect(screen.getByTestId('core-compare-out')).toBeTruthy())
     const who = screen.getByTestId('core-compare-who-summary')
     expect([who.getAttribute('aria-expanded'), who.textContent]).toEqual(['false', 'Who proposed and approved'])
@@ -225,9 +219,12 @@ describe('R1 review 2: Compare takes the latest approved version from core, not 
     useViewStore.setState({ view: withVersion(1), at: 1 }) // version 1 drawn on the canvas; core holds 3
   })
   it('the dock\'s Compare tab reads 2 against 3 and offers both earlier versions', async () => {
-    render(<CoreCompareTab />)
+    function HistoricalCompare() {
+      const latest = useLatestApproved()
+      return latest != null && latest >= 2 ? <CoreCompareTab latest={latest} /> : null
+    }
+    render(<HistoricalCompare />)
     await waitFor(() => expect(paths).toContain(`/api/scenarios/${SID}/compare?from=2&to=3`))
-    expect(screen.queryByTestId('core-compare-one')).toBeNull()
     expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 3 with')
     fireEvent.click(screen.getByTestId('core-compare-with'))
     expect(screen.getAllByRole('menuitemradio').filter((o) => o.getAttribute('data-menu-row')?.startsWith('v:')).map((o) => o.textContent)).toEqual(['Version 2', 'Version 1'])

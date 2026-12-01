@@ -1,5 +1,5 @@
 /**
- * ONE PRESS AWAY: A ROW'S DETAIL, AND THE HELD-CHANGE NOTICE (Paul 7 Nov: the advanced detail "toggled off with an expert view or in
+ * ONE PRESS AWAY: A ROW'S DETAIL (Paul 7 Nov: the advanced detail "toggled off with an expert view or in
  * progressive disclosure"). The crafted tab's detail region (legacy `ModelDetailRegion.tsx`), in its order and rendered only where it has
  * something to say: what the person can do here, whose it is, what it is linked to, then (Expert) the science behind its figure.
  *
@@ -7,24 +7,21 @@
  */
 import { canRenameCard } from '../v12/edit/renameCard'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
-import { useEffect, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { typography } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
-import { TeamApiError } from '../../olumiCore/team/api'
 import { OkIcon, type IconId } from '../look/icons'
 import { Hover, HoverButton } from '../look/Hover'
 import type { ViewCard, ViewLink, ViewModel } from '../client'
-import { writes } from '../client'
 import { useViewStore } from '../store'
 import { linkEndHeading, linkIdOf, linkIndexOf, resolveLinkControl } from '../layout'
 import { authorAnyOf } from './author'
-import { useModelWords, openEditor, readAfter, useModelEdit } from './editing'
-import { ASIDE_WORDS } from '../FigureEdit'
+import { useModelWords, openEditor, useModelEdit } from './editing'
 import { RECIPE } from './editors'
-import { HELD_PREFIX, heldRow, useModelTab } from './state'
+import { useModelTab } from './state'
 import { linkEndPath, linksOf, strengthCardOf, targetCardOf } from './targets'
-import { AskOlumi, RemoveLink, useMounted } from './structure'
+import { AskOlumi, RemoveLink } from './structure'
 
 const SECTION = `${typography.viewPanelMeta} m-0 mb-1 text-text-light`
 /** A registry icon beside words, in the quiet grey (decorative: the words beside it are its name, and a button around it is the one keyboard stop). */
@@ -161,67 +158,6 @@ export function LinkDetail({ model, link, row }: { model: ViewModel; link: ViewL
         <Action at="to" icon={icon('model-link-to')} label={linkEndHeading(model, link.to)} path={linkEndPath(model, link.to)} onPress={() => focusNodeById(link.to)} />
       </div>
       {base === null || !allowsEdit ? null : <RemoveLink link={link} row={row} control={control} />}
-    </div>
-  )
-}
-
-/**
- * Olumi's change is held: core takes no direct edit until it is approved or set aside (`edit_base` null). Said once, at the head of the tab,
- * with core's heading for it, and a two-step set-aside (the canvas's HeldEditOffer route: `POST …/discard`, nothing in it applied). It is
- * one write of the tab's (`useModelTab.busy`), so a notice drawn again while core has it says so and sends nothing more. If the View read
- * after it fails (one a newer read overtook is that read's to settle), the tab draws no View and says, in the canvas's words, that core set
- * it aside; a refusal that lands while no notice is drawn is said on the tab the same way, and on that change's notice once it is drawn
- * again (never on another change's: it goes once the View no longer holds the change it was about).
- */
-export function HeldNotice() {
-  const W = useModelWords()!
-  const { sid, held } = useModelEdit()
-  const [asking, setAsking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const mounted = useMounted()
-  const key = sid === null || held === null ? '' : `${sid}:discard:${held.id}`
-  const row = held === null ? null : heldRow(held.id)
-  const busy = useModelTab((s) => key !== '' && s.busy === key)
-  const refused = useModelTab((s) => (row !== null && s.receipt?.row === row && s.receipt.unseen === undefined ? s.receipt.words : null))
-  // A refusal about a change this View no longer holds (decided elsewhere meanwhile) is no one's to read: it goes.
-  const moot = useModelTab((s) => s.receipt !== null && s.receipt.row.startsWith(HELD_PREFIX) && s.receipt.unseen === undefined && s.receipt.row !== row)
-  useEffect(() => { if (moot) useModelTab.getState().say(null) }, [moot])
-  if (held === null || sid === null) return null
-  const setItAside = async () => {
-    if (useModelTab.getState().busy !== null) return
-    const id = held.id
-    const here = () => useViewStore.getState().sid === sid
-    setError(null); if (refused !== null) useModelTab.getState().say(null)
-    useModelTab.getState().setBusy(key)
-    try {
-      await writes.discard(id)
-      const shown = await readAfter(sid, () => useViewStore.getState().refresh(), () => useViewStore.getState().view?.proposal?.id !== id)
-      if (shown === 'failed') useModelTab.getState().say({ row: heldRow(id), words: ASIDE_WORDS.notShown, tone: 'failed', unseen: { n: null, view: useViewStore.getState().view } })
-      setAsking(false)
-    } catch (e) {
-      const words = e instanceof TeamApiError ? e.message : W.heldFailed
-      if (!here()) return
-      if (mounted.current) setError(words); else useModelTab.getState().say({ row: heldRow(id), words, tone: 'failed' })
-    } finally {
-      if (useModelTab.getState().busy === key) useModelTab.getState().setBusy(null)
-    }
-  }
-  const said = error ?? refused
-  return (
-    <div className="space-y-2 rounded-lg border border-panel-border bg-panel p-3" data-testid="view-model-held">
-      <p className="m-0 text-text-header">{W.heldLead}</p>
-      <p className={`${typography.viewPanelMeta} m-0 text-text-light`}><span data-view="proposal.heading">{held.heading}</span> · <span data-view="proposal.on">{held.on}</span></p>
-      <p className={`${typography.viewPanelMeta} m-0 text-text-body`}>{W.heldBody}</p>
-      {said === null ? null : <p role="alert" className={RECIPE.error} data-testid="view-model-held-error">{said}</p>}
-      {asking ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" autoFocus aria-disabled={busy || undefined} onClick={() => void setItAside()} className={RECIPE.secondary} data-testid="view-model-held-confirm">{W.heldConfirm}</button>
-          <button type="button" aria-disabled={busy || undefined} onClick={() => { if (!busy) { setAsking(false); setError(null) } }} className={RECIPE.quiet}>{W.heldKeep}</button>
-        </div>
-      ) : (
-        <button type="button" aria-disabled={busy || undefined} onClick={() => { if (!busy) setAsking(true) }} className={RECIPE.action} data-testid="view-model-held-aside">{W.heldAside}</button>
-      )}
-      {busy ? <p role="status" className={RECIPE.status} data-testid="view-model-held-sending">{W.settingAside}</p> : null}
     </div>
   )
 }

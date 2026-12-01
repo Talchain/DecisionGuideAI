@@ -574,7 +574,10 @@ describe('no chance yet: a link to Reasoning before what a result needs', () => 
     expect(within(tab()).queryByTestId('reasoning-answer-input')).toBeNull()
     expect(screen.queryByTestId('reasoning-answer-input')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: question.text }))
-    expect(within(screen.getByTestId('view-reasoning')).getByTestId('reasoning-answer-input').closest('form')).toHaveAttribute('data-answer-for', question.id)
+    const answers = screen.getAllByTestId('reasoning-answer-input')
+    expect(answers).toHaveLength(1)
+    expect(screen.getByTestId('view-reasoning')).toContainElement(answers[0]!)
+    expect(answers[0]!.closest('form')).toHaveAttribute('data-answer-for', question.id)
   })
 
   it('Enter on the waiting goal measure line reveals and focuses the folded question', async () => {
@@ -715,19 +718,15 @@ describe('the Analysis link to Reasoning', () => {
   })
 })
 
-describe('the model\'s state is said once, above the tab, in the same strip as Reasoning\'s', () => {
-  it('a held proposal: core\'s heading and version in the strip, once; CONTRAST: the approved model at rest draws no strip', () => {
-    const held = viewOf('golden/proposal')
-    expect(held.proposal).not.toBeNull()
-    ready(held); render(<PortAnalysisTab />)
-    const strip = screen.getByTestId('view-reasoning-state')
-    expect(strip.dataset['state']).toBe('proposal')
-    expect(strip.querySelector('[data-view-proposal="heading"]')!.textContent).toBe(held.proposal!.heading)
-    expect(document.querySelectorAll('[data-view-proposal="heading"]')).toHaveLength(1)
-    cleanup()
-    ready(viewOf('golden/bakery')); render(<PortAnalysisTab />)
-    expect(screen.queryByTestId('view-reasoning-state')).toBeNull()
-  })
+it('Analysis only shows the proposal review link while a proposal is pending', () => {
+  const held = viewOf('golden/proposal')
+  ready(held)
+  const { container } = render(<PortAnalysisTab />)
+  expect(screen.getAllByTestId('proposal-review-link')).toHaveLength(1)
+  expect(container).not.toHaveTextContent(held.proposal!.heading)
+  expect(screen.queryByTestId('view-reasoning-state')).toBeNull()
+  act(() => ready(viewOf('golden/bakery')))
+  expect(screen.queryByTestId('proposal-review-link')).toBeNull()
 })
 
 describe('the tab draws only a current View of the model (ported from the deleted ViewChancesBlock spec)', () => {

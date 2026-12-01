@@ -26,11 +26,10 @@ vi.mock('../../olumiView/ViewChat', () => ({ prefillComposer: (t: string) => pre
 import type { View } from '../../olumiView/client'
 import { useViewStore } from '../../olumiView/store'
 import { useCanvasStore } from '../../canvas/store'
-import { useCompare } from '../../olumiView/v12/views/useCompare'
 import { useInputsOpen } from '../../olumiView/v12/bands/foldStore'
 import { setTeamFetch } from '../team/api'
 import { tipOf, tipOnFocus } from '../../olumiView/__tests__/tipHelpers'
-import { ASK_WHICH, COMPARE_ONE, COMPARE_ONE_VERSIONS, CoreCompareTab, moreChanges, notMoved, type Compared, type Since } from '../compare'
+import { ASK_WHICH, CoreCompareTab, moreChanges, notMoved, type Compared, type Since } from '../compare'
 import { CompareCardMark, changedSince, useCompareMarks } from '../compareMarks'
 import { SEPARATE_RUNS } from '../scenarioCompare'
 
@@ -62,7 +61,7 @@ afterEach(() => { cleanup(); setTeamFetch(null); vi.unstubAllEnvs(); useViewStor
 
 const show = (view: View) => {
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-0123456789ab', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
-  return render(<CoreCompareTab />)
+  return render(<CoreCompareTab latest={view.version!.n} />)
 }
 const withSince = (since: Since, n = since.to.n): View => { const v = fixture('ui9-a6-since-v3'); return { ...v, version: { ...v.version!, n }, model: { ...v.model!, run: { ...v.model!.run!, since } } } }
 const compared = () => paths.filter((p) => p.includes('/compare'))
@@ -213,7 +212,7 @@ describe('one rule for "moved": core\'s words', () => {
   })
 })
 
-describe('one picker for every kind of comparison, and the empty states', () => {
+describe('one picker for every kind of comparison', () => {
   it('CT7: earlier versions, saved what-ifs and other scenarios in one select; a what-if is read side by side through core\'s /api/compare', async () => {
     me = { scenarios: [{ id: 's_other', title: 'Launch', label: 'Launch' }] }
     whatifs = { whatifs: [{ id: 'w_7', name: 'Busier week', by: 'Ada', at: 't', version: 3, edits: [], about: 'A what-if on version 3' }] }
@@ -228,45 +227,6 @@ describe('one picker for every kind of comparison, and the empty states', () => 
     chooseFrom(pick, 'What-if: Busier week')
     await waitFor(() => expect(paths).toContain(`/api/compare?a=${view.id}&b=w_7`))
     expect(screen.queryByTestId('core-compare-out')).toBeNull()
-  })
-  it('CT8: one approved version has an empty state until a saved what-if can be compared (Codex P1)', async () => {
-    const v = fixture('ui9-a6-since-v3')
-    const one = { ...v, collab: { ...v.collab, shared: [] }, version: { ...v.version!, n: 1 }, model: { ...v.model!, cards: v.model!.cards.map((c) => ({ ...c, figure: c.figure ? { ...c.figure, edit: null } : c.figure })), run: { ...v.model!.run!, since: undefined } } } as View
-    show(one)
-    await waitFor(() => expect(paths).toContain(`/api/scenarios/${v.id}/whatifs`))
-    expect(screen.getByTestId('core-compare-one').textContent).toBe(COMPARE_ONE)
-    expect(screen.getByRole('heading', { name: 'Versions and what-ifs' })).toBeInTheDocument()
-    expect(screen.queryByTestId('core-compare-whatif-open')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('core-compare-people')).not.toBeInTheDocument()
-    expect([screen.queryByTestId('core-compare-picker'), compared()]).toEqual([null, []])
-    cleanup(); paths = []
-    whatifs = { whatifs: [{ id: 'w_7', name: 'Busier week', by: 'Ada', at: 't', version: 1, edits: [], about: 'A what-if on version 1' }] }
-    show(one)
-    await waitFor(() => expect(paths).toContain(`/api/compare?a=${v.id}&b=w_7`))
-    const pick = screen.getByTestId('core-compare-with')
-    expect(pick).toHaveAccessibleDescription('What-if: Busier week')
-    fireEvent.click(pick)
-    expect(screen.getAllByRole('menuitemradio').map((o) => o.getAttribute('data-menu-row'))).toEqual(['w_7'])
-    expect(screen.getByTestId('core-compare-base').textContent).toBe('Version 1 with')
-    expect(screen.getByTestId('core-compare-one').textContent).toBe(COMPARE_ONE_VERSIONS)
-    expect(paths.some((p) => p.includes(`/scenarios/${v.id}/compare`))).toBe(false)
-  })
-  it('CT8b: with nothing to compare yet, the people comparison is one press where its stage can draw; CONTRAST: not before a reveal is authorised, not with two versions', async () => {
-    const v = fixture('ui9-a6-since-v3')
-    const one = { ...v, version: { ...v.version!, n: 1 }, model: { ...v.model!, run: { ...v.model!.run!, since: undefined } } } as View
-    const { container } = show(one)
-    await waitFor(() => expect(paths).toContain(`/api/scenarios/${v.id}/whatifs`))
-    expect(screen.getByTestId('core-compare-one').textContent).toBe(COMPARE_ONE)
-    fireEvent.click(screen.getByTestId('core-compare-people'))
-    expect(useCompare.getState().open).toBe(true)
-    useCompare.setState({ open: false }); cleanup()
-    show({ ...one, gated: true, collab: { ...one.collab, shared: [] } } as View)
-    await waitFor(() => expect(screen.getByTestId('core-compare-one')).toBeTruthy())
-    expect(screen.queryByTestId('core-compare-people')).toBeNull()
-    cleanup(); show(v)
-    await waitFor(() => expect(screen.getByTestId('core-compare-picker')).toBeTruthy())
-    expect(screen.queryByTestId('core-compare-people')).toBeNull()
-    expect(container).toBeTruthy()
   })
   it('CT10: a pair that failed reads again when picked again, and draws its answer (Codex P2)', async () => {
     let failed = false

@@ -7,6 +7,11 @@ import { runChangeDelta } from '../../compare-tab/__tests__/__fixtures__/runChan
 import { STORAGE_KEY as RUN_HISTORY_STORAGE_KEY } from '../../store/runHistory'
 import { __resetTelemetryCounters, __getTelemetryCounters } from '../../../lib/telemetry'
 import { useGuidanceStore } from '../../stores/guidanceStore'
+import { setTeamFetch } from '../../../olumiCore/team/api'
+import { derivedUuidOf } from '../../../olumiCore/team/sid'
+import type { View } from '../../../olumiView/client'
+import bakery from '../../../olumiView/golden/bakery.view.json'
+import { useViewStore } from '../../../olumiView/store'
 // 34edc1fd ("conversation singleton + explicit first-use submit signal",
 // 2026-05-19) made OutputsDockProviderHost consume useConversationContext,
 // which throws outside a <ConversationProvider>. aiPanelV2 defaults ON, so
@@ -514,7 +519,7 @@ describe('OutputsDock DOM', () => {
     expect(params.get('tab')).toBeNull()
   })
 
-  it('opening the Compare tab from the strip fires its open-telemetry once', () => {
+  it('opening the Compare tab from the strip fires its open-telemetry once', ({ onTestFinished }) => {
     // 30 Sep 2026 (SC-24 v3): Compare is presented again, so this case returns to its original intent — click the
     // Compare tab and assert `sandbox.compare.opened === 1` (it was retargeted to an ABSENCE while Fable's 18 Aug
     // hide stood). Bound by the tab's exact accessible name.
@@ -522,8 +527,23 @@ describe('OutputsDock DOM', () => {
       localStorage.setItem('feature.telemetry', '1')
     } catch {}
     __resetTelemetryCounters()
-    // Paul 14 Oct 2026 (superseding workstream D): Compare is a tab from the start, so NO run pair is seeded —
-    // the click below is the first-time user's path, before any second run exists.
+    // Panel brief item 3 requires two approved versions before Compare appears.
+    const view = { ...bakery, version: { ...bakery.version, n: 2 } } as unknown as View
+    const uuid = derivedUuidOf(view.id)
+    const previousView = useViewStore.getState()
+    const { currentScenarioId } = useCanvasStore.getState()
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+      setTeamFetch(null)
+      useViewStore.setState(previousView)
+      useCanvasStore.setState({ currentScenarioId })
+    })
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setTeamFetch(async (path) => Response.json(String(path).includes('/view?')
+      ? view
+      : { versions: [], changes: [], results: [], whatifs: [], scenarios: [] }))
+    useCanvasStore.setState({ currentScenarioId: uuid })
+    useViewStore.setState({ uuid, sid: view.id, view, at: null, status: 'ready', error: null, stale: false })
 
     renderOutputsDock()
 
@@ -531,7 +551,7 @@ describe('OutputsDock DOM', () => {
     expect(__getTelemetryCounters()['sandbox.compare.opened'] ?? 0).toBe(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Compare' }))
     expect(__getTelemetryCounters()['sandbox.compare.opened']).toBe(1)
-    // Selecting Compare PRESENTS Compare — it no longer falls back to Reasoning when there is no pair.
+    // Selecting Compare presents its panel and marks the tab as selected.
     expect(screen.getByText('Compare', { selector: 'span[aria-live="polite"]' })).toBeInTheDocument()
     expect(screen.queryByText('Reasoning', { selector: 'span[aria-live="polite"]' })).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Compare' })).toHaveAttribute('aria-selected', 'true')
