@@ -330,6 +330,26 @@ describe('Framing v3', () => {
     expect(screen.queryByTestId('frame-pass')).toBeNull()
   })
 
+  // S4 red-first rows (pass card Core-only brief): the press reaches Core's own move route, and nothing renders without a served move.
+  it('the Start click reaches takeMove once with the served turn and move', async () => {
+    vi.mocked(takeMove).mockResolvedValue(true)
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
+    const turn = answered({ next })
+    page({ ...viewOf([route]), chat: [turn] })
+    const start = within(screen.getByTestId('frame-pass')).getByRole('button', { name: 'Start pre-mortem' })
+    expect(start).toBeEnabled()
+    await act(async () => { fireEvent.click(start) })
+    expect(takeMove).toHaveBeenCalledTimes(1)
+    expect(takeMove).toHaveBeenCalledWith(turn.id, next)
+  })
+
+  it('renders no pass card and no pre-mortem words when Core serves no pre-mortem move', () => {
+    setWithheldRun()
+    page({ ...viewOf([mine, route]), chat: [answered()] })
+    expect(screen.queryByTestId('frame-pass')).toBeNull()
+    expect(screen.getByTestId('frame-page')).not.toHaveTextContent(/pre-mortem/i)
+  })
+
   it('hides the pass without an option card even when Core serves a pre-mortem move', () => {
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
     page({ ...viewOf([mine]), chat: [answered({ next })] })
