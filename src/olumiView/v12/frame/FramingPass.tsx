@@ -1,8 +1,5 @@
 import { useState } from 'react'
-import { typedPressIdOf } from '../../../canvas/conversation/actionRegistry'
-import { askAi, askAiStage } from '../../../canvas/conversation/askAi'
 import { revealOlumiSurface } from '../../../canvas/conversation/revealOlumi'
-import { useCanvasStore } from '../../../canvas/store'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View } from '../../client'
@@ -11,11 +8,9 @@ import { useViewStore } from '../../store'
 import { moveKey, takeMove, useViewChat } from '../../ViewChat'
 
 const METHOD = 'pre_mortem'
-const ASK = 'Ask for a pre-mortem'
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const [skipped, setSkipped] = useState(false)
-  const askPress = useCanvasStore(s => typedPressIdOf('pre_mortem', askAiStage(s)))
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy)
   const gone = useViewChat((s) => s.gone)
@@ -28,26 +23,22 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const served = reply && next?.newest && next.move === METHOD && (sid === null || gone !== moveKey(sid, reply.id, METHOD))
     ? { turn: reply.id, next }
     : null
-  if (skipped || (served === null && askPress === undefined)) return null
+  if (skipped || served === null) return null
 
   const start = () => {
-    if (served === null) {
-      if (askAi({ intent: 'pre-mortem', pressId: askPress }) === 'sent') setSkipped(true)
-      return
-    }
     revealOlumiSurface()
     void takeMove(served.turn, served.next).then((sent) => { if (sent) setSkipped(true) })
   }
   return (
     <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2" data-testid="frame-pass"
-      data-view={served === null ? undefined : `chat.${answerIndex}.answer.next.move`}>
+      data-view={`chat.${answerIndex}.answer.next.move`}>
       <div className="flex min-w-0 items-center gap-2">
         <span className="inline-flex shrink-0 text-text-light"><OkIcon id="method-mark" size={14} decorative inherit /></span>
         <h2 className={`${typography.viewPanelHeadline} m-0 text-text-header`}>Sharpen the frame</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || (served !== null && sid === null)} className={VIEW_CHIP_CLASS} onClick={start}>
-          {served === null ? ASK : 'Start pre-mortem'}
+        <button type="button" disabled={busy || sid === null} className={VIEW_CHIP_CLASS} onClick={start}>
+          Start pre-mortem
         </button>
         <button type="button" className={VIEW_CHIP_CLASS} onClick={() => setSkipped(true)}>Skip</button>
       </div>

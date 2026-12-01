@@ -29,7 +29,7 @@ import { useMe } from '../../olumiCore/me'
 import { setDefaultLevel, useSimpleLevel, type Level } from '../v12/simpleStore'
 import { findingOf, hasAnyResult } from '../v12/contract'
 import { findingSurfaceOf, useDockFrontsOlumi } from '../findingSurface'
-import { FINDING_FIGURE, FindingLine } from '../FindingLine'
+import { FINDING_FIGURE } from '../FindingLine'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
 
 const served = structuredClone(JSON.parse(readFileSync(path.resolve('src/olumiView/golden/bakery.view.json'), 'utf8'))) as View

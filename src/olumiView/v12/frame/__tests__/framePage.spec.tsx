@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { askAi, askAiStage } from '../../../../canvas/conversation/askAi'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
@@ -15,10 +14,6 @@ import { FramePage } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
 import { useFrameStage } from '../useFrameStage'
 
-vi.mock('../../../../canvas/conversation/askAi', async (original) => ({
-  ...await original<typeof import('../../../../canvas/conversation/askAi')>(),
-  askAi: vi.fn(),
-}))
 vi.mock('../../../client', async (original) => {
   const real = await original<typeof import('../../../client')>()
   return { ...real, writes: { ...real.writes, move: vi.fn() } }
@@ -281,34 +276,6 @@ describe('Framing v3', () => {
     expect(mixed.closest('li')?.querySelectorAll('[data-olumi-mark], [data-person-mark]')).toHaveLength(2)
     expect(within(drawn).getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
     expect(screen.getByTestId('frame-route-opt_b').children).toHaveLength(1)
-  })
-
-  it('uses the registered ask as UI chrome when Core supplies no pre-mortem move, and Skip sends nothing', () => {
-    setWithheldRun()
-    vi.mocked(askAi).mockReturnValue('sent')
-    const v = { ...viewOf([mine, route], { questions: [question] }), chat: [answered()] }
-    page(v)
-    let pass = screen.getByTestId('frame-pass')
-    expect(pass).not.toHaveAttribute('data-view')
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ask for a pre-mortem', 'Skip'])
-    expect(pass).not.toHaveTextContent(/Aims|Question|Premise|Routes/)
-    fireEvent.click(within(pass).getByRole('button', { name: 'Skip' }))
-    expect(screen.queryByTestId('frame-pass')).toBeNull()
-    expect(askAi).not.toHaveBeenCalled()
-    cleanup()
-    page(v)
-    pass = screen.getByTestId('frame-pass')
-    fireEvent.click(within(pass).getByRole('button', { name: 'Ask for a pre-mortem' }))
-    expect(askAi).toHaveBeenCalledWith({ intent: 'pre-mortem', pressId: 'agent-next-pre-mortem' })
-  })
-
-  it('hides the ask when the live stage has no typed pre-mortem press and Core supplies no move', () => {
-    setWithheldRun()
-    page({ ...viewOf([route]), chat: [answered()] })
-    expect(screen.getByRole('button', { name: 'Ask for a pre-mortem' })).toBeInTheDocument()
-    act(() => useCanvasStore.setState({ analysisFreshnessDirty: true }))
-    expect(askAiStage()).toBe('stale')
-    expect(screen.queryByTestId('frame-pass')).toBeNull()
   })
 
   // S4 red-first rows (pass card Core-only brief): the press reaches Core's own move route, and nothing renders without a served move.
