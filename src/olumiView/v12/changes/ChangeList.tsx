@@ -61,7 +61,7 @@ export function ChangeList({ changes, model, at, lines, brief, selection, testId
         {groups.map(({ kind, rows }) => (
           <section key={kind} data-change-kind={kind} className="py-2">
             <h3 className={`${typography.viewPanelHeading} m-0 flex items-center gap-2 text-text-header`}>
-              {kind === 'links' ? <OkIcon id="model-relationship" size={12} decorative /> : <NodeShapeIndicator nodeKind={SHAPES[kind]} />}
+              {kind === 'links' ? <OkIcon id="model-relationship" size={14} decorative /> : <NodeShapeIndicator nodeKind={SHAPES[kind]} />}
               {HEADINGS[kind]} <span className={`${typography.viewPanelTabular} text-text-light`}>{rows.length}</span>
             </h3>
             <ul className="m-0 list-none p-0 pl-5">
