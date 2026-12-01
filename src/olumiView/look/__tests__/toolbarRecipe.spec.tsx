@@ -16,9 +16,11 @@ import { ViewWhatIfKey } from '../../ViewWhatIfKey'
 import { ViewZoomNotice } from '../../ViewZoomNotice'
 import { VIEW_CARD } from '../../canvas'
 import { useViewLens } from '../../lens'
+import { useViewStore } from '../../store'
+import { clearWhatIf, type WhatIfAnswer } from '../../whatif'
 import { UndoControl } from '../../v12/UndoControl'
 import { useProposalAsk } from '../../v12/chat/proposalAsk'
-import { approved, install, uninstall } from '../../v12/edit/__tests__/harness'
+import { approved, BASE, install, SID, uninstall } from '../../v12/edit/__tests__/harness'
 import { LensesMenu } from '../../v12/lenses/LensesMenu'
 
 const shellClasses = ['rounded-md', 'border', 'border-panel-border', 'bg-panel', 'p-1', 'shadow-2']
@@ -73,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   uninstall()
+  clearWhatIf()
   useViewLens.setState({ lens: 'full' })
   useCanvasStore.setState({ lodRung: 'full' })
   useProposalAsk.setState(useProposalAsk.getInitialState())
@@ -162,7 +165,7 @@ describe('the compact floating toolbar recipe', () => {
     expect(notice).toHaveTextContent('Zoomed out, showing less on each card')
   })
 
-  it('keeps Proposed and the focusable, explained Keep it face in the What if tray', async () => {
+  it('keeps Proposed in the What if tray', () => {
     useViewLens.setState({ lens: 'what_if' })
     render(<ViewWhatIfKey />)
     const tray = screen.getByTestId('view-whatif-key')
@@ -170,11 +173,42 @@ describe('the compact floating toolbar recipe', () => {
     expect(tray).toHaveClass('ok-float')
     expect(actions).not.toHaveClass('bg-panel')
     expectNeutralFaces(tray)
-    const keep = within(actions).getByRole('button', { name: 'Keep it' })
-    expect(keep).toHaveAttribute('aria-disabled', 'true')
-    expect(keep).toHaveClass('bg-success')
-    act(() => keep.focus())
-    expect(keep).toHaveFocus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Try a value first')
+    // F2 removed the direct save action from the What-if tray.
+    expect(within(actions).getByTestId('view-whatif-bar-proposed')).toHaveTextContent('Proposed')
+  })
+
+  it('F2: Try never writes the shared model', async () => {
+    const view = approved()
+    const stub = install(view)
+    const quantity = 'starting_customers'
+    const typed = '700'
+    const words = 'Starting customers set to 700 on the what-if copy'
+    const answer: WhatIfAnswer = {
+      scenario: SID, version: { id: BASE, n: 1 }, hypothetical: true, saved: false,
+      variants: [{
+        hypothetical: true, edits: [{ quantity, label: 'Starting customers', words }],
+        blocked: null, stopped: null, moved: true, why_not: null, rows: [], most_likely: null,
+      }],
+    }
+    stub.answer = { status: 200, body: answer }
+    useViewLens.setState({ lens: 'what_if' })
+    render(<ViewWhatIfKey />)
+
+    const tray = within(screen.getByTestId('view-whatif-key'))
+    const saveControl = { name: /save|keep it/i }
+    expect(tray.queryByRole('button', saveControl)).toBeNull()
+    fireEvent.click(tray.getByTestId('view-whatif-key-fold'))
+    fireEvent.change(tray.getByTestId('view-whatif-key-typed'), { target: { value: typed } })
+    const before = structuredClone(useViewStore.getState().view!.model!)
+    fireEvent.click(tray.getByTestId('view-whatif-key-run'))
+
+    expect(await tray.findByText(words)).toBeInTheDocument()
+    expect(tray.queryByRole('button', saveControl)).toBeNull()
+    expect(stub.posts()).toEqual([{
+      method: 'POST',
+      path: `/api/scenarios/${SID}/whatif`,
+      body: { base: BASE, variants: [{ edits: [{ quantity, typed }] }] },
+    }])
+    expect(useViewStore.getState().view!.model).toEqual(before)
   })
 })

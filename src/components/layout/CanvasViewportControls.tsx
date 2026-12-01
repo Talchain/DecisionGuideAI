@@ -116,7 +116,6 @@ export const CanvasViewportControls = memo(function CanvasViewportControls({
     if (lane || !menuOpen || !wrapper) return
     const unregister = registerMenu({
       opener: moreRef.current,
-      lane: false,
       contains: (target) => wrapper.contains(target),
       dismiss: () => closeMenu(false),
       escape: () => closeMenu(true),

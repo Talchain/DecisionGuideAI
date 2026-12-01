@@ -1052,7 +1052,7 @@ describe.each([true, false])('one grouped card footer with the Olumi look %s', (
       expect(marks[0]).toHaveAttribute('aria-label', `${card.heading} · ${card.olumi!.title}`)
     } finally { lane.mockRestore() }
   })
-  it.each(['simple', 'working'] as const)('keeps every fixture attribution available on %s', (level) => {
+  it.each(['simple', 'working'] as const)('F7: on focus, the shown note contains the attribution text (%s)', (level) => {
     const lane = vi.spyOn(coreLane, 'isOlumiCoreLane').mockReturnValue(olumiLook)
     try {
       for (const view of [consulting, EU, FACE, ASKED, CAPACITY, launch]) {
@@ -1069,13 +1069,23 @@ describe.each([true, false])('one grouped card footer with the Olumi look %s', (
           if (mark !== undefined) {
             expect(mark.closest(level === 'simple' ? '[data-simple-foot]' : '.ok-dt-foot')).not.toBeNull()
             expect(mark).not.toHaveAttribute('tabindex')
+            expect(mark).toHaveAttribute('aria-label', lines.join('\n'))
             expect(hover(mark)).toBe(lines.join('\n'))
             const host = el.querySelector<HTMLElement>('[data-testid="card-tab-stop"]')!
             vi.useFakeTimers()
             try {
               act(() => host.focus())
-              act(() => vi.advanceTimersByTime(TIP_DELAY))
-              expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toBe(lines.join('\n'))
+              if (olumiLook) {
+                const note = document.querySelector('[data-testid="board-note"]')
+                expect(note).toHaveAttribute('data-note-for', card.id)
+                expect(note?.textContent).toContain(lines.join('\n'))
+                expect(note?.querySelector('[tabindex]')).toBeNull()
+                act(() => vi.advanceTimersByTime(TIP_DELAY))
+                expect(document.querySelector('[data-testid="lane-tip"]')).toBeNull()
+              } else {
+                act(() => vi.advanceTimersByTime(TIP_DELAY))
+                expect(document.querySelector('[data-testid="lane-tip"]')?.textContent).toBe(lines.join('\n'))
+              }
               act(() => host.blur())
             } finally { vi.useRealTimers() }
           }

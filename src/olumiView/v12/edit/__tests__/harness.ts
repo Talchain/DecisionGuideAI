@@ -1,3 +1,4 @@
+import { useLaneEditor } from '../editorStore'
 /** Shared by the V12 hand-editing specs: a View from a real fixture with a risk and links that carry core's size edits, and a stub for core. */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -44,6 +45,7 @@ export function install(view: View = approved()): Stub {
   return stub
 }
 export function uninstall(): void {
+  useLaneEditor.setState({ active: null, focusReturn: null, lastKey: null, drafts: {} })
   setTeamFetch(null); resetWrites(); useModelNotice.setState({ notice: null })
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null }); useMe.setState({ me: null } as never)
 }

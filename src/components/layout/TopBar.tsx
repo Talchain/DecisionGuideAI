@@ -168,7 +168,6 @@ export const TopBar = ({
     if (lane || !showMenu || !menu) return
     return registerMenu({
       opener: null,
-      lane: false,
       contains: (target) => menu.contains(target),
       dismiss: closeMenu,
       escape: closeMenu,

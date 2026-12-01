@@ -12,6 +12,7 @@ import { cardLinks, drawnModelOf } from './layout'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
 import type { NodeType } from '../canvas/domain/nodes'
 import { KeyLines } from './v12/bands/KeyPill'
+import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { useEscapeLayer } from './v12/edit/escapeLayers'
 
 /** A key item that names a card kind is drawn with the card's own marker (the shape on the canvas), by core's item id; core's words stay the
@@ -36,6 +37,7 @@ export function ViewLegend({ open, onOpenChange }: Props) {
   })
   const wrap = useRef<HTMLDivElement>(null)
   const canOpen = !!key?.length || (model !== null && cardLinks(drawnModelOf(model)).length > 0)
+  useLocalBoardSheet(open && canOpen)
   useEscapeLayer(open && canOpen, () => onOpenChange(false))
   useEffect(() => {
     if (!open) return

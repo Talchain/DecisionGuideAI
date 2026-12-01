@@ -12,6 +12,7 @@ import { TeamApiError } from '../olumiCore/team/api'
 import { accountsApi } from '../olumiCore/accounts/api'
 import { useViewStore } from './store'
 import { CANVAS_LAYER_CLASS } from '../canvas/layers'
+import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { useDialogFocus } from './look/useDialogFocus'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 
@@ -27,6 +28,7 @@ export function ScenarioTitleDialog({ onClose }: { onClose: () => void }): JSX.E
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  useLocalBoardSheet(sid !== null)
   const { dialogRef, onKeyDown } = useDialogFocus<HTMLDivElement>({
     open: sid !== null,
     initialFocus: () => inputRef.current,

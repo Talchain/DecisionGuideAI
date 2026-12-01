@@ -1,7 +1,8 @@
 import type { ViewCard } from '../../client'
 import { useViewStore } from '../../store'
 import { editGateNow } from './editGate'
-import { useLaneInspector } from './inspectorStore'
+import { startRename } from './RenameHeading'
+import { prepareFaceEdit, useLaneInspector } from './inspectorStore'
 
 // Core's View labels cards through title_short (view/canvas-fields.ts:25–34).
 // Older Views omit it, and the title producer deliberately omits process labels.
@@ -16,4 +17,11 @@ export function openRenameCard(id: string): boolean {
   const card = useViewStore.getState().view?.model?.cards.find((c) => c.id === id)
   if (card === undefined || !canRenameCard(card) || !editGateNow().ok) return false
   return useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id }, edit: 'name' })
+}
+
+export function openFaceRename(id: string, opener?: HTMLElement): boolean {
+  const card = useViewStore.getState().view?.model?.cards.find((c) => c.id === id)
+  const gate = editGateNow()
+  if (card === undefined || !canRenameCard(card) || !gate.ok || !prepareFaceEdit()) return false
+  return startRename(card, gate, true, opener)
 }

@@ -125,7 +125,7 @@ export function CardDisputeMark({ card }: { card: string }): JSX.Element | null 
 }
 
 /** "Where you differ", in the card's details: core's words for each aim the difference was run for. Nothing when none is about this card. */
-export function WhereYouDiffer({ card, peek = false, open = false }: { card: string; /** The box's preview: core's sentence alone, three lines of it at most (it is whole in the pinned box). */ peek?: boolean; /** The difference mark opened these details: the fold starts open. */ open?: boolean }): JSX.Element | null {
+export function WhereYouDiffer({ card, open = false }: { card: string; open?: boolean }): JSX.Element | null {
   const own = useFigureDiffers(card)
   // Opened from the difference mark, the section is what the person asked for: it is brought into view in the box's own scrolling body (never moving the page).
   const fold = useRef<HTMLDivElement>(null)
@@ -138,9 +138,6 @@ export function WhereYouDiffer({ card, peek = false, open = false }: { card: str
   if (own.length === 0) return null
   const said = [...new Set(own.map((d) => d.status_text))].join(' ')
   const one = own.length === 1
-  if (peek) return (
-    <p className="m-0 flex items-start gap-1.5 text-text-body" data-testid="lane-differ-line"><OkIcon id="revealed-difference" size={14} decorative className="mt-0.5" /><span className="line-clamp-3 min-w-0 break-words">{said}</span></p>
-  )
   return (
     <div ref={fold}>
       <PanelSection variant="quiet" fold="closed" open={expanded} onToggle={() => setExpanded((wasOpen) => !wasOpen)}

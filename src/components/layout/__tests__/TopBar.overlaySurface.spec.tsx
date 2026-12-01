@@ -83,7 +83,7 @@ function assistantRaises(surface: 'top_bar_menu') {
 }
 
 function registerOtherMenu(dismiss = vi.fn()) {
-  return registerMenu({ opener: null, lane: false, contains: () => false, dismiss, escape: vi.fn() })
+  return registerMenu({ opener: null, contains: () => false, dismiss, escape: vi.fn() })
 }
 
 describe('TopBar kebab menu — lifted into uiStore', () => {

@@ -120,6 +120,13 @@ import { Hover } from '../../olumiView/look/Hover'
 import { NODE_TOOLTIP_DELAY_MS } from './shared/nodeTooltip'
 import { usePopoverHover } from '../hooks/usePopoverHover'
 import { isMenuOpen, subscribeMenuOpen } from '../../olumiView/look/menuArbiter'
+import type { ViewCard } from '../../olumiView/client'
+import { useViewStore } from '../../olumiView/store'
+import { authorFactsOf } from '../../olumiView/v12/cards/authorFacts'
+import { boardNotesOf, cardAttributionText } from '../../olumiView/v12/edit/boardNoteLines'
+import { useBoardNote } from '../../olumiView/v12/edit/useBoardNote'
+import { RenameHeading } from '../../olumiView/v12/edit/RenameHeading'
+import { canRenameCard, openFaceRename } from '../../olumiView/v12/edit/renameCard'
 import { anySurfaceOpen, useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { NodeHoverCard } from '../components/hoverCard/NodeHoverCard'
 import { HOVER_CARD_OPEN_DELAY_MS } from '../components/hoverCard/hoverCardPlacement'
@@ -302,6 +309,7 @@ interface BaseNodeProps extends NodeProps {
    * supplies the words and owns the honesty of them.
    */
   titleOverride?: string
+  laneCard?: ViewCard
 }
 
 /**
@@ -419,7 +427,7 @@ const LOD_BLANKED_BODY_STYLE: CSSProperties = {
   overflow: 'hidden',
 }
 
-const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride }: BaseNodeProps) => {
+const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride, laneCard }: BaseNodeProps) => {
   const label = typeof data?.label === 'string' && data.label ? data.label : 'Untitled'
   // #2649 r3: read before any early return (rules of hooks); the anchor padding below consumes it.
   const anchorBandHasMarks = useBottomBandHasMarks()
@@ -499,23 +507,47 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const updateNodeInternals = useUpdateNodeInternals()
   // The card's hover pop-up (Paul, 29 Sep 2026): opens on hover intent or
   // keyboard focus, closes on leave or Escape — see `NodeHoverCard`.
-  const hoverCard = usePopoverHover(HOVER_CARD_OPEN_DELAY_MS)
+  const hoverCard = usePopoverHover(HOVER_CARD_OPEN_DELAY_MS, laneCard === undefined)
   // Surfaces step 2 (18 Nov): the pop-up is never up while the figure editor, the edit form, the details panel, the right-click menu or the add form is open.
   const surfaceOpen = useLaneInspector(anySurfaceOpen)
   const menuOpen = useSyncExternalStore(subscribeMenuOpen, isMenuOpen, isMenuOpen)
-  // Surfaces step A: a lane card (CoreCard sets `data.peek`) previews in the ONE box the details panel pins, so its hover names the store's peek and the
-  // separate pop-up is not mounted for it. A press selects the card before its click opens the details: the peek holds through that, so the box never blinks.
-  const lanePeek = (data as { peek?: boolean } | undefined)?.peek === true
-  const peekShown = hoverCard.showPopover && !renamingOnCard && !menuOpen
-  // A card ALREADY selected when the pointer comes to rest on it has no preview (as the pop-up had none: its words are in the selection row, said once).
-  // One selected DURING the rest (the press that pins it) keeps its preview, so `selected` is read when the rest begins and is not a dependency.
-  const selectedNow = useRef(selected)
-  selectedNow.current = selected
+  const legacyHover = hoverCard.showPopover && !renamingOnCard && !menuOpen
+  const noteModel = useViewStore((s) => laneCard === undefined ? null : s.view?.model ?? null)
+  const lines = noteModel === null ? undefined : boardNotesOf(noteModel).cards.get(id)
+  const attribution = useMemo(() => laneCard === undefined ? '' : cardAttributionText(authorFactsOf(laneCard, noteModel)), [laneCard, noteModel])
+  const note = useBoardNote(laneCard?.id, lines, undefined, attribution)
+  const noteNow = useRef(note)
+  noteNow.current = note
+  const cardHost = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    if (!lanePeek || !peekShown || selectedNow.current) return
-    useLaneInspector.getState().setPeek({ kind: 'card', id })
-    return () => useLaneInspector.getState().clearPeek(id)
-  }, [lanePeek, peekShown, id])
+    if (laneCard === undefined) return
+    const host = hoverCard.nodeElRef.current?.closest<HTMLElement>('.react-flow__node')
+    if (host == null) return
+    cardHost.current = host
+    const focus = (e: FocusEvent) => {
+      if (e.target === host) noteNow.current.handlers.onFocus({ currentTarget: host } as React.SyntheticEvent<HTMLElement>)
+    }
+    const blur = () => noteNow.current.handlers.onBlur()
+    host.addEventListener('focusin', focus)
+    host.addEventListener('focusout', blur)
+    return () => {
+      cardHost.current = null
+      host.removeEventListener('focusin', focus)
+      host.removeEventListener('focusout', blur)
+    }
+  }, [laneCard?.id, hoverCard.nodeElRef])
+  useEffect(() => {
+    const host = cardHost.current
+    const description = note.describedBy
+    if (host === null || description === undefined) return
+    const previous = host.getAttribute('aria-describedby')
+    host.setAttribute('aria-describedby', [previous, description].filter(Boolean).join(' '))
+    return () => {
+      const remaining = host.getAttribute('aria-describedby')?.split(' ').filter((id) => id !== description).join(' ')
+      if (remaining) host.setAttribute('aria-describedby', remaining)
+      else host.removeAttribute('aria-describedby')
+    }
+  }, [note.describedBy])
 
   // Phase 3: Node highlighting
   // React #185 FIX: Return primitive boolean from selector to prevent re-renders
@@ -1013,7 +1045,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const livingOnly = livingOnlyOf(data)
   // W4 (C13): the core route refuses a rename on a program board (only a figure or a goal's target saves), so its title
   // does not rename on the card (as the inspector's does not, #3008). Until the saved read answers, nothing is offered.
-  const titleRenames = livingOnly === null && programState === 'not_program'
+  const laneRenames = laneCard !== undefined && canRenameCard(laneCard)
+  const titleRenames = laneCard === undefined && livingOnly === null && programState === 'not_program'
 
   // A core card (olumiView/previous/CoreCard.tsx): what is missing is said by core, in the card's body, never by this frame's own rule; and
   // its name is core's, drawn whole at full size (nothing of core's is cut; only the zoomed-out face shows less, and says so).
@@ -1972,8 +2005,9 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   return (
     <div
       ref={hoverCard.nodeElRef as React.Ref<HTMLDivElement>}
-      onMouseEnter={hoverCard.nodeHandlers.onMouseEnter}
-      onMouseLeave={hoverCard.nodeHandlers.onMouseLeave}
+      onMouseEnter={laneCard === undefined ? hoverCard.nodeHandlers.onMouseEnter : note.handlers.onPointerEnter}
+      onMouseLeave={laneCard === undefined ? hoverCard.nodeHandlers.onMouseLeave : note.handlers.onPointerLeave}
+      onMouseDownCapture={laneCard === undefined ? undefined : note.dismiss}
       role="group"
       {...(compact ? { 'data-simple-compact': '' } : {})}
       aria-label={accessibleName}
@@ -2760,7 +2794,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
               audit #13); the accessible name still carries the rename
               affordance. The name no longer carries `data-node-tooltip`, which
               would make the pop-up yield while the pointer rests on the name. */}
-          {renamingOnCard && !lodBodyHidden ? (
+          {laneCard === undefined && renamingOnCard && !lodBodyHidden ? (
             <div
               data-testid="node-title-rename"
               className="nodrag nopan"
@@ -2792,8 +2826,13 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
             {...(typeOrdinal !== undefined && !lodBodyHidden
               ? { [NODE_TYPE_ORDINAL_ATTR]: `${NODE_NUMBER_PREFIX[nodeType as NumberedNodeKind]}${typeOrdinal}` }
               : {})}
-            onClick={lodBodyHidden || !titleRenames ? undefined : onTitleClick}
-            onDoubleClick={lodBodyHidden || !titleRenames ? undefined : (e) => { e.stopPropagation(); cancelTitleClick(); setRenamingOnCard(true) }}
+            onClick={!laneRenames && (lodBodyHidden || !titleRenames) ? undefined : onTitleClick}
+            onDoubleClick={!laneRenames && (lodBodyHidden || !titleRenames) ? undefined : (e) => {
+              if (laneRenames && !openFaceRename(id, cardHost.current ?? undefined)) return
+              e.stopPropagation()
+              cancelTitleClick()
+              if (!laneRenames) setRenamingOnCard(true)
+            }}
             {...(lodBodyHidden ? { [LOD_FAR_TITLE_ATTR]: 'true' } : {})}
             className={'group/edit ' + (
               /* ⭐ Paul, 27 Oct 2026: no title runs past two lines; the whole title is the card's hover.
@@ -2848,7 +2887,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
             )}
             {/* The title's words are their OWN element, so the pencil beside them never makes the title a non-leaf:
                 `cardCopyCensus` reads leaf text runs, and #2322's pencil hid every card's own label from it. */}
-            <span>{titleOverride ?? cardTitle}</span>
+            {laneCard === undefined ? <span>{titleOverride ?? cardTitle}</span>
+              : <RenameHeading card={laneCard} face><span>{titleOverride ?? cardTitle}</span></RenameHeading>}
             {/* E1d: the pencil says the title renames in place (double-click). Zero-width; see `EditPencilCue`. */}
             {!lodBodyHidden && titleRenames && <EditPencilCue testId="node-title-pencil" />}
           </div>
@@ -3226,13 +3266,13 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
 
       {/* Never beside the inspector (v3.1 row 6: a click opens only the
           inspector) and never over the on-card rename field. */}
-      <NodeHoverCard
+      {laneCard !== undefined ? note.tip : <NodeHoverCard
         nodeId={id}
         nodeType={nodeType}
         data={data as Record<string, unknown> | undefined}
-        visible={peekShown && !selected && !surfaceOpen && !lanePeek}
+        visible={legacyHover && !selected && !surfaceOpen}
         anchorRef={hoverCard.nodeElRef}
-      />
+      />}
       {/* ⭐ A 3px DARK PORT, NOT A 12px KIND DISC (contract v3.1 FRAME-04:
           `.node .bottom-port{width:3px;height:3px;background:#51554F}` centred
           on the bottom border). Fifteen to nineteen coloured discs on a board

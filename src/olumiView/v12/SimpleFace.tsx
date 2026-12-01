@@ -1,3 +1,4 @@
+import { CardValueRow } from './inspect/ValueRow'
 import { Fragment, useMemo, type ReactNode, type CSSProperties } from 'react'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { useAnchoredTip } from '../look/Tip'
@@ -134,6 +135,8 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
   const axisInfo = card.family === 'option' ? null : bandAxisOf(card, model)
   const axisUnit = axisInfo?.unit ?? (olumiLook && axisInfo !== null ? figureRange(card)?.unit || null : null)
   const held = card.family === 'option' ? [] : withheldValues(card)
+  const lane = isOlumiCoreLane()
+  const onFace = (element: ReactNode, record = card) => lane ? <CardValueRow card={record} face={id}>{element}</CardValueRow> : element
   const hasFigure = card.figure != null && card.figure.text !== ''
   const adopted = olumiLook && card.family === 'quantity' && card.adopted != null && trying === undefined ? <AdoptedLine adopted={card.adopted} /> : null
   const tight = olumiLook ? 'ok-card-gap-tight' : 'gap-1'
@@ -151,10 +154,11 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     // P1 (Paul, 28 Nov): on the Olumi look the chance block shares its line with the foot (flex-1, not a full row), so a foot mark adds no line.
     if (h?.state === 'chance' && chance !== null) {
       const row = headlineChanceRow(card)
+      const qualifier = chance.qualifier !== null && !h.title.includes(chance.qualifier) ? chance.qualifier : null
       visual = (
         <Hover as="div" focusable={hasQualifier} className={`flex min-w-0 flex-wrap items-center ${olumiLook ? 'ok-card-gap-chance flex-1' : 'basis-full gap-x-2 gap-y-1'}`}
           data-simple-face="chance" data-simple-qual={hasQualifier ? id : undefined}
-          words={hasQualifier ? hoverLines(chance.head, chance.qualifier, h.title, description) : h.title || h.text}>
+          words={hasQualifier ? hoverLines(chance.head, qualifier, h.title, description) : h.title || h.text}>
           <p className={`${typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>
             {chance.head}
             {row?.olumi == null ? null : <span data-view={`${id}.row.olumi`} />}
@@ -250,12 +254,12 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
       const boundText = <span className="min-w-0 break-words text-text-header">{bound.text}</span>
       const quietBound = <span className="min-w-0 break-words">{bound.text}</span>
       visual = (
-        <Hover focusable={false} as="p" words={bound.title || bound.text}
+        <Hover focusable={false} as="div" words={bound.title || bound.text}
           className={bound.measured ? `${typography.viewValue} ok-tone-goal flex min-w-0 basis-full items-center ${tight}` : `ok-quiet flex min-w-0 basis-full items-center ${tight}`}
           data-simple-face="target" data-simple-bound-state={bound.measured ? undefined : id}>
-          {bound.measured ? <span className="ok-pill ok-bound min-w-0">
-            {target === null ? boundText : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={boundText} />}
-          </span> : <>
+          {bound.measured ? <div className="ok-pill ok-bound min-w-0">
+            {target === null ? boundText : lane ? onFace(boundText, target) : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={boundText} />}
+          </div> : <>
             {target === null ? quietBound : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={quietBound} />}
           </>}
         </Hover>
@@ -270,14 +274,14 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     const words = card.figure?.text ?? ''
     visual = (
       <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
-        {words === '' ? null : <p className={`${FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{words}</p>}
+        {words === '' ? null : <div className={`${FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
         {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
       </Hover>
     )
   } else if (hasFigure) {
     const estimate = card.olumi !== null && card.author?.by !== 'olumi'
-    visual = <><Hover focusable={false} as="p" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{card.figure!.text}</Hover>{adopted}</>
+    visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
   } else if (card.figure != null) {
     const gap = unsizedWords(card)
     if (gap !== null) state = { shape: 'track', title: gap, marks: { 'data-simple-face': 'no-figure', 'data-unsized': id, 'data-unsized-words': id } }

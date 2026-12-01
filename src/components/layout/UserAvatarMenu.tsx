@@ -171,7 +171,6 @@ function AccountAvatarMenu({ size = 'default' }: UserAvatarMenuProps = {}) {
     const close = () => setOpen(false)
     return registerMenu({
       opener: null,
-      lane: false,
       contains: (target) => wrapper.contains(target),
       dismiss: close,
       escape: close,

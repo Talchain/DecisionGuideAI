@@ -1,7 +1,8 @@
-/** V12 what-if bar (Discard, Keep it), the "Not saved" tag, and the inspector's hand-off of a figure to the what-if form. */
+/** V12 what-if bar (Discard, Ask Olumi to propose), the "Not saved" tag, and the inspector's hand-off of a figure to the what-if form. */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useViewChat } from '../../../ViewChat'
 import { ViewWhatIfKey } from '../../../ViewWhatIfKey'
 import { useViewLens } from '../../../lens'
 import { useWhatIf } from '../../../whatif'
@@ -12,14 +13,15 @@ import { openWhatIf, useWhatIfFocus } from '../whatIfFocus'
 
 let stub: Stub
 beforeEach(() => { stub = install(); useViewLens.setState({ lens: 'what_if' }) })
-afterEach(() => { cleanup(); uninstall(); useViewLens.setState({ lens: 'full' }); useWhatIf.setState({ shown: null }); useWhatIfFocus.setState({ id: null }) })
+afterEach(() => { cleanup(); uninstall(); useViewChat.setState({ text: '', prefilled: null, asked: undefined }); useViewLens.setState({ lens: 'full' }); useWhatIf.setState({ shown: null }); useWhatIfFocus.setState({ id: null }) })
 const tried = (quantity = 'starting_customers', typed = '300') => {
   const base = useViewStore.getState().view!.model!.edit_base!
   useWhatIf.setState({ shown: { sid: SID, base, quantity, typed, variant: { hypothetical: true, edits: [{ quantity, label: 'q', words: 'core words' }], blocked: null, stopped: null, moved: true, why_not: null, rows: [], most_likely: null } } })
 }
 
 describe('what-if tray actions', () => {
-  it('says What if, Proposed, Discard and Keep it; Keep it is disabled with "Try a value first" until a value is tried', () => {
+  // F2 DL ruling, WRITER-FIX-2.md:12-14 (“F2 (one save path)”). Keeping a trial starts with an Olumi proposal.
+  it('says What if, Proposed, Discard and Ask Olumi to propose; the proposal action is disabled with "Try a value first" until a value is tried', () => {
     render(<ViewWhatIfKey />)
     const bar = screen.getByTestId('view-whatif-bar')
     expect(screen.getByTestId('view-whatif-key')).toContainElement(bar)
@@ -27,22 +29,27 @@ describe('what-if tray actions', () => {
     expect(screen.getByTestId('view-whatif-bar-proposed')).toHaveTextContent('Proposed')
     expect(screen.getByTestId('view-whatif-bar-discard')).toBeInTheDocument()
     const keep = screen.getByTestId('view-whatif-bar-keep')
+    expect(keep).toHaveAccessibleName('Ask Olumi to propose')
     expect(keep).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('view-whatif-bar-reason')).toHaveTextContent('Try a value first')
     fireEvent.click(keep)
     expect(stub.posts()).toHaveLength(0)
   })
-  it('once a value is tried, Keep it saves that value through the edit route, and the tried value is dropped', async () => {
+  // F2 DL ruling, WRITER-FIX-2.md:12-14 (“F2 (one save path)”). Keeping a trial starts with an Olumi proposal.
+  it('prefills a proposal request for the tried figure, leaving the what-if and the saved model intact', () => {
     tried('starting_customers', '300')
+    const shown = useWhatIf.getState().shown
+    const saved = structuredClone(useViewStore.getState().view!.model!)
+    const heading = saved.cards.find((card) => card.id === 'starting_customers')!.heading
     render(<ViewWhatIfKey />)
-    const keep = screen.getByTestId('view-whatif-bar-keep')
+    const keep = screen.getByRole('button', { name: 'Ask Olumi to propose' })
     expect(keep).not.toHaveAttribute('aria-disabled')
-    expect(screen.queryByTestId('view-whatif-bar-reason')).toBeNull()
     fireEvent.click(keep)
-    await waitFor(() => expect(stub.posts()).toHaveLength(1))
-    expect(stub.posts()[0]!.path).toBe(`/api/scenarios/${SID}/edit`)
-    expect(stub.posts()[0]!.body).toMatchObject({ quantity: 'starting_customers', typed: '300' })
-    await waitFor(() => expect(useWhatIf.getState().shown).toBeNull())
+    expect(useViewChat.getState().text).toBe(`Please propose changing “${heading}” to 300.`)
+    expect(useViewChat.getState().asked?.about).toBe('starting_customers')
+    expect(stub.posts()).toEqual([])
+    expect(useWhatIf.getState().shown).toBe(shown)
+    expect(useViewStore.getState().view!.model).toEqual(saved)
   })
   it('Discard drops the tried value and saves nothing', () => {
     tried()

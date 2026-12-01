@@ -26,7 +26,11 @@ import type { View } from '../../../client'
 import { approved, install, uninstall } from './harness'
 
 vi.mock('../../../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
-vi.mock('../../../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttentionCard: () => null }))
+// Use the attention note's board shell without depending on its placement measurements.
+const attention = vi.hoisted(() => ({ visible: false }))
+vi.mock('../../../../canvas/components/OlumiAttentionCard', () => ({
+  OlumiAttentionCard: () => attention.visible ? <div className="ok-float" role="complementary" aria-label="Olumi on the board" /> : null,
+}))
 const lane = vi.hoisted(() => ({ on: true }))
 vi.mock('../../../../olumiCore/lane', async (real) => ({ ...(await real<object>()), isOlumiCoreLane: () => lane.on }))
 vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
@@ -34,18 +38,19 @@ vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ 
 vi.mock('../../../../canvas/nodes/shared/savedGraph', () => ({ useSavedGraphRead: () => ({ status: 'none' }), useSavedGraph: () => null }))
 
 beforeAll(() => { ;(window as unknown as { DOMMatrixReadOnly?: unknown }).DOMMatrixReadOnly ??= class { m22 = 1 } })
-afterEach(() => { lane.on = true; cleanup(); useLaneInspector.getState().close(); useLaneInspector.setState({ peek: null }); vi.useRealTimers(); uninstall(); useViewChat.setState({ armed: null, text: '' }); useCanvasStore.setState({ nodes: [], edges: [] }) })
+afterEach(() => { lane.on = true; attention.visible = false; cleanup(); useLaneInspector.getState().close(); vi.useRealTimers(); uninstall(); useViewChat.setState({ armed: null, text: '' }); useCanvasStore.setState({ nodes: [], edges: [] }) })
 
 const FIG = 'starting_customers', FIG2 = 'customer_target', OPT = 'broader_entry', OTHER = 'single_country_test'
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
 let root: HTMLElement
-async function board(withComposer = false, view: View = approved()): Promise<void> {
-  install(view)
+async function board(withComposer = false, view: View = approved()) {
+  const stub = install(view)
   const model = currentModel({ view, error: null, stale: false })!
   const places = await causalPlaces(model, new Map())
   act(() => { drawViewCanvas(model, places) })
   root = render(<div style={{ width: 1232, height: 704 }}><ViewCanvas />{withComposer ? <ViewComposer /> : null}</div>).container
   await settle()
+  return stub
 }
 const node = (id: string) => root.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!
 const pane = () => root.querySelector<HTMLElement>('.react-flow__pane')!
@@ -150,12 +155,14 @@ describe('surfaces step 2: one thing open at a time', () => {
   })
 
   it('ONE-4 the card\'s preview (step A: the one box, previewing) is not up while any of the five is open, and the old pop-up is never drawn for a card on the lane. CONTRAST: the same hover with none open shows the preview', async () => {
-    await board()
+    const view = approved()
+    view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
+    await board(false, view)
     const hover = (id: string): { peek: string | null; old: boolean } => {
       vi.useFakeTimers()
       fireEvent.mouseEnter(node(id).querySelector('[role="group"]')!)
       act(() => { vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS + 50) })
-      const seen = { peek: document.querySelector('[data-testid="lane-peek"]')?.getAttribute('data-box-card') ?? null, old: document.querySelector('[data-testid="node-hover-card"]') !== null }
+      const seen = { peek: document.querySelector('[data-testid="board-note"]')?.getAttribute('data-note-for') ?? null, old: document.querySelector('[data-testid="node-hover-card"]') !== null }
       fireEvent.mouseLeave(node(id).querySelector('[role="group"]')!)
       act(() => { vi.advanceTimersByTime(500) })
       vi.useRealTimers()
@@ -163,7 +170,7 @@ describe('surfaces step 2: one thing open at a time', () => {
     }
     expect(open()).toEqual([])
     expect(hover(FIG2), 'contrast: nothing open, the preview shows this card').toEqual({ peek: FIG2, old: false })
-    expect(document.querySelector('[data-testid="lane-peek"]'), 'left, the preview is gone').toBeNull()
+    expect(document.querySelector('[data-testid="board-note"]'), 'left, the preview is gone').toBeNull()
     for (const k of ['details', 'menu', 'add'] as Name[]) {
       await OPENERS[k]()
       expect(open()).toEqual([k])
@@ -268,16 +275,16 @@ describe('surfaces step 2: one thing open at a time', () => {
     expect(open(), 'the pencil opens the details, never the small form').toEqual(['details'])
     expect(document.activeElement).toBe(screen.getByTestId('inspector-figure-chance'))
     fireEvent.keyDown(screen.getByTestId('inspector-figure-chance'), { key: 'Escape' }); await settle()
-    expect(open(), 'Escape closes it').toEqual([])
+    expect(open(), 'Escape cancels the edit and leaves details open').toEqual(['details'])
     fireEvent.click(pencil()); await settle()
     expect(open()).toEqual(['details'])
     act(() => { useViewChat.setState({ armed: 'opposite' }) })
     fireEvent.keyDown(document.body, { key: 'Escape' }); await settle()
-    expect(open()).toEqual([])
-    expect(useViewChat.getState().armed, 'the first Escape closed the details and left the challenge waiting').toBe('opposite')
+    expect(open()).toEqual(['details'])
+    expect(useViewChat.getState().armed, 'the first Escape cancelled the edit and left the challenge waiting').toBe('opposite')
   })
 
-  it('ONE-12 "Your figure" is per card: typed on card A and the panel retargeted to card B, B starts from its own (empty) draft, A\'s words are kept for A, and Change on B never posts A\'s number', async () => {
+  it('ONE-12 "Your figure" is per card: selecting another card without starting an edit preserves the draft for the original card', async () => {
     await board()
     const calls: string[] = []
     setTeamFetch((async (u: unknown, init?: RequestInit) => {
@@ -747,67 +754,142 @@ describe('surfaces step 3: details beside their card', () => {
   })
 })
 
-describe('surfaces step A: the card\'s one box previews on hover and pins on press', () => {
-  const rest = (id: string): void => { fireEvent.mouseEnter(node(id).querySelector('[role="group"]')!); act(() => { vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS + 50) }) }
+describe('Graph editing step A', () => {
+  const rest = (id: string): void => {
+    fireEvent.mouseEnter(node(id).querySelector('[role="group"]')!)
+    act(() => { vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS) })
+  }
   const box = () => document.querySelector<HTMLElement>('[data-box-card]')
-  const CONTROLS = 'button, input, textarea, select, a[href], summary, [tabindex]'
 
-  it('A-1 resting on a card shows its preview: the box, read only (no control in it, the pointer passes through), and it is NOT an open surface. Pressing the card pins THE SAME element: it gains its close and its actions, and stays when the pointer leaves', async () => {
-    await board()
-    vi.useFakeTimers()
-    rest(FIG2)
-    const peek = box()!
-    expect([peek.getAttribute('data-testid'), peek.getAttribute('data-state'), peek.getAttribute('data-box-card')]).toEqual(['lane-peek', 'peek', FIG2])
-    expect(open(), 'a preview is never counted as the open details').toEqual([])
-    expect(useLaneInspector.getState().current, 'nor held in the one slot').toBeNull()
-    expect(peek.querySelectorAll(CONTROLS).length, 'nothing to press in a preview').toBe(0)
-    expect(peek.className).toMatch(/pointer-events-none/)
-    vi.useRealTimers()
-    fireEvent.click(node(FIG2)); await settle()
-    const pinned = box()!
-    expect(pinned === peek, 'the same element, not a second box').toBe(true)
-    expect([pinned.getAttribute('data-testid'), pinned.getAttribute('data-state'), pinned.getAttribute('data-box-card')]).toEqual(['lane-inspector', 'pinned', FIG2])
-    expect(open()).toEqual(['details'])
-    expect(pinned.className).not.toMatch(/pointer-events-none/)
-    expect(within(pinned).getByRole('button', { name: 'Close details' })).toBeInTheDocument()
-    expect(within(pinned).getByTestId('lane-inspector-actions')).toBeInTheDocument()
-    // Closed with the pointer still resting on the card, the box is gone: it does not fall back to a preview of the card it was just closed on.
-    fireEvent.keyDown(document.body, { key: 'Escape' }); await settle()
-    expect([box(), useLaneInspector.getState().peek], 'Escape closes the box').toEqual([null, null])
-    fireEvent.click(node(FIG2)); await settle()
-    const again = box()!
-    fireEvent.mouseLeave(node(FIG2).querySelector('[role="group"]')!); await settle()
-    expect(box() === again && again.getAttribute('data-state') === 'pinned', 'pinned, it stays when the pointer leaves').toBe(true)
-    expect(document.querySelectorAll('[data-box-card]').length, 'one box').toBe(1)
+  it('A-3 (pinned): title and authorship precede change, Value and its editor, workings, connections and source', async () => {
+    const view = approved()
+    view.model!.cards = view.model!.cards.map((card) => {
+      if (card.id === OPT) return { ...card, driver: { figure: FIG, text: 'Moves with the customer base', title: 'Customer base', low: 0.2, high: 0.4 } }
+      if (card.id !== FIG) return card
+      return {
+        ...card,
+        author: { by: 'person', text: 'Ana’s figure', title: 'Set by Ana' },
+        olumi: { glyph: '◆', title: 'Olumi’s estimate' },
+        status: 'Unconfirmed',
+        change: { kind: 'changed', glyph: '↻', title: 'Held change' },
+        values: [{ option: OPT, text: '440 customers', p10: 420, p50: 440, p90: 460, if_absent: [], olumi: true,
+          if_approved: { glyph: '↻', title: 'If approved' } }],
+      }
+    })
+    await board(false, view)
+    fireEvent.click(node(FIG))
+    await settle()
+
+    const sheet = screen.getByTestId('lane-inspector')
+    // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
+    expect(within(sheet).queryByTestId('lane-inspector-kind')).toBeNull()
+    const expected = [
+      'lane-inspector-title', 'lane-inspector-authorship', 'lane-inspector-olumi', 'lane-inspector-author',
+      'lane-inspector-value-source', 'lane-inspector-status', 'lane-inspector-change', 'lane-inspector-value',
+      'inspector-your-figure', 'inspector-moves', 'lane-inspector-connections',
+      'lane-inspector-from', 'lane-inspector-actions',
+    ]
+    const orderedIds = [...expected, 'lane-inspector-add', 'lane-inspector-committed', 'lane-differ']
+    const selectors = orderedIds.map((id) => `[data-testid="${id}"]`).join(', ')
+    expect([...sheet.querySelectorAll(selectors)].map((part) => part.getAttribute('data-testid'))).toEqual(expected)
+
+    const body = sheet.querySelector('.overflow-y-auto')
+    const details = within(sheet)
+    expect(details.getByTestId('lane-inspector-value')).toContainElement(details.getByTestId('lane-inspector-figure'))
+    expect(body).toContainElement(details.getByTestId('lane-inspector-value'))
+    expect(body).not.toContainElement(details.getByTestId('lane-inspector-title'))
+    expect(body).not.toContainElement(details.getByTestId('lane-inspector-actions'))
+    expect(details.getByTestId('lane-inspector-from').querySelector('button')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('A-2 the preview follows the pointer from card to card, and a card that is left never clears the next card\'s preview (the leave lands after the enter)', async () => {
-    await board()
+  it('shows a read-only note while Olumi’s attention note is on the board, and a single click pins the sheet', async () => {
+    attention.visible = true
+    const view = approved()
+    view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
+    await board(false, view)
+    expect(screen.getByRole('complementary', { name: 'Olumi on the board' })).toBeVisible()
     vi.useFakeTimers()
-    rest(FIG2)
-    expect(box()!.getAttribute('data-box-card')).toBe(FIG2)
-    // The next card's preview is named BEFORE the first card's leave is handled.
-    act(() => { useLaneInspector.getState().setPeek({ kind: 'card', id: OPT }) })
-    expect(box()!.getAttribute('data-box-card')).toBe(OPT)
-    fireEvent.mouseLeave(node(FIG2).querySelector('[role="group"]')!); act(() => { vi.advanceTimersByTime(500) })
-    expect(box()?.getAttribute('data-box-card'), 'the left card let go of its own preview only').toBe(OPT)
-    act(() => { useLaneInspector.getState().clearPeek(OPT) })
+    fireEvent.mouseEnter(node(FIG2).querySelector('[role="group"]')!)
+    act(() => { vi.advanceTimersByTime(399) })
+    expect(screen.queryByTestId('board-note')).toBeNull()
+    act(() => { vi.advanceTimersByTime(1) })
+    const note = screen.getByTestId('board-note')
+    expect(note).toHaveTextContent('Current demand')
+    expect(note).not.toHaveTextContent(view.model!.cards.find((c) => c.id === FIG2)!.heading)
+    expect(note.querySelector('button, input, [tabindex]')).toBeNull()
     expect(box()).toBeNull()
+    fireEvent.mouseLeave(node(FIG2).querySelector('[role="group"]')!)
+    expect(screen.queryByTestId('board-note')).toBeNull()
+    act(() => node(FIG2).focus())
+    expect(screen.getByTestId('board-note')).toHaveAttribute('data-note-for', FIG2)
     vi.useRealTimers()
+    fireEvent.click(node(FIG2))
+    expect(box()).toHaveAttribute('data-box-card', FIG2)
+    expect(screen.queryByTestId('board-note')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
+    expect(screen.queryByTestId('board-note')).toBeNull()
   })
 
-  it('A-3 the same order in both states, exactly: name and kind, value, what it is connected to; pinned adds the Value row\'s field after the value, the fold after the connections and the actions last, outside the scrolling body', async () => {
-    await board()
-    const order = (el: HTMLElement, ids: string[]): string[] => ids.map((t) => ({ t, n: el.querySelector(`[data-testid="${t}"]`) })).filter((x) => x.n !== null)
-      .sort((a, b) => (a.n!.compareDocumentPosition(b.n!) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).map((x) => x.t)
-    const ALL = ['lane-inspector-title', 'lane-inspector-kind', 'lane-inspector-value', 'inspector-your-figure', 'lane-inspector-committed', 'lane-differ', 'lane-differ-line', 'lane-inspector-connections', 'lane-inspector-from', 'lane-inspector-actions']
-    expect(approved().model!.cards.find((c) => c.id === FIG)!.detail, 'precondition: core sends this card a detail, so its fold is drawn').not.toBe('')
-    vi.useFakeTimers(); rest(FIG); const peeked = order(box()!, ALL); vi.useRealTimers()
-    expect(peeked).toEqual(['lane-inspector-title', 'lane-inspector-kind', 'lane-inspector-value', 'lane-inspector-connections'])
-    fireEvent.click(node(FIG)); await settle()
-    expect(order(box()!, ALL)).toEqual(['lane-inspector-title', 'lane-inspector-kind', 'lane-inspector-value', 'inspector-your-figure', 'lane-inspector-connections', 'lane-inspector-from', 'lane-inspector-actions'])
-    const body = box()!.querySelector('.overflow-y-auto')!
-    expect(body.contains(screen.getByTestId('lane-inspector-value')) && !body.contains(screen.getByTestId('lane-inspector-actions')) && !body.contains(screen.getByTestId('lane-inspector-title')), 'header and actions never scroll away').toBe(true)
+  it('saves an in-place figure through the shared writer and suppresses the note while editing', async () => {
+    const view = approved()
+    view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
+    const stub = await board(false, view)
+    const opener = screen.getByTestId(`face-value-${FIG}`)
+    fireEvent.click(opener)
+    expect(box()).toBeNull()
+    const input = screen.getByTestId('inspector-figure-typed')
+    expect(input).toHaveFocus()
+    vi.useFakeTimers()
+    rest(FIG2)
+    expect(screen.queryByTestId('board-note')).toBeNull()
+    vi.useRealTimers()
+    fireEvent.change(input, { target: { value: '450' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(stub.posts().map((post) => post.body)).toEqual([expect.objectContaining({ base: view.model!.edit_base, quantity: FIG, typed: '450' })])
+    expect(screen.getByTestId('inspector-figure-note')).toHaveTextContent('Saved.')
+    expect(opener).toHaveFocus()
+  })
+
+  it('cancels an in-place figure without saving, returns focus and restores the draft on the face and sheet', async () => {
+    const stub = await board()
+    const opener = screen.getByTestId(`face-value-${FIG}`)
+    fireEvent.click(opener)
+    const typed = () => screen.getByTestId('inspector-figure-typed')
+    fireEvent.change(typed(), { target: { value: '460' } })
+    fireEvent.keyDown(typed(), { key: 'Escape' })
+    await settle()
+    expect(opener).toHaveFocus()
+    expect(screen.queryByTestId('inspector-figure-typed')).toBeNull()
+    fireEvent.click(opener)
+    expect(typed()).toHaveValue('460')
+    expect(stub.posts()).toEqual([])
+    fireEvent.change(typed(), { target: { value: '470' } })
+    act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: FIG }) })
+    expect(typed()).toHaveValue('470')
+    expect(typed()).toHaveFocus()
+    expect(box()).toContainElement(typed())
+  })
+
+  it('opens rename with F2 or a title double-click and Escape keeps the draft without saving', async () => {
+    const stub = await board()
+    const host = node(FIG)
+    act(() => host.focus())
+    fireEvent.keyDown(host, { key: 'F2' })
+    const input = screen.getByTestId('face-name')
+    expect(input).toHaveFocus()
+    fireEvent.change(input, { target: { value: 'Unsaved name' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    await settle()
+    expect(host).toHaveFocus()
+    expect(screen.queryByTestId('face-name')).toBeNull()
+    const title = within(host).getByTestId('node-title')
+    fireEvent.click(title, { detail: 1 })
+    fireEvent.click(title, { detail: 2 })
+    fireEvent.doubleClick(title)
+    expect(screen.getByTestId('face-name')).toHaveValue('Unsaved name')
+    expect(stub.posts()).toEqual([])
+    expect(box()).toBeNull()
   })
 
   it('A-4 what a card is connected to comes from the links the board draws, by core\'s names and each card\'s own drawn shape: an option "Changes" what its links lead to; a factor "Affects" and is "Driven by" non-option cards only; a reason link lists nothing; three names, then the count', async () => {
@@ -874,58 +956,29 @@ describe('surfaces step A: the card\'s one box previews on hover and pins on pre
     vi.useFakeTimers(); rest(FIG2)
     expect(document.querySelector('[data-testid="node-hover-card"]'), 'the hover did open: the older look\'s pop-up').not.toBeNull()
     vi.useRealTimers()
-    expect(useLaneInspector.getState().peek).toBeNull()
+    expect(screen.queryByTestId('board-note')).toBeNull()
     expect(box()).toBeNull()
   })
 
-  it('A-7 on the mounted board a press on a previewed card does not move the box, though pinned it is taller and the pressed card itself grows (its quick actions). CONTRAST: the same taller box opened with no preview first stands elsewhere', async () => {
-    const CARD = { left: 100, top: 400, width: 220, height: 120 }, H = { peek: 160, pinned: 420 }
-    // The pressed (selected) card is 30 px taller while its box is pinned, as Detailed draws it.
-    const cardNow = () => (document.querySelector('[data-box-card][data-state="pinned"]') === null ? CARD : { ...CARD, height: CARD.height + 30 })
-    const rectOf = (b: { left: number; top: number; width: number; height: number }) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => ({}) }) as DOMRect
-    const at = (el: HTMLElement) => [parseFloat(el.style.getPropertyValue('--lane-details-x')), parseFloat(el.style.getPropertyValue('--lane-details-y'))]
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      if (this.closest('.react-flow__node')?.getAttribute('data-id') === FIG2) return rectOf(cardNow())
-      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H[el.getAttribute('data-state') as 'peek' | 'pinned'], cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
-      return rectOf({ left: 0, top: 0, width: 0, height: 0 })
-    })
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const previewed = at(box()!)
-      expect(previewed.every((n) => Number.isFinite(n)), `the preview was placed: ${previewed}`).toBe(true)
-      fireEvent.click(node(FIG2)); await settle()
-      expect(box()!.getAttribute('data-state')).toBe('pinned')
-      expect(at(box()!), 'pinned where it was previewed').toEqual(previewed)
-      // CONTRAST: closed, then pinned with no preview before it (the right-click row's route: the store, no hover).
-      act(() => { useLaneInspector.getState().dismiss(true) }); fireEvent.mouseLeave(node(FIG2).querySelector('[role="group"]')!); await settle()
-      expect(box()).toBeNull()
-      act(() => { useLaneInspector.getState().open({ kind: 'card', id: FIG2 }) }); await settle()
-      expect(at(box()!), 'placed afresh at its full height, the taller box stands elsewhere').not.toEqual(previewed)
-    } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-
   it('A-9 the board lifts a pressed card clear of the foot controls (27 px on Detailed at 1232): the box moves WITH its card by the same 27 px, and is not placed afresh. CONTRAST: a far move of the card places it afresh, beside the card\'s new place', async () => {
-    const CARD = { left: 100, top: 400, width: 220, height: 120 }, H = { peek: 160, pinned: 420 }
+    const CARD = { left: 100, top: 400, width: 220, height: 120 }, H = { pinned: 420 }
     const shift = { y: 0, far: false }
     const cardNow = () => (shift.far ? { left: 500, top: 150, width: 220, height: 120 } : { ...CARD, top: CARD.top + shift.y })
     const rectOf = (b: { left: number; top: number; width: number; height: number }) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => ({}) }) as DOMRect
     const at = (el: HTMLElement) => [parseFloat(el.style.getPropertyValue('--lane-details-x')), parseFloat(el.style.getPropertyValue('--lane-details-y'))]
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       if (this.closest('.react-flow__node')?.getAttribute('data-id') === FIG2) return rectOf(cardNow())
-      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H[el.getAttribute('data-state') as 'peek' | 'pinned'], cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
+      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H.pinned, cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
       return rectOf({ left: 0, top: 0, width: 0, height: 0 })
     })
     const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
     try {
       await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const previewed = at(box()!)
-      shift.y = -27
       fireEvent.click(node(FIG2)); await settle()
-      expect(box()!.getAttribute('data-state')).toBe('pinned')
-      expect(at(box()!), 'with its card: the same 27 px, nothing else').toEqual([previewed[0], previewed[1]! - 27])
+      const pinned = at(box()!)
+      shift.y = -27
+      await settle()
+      expect(at(box()!)).toEqual([pinned[0], pinned[1]! - 27])
       // A MOVE ALONE NEVER SHORTENS THE BOX: the card pans towards the window's foot in small steps (each one near enough to carry the box). Carried, its
       // corner would have less room below and the box would be cut shorter each step; it is placed afresh instead and shows no less than before.
       const shown = () => { const cap = parseFloat(box()!.style.getPropertyValue('--lane-details-h')); return Number.isNaN(cap) ? H.pinned : Math.min(H.pinned, cap) }
@@ -940,137 +993,6 @@ describe('surfaces step A: the card\'s one box previews on hover and pins on pre
     } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
   })
 
-  const finalRectCovers = (at: number[], shownH: number, o: { left: number; top: number; width: number; height: number }) =>
-    Math.min(at[0]! + 280, o.left + o.width) - Math.max(at[0]!, o.left) > 2 && Math.min(at[1]! + shownH, o.top + o.height) - Math.max(at[1]!, o.top) > 2
-  const lowCardRig = (extra: (el: Element) => { left: number; top: number; width: number; height: number } | null) => {
-    const CARD = { left: 100, top: 520, width: 220, height: 120 }, H = { peek: 160, pinned: 420 }
-    const rectOf = (b: { left: number; top: number; width: number; height: number }) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => ({}) }) as DOMRect
-    const at = (el: HTMLElement) => [parseFloat(el.style.getPropertyValue('--lane-details-x')), parseFloat(el.style.getPropertyValue('--lane-details-y'))]
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const other = extra(this)
-      if (other !== null) return rectOf(other)
-      if (this.closest('.react-flow__node')?.getAttribute('data-id') === FIG2) return rectOf(CARD)
-      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H[el.getAttribute('data-state') as 'peek' | 'pinned'], cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
-      return rectOf({ left: 0, top: 0, width: 0, height: 0 })
-    })
-    return { CARD, H, at }
-  }
-  it('C8 (20 Nov) a preview stands BESIDE its hovered card: the reserve (360 px, for the pinned box) chooses the side only, and the preview is clamped by its own height, so on a card low on the board it is not lifted 200 px above it. The press still does not move it. CONTRAST: the reserve alone would have lifted it', async () => {
-    const CARD = { left: 100, top: 520, width: 220, height: 120 }, H = { peek: 160, pinned: 420 }, WINDOW_H = 700
-    const rectOf = (b: { left: number; top: number; width: number; height: number }) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => ({}) }) as DOMRect
-    const at = (el: HTMLElement) => [parseFloat(el.style.getPropertyValue('--lane-details-x')), parseFloat(el.style.getPropertyValue('--lane-details-y'))]
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      if (this.closest('.react-flow__node')?.getAttribute('data-id') === FIG2) return rectOf(CARD)
-      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H[el.getAttribute('data-state') as 'peek' | 'pinned'], cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
-      return rectOf({ left: 0, top: 0, width: 0, height: 0 })
-    })
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: WINDOW_H })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const [x, y] = at(box()!)
-      const reserveLift = WINDOW_H - 360 - 8
-      expect(x >= CARD.left + CARD.width || x + 280 <= CARD.left, `the preview is beside its card, not on it (${x},${y})`).toBe(true)
-      expect(y! + H.peek).toBe(CARD.top + CARD.height)
-      expect(CARD.top - reserveLift, 'CONTRAST: the reserve-height rule alone would have lifted it this far').toBeGreaterThan(100)
-      expect(y! + H.peek, 'and it stands whole inside the window').toBeLessThanOrEqual(WINDOW_H)
-      fireEvent.click(node(FIG2)); await settle()
-      expect(box()!.getAttribute('data-state')).toBe('pinned')
-      expect(at(box()!), 'pinned where it was previewed: no jump').toEqual([x, y])
-    } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-
-  it('C8-n the preview beside a low card does not lie on a neighbouring card that the own-height clamp would reach; pinned, it keeps its side and its near edge (no jump)', async () => {
-    const NEIGH = { left: 340, top: 560, width: 150, height: 60 }
-    const { H, at } = lowCardRig((el) => (el.closest('.react-flow__node')?.getAttribute('data-id') === OPT ? NEIGH : null))
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const peek = at(box()!), cap = parseFloat(box()!.style.getPropertyValue('--lane-details-h'))
-      expect(finalRectCovers(peek, Number.isNaN(cap) ? H.peek : Math.min(H.peek, cap), NEIGH), `the preview (${peek}) is not on the neighbouring card`).toBe(false)
-      fireEvent.click(node(FIG2)); await settle()
-      expect(box()!.getAttribute('data-state')).toBe('pinned')
-      const pinned = at(box()!), pcap = parseFloat(box()!.style.getPropertyValue('--lane-details-h')), pinnedH = Number.isNaN(pcap) ? H.pinned : Math.min(H.pinned, pcap)
-      expect(pinned).toEqual(peek)
-      expect(finalRectCovers(pinned, pinnedH, NEIGH), 'the pinned box is not on the neighbouring card').toBe(false)
-    } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-  it('C8-f the preview beside a low card does not lie on a foot control that the own-height clamp would reach (the zoom row)', async () => {
-    const FOOT = { left: 340, top: 560, width: 180, height: 36 }
-    const nav = document.createElement('nav'); nav.setAttribute('aria-label', 'Viewport controls'); document.body.appendChild(nav)
-    const { H, at } = lowCardRig((el) => (el === nav ? FOOT : null))
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const peek = at(box()!), cap = parseFloat(box()!.style.getPropertyValue('--lane-details-h'))
-      expect(finalRectCovers(peek, Number.isNaN(cap) ? H.peek : Math.min(H.peek, cap), FOOT), `the preview (${peek}) is not on the foot control`).toBe(false)
-    } finally { vi.restoreAllMocks(); nav.remove(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-
-  it('A-8 a preview stands where its pinned box will fit, not merely where the small preview fits: with room above for the preview only, it is placed below (where the pinned box goes), and the press does not move it', async () => {
-    // The card spans the board (no room at its sides); 200 px above it (the preview alone would fit), 400 px below (the pinned box fits), and another card stands just below it.
-    const CARD = { left: 20, top: 200, width: 860, height: 100 }, BELOW = { left: 20, top: 320, width: 300, height: 100 }, H = { peek: 160, pinned: 340 }
-    const rectOf = (b: { left: number; top: number; width: number; height: number }) => ({ ...b, x: b.left, y: b.top, right: b.left + b.width, bottom: b.top + b.height, toJSON: () => ({}) }) as DOMRect
-    const at = (el: HTMLElement) => [parseFloat(el.style.getPropertyValue('--lane-details-x')), parseFloat(el.style.getPropertyValue('--lane-details-y'))]
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const id = this.closest('.react-flow__node')?.getAttribute('data-id')
-      if (id === FIG2) return rectOf(CARD)
-      if (id === OPT) return rectOf(BELOW)
-      if (this.matches('[data-box-card]')) { const el = this as HTMLElement, full = H[el.getAttribute('data-state') as 'peek' | 'pinned'], cap = parseFloat(el.style.getPropertyValue('--lane-details-h')); const [x, y] = at(el); return rectOf({ left: x || 0, top: y || 0, width: 280, height: Number.isNaN(cap) ? full : Math.min(full, cap) }) }
-      return rectOf({ left: 0, top: 0, width: 0, height: 0 })
-    })
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const previewed = at(box()!)
-      expect(previewed[1], `the preview is below its card, where the pinned box fits (placed ${previewed})`).toBeGreaterThanOrEqual(CARD.top + CARD.height)
-      fireEvent.click(node(FIG2)); await settle()
-      expect(box()!.getAttribute('data-state')).toBe('pinned')
-      expect(at(box()!), 'pinned where it was previewed').toEqual(previewed)
-    } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-
-  it('D2 A-8 a pinned box grows from the preview corner and stops at the card below it', async () => {
-    const NEIGH = { left: 340, top: 0, width: 280, height: 700 }
-    const { CARD, H, at } = lowCardRig((el) => (el.closest('.react-flow__node')?.getAttribute('data-id') === OPT ? NEIGH : null))
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const previewed = at(box()!)
-      expect(previewed[1]! + H.peek).toBeLessThan(CARD.top)
-      fireEvent.click(node(FIG2)); await settle()
-      const cap = parseFloat(box()!.style.getPropertyValue('--lane-details-h'))
-      expect(at(box()!)).toEqual(previewed)
-      expect(cap).toBe(CARD.top - previewed[1]!)
-      expect(cap).toBeGreaterThan(H.peek)
-    } finally { vi.restoreAllMocks(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
-
-  it('D2 the preview and the box it becomes on a press share one corner with a lens panel open', async () => {
-    const lens = document.createElement('section')
-    lens.setAttribute('data-testid', 'view-whatif-key')
-    document.body.appendChild(lens)
-    const lensBox = { left: 328, top: 0, width: 320, height: 650 }
-    const { H, at } = lowCardRig((el) => el === lens ? lensBox : null)
-    const win = { w: window.innerWidth, h: window.innerHeight }; Object.assign(window, { innerWidth: 900, innerHeight: 700 })
-    try {
-      await board()
-      vi.useFakeTimers(); rest(FIG2); vi.useRealTimers(); await settle()
-      const preview = screen.getByTestId('lane-peek')
-      const corner = at(preview)
-      expect(finalRectCovers(corner, H.peek, lensBox)).toBe(false)
-      fireEvent.click(node(FIG2)); await settle()
-      const pinned = screen.getByTestId('lane-inspector')
-      expect(pinned).toBe(preview)
-      expect(at(pinned)).toEqual(corner)
-      const cap = parseFloat(pinned.style.getPropertyValue('--lane-details-h'))
-      expect(finalRectCovers(corner, Number.isNaN(cap) ? H.pinned : cap, lensBox)).toBe(false)
-    } finally { vi.restoreAllMocks(); lens.remove(); Object.assign(window, { innerWidth: win.w, innerHeight: win.h }) }
-  })
 })
 
 describe('surfaces step B: one of each', () => {

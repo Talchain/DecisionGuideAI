@@ -100,7 +100,6 @@ export function Menu({ anchor, label, onClose, opener, request = anchor, boundar
       ? focused : returnTo.current)
     const unregister = registerMenu({
       opener: trigger,
-      lane: look === 'lane',
       contains,
       dismiss: (reason) => latestChain.current.dismiss(reason),
       escape: () => {

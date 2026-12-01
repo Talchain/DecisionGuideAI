@@ -4,8 +4,7 @@
  * types a different value, and runs it on a copy of the version shown: each option's saved lines beside its what-if lines, both in core's
  * row shape and drawn by the dock's own `Row`. Folded, the key is one line: the legend, or core's words for the figure tried.
  *
- * Nothing is saved, and nothing here writes the model: the value goes to the what-if route only, never the edit route (saving stays the
- * card's own ✎). Every word about a result is core's; the key's own words are the legacy lens's (`WHAT_IF_COPY`, `LENS_KEY_COPY`).
+ * The what-if runs on a copy. To keep a change, the person can ask Olumi to propose it for approval. Every word about a result is core's; the key's own words are the legacy lens's (`WHAT_IF_COPY`, `LENS_KEY_COPY`).
  * The figure tried is marked on its card while the lens is on (`useTriedOn`, `ViewCardNode`).
  */
 import { useEffect, useId, useState } from 'react'
@@ -24,7 +23,8 @@ import { useViewLens } from './lens'
 import { useViewStore } from './store'
 import { clearWhatIf, tryWhatIf, useWhatIf } from './whatif'
 import { Compare } from './WhatIfCompare'
-import { SAVED_NOT_SHOWN, setFigure } from './FigureEdit'
+import { askAbout } from './ViewChat'
+import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { takeWhatIfFocus, useWhatIfFocus } from './v12/inspect/whatIfFocus'
 
 export function ViewWhatIfKey(): JSX.Element | null {
@@ -37,7 +37,6 @@ export function ViewWhatIfKey(): JSX.Element | null {
   const [pick, setPick] = useState('')
   const [typed, setTyped] = useState('')
   const [running, setRunning] = useState(false)
-  const [keeping, setKeeping] = useState(false)
   const reasonId = useId()
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { setFolded(true); setError(null) }, [on])
@@ -45,6 +44,7 @@ export function ViewWhatIfKey(): JSX.Element | null {
   const focus = useWhatIfFocus((s) => s.id)
   useEffect(() => { if (focus === null || !on) return; setPick(focus); setTyped(''); setFolded(false); takeWhatIfFocus() }, [focus, on])
   const model = view?.model ?? null
+  useLocalBoardSheet(on && model !== null && sid !== null && !folded)
   if (!on || model === null || sid === null || view === null) return null
 
   const base = model.edit_base
@@ -58,17 +58,12 @@ export function ViewWhatIfKey(): JSX.Element | null {
       setError(e instanceof TeamApiError ? e.message : WHAT_IF_COPY.unusable)
     } finally { setRunning(false) }
   }
-  const keep = async () => {
-    if (current === null || keeping) return
-    setError(null); setKeeping(true)
-    try {
-      if (await setFigure(sid, current.base, current.quantity, current.typed)) clearWhatIf()
-      else setError(SAVED_NOT_SHOWN)
-    } catch (e) {
-      setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
-    } finally { setKeeping(false) }
+  const triedCard = current === null ? undefined : cards.find((card) => card.id === current.quantity)
+  const keep = () => {
+    if (current === null || triedCard === undefined) return
+    askAbout(triedCard.id, `Please propose changing “${triedCard.heading}” to ${current.typed.trim()}.`)
   }
-  const keepReason = keeping ? WHAT_IF_BAR.saving : current === null ? WHAT_IF_BAR.tryFirst : null
+  const keepReason = current === null ? WHAT_IF_BAR.tryFirst : triedCard === undefined ? WHAT_IF_BAR.unavailable : null
   const legend = current === null
     ? <p className={`${typography.viewPanelBody} text-text-body`}>{WHAT_IF_COPY.legendEmpty}</p>
     : <>{current.variant.edits.map((e, i) => <p key={e.quantity} className={`${typography.viewPanelBody} text-text-body`} data-view={`whatif.edits.${i}.words`}>{e.words}</p>)}
@@ -94,7 +89,7 @@ export function ViewWhatIfKey(): JSX.Element | null {
         <span aria-hidden="true" className={TOOLBAR_BAR_SEPARATOR} />
         <button type="button" data-testid="view-whatif-bar-discard" onClick={clearWhatIf} className={TOOLBAR_LABEL}>{WHAT_IF_BAR.discard}</button>
         <HoverButton type="button" words={keepReason} disabled={keepReason !== null} aria-describedby={keepReason === null ? undefined : reasonId}
-          data-testid="view-whatif-bar-keep" onClick={() => void keep()} className={`${TOOLBAR_ACTION} ${controls.actColours}`}>{WHAT_IF_BAR.keep}</HoverButton>
+          data-testid="view-whatif-bar-keep" onClick={keep} className={`${TOOLBAR_ACTION} ${controls.actColours}`}>{WHAT_IF_BAR.keep}</HoverButton>
       </div>
       {keepReason === null ? null : <p id={reasonId} data-testid="view-whatif-bar-reason" className={`${typography.viewPanelMeta} text-text-light`}>{keepReason}</p>}
       {error === null ? null : <p role="alert" data-testid="view-whatif-key-error" className="text-danger">{error}</p>}
@@ -128,4 +123,4 @@ export function ViewWhatIfKey(): JSX.Element | null {
   )
 }
 
-export const WHAT_IF_BAR = { proposed: 'Proposed', discard: 'Discard', keep: 'Keep it', tryFirst: 'Try a value first', saving: 'Saving…' } as const
+export const WHAT_IF_BAR = { proposed: 'Proposed', discard: 'Discard', keep: 'Ask Olumi to propose', tryFirst: 'Try a value first', unavailable: 'This figure is no longer available to change' } as const

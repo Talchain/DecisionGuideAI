@@ -1,28 +1,30 @@
 /** V12 details panel: core's own words for the item, only the edits core takes (each through the one form and its route), no "Take out of comparison" (no core route). */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { linkIdOf } from '../../../layout'
+import type { ViewCard } from '../../../client'
 import { useViewStore } from '../../../store'
+import { SimpleFace } from '../../SimpleFace'
 import { SID, approved, install, uninstall, type Stub } from './harness'
 
 let stub: Stub
 // Surfaces step 5: the lane's panel (a figure, a risk's size and a link's strength are changed in its Value row); the older look's panel keeps its buttons (oneFigureEditor.spec.tsx S5-C2).
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install() })
-afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, peek: null }) })
+afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
 // The layer draws the details panel and the one small form its buttons open (in the panel's place: one thing open at a time).
 const mount = () => render(<ToastProvider><LaneEditingLayer /></ToastProvider>)
 
 describe('details panel', () => {
   // Surfaces step 5: the risk's and the link's size is changed in the panel's Value row (the one place), not by a button that opens the small form.
-  it('a risk card: core\'s figure words, its Value row posts /size, no second Set button, and nothing offers to take it out of comparison', async () => {
+  it('a risk card: its Value row posts /size, no second Set button, and nothing offers to take it out of comparison', async () => {
     useLaneInspector.getState().open({ kind: 'card', id: 'slow_ramp' })
     mount()
     expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent('Slow ramp')
-    expect(screen.getByTestId('lane-inspector-figure')).toHaveTextContent('no size yet')
+    expect(screen.queryByTestId('lane-inspector-figure')).toBeNull()
     expect(screen.queryByText(/take out of comparison/i)).toBeNull()
     expect(screen.queryByTestId('lane-inspector-size'), 'the Value row is the one place').toBeNull()
     fireEvent.change(screen.getByTestId('inspector-figure-chance'), { target: { value: '20%' } })
@@ -52,7 +54,7 @@ describe('details panel', () => {
     expect(screen.queryByTestId('lane-edit-form')).toBeNull()
     expect(stub.posts()).toHaveLength(0)
   })
-  // C6 (20 Nov): the provenance sentence is said once. A figure Olumi estimated on a card that is not Olumi's: core's `olumi.title` is the Value row's source.
+  // Keep the figure’s explicit attribution visible, with supporting detail folded.
   describe('C6 core\'s provenance sentence prints once', () => {
     const SAID = 'Olumi estimated this from the two sources you gave'
     const withCard = (over: Record<string, unknown>) => {
@@ -62,18 +64,19 @@ describe('details panel', () => {
       useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } as never })
     }
     const times = (el: Element, w: string): number => el.textContent!.split(w).length - 1
-    it('pinned: the sentence is in the fold, not also beside the value; where the card\'s detail holds it, the detail is its one place', () => {
+    it('keeps the source visible and keeps supporting detail folded', () => {
       withCard({ detail: 'A card with its own account.' })
       useLaneInspector.getState().open({ kind: 'card', id: 'est' })
       mount()
       const box = screen.getByTestId('lane-inspector')
-      expect(screen.queryByTestId('lane-inspector-value-source'), 'not beside the value').toBeNull()
-      expect([times(box, SAID), screen.getByTestId('lane-inspector-source').textContent]).toEqual([1, SAID])
+      expect(screen.getByTestId('lane-inspector-value-source')).toHaveTextContent(SAID)
+      expect([times(box, SAID), screen.queryByTestId('lane-inspector-source')]).toEqual([1, null])
       cleanup(); useLaneInspector.setState({ current: null })
       withCard({ detail: `${SAID}. More.`, figure: { text: '5,000', title: 'A figure', edit: null } })
       useLaneInspector.getState().open({ kind: 'card', id: 'est' })
       mount()
-      expect([times(screen.getByTestId('lane-inspector'), SAID), screen.queryByTestId('lane-inspector-source')], 'the detail says it; no second line').toEqual([1, null])
+      expect(screen.getByTestId('lane-inspector-value-source')).toHaveTextContent(SAID)
+      expect(screen.getByTestId('lane-inspector-from').querySelector('button')).toHaveAttribute('aria-expanded', 'false')
     })
     it('pinned: the figure\'s own sentence is not printed again when the detail already holds it', () => {
       withCard({ detail: 'It is A figure, as given.' })
@@ -86,44 +89,41 @@ describe('details panel', () => {
       mount()
       expect(screen.getByTestId('lane-inspector-figure-said'), 'CONTRAST: a sentence the detail does not hold is drawn').toHaveTextContent('A figure')
     })
-    it('the preview has no fold, so it keeps the source beside the value', () => {
-      withCard({})
-      useLaneInspector.setState({ current: null, peek: { kind: 'card', id: 'est' } })
-      mount()
-      expect(screen.getByTestId('lane-peek')).toBeInTheDocument()
-      expect(screen.getByTestId('lane-inspector-value-source')).toHaveTextContent(SAID)
-    })
   })
   describe('a card with a held proposal', () => {
     const changeTitle = 'An invented change\nvalue 10 → 12'
+    const author = { by: 'person' as const, text: 'Ana’s figure', title: 'Set by Ana' }
+    const figureEdit = { prompt: 'New figure for pending estimate', ask: 'Enter an annual amount.' }
     const withCard = (change?: { glyph: string; title: string; kind: 'added' | 'changed' } | null) => {
       const v = approved(), m = v.model!
-      const q = {
+      const q: ViewCard = {
         ...m.cards.find((c) => c.family === 'quantity')!,
         id: 'pending_est',
         heading: 'Pending estimate',
-        figure: { text: '£12,000/year', title: 'An invented figure', edit: null },
-        change,
+        figure: { text: '£12,000/year', title: 'An invented figure', edit: figureEdit },
+        author,
+        change: change ?? null,
       }
       if (change === undefined) Reflect.deleteProperty(q, 'change')
-      useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } as never })
+      useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } })
+      return q
     }
 
-    it('shows the change glyph and both title lines in the pinned box and preview', () => {
+    const expectEditorAndAuthor = () => {
+      // GRAPH-EDITING-v2.md:22 — the editable field and its authorship stay in the sheet.
+      const sheet = within(screen.getByTestId('lane-inspector'))
+      expect(sheet.getByTestId('inspector-figure-typed')).toHaveAccessibleName(figureEdit.prompt)
+      expect(sheet.getByTestId('lane-inspector-author')).toHaveTextContent(author.text)
+    }
+
+    it('shows the change glyph and both title lines in the pinned sheet', () => {
       withCard({ glyph: '↻', title: changeTitle, kind: 'changed' })
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       const pinnedChange = screen.getByTestId('lane-inspector-change')
       expect(pinnedChange, 'the pinned box identifies a changed card').toHaveAttribute('data-change-kind', 'changed')
       expect(pinnedChange.textContent, 'the pinned box shows the glyph and preserves both title lines').toBe(`↻ ${changeTitle}`)
-
-      cleanup()
-      useLaneInspector.setState({ current: null, peek: { kind: 'card', id: 'pending_est' } })
-      mount()
-      const previewChange = screen.getByTestId('lane-inspector-change')
-      expect(screen.getByTestId('lane-peek'), 'the change appears inside the card preview').toContainElement(previewChange)
-      expect(previewChange, 'the preview identifies a changed card').toHaveAttribute('data-change-kind', 'changed')
-      expect(previewChange.textContent, 'the preview shows the glyph and preserves both title lines').toBe(`↻ ${changeTitle}`)
+      expectEditorAndAuthor()
     })
 
     it('shows the addition glyph and title for an added card', () => {
@@ -133,23 +133,34 @@ describe('details panel', () => {
       const change = screen.getByTestId('lane-inspector-change')
       expect(change, 'the box identifies an added card').toHaveAttribute('data-change-kind', 'added')
       expect(change.textContent, 'the box shows the addition glyph and its title').toBe('+ An invented addition')
+      expectEditorAndAuthor()
     })
 
-    it('keeps the figure visible when the change is null', () => {
+    it('omits the change mark when it is null', () => {
       withCard(null)
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       expect(screen.queryByTestId('lane-inspector-change'), 'a null change produces no change line').toBeNull()
-      expect(screen.getByTestId('lane-inspector-figure'), 'the figure remains visible').toHaveTextContent('£12,000/year')
+      // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
+      expect(screen.queryByTestId('lane-inspector-figure')).toBeNull()
+      expectEditorAndAuthor()
     })
 
-    it('keeps the title and figure visible when the change key is absent', () => {
+    it('keeps the title when the change key is absent', () => {
       withCard()
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       expect(screen.queryByTestId('lane-inspector-change'), 'an absent change key produces no change line').toBeNull()
       expect(screen.getByTestId('lane-inspector-title'), 'the older card still shows its title').toHaveTextContent('Pending estimate')
-      expect(screen.getByTestId('lane-inspector-figure'), 'the older card still shows its figure').toHaveTextContent('£12,000/year')
+      // GRAPH-EDITING-v2.md:52 — “the sheet drops its repeated header lines but keeps its authorship marks”.
+      expect(screen.queryByTestId('lane-inspector-figure')).toBeNull()
+      expectEditorAndAuthor()
+    })
+
+    it.each([['null', null], ['absent', undefined]] as const)('keeps the figure on the face when change is %s', (_label, change) => {
+      const card = withCard(change)
+      const { container } = render(<SimpleFace card={card} model={useViewStore.getState().view!.model} noted={false} />)
+      expect(within(container).getByTestId(`face-value-${card.id}`)).toHaveTextContent('£12,000/year')
     })
   })
   it('closes when the item is no longer in the model', async () => {

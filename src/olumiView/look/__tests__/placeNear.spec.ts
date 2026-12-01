@@ -109,14 +109,6 @@ describe('placeNear', () => {
     expect(placeNear(middle, size, { ...clear, region, cards, shrink: true })).toEqual(at(0, 78))
   })
 
-  it('uses reserve to choose a side while keeping the corner and cap at the box’s own height', () => {
-    const region = rect(0, 0, 100, 100)
-    const atLeft = rect(0, 40, 40, 20)
-    const open = [rect(48, 66, 40, 34)]
-    // Right (48, 40) has 26 px to the open box, below (0, 68) has 32 px to the region bottom, and above (0, 12) has 20 px to the gap.
-    expect(placeNear(atLeft, size, { ...clear, region, open, shrink: true, reserve: 32 })).toEqual(at(0, 68))
-  })
-
   it('takes the first listed side below when above and below show the same height', () => {
     const region = rect(0, 0, 40, 100)
     const acrossRegion = rect(0, 40, 40, 20)

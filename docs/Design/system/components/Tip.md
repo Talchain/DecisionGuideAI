@@ -12,7 +12,7 @@ The one hover look: a small light card that names a control or says why a contro
 
 ## Behaviour
 
-- It opens after 150ms of pointer rest, or straight away on keyboard focus.
+- Control tips open after 150 ms of pointer rest. Board notes open after 400 ms of pointer rest or straight away on keyboard focus.
 - It sits 8px to the right of its anchor, or to the left, and flips up at the foot of the window.
 - It closes on leave, blur, Escape, press, scroll or resize.
 - Only one tip is open at a time.

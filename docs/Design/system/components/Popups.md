@@ -4,7 +4,7 @@ This is the popup styling standard for the Olumi look (`VITE_OLUMI_CORE=1`). It 
 
 | Kind | Use |
 |---|---|
-| Tip | Read-only words beside an anchor, including the card hover peek. |
+| Tip | Read-only words beside an anchor, including board notes. |
 | Menu | Action and selection rows. A submenu belongs to its parent menu chain. |
 | Sheet | Details, forms and popovers. |
 | Dialog | A modal task with an accessible name and contained keyboard focus. |
@@ -14,7 +14,7 @@ This is the popup styling standard for the Olumi look (`VITE_OLUMI_CORE=1`). It 
 
 - The menu arbiter keeps a single root menu chain across its callers. The canvas inspector store holds the current details, form or canvas menu request. Opening canvas details or an editor can dismiss an active menu, with an exception for the Add menu handing off to its own form. Other surfaces use their own state and can coexist.
 - The shared Escape stack closes the newest registered surface when Escape reaches it unhandled. Menus can return one level from a submenu. The canvas key, lane link tip and held Olumi attention use the stack. The delete dialog, chat pop-out and card hover hook have local key handling. Each surface defines its own outside-press and focus behaviour. A canvas save guards store dismissal, while the rename and delete dialogs guard their own dismissals during the write.
-- The delayed Tip coordinator replaces the previous Tip it opened. An open canvas-card Tip or an occupied inspector slot hides the card peek. An open menu suppresses the peek, and opening a lane menu clears the current peek. Native browser tips have their own lifecycle.
+- Board notes and control tips share the Tip coordinator. An occupied inspector slot, active editor or open menu suppresses the board note.
 - Standard menu rows truncate long labels on one line. On hover or keyboard focus, the row tip supplies the truncated words and any row tip or disabled reason. Composer rows with explicit descriptions keep their existing layout.
 
 ## Surface recipe
@@ -39,7 +39,7 @@ The before counts reflect joined base `8693c5a8`. The three browser-native `titl
 | Surface and source | Kind | Opens | Closes | State and Escape | Size | Recipe |
 |---|---|---|---|---|---|---|
 | [Hover, toolbar, icons, card/link words and citations](../../../../src/olumiView/look/Tip.tsx#L62) | Tip | Delayed pointer or keyboard focus | Leave, blur, anchor Escape, scroll or resize. A press on the anchor dismisses it where wired. | The delayed Tip coordinator replaces the previous Tip. Row tips also follow their menu lifecycle. | 240px max, viewport-capped | On recipe |
-| [Card peek](../../../../src/olumiView/v12/edit/LaneInspector.tsx#L215) | Tip | Rest or keyboard focus on card | Leave, blur, local Escape or pin. A canvas request or an open card Tip hides the peek. | Canvas hover state. Opening a shared menu clears the current peek. | 280px with a measured height cap | On recipe |
+| [Board note](../../../../src/olumiView/v12/edit/useBoardNote.tsx) | Tip | Pointer rest or keyboard focus on a card or link | Leave, blur, Escape, press or opening a menu, sheet or editor | Shared Tip coordinator | Standard Tip | On recipe |
 | [Influence explainer Dismiss native tip](../../../../src/components/assistants/InfluenceExplainer.tsx#L93) | Tip | Browser hover over Dismiss | Browser-managed | Browser-managed | Native title | Off |
 | [Detailed Olumi note marker native tip](../../../../src/canvas/components/OlumiAttentionCard.tsx#L397) | Tip | Browser hover before the note is opened | Browser-managed | Browser-managed | Native title | Off |
 | [Detailed Olumi note inner native tips](../../../../src/canvas/components/OlumiAttentionCard.tsx#L526) | Tip | Browser hover over the Olumi mark, status badge or Send control | Browser-managed | Browser-managed | Native title | Off |
@@ -79,7 +79,6 @@ The before counts reflect joined base `8693c5a8`. The three browser-native `titl
 
 | Surface | Behaviour work | Status |
 |---|---|---|
-| Card peek | Consolidate Escape handling with the lane’s canvas surface lifecycle. | Not done |
 | Canvas edit form | Extend outside-press handling beyond the pane and make opener focus restoration consistent across entry points. | Not done |
 | Canvas details | Move focus into the details sheet for plain card and link opens. | Not done |
 | Canvas settings, layer reading panel, canvas key and kept idea | Decide how these surfaces should coexist with other sheets and dialogs. Restore focus to the canvas key's opener. | Not done |

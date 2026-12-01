@@ -12,7 +12,6 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { create } from 'zustand'
 import { typography } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
@@ -20,18 +19,18 @@ import { placeNear } from './placeNear'
 import { placeHost } from './placeHost'
 
 export const TIP_GAP = 8
-/** The one open delay for every hover (ms). */
 export const TIP_DELAY = 150
+export const BOARD_NOTE_DELAY = 400
 export const TIP_CLASS = `pointer-events-none fixed left-[var(--tip-x,0px)] top-[var(--tip-y,0px)] ${CANVAS_LAYER_CLASS.menuTooltip} ok-tip whitespace-pre-line break-words ${typography.viewPanelMeta} text-text-body`
 
 export type TipSpacing = 'peek' | 'list'
-export type TipLine = { text: string; at: string }
+export type TipLine = { text: string; at: string; heading?: { text: string; at: string }; markAt?: string; mark?: ReactNode }
 
 function anchorElement(anchor: HTMLElement | undefined): HTMLElement | undefined {
   return typeof anchor?.closest === 'function' ? anchor : undefined
 }
 
-export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines }: { id?: string; text: string; anchorRect: DOMRect | null; anchor?: HTMLElement; spacing?: TipSpacing; icon?: ReactNode; at?: string; lines?: readonly TipLine[] }): JSX.Element | null {
+export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, note }: { id?: string; text: string; anchorRect: DOMRect | null; anchor?: HTMLElement; spacing?: TipSpacing; icon?: ReactNode; at?: string; lines?: readonly TipLine[]; note?: string }): JSX.Element | null {
   const el = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const t = el.current
@@ -50,8 +49,16 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines }: 
     })
     t.style.setProperty('--tip-x', `${left}px`)
     t.style.setProperty('--tip-y', `${top}px`)
-  }, [anchorRect, anchor, text, spacing, icon])
-  if (anchorRect === null || text === '') return null
+  }, [anchorRect, anchor, text, spacing, icon, lines])
+  if (anchorRect === null || (text === '' && !lines?.length)) return null
+  if (note !== undefined) return (
+    <div ref={el} id={id} role="tooltip" data-testid="board-note" data-note-for={note} className={`${TIP_CLASS} ok-float flex flex-col`}>
+      {lines?.map((line) => <span key={line.markAt ?? line.at} className="flex items-start gap-1">{line.mark}<span className="min-w-0">
+        {line.heading === undefined ? null : <><span data-view={line.heading.at}>{line.heading.text}</span><span>{' · '}</span></>}
+        <span data-view={line.at}>{line.text}</span>
+      </span></span>)}
+    </div>
+  )
   const [head = '', ...rest] = lines?.map((line) => line.text) ?? text.split('\n')
   const body = rest.join('\n')
   const stacked = body !== '' && spacing !== undefined && lines === undefined
@@ -75,9 +82,7 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines }: 
 
 /** One tip on the screen at a time (Codex round 4: a card's tip and an icon's tip inside it opened together). The newest tip to open closes the
  *  one before; since pointerenter reaches an ancestor before its child, the innermost element's tip is the one left open. */
-let openTip: (() => void) | null = null
-
-export const useCanvasCardTip = create<{ tipId: string | null }>(() => ({ tipId: null }))
+let openTip: { close: () => void; element: HTMLElement; focusedNote: boolean } | null = null
 
 /** The tip's delay (default TIP_DELAY, 150 ms): shown that long after the pointer comes to rest on a row, gone at once when it leaves. */
 export function useTipDelay(delay = TIP_DELAY) {
@@ -86,19 +91,25 @@ export function useTipDelay(delay = TIP_DELAY) {
   const close = useRef<() => void>(() => {})
   close.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setActive(null) }
   const mine = useRef(() => close.current())
-  const showTooltip = (text: string, element: HTMLElement, itemId?: string) => {
+  const showTooltip = (text: string, element: HTMLElement, itemId?: string, immediate = false) => {
     if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      if (openTip !== null && openTip !== mine.current) openTip()
-      openTip = mine.current
+    const show = () => {
+      const current = openTip
+      if (current !== null && current.close !== mine.current) {
+        if (current.focusedNote && current.element === element && !immediate) return
+        current.close()
+      }
+      openTip = { close: mine.current, element, focusedNote: immediate }
       setActive({ text, rect: element.getBoundingClientRect(), element, itemId })
-    }, delay)
+    }
+    if (immediate) show()
+    else timer.current = setTimeout(show, delay)
   }
   const hideTooltip = () => {
     close.current()
-    if (openTip === mine.current) openTip = null
+    if (openTip?.close === mine.current) openTip = null
   }
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (openTip === mine.current) openTip = null }, [])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (openTip?.close === mine.current) openTip = null }, [])
   return { activeTooltip: active, showTooltip, hideTooltip }
 }
 
@@ -124,34 +135,34 @@ export function useTipDismissOnMove(shown: boolean, hide: () => void) {
  * transformed ancestor moves it). Opens on the pointer's rest (mouse and pen) and on keyboard focus; closes on leave, blur, Escape, or `dismiss()`
  * (call it on press). `describedBy` is the tip's id while it is open.
  */
-export function useAnchoredTip(words: string | undefined, spacing?: TipSpacing, icon?: ReactNode, at?: string, lines?: readonly TipLine[]) {
+export function useAnchoredTip(words: string | undefined, spacing?: TipSpacing, icon?: ReactNode, at?: string, lines?: readonly TipLine[], note?: { id: string; blocked: boolean }) {
   const id = useId()
-  const { activeTooltip, showTooltip, hideTooltip } = useTipDelay()
+  const { activeTooltip, showTooltip, hideTooltip } = useTipDelay(note === undefined ? TIP_DELAY : BOARD_NOTE_DELAY)
   // Two ways to be active, tracked apart: the tip closes only when neither is left (or on Escape / press / scroll / resize).
   const sources = useRef({ pointer: false, focus: false })
   const text = words ?? ''
-  const open = (e: SyntheticEvent<HTMLElement>) => { if (text !== '') showTooltip(text, e.currentTarget) }
+  const available = !note?.blocked && (text !== '' || Boolean(lines?.length))
+  const open = (e: SyntheticEvent<HTMLElement>, immediate = false) => {
+    if (available) showTooltip(text, e.currentTarget, undefined, immediate)
+  }
   const release = (source: 'pointer' | 'focus') => { sources.current[source] = false; if (!sources.current.pointer && !sources.current.focus) hideTooltip() }
   const dismiss = () => { sources.current.pointer = false; sources.current.focus = false; hideTooltip() }
   const handlers = {
     onPointerEnter: (e: SyntheticEvent<HTMLElement> & { pointerType?: string }) => { if (e.pointerType !== 'touch') { sources.current.pointer = true; open(e) } },
     onPointerLeave: () => release('pointer'),
-    onFocus: (e: SyntheticEvent<HTMLElement>) => { if (focusRing(e)) { sources.current.focus = true; open(e) } },
+    onFocus: (e: SyntheticEvent<HTMLElement>) => { if (focusRing(e)) { sources.current.focus = true; open(e, note !== undefined) } },
     onBlur: () => release('focus'),
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => { if (e.key === 'Escape') hideTooltip() },
   }
-  const shown = activeTooltip !== null && text !== ''
+  const shown = activeTooltip !== null && available
   const anchor = anchorElement(activeTooltip?.element)
-  const cardTipOpen = shown && anchor !== undefined && anchor.closest('.react-flow__node') !== null
   useLayoutEffect(() => {
-    if (!cardTipOpen) return
-    useCanvasCardTip.setState({ tipId: id })
-    return () => {
-      if (useCanvasCardTip.getState().tipId === id) useCanvasCardTip.setState({ tipId: null })
-    }
-  }, [cardTipOpen, id])
+    if (note?.blocked) dismiss()
+    // Only a new hover or focus can open the note after the surface closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note?.blocked])
   useTipDismissOnMove(shown, hideTooltip)
-  const tip = shown && typeof document !== 'undefined' ? createPortal(<Tip id={id} text={text} anchorRect={activeTooltip.rect} anchor={anchor} spacing={spacing} icon={icon} at={at} lines={lines} />, document.body) : null
+  const tip = shown && typeof document !== 'undefined' ? createPortal(<Tip id={id} text={text} anchorRect={activeTooltip.rect} anchor={anchor} spacing={spacing} icon={icon} at={at} lines={lines} note={note?.id} />, document.body) : null
   return { handlers, tip, describedBy: shown ? id : undefined, dismiss }
 }
 

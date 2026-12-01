@@ -15,7 +15,7 @@ import { TeamApiError } from '../olumiCore/team/api'
 import { runWrite, useWriteSending } from '../olumiCore/team/writes'
 import { isForThisPage, useMe, type Me } from '../olumiCore/me'
 import { writes, type View } from './client'
-import { useLaneInspector } from './v12/edit/inspectorStore'
+import { useLaneInspector, useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { useViewStore } from './store'
 import { OLDER_VIEW_CHIP_PRIMARY_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
@@ -77,6 +77,7 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   const [restoreFocus, setRestoreFocus] = useState(false)
   const tip = useAnchoredTip(ASIDE_WORDS.offer)
   const p = heldEditProposal(view, sid, at, me)
+  useLocalBoardSheet(isOlumiCoreLane() && p !== null && open)
   if (p === null) return null
   const close = () => {
     if (guarded) setRestoreFocus(true)
@@ -125,7 +126,7 @@ export const SAVED_NOT_SHOWN = 'Saved, but Olumi could not show it just now. Rel
 /**
  * THE ONE SET-FIGURE PATH: the person's typed figure to core's edit route on `base`, under the key every editor of this figure shares (one write is
  * one write wherever it is pressed), then the saved version said at once and the View read again. True when the new View shows it; false when the
- * save went through but the View could not be read. Core's refusal throws as it says it (`TeamApiError`). The card editor and the what-if bar's "Keep it" both use it.
+ * save went through but the View could not be read. Core's refusal throws as it says it (`TeamApiError`). The direct card editor uses it.
  */
 export async function setFigure(sid: string, base: number, id: string, typed: string): Promise<boolean> {
   const saved = await runWrite(`${sid}:edit:${id}`, { op: true }, { base, quantity: id, typed }, (op) => writes.edit(sid, base, id, typed, op!))
@@ -156,6 +157,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const heldHere = useLaneInspector((s) => s.current !== null && s.current.kind === 'editor' && s.current.key === surfaceKey)
   const [openLocal, setOpenLocal] = useState(false)
   const open = onCanvas ? heldHere : openLocal
+  useLocalBoardSheet(lane && !onCanvas && open)
   const key = `${sid}:edit:${id}`
   const setOpen = (v: boolean): void => {
     if (!onCanvas) setOpenLocal(v)
@@ -182,6 +184,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   // A RISK's chance and size, or a link's strength, is core's `…/size` route, never `…/edit` (which refuses it: a risk is not a figure). Core
   // says so with `route: 'size'`; the lane's own size form takes it, in core's field words. A plain figure edit keeps this editor.
   // The pencil uses the card action hook. The contents wrapper takes no box.
+  if (primary === 'try' && isSizeEdit(edit)) return opener ?? null
   if (isSizeEdit(edit)) return <span className="contents" {...(glyph !== undefined ? { 'data-card-action': '' } : {})}><SizeEditButton edit={edit} subject={label} label={label} glyph={glyph} className={glyph === undefined ? (lane ? `${controls.chipText} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`) : (lane ? `${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>{opener}</SizeEditButton></span>
   // No version to edit (a proposal is held): nothing is offered, but an editor already open stays, with its typing (row 6).
   if (live === null && !open) return opener ?? null
@@ -190,7 +193,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const openNow = () => { setOpened(live); setOpen(true) }
 
   const save = async () => {
-    if (typed.trim() === '' || sending || live === null) return
+    if (primary === 'try' || typed.trim() === '' || sending || live === null) return
     setError(null)
     try {
       if (await setFigure(sid, base, id, typed)) { setOpen(false); setTyped('') }
@@ -256,8 +259,8 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
       {/* Try is the person's act, in ink, never Olumi's blue (blue audit, 10 Nov). */}
       {/* D2: each button on one line (they wrapped to three in a card); the row wraps between buttons, never inside one. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <button type={primary === 'set' ? 'submit' : 'button'} data-testid={`${place}-set-${id}`} disabled={sending || typed.trim() === '' || live === null} onClick={primary === 'set' ? undefined : () => void save()}
-          className={primary === 'set' ? `${primaryClass} whitespace-nowrap` : (lane ? `${controls.chipText} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body`)}>Set figure</button>
+        {primary === 'set' ? <button type="submit" data-testid={`${place}-set-${id}`} disabled={sending || typed.trim() === '' || live === null}
+          className={`${primaryClass} whitespace-nowrap`}>Set figure</button> : null}
         <button type={primary === 'try' ? 'submit' : 'button'} data-testid={`${place}-try-${id}`} disabled={sending || trying || typed.trim() === '' || live === null} onClick={primary === 'try' ? undefined : () => void tryIt()}
           className={primary === 'try' ? `order-first ${primaryClass} whitespace-nowrap` : (lane ? `${controls.chipText} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header`)}>Try without saving</button>
         <button type="button" disabled={sending} onClick={() => { setOpen(false); setError(null) }}
@@ -278,8 +281,8 @@ export function canOfferFigureEdit(view: View | null, sid: string | null, me: Me
 
 /**
  * SURFACES STEP 5: ON THE LANE A FIGURE IS CHANGED IN ONE PLACE, the details panel's Value row (v12/inspect/ValueRow.tsx), whichever control opened it. This control
- * is then only the way there: the pencil (or the aim's own words) opens the details of the card it names with that row's field focused. The editor that stood
- * under the card, and the ones in the panel and the chat, are the older look's: where the lane is off, `FigureEditInPlace` is this control exactly as it was.
+ * opens the named card's details with the shared field focused. An analysis Try opener only runs a what-if.
+ * The older look opens its in-place editor.
  */
 function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab, primary, opener, solid = false }: FigureEditProps): JSX.Element | null {
   useViewStore((s) => s.at) // redrawn when the version on screen changes, so the pencil's title never goes stale
@@ -296,11 +299,11 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
   const tip = useAnchoredTip(!edit ? undefined : opener !== undefined || glyph !== undefined ? why ?? edit.ask : why)
   // Set aside and edit (R25): the card this was set aside for opens its Value row at once, with the set-aside said there.
   const [asideFor] = useState(() => place === 'view-figure' && useAsideEdit.getState().id === id)
-  useEffect(() => { if (asideFor) { useAsideEdit.setState({ id: null }); useLaneInspector.getState().openFigure({ kind: 'card', id }, 'aside', { ...(primary !== undefined ? { primary } : {}), ...(tab !== undefined ? { tab } : {}) }) } }, [asideFor, id])
+  useEffect(() => { if (asideFor) { useAsideEdit.setState({ id: null }); useLaneInspector.getState().openFigure({ kind: 'card', id }, 'aside', { ...(tab !== undefined ? { tab } : {}) }) } }, [asideFor, id])
   // DL 09:50Z (1): another card's words that open this figure's editor (`opener`) are drawn as plain words where no editor is offered here, never dropped.
-  if (!canOfferFigureEdit(view, sid, me, edit)) return opener ?? null
+  if (!canOfferFigureEdit(view, sid, me, edit) || (primary === 'try' && size)) return opener ?? null
   // A press the gate refuses says why, in the gate's own words (core's, or the existing sentence for a past version or another person's page), as the hover already did.
-  const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, 'value', { ...(primary !== undefined ? { primary } : {}), ...(tab !== undefined ? { tab } : {}) }) }
+  const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, primary === 'try' ? 'try' : 'value', { ...(tab !== undefined ? { tab } : {}) }) }
   if (opener !== undefined) {
     return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
   }

@@ -1,14 +1,4 @@
-/**
- * THE VALUE ROW: THE ONE PLACE A FIGURE IS CHANGED ON THE LANE (surfaces step 5, 18 Nov). A quantity's figure (ranges as core reads them), a risk's chance and
- * size, and a link's strength are each changed in this row of the details panel, whichever control opened it (a card's pencil, the right-click row, the Model
- * tab, an aim's question): they all ask the one surface store to show these details with this row's field focused (`openFigure`).
- *
- * It is the editors it replaces, unchanged underneath: the same core route and body (`setFigure` for a figure, `submitEdit`'s size case for a chance, a size or a
- * strength), the same write keys (so a save in flight is never cut off and is one write wherever it is pressed), core's own words for every label, ask, note and
- * refusal, and the base the field opened on (a newer version never takes the typing silently; one press moves it onto the latest). The typing is kept per
- * item in the surface store whatever else is shown. "Try without saving" (core's what-if, on a copy) stays where it was, on a figure.
- */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { typography } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
@@ -16,12 +6,15 @@ import { useUIStore } from '../../../stores/uiStore'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { useWriteSending } from '../../../olumiCore/team/writes'
 import { isForThisPage, useMe } from '../../../olumiCore/me'
-import { ASIDE_WORDS, MOVED_ON, SAVED_NOT_SHOWN, USE_LATEST, setFigure } from '../../FigureEdit'
+import type { ViewCard } from '../../client'
+import { isOlumis } from '../lenses/layers'
+import { canOfferFigureEdit, ASIDE_WORDS, MOVED_ON, SAVED_NOT_SHOWN, USE_LATEST, setFigure } from '../../FigureEdit'
 import { useViewStore } from '../../store'
 import { tryWhatIf } from '../../whatif'
 import { FORM_WORDS, isSizeEdit, submitEdit, type CoreEdit, type EditSpec } from '../edit/EditForm'
 import { editGateNow } from '../edit/editGate'
-import { useLaneInspector } from '../edit/inspectorStore'
+import { prepareFaceEdit, useLaneInspector } from '../edit/inspectorStore'
+import { EMPTY_DRAFT, useEditorFocusReturn, useLaneEditor } from '../edit/editorStore'
 import { resolveLinkControl, type LinkControl } from '../../layout'
 import { canonicalJson } from '../../../lib/canonical-hash'
 
@@ -38,8 +31,14 @@ const fieldsOf = (edit: NonNullable<CoreEdit>): Field[] => (isSizeEdit(edit)
   : [{ key: 'typed', label: edit.prompt, hint: edit.ask, optional: false }])
 
 const BASE_KEY = 'base'
+const hasTypedValue = (values: Record<string, string>): boolean =>
+  Object.entries(values).some(([key, value]) => key !== BASE_KEY && value.trim() !== '')
 
-export function ValueRow({ item }: { item: ValueItem }): JSX.Element | null {
+export function CardValueRow({ card, face, children }: { card: ViewCard; face?: string; children?: ReactNode }) {
+  return <ValueRow item={{ kind: 'card', id: card.id, edit: card.figure?.edit ?? null, subject: card.heading, olumis: isOlumis(card) }} face={face} opener={children} />
+}
+
+export function ValueRow({ item, face, opener }: { item: ValueItem; face?: string; opener?: ReactNode }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), me = useMe((s) => s.me)
   const { kind, id } = item
   const live = view?.model?.edit_base ?? null
@@ -51,113 +50,162 @@ export function ValueRow({ item }: { item: ValueItem }): JSX.Element | null {
   const edit = item.edit ?? seen.current
   const sizeEdit = edit != null && isSizeEdit(edit) ? edit : null
   const size = sizeEdit !== null
-  // The typing is kept per item in the one surface store while this row is open or another surface takes its place, until it saves; it carries the version it opened on.
+  // Both surfaces share the draft and its pinned base until a different field starts. A link draft belongs to the authority that opened it.
   const draftKey = drawnLink !== undefined
     ? `${sid}:inspector-strength:${id}:${canonicalJson({ remove: drawnLink.link.remove, edit: drawnLink.link.size?.edit })}`
     : sizeEdit !== null ? `${sid}:size:${sizeEdit.record}` : `${sid}:inspector-figure:${id}`
-  const kept = useLaneInspector.getState().drafts[draftKey]
-  const [values, setValues] = useState<Record<string, string>>(() => ({ ...kept }))
-  const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-  const [trying, setTrying] = useState(false)
   const key = sizeEdit !== null ? `${sid}:size:${sizeEdit.record}` : `${sid}:edit:${id}`
+  const host = face === undefined ? `sheet:value:${kind}:${id}` : `face:value:${face}`
+  const active = useLaneEditor((s) => s.active?.key === draftKey && s.active.host === host ? s.active : null)
+  const { values, error, receipt: note, trying } = useLaneEditor((s) => s.drafts[draftKey] ?? EMPTY_DRAFT)
+  useEditorFocusReturn(host, draftKey)
   const sending = useWriteSending(key)
   const first = useRef<HTMLInputElement | null>(null)
-  const typedAny = Object.entries(values).some(([k, v]) => k !== BASE_KEY && v.trim() !== '')
+  const typedAny = hasTypedValue(values)
   const pinned = values[BASE_KEY] === undefined ? null : Number(values[BASE_KEY])
-  const store = (next: Record<string, string>): void => {
-    setValues(next)
-    if (Object.entries(next).every(([k, v]) => k === BASE_KEY || v === '')) useLaneInspector.getState().forgetDraft(draftKey)
-    else useLaneInspector.getState().setDraft(draftKey, next)
+  const editor = useLaneEditor.getState()
+  const store = (next: Record<string, string>): void => editor.update(draftKey, { values: next })
+  const setError = (error: string | null): void => editor.update(draftKey, { error })
+  const asked = useLaneInspector((s) => (face === undefined && s.current?.kind === 'details' && (s.current.edit === 'value' || s.current.edit === 'try' || s.current.edit === 'aside') && s.current.target.kind === kind && s.current.target.id === id ? s.current : null))
+  const tryOnly = asked?.edit === 'try'
+  const fresh = active !== null && asked?.edit === 'aside'
+  const tab = asked?.tab ?? 'results'
+  const start = (from?: HTMLElement): boolean => {
+    if (!editor.start({ key: draftKey, host, writeKey: key, opener: from })) return false
+    const draft = useLaneEditor.getState().drafts[draftKey]
+    if (live !== null && (draft === undefined || !hasTypedValue(draft.values))) store({ [BASE_KEY]: String(live) })
+    return true
   }
-  // A control asked for this field (`openFigure`): it takes focus, and opens on the latest version unless the person already has typing here, which keeps its own.
-  const asked = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' && (s.current.edit === 'value' || s.current.edit === 'aside') && s.current.target.kind === kind && s.current.target.id === id ? s.current : null))
-  const askedN = asked?.n ?? 0
-  const fresh = asked?.edit === 'aside'
-  // The control that opened this row says what Enter does and where a try is drawn (the old editor's `primary` and `tab`); kept while the row is open on it.
-  const primary = asked?.primary ?? 'set', tab = asked?.tab ?? 'results'
   useEffect(() => {
-    if (askedN === 0) return
-    if (!typedAny && live !== null) store({ [BASE_KEY]: String(live) })
-    first.current?.focus({ preventScroll: true })
-    // preventScroll keeps the board still, but the field sits in the panel's own scrolling body: bring it into view there, never moving the page.
-    first.current?.scrollIntoView?.({ block: 'nearest' })
+    if (asked !== null) start(document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askedN])
-  if (edit == null || sid === null || view === null || !isForThisPage(view, me)) return null
+  }, [asked])
+  useEffect(() => {
+    if (active === null) return
+    first.current?.focus({ preventScroll: true })
+    if (face === undefined) first.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [active, face])
+  useEffect(() => () => {
+    const editor = useLaneEditor.getState()
+    if (editor.active?.host === host && editor.active.key === draftKey) editor.release()
+  }, [host, draftKey])
+  const fallback = opener === undefined ? null : <>{opener}</>
+  if (edit == null || sid === null || view === null || !isForThisPage(view, me)) return fallback
+  if (face !== undefined && active === null && !canOfferFigureEdit(view, sid, me, item.edit)) return fallback
   const withdrawn = item.edit == null
-  if (withdrawn && !typedAny) return null
+  if (withdrawn && !typedAny && active === null) return fallback
   if (!linkCanAct && !(withdrawn && live === null && typedAny)) return null
   const fields = fieldsOf(edit)
   const base = pinned ?? live
   const spec = (b: number): EditSpec | null => (sizeEdit === null ? null : { kind: 'size', sid, base: b, edit: sizeEdit, subject: item.subject, ...(drawnLink === undefined ? {} : { linkControl: drawnLink }) })
   const ready = fields.every((f) => f.optional || (values[f.key] ?? '').trim() !== '') && fields.some((f) => (values[f.key] ?? '').trim() !== '')
-  const can = ready && !sending && !trying && linkCanAct && !withdrawn && live !== null && base !== null
-  const set = (k: string, x: string): void => { store({ ...values, [k]: x, ...(pinned === null && live !== null ? { [BASE_KEY]: String(live) } : {}) }); if (error !== null) setError(null); if (note !== null) setNote(null) }
-  const done = (): void => { store({}) }
+  const can = active !== null && ready && !sending && !trying && linkCanAct && !withdrawn && live !== null && base !== null
+  const set = (field: string, value: string): void => editor.update(draftKey, {
+    values: { ...useLaneEditor.getState().drafts[draftKey]?.values, [field]: value },
+    error: null,
+    receipt: null,
+  })
   const save = async (): Promise<void> => {
-    if (!can || base === null) return
+    if (tryOnly || !can || base === null || useLaneEditor.getState().active !== active) return
     const state = useViewStore.getState()
     if (drawnLink !== undefined && (state.sid !== sid || !resolveLinkControl(state.view?.model, drawnLink).ok)) return
-    setError(null); setNote(null)
+    editor.update(draftKey, { error: null, receipt: null })
     try {
       const sized = spec(base)
       const shown = sized !== null ? (await submitEdit(sized, values), await useViewStore.getState().modelChanged()) : await setFigure(sid, base, id, values['typed'] ?? '')
-      if (shown) { done(); setNote(VALUE_WORDS.saved) } else setError(SAVED_NOT_SHOWN)
+      if (shown) {
+        editor.update(draftKey, { values: {}, receipt: VALUE_WORDS.saved })
+        if (face !== undefined && useLaneEditor.getState().active === active) editor.release(true)
+      } else setError(SAVED_NOT_SHOWN)
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : FORM_WORDS.failed)
     }
   }
   /** The same figure on a copy, nothing saved (core's what-if); its answer is drawn over the chances, so the panel lets go of the board. What was typed is kept for a second look. */
   const tryIt = async (): Promise<void> => {
-    if (!can || base === null || size) return
-    setError(null); setTrying(true)
+    if (!can || base === null || size || useLaneEditor.getState().active !== active) return
+    setError(null); editor.update(draftKey, { trying: true })
     const showing = useLaneInspector.getState().current
     try {
       await tryWhatIf(sid, base, id, values['typed'] ?? '')
-      if (useLaneInspector.getState().current === showing) {
+      if (useLaneInspector.getState().current === showing && useLaneEditor.getState().active === active) {
         useUIStore.getState().forceActivateOutputTab(tab)
-        useLaneInspector.getState().close('details')
+        if (face === undefined) useLaneInspector.getState().close('details')
+        else editor.release(true)
       }
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was tried.')
-    } finally { setTrying(false) }
+    } finally { editor.update(draftKey, { trying: false }) }
   }
+  const submit = tryOnly ? tryIt : save
   // No version to edit (Olumi's change is held, or an earlier version is drawn): the field says so in core's words and sends nothing.
   const gate = editGateNow()
   const heldNote = live === null ? view.model_words?.withdrawnHeld ?? (gate.ok ? null : gate.why) : null
   const moved = pinned !== null && live !== null && pinned !== live
   const note2 = sizeEdit === null ? null : sizeEdit.note
 
+  const receipt = note == null ? null : <p role="status" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-text-body`}>{note}</p>
   return (
-    <form className="grid gap-2" data-testid="inspector-your-figure" data-value-row={`${kind}:${id}`} aria-busy={sending || undefined}
-      onSubmit={(e) => { e.preventDefault(); void (primary === 'try' && !size ? tryIt() : save()) }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}>
-      {fresh ? <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-aside">{ASIDE_WORDS.done}</p> : null}
-      {fields.map((f, i) => (
-        <div key={f.key} className="grid gap-2">
-          <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${kind}-${id}-${f.key}` }} className={`${typography.viewPanelMeta} font-medium text-text-header`} words={f.hint}>{f.label}</Hover>
-          <input id={`inspector-figure-${kind}-${id}-${f.key}`} ref={i === 0 ? first : undefined} data-testid={`inspector-figure-${f.key}`} autoComplete="off" spellCheck={false} value={values[f.key] ?? ''} readOnly={sending} placeholder={size ? f.hint : undefined}
-            onChange={(e) => set(f.key, e.target.value)}
-            className="rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header" />
-        </div>
-      ))}
-      {note2 === null ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-core-note">{note2}</p>}
-      {error !== null ? <p role="alert" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-warning-ink`}>{error}</p>
-        : note === null ? null : <p role="status" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-text-body`}>{note}</p>}
-      {heldNote === null ? null : <p role="status" className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-held" data-view="model_words.withdrawnHeld">{heldNote}</p>}
-      {moved ? (
-        <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-moved">{MOVED_ON}{' '}
-          <button type="button" disabled={sending} data-testid="inspector-figure-rebase" className={`nodrag ${VIEW_CHIP_CLASS}`}
-            onClick={() => { store({ ...values, [BASE_KEY]: String(live) }); setError(null) }}>{USE_LATEST}</button></p>
-      ) : null}
-      {/* The buttons are drawn once there is something to send: a Set (or Try) beside an empty field is a control dimmed at rest with no reason. Enter in the field still submits. */}
-      {!typedAny ? null : (
-        <div className="flex flex-wrap gap-2">
-          <button type={primary === 'try' && !size ? 'button' : 'submit'} data-testid="inspector-figure-set" disabled={!can} onClick={primary === 'try' && !size ? () => void save() : undefined} className={primary === 'try' && !size ? VIEW_CHIP_CLASS : VIEW_CHIP_PRIMARY_CLASS}>
-            {size ? VALUE_WORDS.save : item.olumis === true ? VALUE_WORDS.changeOlumi : VALUE_WORDS.change}</button>
-          {size ? null : <button type={primary === 'try' ? 'submit' : 'button'} data-testid="inspector-figure-try" disabled={!can} onClick={primary === 'try' ? undefined : () => void tryIt()} className={primary === 'try' ? `order-first ${VIEW_CHIP_PRIMARY_CLASS}` : VIEW_CHIP_CLASS}>{VALUE_WORDS.tryIt}</button>}
-        </div>
+    <>
+      {face === undefined ? null : <button hidden={active !== null} type="button" data-testid={`face-value-${face}`} aria-disabled={live === null || undefined}
+        className={`nodrag nopan ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2`}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (live !== null && prepareFaceEdit()) start(e.currentTarget)
+        }}>{opener}</button>}
+      {face !== undefined && active === null ? receipt : (
+        <form className={`grid min-w-0 ${face === undefined ? 'gap-2' : 'ok-card-gap-stack nodrag nopan'}`} data-card-action="" data-testid="inspector-your-figure" data-value-row={`${kind}:${id}`} aria-busy={sending || undefined}
+          onClick={(e) => e.stopPropagation()}
+          onSubmit={(e) => { e.preventDefault(); void submit() }} onKeyDown={(e) => {
+            if (e.key !== 'Escape') { e.stopPropagation(); return }
+            if (active === null || e.nativeEvent.isComposing) return
+            e.stopPropagation()
+            e.preventDefault()
+            if (!sending) {
+              if (active.opener === undefined && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+              editor.release(true)
+            }
+          }}>
+          {fresh ? <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-aside">{ASIDE_WORDS.done}</p> : null}
+          {fields.map((f, i) => (
+            <div key={f.key} className={`grid ${face === undefined ? 'gap-2' : 'ok-card-gap-stack'}`}>
+              <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${face ?? kind}-${id}-${f.key}` }} className={`${typography.viewPanelMeta} font-medium text-text-header`} words={f.hint}>{f.label}</Hover>
+              <input id={`inspector-figure-${face ?? kind}-${id}-${f.key}`} ref={i === 0 ? first : undefined} data-testid={`inspector-figure-${f.key}`} autoComplete="off" spellCheck={false} value={values[f.key] ?? ''} readOnly={sending} placeholder={size ? f.hint : undefined}
+                onFocus={(e) => {
+                  if (active !== null || face !== undefined) return
+                  start(e.relatedTarget instanceof HTMLElement ? e.relatedTarget : undefined)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  void submit()
+                }}
+                onChange={(e) => {
+                  if (active === null && !start()) return
+                  set(f.key, e.target.value)
+                }}
+                className={`${face === undefined ? typography.viewPanelBody : typography.viewValue} w-full rounded-sm border border-field bg-panel text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${face === undefined ? 'px-2 py-1' : 'ok-card-badge-inset'}`} />
+            </div>
+          ))}
+          {note2 === null ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-core-note">{note2}</p>}
+          {error != null ? <p role="alert" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-warning-ink`}>{error}</p>
+            : receipt}
+          {heldNote === null ? null : <p role="status" className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-held" data-view="model_words.withdrawnHeld">{heldNote}</p>}
+          {moved ? (
+            <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-moved">{MOVED_ON}{' '}
+              <button type="button" disabled={sending} data-testid="inspector-figure-rebase" className={`nodrag ${VIEW_CHIP_CLASS}`}
+                onClick={() => { store({ ...values, [BASE_KEY]: String(live) }); setError(null) }}>{USE_LATEST}</button></p>
+          ) : null}
+          {/* The buttons are drawn once there is something to send: a Set (or Try) beside an empty field is a control dimmed at rest with no reason. Enter in the field still submits. */}
+          {!typedAny ? null : (
+            <div className={`flex flex-wrap ${face === undefined ? 'gap-2' : 'ok-card-gap-stack'}`}>
+              {tryOnly ? null : <button type="submit" data-testid="inspector-figure-set" disabled={!can} className={VIEW_CHIP_PRIMARY_CLASS}>
+                {size ? VALUE_WORDS.save : item.olumis === true ? VALUE_WORDS.changeOlumi : VALUE_WORDS.change}</button>}
+              {size ? null : <button type={tryOnly ? 'submit' : 'button'} data-testid="inspector-figure-try" disabled={!can} onClick={tryOnly ? undefined : () => void tryIt()} className={tryOnly ? VIEW_CHIP_PRIMARY_CLASS : VIEW_CHIP_CLASS}>{VALUE_WORDS.tryIt}</button>}
+            </div>
+          )}
+        </form>
       )}
-    </form>
+    </>
   )
 }

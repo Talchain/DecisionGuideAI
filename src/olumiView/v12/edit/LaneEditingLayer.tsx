@@ -19,6 +19,7 @@ import { useViewStore } from '../../store'
 import { LaneEditForm } from './EditForm'
 import { LaneInspector } from './LaneInspector'
 import { useCanvasStore } from '../../../canvas/store'
+import { editorBusy, useLaneEditor } from './editorStore'
 import { useLaneInspector } from './inspectorStore'
 import { useEscapeLayer } from './escapeLayers'
 import { RangeBar } from '../scale/RangeBar'
@@ -38,6 +39,10 @@ export function isTypingTarget(t: EventTarget | null): boolean {
  */
 function escapeSurface(): void {
   const store = useLaneInspector.getState(), open = store.current
+  if (useLaneEditor.getState().active !== null) {
+    if (!editorBusy()) useLaneEditor.getState().release(true)
+    return
+  }
   if (open === null) return
   // Escape puts the form away and keeps what was typed in it (the draft store): pressing the form's own Cancel is what forgets it.
   const closed = store.dismiss(false)
@@ -81,11 +86,12 @@ export function LaneEditingLayer(): JSX.Element {
   useEffect(() => { clearLayoutUndo() }, [sid])
   // Another scenario: nothing of the last one's is left open (a form, an editor, the details panel, a menu).
   const lastSid = useRef(sid)
-  useEffect(() => { if (lastSid.current !== sid) { lastSid.current = sid; useLaneInspector.setState({ current: null }) } }, [sid])
+  useEffect(() => { if (lastSid.current !== sid) { lastSid.current = sid; useLaneEditor.getState().release(); useLaneInspector.setState({ current: null }) } }, [sid])
   // The canvas going away leaves nothing open over the next one.
-  useEffect(() => () => useLaneInspector.setState({ current: null }), [])
+  useEffect(() => () => { useLaneEditor.getState().release(); useLaneInspector.setState({ current: null }) }, [])
   const shown = useLaneInspector((st) => st.current)
-  useEscapeLayer(shown !== null && shown.kind !== 'menu' && shown.kind !== 'add-menu', escapeSurface, shown?.n)
+  const active = useLaneEditor((state) => state.active)
+  useEscapeLayer(active !== null || (shown !== null && shown.kind !== 'menu' && shown.kind !== 'add-menu'), escapeSurface, active ?? shown?.n)
   const seen = useRef<{ sid: string | null; n: number | null }>({ sid, n })
   useEffect(() => {
     if (seen.current.sid === sid && seen.current.n !== null && n !== null && n !== seen.current.n) noteSavedVersion()

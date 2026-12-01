@@ -1,8 +1,7 @@
 /**
  * A link on the olumi-core lane's canvas (decision A, 00057 #3): one View link as core's page draws it. Its kind, challenge and
- * proposal are on the path (`data-kind`, `data-alert`, `data-proposed`), a link core doubts is dashed, its hover is core's `title`, and
- * its sign (`label`), when it has one, sits on the line in the canvas's edge-label token, carrying `data-view`, and its strength in core's
- * words (`effect.text`, its hover core's `effect.title`) when core sizes it; both in React Flow's label layer, above resting cards.
+ * proposal are on the path (`data-kind`, `data-alert`, `data-proposed`), and a link core doubts is dashed. The sign (`label`) and
+ * effect wording (`effect.text`) sit in React Flow's label layer when shown. The board note reads from the served causal and size fields.
  * On Simple, a consideration link draws nothing at rest. A full reason link is a distinct DOTTED line, so a dash
  * still means doubt and only doubt. A modelled effect carries a small midpoint icon from its typed direction (L2). Polarity (colour), doubt (dash),
  * alert (orange) and proposal (blue) are four channels (L4): on a line that has a direction, alert and proposal are a halo under it, never its colour.
@@ -25,8 +24,8 @@ import { useDriverLink } from '../../olumiView/lens'
 import { LinkMarkChip } from '../../olumiView/LinkMarkChip'
 import { linkRole, sizedLink } from '../../olumiView/v12/contract'
 import { firstDraft as firstDraftOf, linkKey, linkLook, type Direction } from '../../olumiView/v12/fields/fields'
-import { useAnchoredTip } from '../../olumiView/look/Tip'
-import { useEscapeLayer } from '../../olumiView/v12/edit/escapeLayers'
+import { boardNotesOf, linkNoteLines } from '../../olumiView/v12/edit/boardNoteLines'
+import { useBoardNote } from '../../olumiView/v12/edit/useBoardNote'
 import { ICONS, OkIcon, type IconId } from '../../olumiView/look/icons'
 import { EDGE_NEUTRAL, PLAIN_WIDTH, effectStroke, linkStyle, DOUBT_DASH, toneOf } from '../../olumiView/v12/links/styles'
 import { isConsiderationLink } from '../../olumiView/v12/links/consideration'
@@ -42,6 +41,8 @@ export type ViewLinkData = { link: ViewLink; i: number }
  * The midpoint mark of a modelled effect (panel-visual system L2): the registry's icon for its typed direction, so the direction is said by shape as
  * well as by colour. Six states, six registry ids (look/icons.tsx `link-*`); `none` (core's "no effect") keeps its own.
  */
+const NO_HEADINGS: ReadonlyMap<string, string> = new Map()
+
 type LinkMark = 'raises' | 'lowers' | 'depends' | 'disputed' | 'unknown' | 'none'
 let parallelGap: number | undefined
 const parallelGapOf = () => parallelGap ??= parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ok-link-parallel-gap')) || 24
@@ -259,15 +260,15 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const dotted = !coloured && (link.kind === 'reason' || role === 'reason')
   const width = (styled?.width ?? PLAIN_WIDTH) + (onPath ? 1 : 0)
   const title = causal === null ? link.title : [causal.text, causal.author?.title, link.title].filter(Boolean).join('\n')
-  // THE LINK'S ONE HOVER (L2; Codex review-links-2): every link says its core words through the lane's one Tip (look/Tip.tsx `useAnchoredTip`: 150 ms, Escape,
-  // closes on leave and blur), by pointer on the line, its mark or its words, and by keyboard focus on the link. They are core's: the title, the typed belief's
-  // text and its author's title, the effect's `text` and `title`, and the key word core names for the sign, each once, in that order. A modelled mark core gave
-  // no words for says its registry entry's words (look/icons.tsx `link-*`); nothing is written here.
+  // Keep the older look's Tip wording. The board note uses the same anchor and coordinator.
   const said = [...new Set([...title.split('\n'), link.effect?.text, link.effect?.title, labelWord].filter((t): t is string => typeof t === 'string' && t !== ''))].join('\n')
   const tipWords = said !== '' ? said : mark === null ? '' : ICONS_HOVER(mark)
   const gRef = useRef<SVGGElement | null>(null)
   const markEl = useRef<HTMLSpanElement | null>(null)
-  const linkTip = useAnchoredTip(tipWords, 'peek')
+  const headings = lane && model != null ? boardNotesOf(model).headings : NO_HEADINGS
+  const key = model?.key
+  const noteLines = useMemo(() => lane && !atRest ? linkNoteLines(link, headings, `links.${i}`, key) : undefined, [lane, atRest, link, headings, i, key])
+  const linkTip = useBoardNote(lane && !atRest ? id : undefined, noteLines, lane ? undefined : tipWords)
   const tipNow = useRef(linkTip); tipNow.current = linkTip
   // The hook anchors on `event.currentTarget`, which here is the link's `<g>` (or a focus target outside it), so the Tip is anchored by a stand-in that answers
   // with the mark's rect when the mark is on screen, else the pointer's own point (or the link's box for focus).
@@ -295,7 +296,6 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   }, [focused]) // eslint-disable-line react-hooks/exhaustive-deps -- `anchored` and the hook's handlers are read fresh through refs; focus opening is the only trigger
   // Escape closes it whichever way it opened, the pointer's or the focus's.
   const tipOpen = !atRest && linkTip.describedBy !== undefined
-  useEscapeLayer(lane && tipOpen, linkTip.dismiss)
   // The focus target is React Flow's `.react-flow__edge` wrapper (canvas.ts gives it `aria-describedby` = the words id), so while the Tip is open under focus its id
   // is appended there, and the previous value comes back on close or blur (the same host rule as look/icons.tsx LabelledIcon).
   const tipId = linkTip.describedBy
@@ -364,7 +364,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
             {/* Far at rest the sign WAITS hidden, never removed: the box keeps one measured size whatever the placement says, so size and placement settle
                 (DL BLOCKER 20 Nov: removing it made the box fit, the sign return, the box not fit, an update-depth loop, React #185). */}
             {!signed || !textShown ? null : <span data-view={`links.${i}.label`} role={labelWord ? 'img' : undefined} aria-label={labelWord} className={farAtRest ? 'ok-link-hit ok-link-hidden' : 'ok-link-hit'}>{link.label}</span>}
-            {/* Its strength in core's words (`effect`, core 685e725); core's hover for it is part of the link's Tip. */}
+            {/* Served effect wording on the line. */}
             {effect === null ? null : <span className="ok-link-hit" data-view={`links.${i}.effect.text`}>{effect.text}</span>}
           </div>
         </EdgeLabelRenderer>

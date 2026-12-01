@@ -2,7 +2,7 @@
  * What-if on a copy (olumi-core API v1.9 `POST /api/scenarios/:s/whatif`): one figure as the person typed it, run by core's engine on a
  * copy of the version shown, with nothing saved and no AI call. Core answers with the copy's option rows in the View's own row shape and
  * its most likely line, so they are drawn by the same code as the real ones. The View never carries a what-if (core stores none), so the
- * last answer is held here while it is shown, and dropped once the View moves to another version. Saving the figure stays the edit route.
+ * last answer is held here while it is shown, and dropped once the View moves to another version. Keeping a tried change starts a proposal request.
  */
 import { create } from 'zustand'
 import { call, TeamApiError } from '../olumiCore/team/api'

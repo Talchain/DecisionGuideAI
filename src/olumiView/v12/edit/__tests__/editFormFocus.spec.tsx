@@ -14,7 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  useLaneInspector.setState({ current: null, drafts: {}, peek: null })
+  useLaneInspector.setState({ current: null, drafts: {} })
   uninstall()
   vi.unstubAllEnvs()
 })

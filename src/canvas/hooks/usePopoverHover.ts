@@ -74,7 +74,7 @@ export function isInsideOwnedSurface(nodeEl: Element, target: EventTarget | null
  * 2026) opens after `HOVER_CARD_OPEN_DELAY_MS`; the wrappers' instances keep
  * the 300ms default.
  */
-export function usePopoverHover(enterDelayMs: number = ENTER_DELAY) {
+export function usePopoverHover(enterDelayMs: number = ENTER_DELAY, enabled = true) {
   const [showPopover, setShowPopover] = useState(false)
   const enterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -135,6 +135,7 @@ export function usePopoverHover(enterDelayMs: number = ENTER_DELAY) {
   }, [cancelEnter, enterDelayMs])
 
   useEffect(() => {
+    if (!enabled) return
     const node = nodeElRef.current
     if (!node) return
     // A mark in the card's bottom band has its own tooltip, which the card's hover card would cover (Lenses, 22 Oct):
@@ -165,7 +166,7 @@ export function usePopoverHover(enterDelayMs: number = ENTER_DELAY) {
       node.removeEventListener('focusin', focus)
       node.removeEventListener('focusout', blur)
     }
-  }, [cancelEnter, cancelLeave, scheduleEnter])
+  }, [cancelEnter, cancelLeave, scheduleEnter, enabled])
 
   /**
    * ⭐⭐ THE KEYBOARD PATH — the one this hook never had.
@@ -201,6 +202,7 @@ export function usePopoverHover(enterDelayMs: number = ENTER_DELAY) {
    * wait 300ms would be latency bought for no benefit.
    */
   useEffect(() => {
+    if (!enabled) return
     const wrapper = nodeElRef.current
     if (!wrapper) return
     const rfNode = wrapper.closest('.react-flow__node')
@@ -307,7 +309,7 @@ export function usePopoverHover(enterDelayMs: number = ENTER_DELAY) {
       rfNode.removeEventListener('focusin', focusIn as EventListener)
       document.removeEventListener('focusout', focusOut as EventListener)
     }
-  }, [cancelEnter, cancelLeave, showPopover])
+  }, [cancelEnter, cancelLeave, showPopover, enabled])
 
   useEffect(() => {
     if (!showPopover) return

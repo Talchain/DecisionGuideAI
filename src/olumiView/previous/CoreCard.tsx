@@ -10,6 +10,7 @@
  * shows its bound; only Olumi's cards say who they are from, in Olumi's blue; dashes mean core doubts it or it is proposed.
  * Nothing here formats, rounds, orders or works out a value.
  */
+import { CardValueRow } from '../v12/inspect/ValueRow'
 import { controls } from '../../styles/controls'
 import { earlierResultsOf } from '../v12/contract'
 import { FindingLine } from '../FindingLine'
@@ -280,7 +281,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     : [card.figure !== null && card.figure.text === '' && card.figure.title !== '' ? `${card.figure.title} · ${card.detail}` : card.detail, ...openedWordsOf({ ...card, status: simple ? card.status : null, author: coreValue !== null ? null : card.author })]).filter((x) => x !== '')
   // (The author line is left out where the Value row speaks: that row carries the value's OWN attribution, Codex PL-851.)
   // Simple uses the compact frame. The board question keeps its quick actions beside its body.
-  const data = useMemo(() => (hosted ? { ...props.data, label, kind, type: kind, core: true, coreValue, coreAbout, ...(card !== null && isOlumiCoreLane() ? { peek: true } : {}), glyphKind: dsKind, glyphDashed: isAssumptionShape(shape?.shape), ...(simple ? { compact: true } : {}), ...(id === QUESTION ? { railInset: true } : {}) } : props.data), [hosted, props.data, label, kind, coreValue?.text, coreValue?.source, coreAbout?.join('\n'), simple, id, dsKind, shape?.shape, card === null])
+  const data = useMemo(() => (hosted ? { ...props.data, label, kind, type: kind, core: true, coreValue, coreAbout, glyphKind: dsKind, glyphDashed: isAssumptionShape(shape?.shape), ...(simple ? { compact: true } : {}), ...(id === QUESTION ? { railInset: true } : {}) } : props.data), [hosted, props.data, label, kind, coreValue?.text, coreValue?.source, coreAbout?.join('\n'), simple, id, dsKind, shape?.shape, card === null])
   const lead = card === null ? null : leadLineOf(card)
   const farFace = card !== null && olumiLook ? farFaceOf(card, model) : null
   const olumi = card?.author?.by === 'olumi'
@@ -473,8 +474,10 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     )
     if (card.figure !== null && lead === card.figure.text) return (
       <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="figure" words={hover}>
-        <p><span className={`ok-fig ${estimate || olumi ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>{lead}</span>
-          {estimate && !olumi && card.olumi != null ? <span data-view={`${id}.olumi`} /> : null}{trail}</p>
+        <div className={`ok-fig ${estimate || olumi ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>
+          {isOlumiCoreLane() && (card.values?.length ?? 0) <= 1 ? <CardValueRow card={card} face={id}>{lead}</CardValueRow> : lead}
+          {estimate && !olumi && card.olumi != null ? <span data-view={`${id}.olumi`} /> : null}{trail}
+        </div>
         {olumiLook && card.family === 'quantity' && card.adopted != null ? <AdoptedLine adopted={card.adopted} /> : null}
       </Hover>
     )
@@ -507,7 +510,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
         <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="target" words={hover} className={target === null ? undefined : 'relative'}>
           {target === null
             ? <p className="ok-target" data-view={boundAttributionPath}>{words}{trail}</p>
-            : <div className="ok-target" data-view={boundAttributionPath}><FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={words} />{trail}</div>}
+            : <div className="ok-target" data-view={boundAttributionPath}>{isOlumiCoreLane() && card.bound.measured ? <CardValueRow card={target} face={id}>{words}</CardValueRow> : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={words} />}{trail}</div>}
         </Hover>
       )
     }
@@ -529,7 +532,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
       } as CSSProperties}>
     <BaseNode {...props} data={data} olumiLook={olumiLook} maxWidth={hosted ? (id === QUESTION ? width : width ?? CARD_WIDTH) : undefined} nodeType={kind} icon={NODE_REGISTRY[kind].icon} incompleteStatedOnCard lodMetric={card === null ? null : farFace === null ? farChanceOf(card) ?? lead ?? (card.figure?.text || null) : farLineOf(card)} lodWords={farFace?.words} lodMetricIsValue={farFace?.isLimit} cornerSlot={(() => { const first = card !== null && card.driver != null ? <ViewDriverBadge card={card} /> : triedMark; return first === null && cornerMarks === null ? undefined : <>{first}{cornerMarks}</> })()}
       lodMark={farFace?.mark == null ? restsFar : <>{restsFar}{farFace.mark}</>}
-      titleOverride={titleOverride} borderClassOverride={frame}>
+      titleOverride={titleOverride} laneCard={isOlumiCoreLane() ? card ?? undefined : undefined} borderClassOverride={frame}>
       {card === null ? (simple
         // V12 Simple: the question as a slim pill with what core folded behind it (its notes, one line, pressed to open them on the canvas); its
         // date and the chance sentence are the panel's, the date also its hover.

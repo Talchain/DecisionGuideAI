@@ -77,7 +77,7 @@ it('places the hidden bar’s editor beside its aim and clear of the question at
   expect(container.querySelector(`.react-flow__node[data-id="${QUESTION}"]`)).toBeInTheDocument()
   expect(container.querySelector(`.react-flow__node[data-id="${aim}"]`)).toBeInTheDocument()
   expect(container.querySelector(`.react-flow__node[data-id="${bar}"]`)).toBeNull()
-  fireEvent.click(screen.getByTestId(`view-aim-edit-${bar}`))
+  act(() => useLaneInspector.getState().openFigure({ kind: 'card', id: bar }))
   const sheet = screen.getByTestId('lane-inspector')
   expect(sheet).toHaveAttribute('data-box-card', bar)
   expect(screen.getByTestId('inspector-figure-typed')).toHaveFocus()

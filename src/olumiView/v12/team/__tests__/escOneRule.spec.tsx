@@ -160,7 +160,7 @@ describe('escfix: an unregistered popover over a registered layer', () => {
 describe('esc3 task 2 and 3: the canvas\'s surface and the Record form share one order', () => {
   const OPT = 'single_country_test'
   beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); install() })
-  afterEach(() => { uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null, peek: null }); useCanvasStore.getState().clearSelection() })
+  afterEach(() => { uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }); useCanvasStore.getState().clearSelection() })
   it('a Record form with a draft is open, then a card is pressed: the first Escape closes the details box AND clears the selection (the form, older, stays with its draft); the second folds the form and keeps the draft', async () => {
     render(<ToastProvider><LaneEditingLayer /><CommitFormFoot /><RecordStepButton /></ToastProvider>)
     fireEvent.click(await screen.findByTestId('view-next-record'))
