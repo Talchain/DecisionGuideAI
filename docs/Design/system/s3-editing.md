@@ -12,14 +12,14 @@ The table is drawn from the audit's coverage matrix.
 | Element | Directly | Through Olumi | Not possible |
 |---|---|---|---|
 | Framing question | | Change it (Frame: Ask Olumi to change it) | Edit or delete the banner itself |
-| Aim or limit | Rename it; change its target or bound figure; remove an offered link | Its measure, comparator, unit or time reading; add or delete; add links; change direction | Turn an aim into a limit (add the other one instead) |
-| Option | Rename; add one; remove an offered link | Delete; rule out or restore; set what it changes; add links; change direction | Change its kind; type over its chance |
-| Factor or input | Rename; change the figure, between a point and a range; add a standalone figure; set an eligible link's strength; remove an offered link | Restate its unit; delete; add or reverse links; make it a setting; add workings | Convert it to another kind at will; drag a link from it |
-| Calculated result | Rename; edit its inputs; remove an offered formula part | Revise its workings; delete; add links | Type over the result |
+| Aim or limit | Rename it; change its target or bound figure; connect another card to it; remove an offered link | Its measure, comparator, unit or time reading; add or delete; change direction | Turn an aim into a limit (add the other one instead) |
+| Option | Rename; add one; connect it to another card; remove an offered link | Delete; rule out or restore; set what it changes; change direction | Change its kind; type over its chance |
+| Factor or input | Rename; change the figure, between a point and a range; add a standalone figure; connect cards; set an eligible link's strength; remove an offered link | Restate its unit; delete; reverse links; make it a setting; add workings | Convert it to another kind at will |
+| Calculated result | Rename; edit its inputs; connect cards; remove an offered formula part | Revise its workings; delete | Type over the result |
 | Risk | Rename; set its chance and size; add a risk to a figure | Change what it affects or how it works; delete | Change its kind |
 | Claim or note | Add one, attached or standalone; keep Olumi's words | Revise its text (a direct rename can be refused); delete | Change its kind |
 | Open question | Add one | Restate it; delete | Edit or delete Olumi's coaching questions as cards |
-| Link | Set an eligible strength; remove it where Core offers removal | Add one between valid cards; reverse it; change its sign, ends or confidence; edit its wording | Drag a handle to connect two cards |
+| Link | Drag a handle or use Connect to… to add a link where Core accepts it; set an eligible strength; remove it where Core offers removal | Reverse it; change its sign, ends or confidence; edit its wording | |
 | Folded group | Remove one identified line | | Edit the group as a whole (edit its members instead) |
 | Option setting | Change its backing figure where that figure is editable | Change what it sets, to which value and when; add, re-point or remove it | Change the setting line's sign or strength |
 | Your own figure in Team | Give a new contribution | | Update, withdraw or undo a figure already given |
@@ -28,12 +28,15 @@ The table is drawn from the audit's coverage matrix.
 
 Checked in code:
 
-- The board has no link handles (`nodesConnectable={false}`, `ViewCanvas.tsx`).
 - The board has no Delete key (`deleteKeyCode` is null).
 
 ## Graph editing step A
 
 Paul approved step A on 30 November 2026. Resting on a card or focusing it with the keyboard shows a read-only note with served context. A click pins the sheet, which keeps authorship and the folded source. Click an editable figure or use F2 or a double-click on the title to edit on the card. The same field uses one draft, base version and write path on the board and in the sheet. Enter saves a direct edit. “Try a figure” opens the field for a what-if only. Escape cancels the active edit, retains the typed draft and restores focus when its opener is visible.
+
+## Graph editing step C1
+
+Link creation is built in source for L44 or later. The person picks the direction and Core saves the link without a strength. The board redraws from the new View, including Core's explanation if the link leaves an earlier chance uncalculated. The existing saved undo uses the label and version Core offers for the person's latest edit.
 
 ## The editing model
 
@@ -44,7 +47,7 @@ Paul approved the first two delivery stages on 23 November 2026 (Open decisions,
 - The sheet's heading edits the element's name or text.
 - Its value, unit, settings, connections and workings are rows in the sheet. Clicking a field edits it in place.
 - Every other way into an edit goes to the same field on the same record: the card pencil, the card ⋯ menu, a right-click, the Model tab, Frame and results in the panel.
-- Adding a card and making a link open the same sheet in draft mode.
+- Making a link opens the direction picker on the board.
 - A folded group opens a list of its records, so the person can pick one.
 - A calculated result shows its inputs and workings and is clearly read-only.
 - A private figure says whose it is and whether it has been revealed.
@@ -68,6 +71,6 @@ Paul approved the first two delivery stages on 23 November 2026 (Open decisions,
 | Step | What a person gets | Status |
 |---|---|---|
 | 1. Make today's edits coherent | One rename editor, one Add menu and one link-removal confirmation. Frame and Model rows open the exact field. | Built for the lane. Graph editing step A adds direct figure and title editing and a shared editor state. |
-| 2. Change the model's structure directly | Draw and reconnect links. Delete cards with their dependencies shown. Change a card's kind where that is valid. | Needs new Core operations. |
+| 2. Change the model's structure directly | Draw and reconnect links. Delete cards with their dependencies shown. Change a card's kind where that is valid. | C1 link creation and saved undo are built in source. |
 | 3. Edit what an option does and how a result works | Option settings, unit changes with conversion, aim measures and formulas. | Needs new Core operations. |
 | 4. Control your own contribution | Revise, withdraw or supersede your own private figure, and correct it after it is revealed. | Needs new Core operations. |

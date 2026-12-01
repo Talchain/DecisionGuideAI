@@ -18,6 +18,7 @@ import { useShowToast } from '../../../canvas/ToastContext'
 import { useViewStore } from '../../store'
 import { LaneEditForm } from './EditForm'
 import { LaneInspector } from './LaneInspector'
+import { ConnectionEditor } from './ConnectLink'
 import { useCanvasStore } from '../../../canvas/store'
 import { editorBusy, useLaneEditor } from './editorStore'
 import { useLaneInspector } from './inspectorStore'
@@ -114,6 +115,7 @@ export function LaneEditingLayer(): JSX.Element {
       <LaneInspector range={(card) => (view === null ? null : <RangeBar card={card} view={view} />)} />
       <SurfaceForm />
       <AddMenu />
+      <ConnectionEditor />
     </>
   )
 }

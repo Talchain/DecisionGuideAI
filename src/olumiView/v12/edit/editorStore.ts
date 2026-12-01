@@ -2,7 +2,14 @@ import { useLayoutEffect } from 'react'
 import { create } from 'zustand'
 import { useWrites } from '../../../olumiCore/team/writes'
 
-type Editor = { key: string; host: string; writeKey: string; opener?: HTMLElement }
+export type ConnectionStep =
+  | { step: 'drag'; pointer: number }
+  | { step: 'target'; anchor: HTMLElement | { x: number; y: number } }
+  | { step: 'sign'; to: string; fromLabel: string; toLabel: string; anchor: HTMLElement | { x: number; y: number } }
+
+export type Connection = ConnectionStep & { sid: string; base: number; from: string }
+
+type Editor = { key: string; host: string; writeKey: string; opener?: HTMLElement; connection?: Connection }
 type Draft = {
   values: Record<string, string>
   error?: string | null

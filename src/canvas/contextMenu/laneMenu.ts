@@ -19,6 +19,7 @@ import { REVIEW_CHANGES, REVIEW_PROPOSAL, REVIEW_PROPOSAL_ROW, type EditGate } f
 import { isSizeEdit, type EditSpec } from '../../olumiView/v12/edit/EditForm'
 import type { UndoChoice } from '../../olumiView/v12/edit/undo'
 import { canRenameCard } from '../../olumiView/v12/edit/renameCard'
+import { CONNECT_TO } from '../../olumiView/v12/edit/connect'
 import { resolveLinkControl, type LinkControl } from '../../olumiView/layout'
 import { useViewStore } from '../../olumiView/store'
 import { plainWords } from '../../olumiView/plainWords'
@@ -50,6 +51,7 @@ export type LaneMenuCtx = {
     /** Surfaces step 5 (the lane only; absent on the older look): open the details of a card or link with its Value row's field focused. A figure, a risk's size and a link's strength are changed there and nowhere else. */
     readonly openRename?: (id: string) => void
     readonly openRemove?: (control: LinkControl) => void
+    readonly openConnect?: (id: string) => void
     readonly openFigure?: (t: { readonly kind: 'card' | 'link'; readonly id: string }) => void
     readonly review?: () => void
     readonly reviewVersion?: (id: number) => void
@@ -169,6 +171,13 @@ function nodeMenu(target: Extract<ContextTarget, { kind: 'node' }>, c: LaneMenuC
     ask(c, target, [['ask-explain', LANE_MENU_WORDS.explain, 'explain_element'], ['ask-challenge', LANE_MENU_WORDS.challenge, 'challenge_element']]),
   ]
   const edits = [...reviewRow(c), ...(card !== null && !isQuestion ? cardEditRows(card, c) : [])]
+  const connect = c.act.openConnect
+  if (card !== null && !isQuestion && connect !== undefined && (c.gate.ok || c.gate.held)) {
+    edits.push({
+      id: 'connect-to', label: CONNECT_TO, iconId: 'model-link-to', tooltip: '',
+      enabled: c.gate.ok, disabledReason: c.gate.ok ? undefined : c.gate.why, action: () => connect(id),
+    })
+  }
   const prefill = c.act.prefill, name = card?.heading ?? ''
   const asks: MenuEntry[] = card !== null && !isQuestion && prefill !== undefined ? [
     { id: 'ask-add-outcome', label: LANE_MENU_WORDS.addOutcome, icon: ADD_KIND_ICONS.outcome, tooltip: 'Ask Olumi to add an outcome that follows from this', enabled: true, action: () => prefill(`Add an outcome that follows from ${name}: `, LANE_MENU_WORDS.addOutcome, id) },

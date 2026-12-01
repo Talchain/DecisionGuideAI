@@ -23,6 +23,8 @@ export type ItemAnswer = Saved & { record: string } | { record: string; held: 'r
 export type ItemKind = 'choice' | 'risk' | 'claim' | 'assumption' | 'question'
 export type RiskGiven = { readonly chance?: string; readonly change?: string }
 export type UndoBody = { readonly base: number; readonly undoes: number; readonly op: string }
+export type LinkDirection = 'up' | 'down'
+export type CreateLink = { base: number; from: string; to: string; direction: LinkDirection; confidence: 'unsure' }
 
 export const laneWrites = {
   /** A link's strength, as the person typed it: core reads it as it reads a figure, or refuses in the line's own `ask`. */
@@ -35,6 +37,8 @@ export const laneWrites = {
   addItem: (sid: string, base: number, item: { readonly kind: ItemKind; readonly text: string; readonly concerns?: readonly string[] }, op: string) =>
     call<ItemAnswer>('POST', `${at(sid)}/strategy/items`, { base, kind: item.kind, text: item.text, ...(item.concerns === undefined || item.concerns.length === 0 ? {} : { concerns: item.concerns }), op }),
   undo: (sid: string, body: UndoBody) => call<Saved>('POST', `${at(sid)}/undo`, body),
+  createLink: (sid: string, body: CreateLink, op: string) =>
+    call<Saved & { record: string }>('POST', `${at(sid)}/links`, { ...body, op }),
 }
 
 /** An answer that saved a version (a strategy question held on a range, or a stance, saved none). */

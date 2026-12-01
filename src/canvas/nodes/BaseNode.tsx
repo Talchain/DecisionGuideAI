@@ -117,6 +117,10 @@ import {
 import { CardTooltip } from './shared/CardTooltip'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { Hover } from '../../olumiView/look/Hover'
+import { useAnchoredTip } from '../../olumiView/look/Tip'
+import { ConnectHandle } from '../../olumiView/v12/edit/ConnectLink'
+import { linkTargetReason } from '../../olumiView/v12/edit/connect'
+import { useLaneEditor } from '../../olumiView/v12/edit/editorStore'
 import { NODE_TOOLTIP_DELAY_MS } from './shared/nodeTooltip'
 import { usePopoverHover } from '../hooks/usePopoverHover'
 import { isMenuOpen, subscribeMenuOpen } from '../../olumiView/look/menuArbiter'
@@ -516,8 +520,15 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const lines = noteModel === null ? undefined : boardNotesOf(noteModel).cards.get(id)
   const attribution = useMemo(() => laneCard === undefined ? '' : cardAttributionText(authorFactsOf(laneCard, noteModel)), [laneCard, noteModel])
   const note = useBoardNote(laneCard?.id, lines, undefined, attribution)
+  const connectingFrom = useLaneEditor((s) => laneCard === undefined ? undefined : s.active?.connection?.from)
+  const linkSource = connectingFrom === undefined ? undefined : noteModel?.cards.find((card) => card.id === connectingFrom)
+  const targetReason = laneCard === undefined || noteModel === null || linkSource === undefined
+    ? null : linkTargetReason(noteModel, linkSource, laneCard)
+  const targetTip = useAnchoredTip(targetReason ?? undefined)
   const noteNow = useRef(note)
   noteNow.current = note
+  const targetTipNow = useRef(targetTip)
+  targetTipNow.current = targetTip
   const cardHost = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (laneCard === undefined) return
@@ -525,9 +536,12 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
     if (host == null) return
     cardHost.current = host
     const focus = (e: FocusEvent) => {
-      if (e.target === host) noteNow.current.handlers.onFocus({ currentTarget: host } as React.SyntheticEvent<HTMLElement>)
+      if (e.target !== host) return
+      const event = { currentTarget: host } as React.SyntheticEvent<HTMLElement>
+      noteNow.current.handlers.onFocus(event)
+      targetTipNow.current.handlers.onFocus(event)
     }
-    const blur = () => noteNow.current.handlers.onBlur()
+    const blur = () => { noteNow.current.handlers.onBlur(); targetTipNow.current.handlers.onBlur() }
     host.addEventListener('focusin', focus)
     host.addEventListener('focusout', blur)
     return () => {
@@ -536,9 +550,10 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       host.removeEventListener('focusout', blur)
     }
   }, [laneCard?.id, hoverCard.nodeElRef])
+  const describedBy = note.describedBy ?? targetTip.describedBy
   useEffect(() => {
     const host = cardHost.current
-    const description = note.describedBy
+    const description = describedBy
     if (host === null || description === undefined) return
     const previous = host.getAttribute('aria-describedby')
     host.setAttribute('aria-describedby', [previous, description].filter(Boolean).join(' '))
@@ -547,7 +562,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       if (remaining) host.setAttribute('aria-describedby', remaining)
       else host.removeAttribute('aria-describedby')
     }
-  }, [note.describedBy])
+  }, [describedBy])
 
   // Phase 3: Node highlighting
   // React #185 FIX: Return primitive boolean from selector to prevent re-renders
@@ -2008,6 +2023,10 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
       onMouseEnter={laneCard === undefined ? hoverCard.nodeHandlers.onMouseEnter : note.handlers.onPointerEnter}
       onMouseLeave={laneCard === undefined ? hoverCard.nodeHandlers.onMouseLeave : note.handlers.onPointerLeave}
       onMouseDownCapture={laneCard === undefined ? undefined : note.dismiss}
+      onPointerEnter={targetReason === null ? undefined : targetTip.handlers.onPointerEnter}
+      onPointerLeave={targetTip.handlers.onPointerLeave}
+      data-link-card={laneCard?.id}
+      data-link-target={connectingFrom === undefined ? undefined : targetReason === null ? 'open' : 'blocked'}
       role="group"
       {...(compact ? { 'data-simple-compact': '' } : {})}
       aria-label={accessibleName}
@@ -2064,7 +2083,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
         ${isHighlighted && !isAttended ? 'ring-4 ring-info/60 ai-highlight-pulse' : ''}
         ${isAttended ? 'ring-4 ring-info/20' : ''}
         ${isRunChangeSubdued ? 'opacity-30 saturate-50 transition-opacity duration-300' : ''}
-        ${isLensDimmed ? 'opacity-20' : isDimmed ? 'opacity-25' : ''}
+        ${connectingFrom !== undefined && targetReason === null ? 'hover:ring-2 hover:ring-info' : ''}
+        ${targetReason !== null ? 'opacity-40' : isLensDimmed ? 'opacity-20' : isDimmed ? 'opacity-25' : ''}
       `}
       style={{
         // Analysis-graph projection: an info RING around a viewed driver node.
@@ -3266,7 +3286,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
 
       {/* Never beside the inspector (v3.1 row 6: a click opens only the
           inspector) and never over the on-card rename field. */}
-      {laneCard !== undefined ? note.tip : <NodeHoverCard
+      {laneCard !== undefined ? <>{note.tip}{targetTip.tip}<ConnectHandle card={laneCard} /></> : <NodeHoverCard
         nodeId={id}
         nodeType={nodeType}
         data={data as Record<string, unknown> | undefined}

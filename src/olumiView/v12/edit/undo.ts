@@ -60,7 +60,7 @@ export type UndoChoice =
 
 /** The saved edit core offers, if it offers one now: available, and it names the version it undoes. */
 const offered = (vu: ViewUndo | null): { undoes: number; label: string } | null =>
-  vu !== null && vu.available && vu.version !== null ? { undoes: vu.version, label: vu.label ?? UNDO_WORDS.undo } : null
+  vu !== null && vu.available && vu.version !== null && vu.label !== null ? { undoes: vu.version, label: vu.label } : null
 
 /** What Undo would do now. Pure. */
 export function chooseUndo(s: Pick<LayoutUndoState, 'undo' | 'savedSeq'>, vu: ViewUndo | null): UndoChoice {

@@ -15,14 +15,14 @@ const tip = (c: UndoChoice): string => (c.kind === 'none' ? c.note : c.note === 
 /** The two answers core's reason can be when nothing of the person's is there to undo, said as the board does. */
 export const NOTHING_TO_UNDO = 'Undo: nothing of yours to undo yet'
 /**
- * The control's accessible name carries its reason, as the hover does: "Undo: <core's label>" for a saved edit (core's `model.undo.label`, as given),
+ * The control's accessible name carries its reason, as the hover does: core's label for a saved edit (core's `model.undo.label`, as given),
  * the plain "Undo move" for a dragged card, and for a disabled one why it is (core's `why_not` when it gave one, else the board's words).
  * Redo keeps its own plain name (it is drawn only when there is something to put back).
  */
 export function undoNameOf(c: UndoChoice, dir: 'undo' | 'redo' = 'undo'): string {
   if (dir === 'redo') return c.label
   if (c.kind === 'layout') return c.label
-  if (c.kind === 'saved') return c.label === UNDO_WORDS.undo ? c.label : `Undo: ${c.label}`
+  if (c.kind === 'saved') return c.label
   return c.note === UNDO_WORDS.nothingToUndo || c.note === UNDO_WORDS.savedNotYet ? NOTHING_TO_UNDO : `Undo: ${c.note}`
 }
 

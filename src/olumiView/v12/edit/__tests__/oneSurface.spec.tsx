@@ -5,25 +5,28 @@
  * pop-up is never up while one is. Each is bound by the test ids the components render.
  */
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ViewCanvas } from '../../../ViewCanvas'
 import { ViewComposer, useViewChat } from '../../../ViewChat'
 import { currentModel, useViewStore } from '../../../store'
 import { useCanvasStore } from '../../../../canvas/store'
-import { drawViewCanvas } from '../../../canvas'
+import { drawViewCanvas, useViewCanvas } from '../../../canvas'
 import { causalPlaces, drawKindOf } from '../../../layout'
 import { connectionsOf } from '../../inspect/connections'
 import { canvasChromeMenuBoundary, MENU_ROW } from '../../../look/menu'
 import { LENSES_TESTID } from '../../lenses/LensesMenu'
+import { useSimpleLevel } from '../../simpleStore'
 import { HOVER_CARD_OPEN_DELAY_MS } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
 import { useLaneInspector } from '../inspectorStore'
+import { CONNECT_WORDS } from '../connect'
 import { useFrameStage } from '../../frame/useFrameStage'
 import { anchorOf, FORM_MIN_SHOWN, freeCanvas, placeBeside } from '../placeBeside'
 import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import type { View } from '../../../client'
-import { approved, install, uninstall } from './harness'
+import { BASE, SID, approved, install, uninstall } from './harness'
 
 vi.mock('../../../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
 // Use the attention note's board shell without depending on its placement measurements.
@@ -43,12 +46,17 @@ afterEach(() => { lane.on = true; attention.visible = false; cleanup(); useLaneI
 const FIG = 'starting_customers', FIG2 = 'customer_target', OPT = 'broader_entry', OTHER = 'single_country_test'
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
 let root: HTMLElement
-async function board(withComposer = false, view: View = approved()) {
+function DrawFromView() {
+  useViewCanvas(true)
+  return null
+}
+
+async function board(withComposer = false, view: View = approved(), redraw = false) {
   const stub = install(view)
   const model = currentModel({ view, error: null, stale: false })!
   const places = await causalPlaces(model, new Map())
   act(() => { drawViewCanvas(model, places) })
-  root = render(<div style={{ width: 1232, height: 704 }}><ViewCanvas />{withComposer ? <ViewComposer /> : null}</div>).container
+  root = render(<div style={{ width: 1232, height: 704 }}><ViewCanvas />{withComposer ? <ViewComposer /> : null}{redraw ? <DrawFromView /> : null}</div>).container
   await settle()
   return stub
 }
@@ -89,6 +97,157 @@ it('a card’s More actions button reaches the same focused rename heading as ri
   fireEvent.click(row('Rename'))
   expect(screen.getByTestId('lane-inspector-name')).toHaveFocus()
   expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', OPT)
+})
+
+describe('C1 board link creation', () => {
+  afterEach(() => act(() => useSimpleLevel.setState(useSimpleLevel.getInitialState())))
+  const cardRoot = (id: string) => node(id).querySelector<HTMLElement>('[data-link-card]')!
+  const handle = (id: string) => cardRoot(id).querySelector<HTMLButtonElement>('button[aria-label^="Connect from"]')!
+  const signMenu = () => screen.getByRole('menu', { name: CONNECT_WORDS.chooseDirection })
+  const sign = (name = CONNECT_WORDS.increases) => within(signMenu()).getByRole('menuitem', { name })
+  const pointer = (type: string, target: Element) => {
+    const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true })
+    Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' } })
+    fireEvent(target, event)
+  }
+  const pickViaMenu = (from = FIG, to = FIG2) => {
+    const model = useViewStore.getState().view!.model!
+    fireEvent.click(node(from).querySelector('[data-card-menu-opener]')!)
+    fireEvent.click(row('Connect to…'))
+    const targetList = screen.getByRole('menu', { name: 'Connect to…' })
+    fireEvent.click(within(targetList).getByRole('menuitem', { name: model.cards.find((card) => card.id === to)!.heading }))
+  }
+  const create = (from: string, to: string, direction: 'up' | 'down', base = BASE) => ({
+    method: 'POST', path: `/api/scenarios/${SID}/links`,
+    body: { base, from, to, direction, confidence: 'unsure', op: expect.stringMatching(/^[a-zA-Z0-9-]{8,64}$/) },
+  })
+
+  it.each(['simple', 'working'] as const)('drags, posts once and redraws a served withheld chance and undo on the %s board', async (level) => {
+    useSimpleLevel.setState({ levels: { [SID]: level } })
+    const original: View = JSON.parse(readFileSync('src/olumiView/golden/bakery.view.json', 'utf8'))
+    const initial: View = { ...original, id: SID }
+    const source = 'second_oven', target = 'sell_360', record = 'new_influence'
+    const model = initial.model!, option = model.cards.find((card) => card.id === source)!, headline = option.headline!
+    const reason = 'The chance rests on the link “A second oven → Sell at least 360 loaves a week”, which is in words, never calculated.'
+    const undo = { available: true, version: 9, n: 2, label: 'Undo: Added a link from "A second oven" to "Sell at least 360 loaves a week".', why_not: null }
+    const next: View = {
+      ...initial,
+      version: { ...initial.version!, id: 9, n: 2 },
+      model: {
+        ...model, edit_base: 9, undo,
+        links: [...model.links, { ...model.links[0]!, from: source, to: target, kind: 'plain', role: 'effect',
+          records: [record], label: '+', title: 'link in words', remove: { record, part: null } }],
+        cards: model.cards.map((card) => card.id !== source ? card : {
+          ...option, headline: { ...headline, state: 'none', text: 'No chance yet', title: reason, why: reason, range: null, add: null, shared: false, bare_fallback: true },
+          rows: [{ kind: 'none', aim_id: target, text: reason, title: reason, blocked_by: [{ ref: record, role: 'link' }] }],
+        }),
+      } as View['model'],
+    }
+    const restored: View = {
+      ...initial, version: { ...initial.version!, id: 12, n: 3 },
+      model: { ...model, edit_base: 12 },
+    }
+    await board(false, initial, true)
+    const posts: unknown[] = []
+    setTeamFetch((async (url: unknown, init?: RequestInit) => {
+      const path = String(url), method = init?.method ?? 'GET'
+      if (path === '/api/me') return new Response(JSON.stringify({ me: { id: initial.you_id } }))
+      if (method === 'POST') {
+        posts.push({ method, path, body: JSON.parse(String(init?.body)) })
+        const response = posts.length === 1 ? { version: 9, n: 2, receipt: 'approve:8', record } : { version: 12, n: 3, receipt: 'approve:11' }
+        return new Response(JSON.stringify(response), { status: 201 })
+      }
+      return new Response(JSON.stringify(posts.length === 0 ? initial : posts.length === 1 ? next : restored))
+    }) as typeof fetch)
+    expect(screen.getByTestId('lane-undo')).toBeDisabled()
+    await waitFor(() => expect(node(source)).toHaveTextContent(headline.text))
+    pointer('pointerdown', handle(source))
+    pointer('pointerup', cardRoot(target))
+    expect(posts).toEqual([])
+    const increases = sign()
+    fireEvent.click(increases)
+    fireEvent.click(increases)
+    const withheldMark = level === 'simple' ? '[data-simple-face="no-chance"]' : '[data-ok-face="none"]'
+    await waitFor(() => expect(node(source).querySelector(withheldMark)).toBeInTheDocument())
+    expect(node(source)).not.toHaveTextContent(headline.text)
+    expect(posts).toEqual([create(source, target, 'up', model.edit_base!)])
+    expect(useCanvasStore.getState().edges.some((edge) => edge.source === source && edge.target === target)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: undo.label }))
+    await waitFor(() => expect(posts[1]).toEqual({
+      method: 'POST', path: `/api/scenarios/${SID}/undo`, body: { base: 9, undoes: undo.version, op: expect.any(String) },
+    }))
+    await waitFor(() => expect(screen.getByTestId('lane-undo')).toBeDisabled())
+    await waitFor(() => expect(node(source)).toHaveTextContent(headline.text))
+    expect(useCanvasStore.getState().edges.some((edge) => edge.source === source && edge.target === target)).toBe(false)
+  })
+
+  it('dims source and known duplicates and explains the reason in a Tip', async () => {
+    const view = approved()
+    view.model!.links.push({ ...view.model!.links[0]!, kind: 'plain', from: FIG, to: FIG2,
+      proposed: false, remove: { record: 'existing_influence', part: null } })
+    const stub = await board(false, view)
+    pointer('pointerdown', handle(FIG))
+    expect(cardRoot(FIG)).toHaveAttribute('data-link-target', 'blocked')
+    expect(cardRoot(FIG2)).toHaveClass('opacity-40')
+    pointer('pointerover', cardRoot(FIG))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(CONNECT_WORDS.selfLink)
+    pointer('pointerout', cardRoot(FIG))
+    pointer('pointerover', cardRoot(FIG2))
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(CONNECT_WORDS.duplicateLink('Current customer base', 'Customer target')))
+    pointer('pointerup', cardRoot(FIG2))
+    expect(screen.queryByRole('menu', { name: CONNECT_WORDS.chooseDirection })).toBeNull()
+    expect(stub.posts()).toEqual([])
+  })
+
+  it('posts the same request through the card menu and keyboard pickers', async () => {
+    const stub = await board()
+    pickViaMenu()
+    act(() => sign(CONNECT_WORDS.decreases).focus())
+    fireEvent.keyDown(sign(CONNECT_WORDS.decreases), { key: 'Enter' })
+    await waitFor(() => expect(stub.posts()).toEqual([create(FIG, FIG2, 'down')]))
+    await waitFor(() => expect(screen.queryByRole('menu', { name: CONNECT_WORDS.chooseDirection })).toBeNull())
+  })
+
+  it.each([
+    [400, 'self_link', CONNECT_WORDS.selfLink],
+    [409, 'duplicate_link', CONNECT_WORDS.duplicateLink('Starting customers', 'Customer target')],
+    [409, 'linkEnds', 'A link starts from an option, a figure or a risk, and goes to a figure, an aim or a limit.'],
+    [409, 'linkStops', 'Adding this link would stop the model from running.'],
+    [400, 'linkOp', 'That operation id is not valid: use 8 to 64 letters, digits or hyphens.'],
+    [409, 'USED_OP', 'this operation id was already used for a different request; send a new one'],
+    [409, 'stale', 'this was changed on a different version; reload and add it again'],
+    [409, 'pending', 'approve or set aside the pending change first'],
+  ] as const)('renders the %s %s refusal verbatim', async (status, code, error) => {
+    const stub = await board()
+    stub.answer = { status, body: { code, error } }
+    pickViaMenu()
+    if (code === 'stale') {
+      const view = useViewStore.getState().view!
+      act(() => useViewStore.setState({ view: { ...view, model: { ...view.model!, edit_base: BASE + 1 } } }))
+    }
+    fireEvent.click(sign())
+    expect((await within(signMenu()).findByRole('alert')).textContent).toBe(error)
+    expect(stub.posts()).toEqual([create(FIG, FIG2, 'up')])
+  })
+
+  it('C1: Escape during a handle drag cancels and posts nothing', async () => {
+    const stub = await board()
+    pointer('pointerdown', handle(FIG))
+    expect(cardRoot(FIG2)).toHaveAttribute('data-link-target', 'open')
+    fireEvent.keyDown(handle(FIG), { key: 'Escape' })
+    expect(cardRoot(FIG2)).not.toHaveAttribute('data-link-target')
+    pointer('pointerup', cardRoot(FIG2))
+    expect(screen.queryByRole('menu', { name: CONNECT_WORDS.chooseDirection })).toBeNull()
+    expect(stub.posts()).toEqual([])
+  })
+
+  it('cancels the direction picker with Escape before any POST', async () => {
+    const stub = await board()
+    pickViaMenu()
+    fireEvent.keyDown(sign(), { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: CONNECT_WORDS.chooseDirection })).toBeNull()
+    expect(stub.posts()).toEqual([])
+  })
 })
 
 it.each(['goal', 'limit'] as const)('Frame Edit on a %s closes the stage and focuses the backing figure', async (family) => {
@@ -211,7 +370,8 @@ describe('surfaces step 2: one thing open at a time', () => {
   })
 
   it('ONE-8 a "Your figure" save in flight holds the details panel open: empty-canvas press, Escape and another surface leave it; core\'s refusal then lands in it', async () => {
-    await board()
+    const view = approved()
+    await board(false, view)
     await OPENERS.details()
     act(() => { useLaneInspector.getState().open({ kind: 'card', id: FIG }) })
     let release: (r: Response) => void = () => {}
@@ -222,6 +382,7 @@ describe('surfaces step 2: one thing open at a time', () => {
       const method = init?.method ?? 'GET'
       calls.push(`${method} ${String(u)}`)
       if (method === 'POST') return held
+      if (String(u) === '/api/me') return new Response(JSON.stringify({ me: { id: view.you_id, name: view.you } }))
       return new Response(JSON.stringify(useViewStore.getState().view), { status: 200 })
     }) as unknown as typeof fetch)
     fireEvent.change(screen.getByTestId('inspector-figure-typed'), { target: { value: '1200' } })

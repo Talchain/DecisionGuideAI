@@ -16,6 +16,7 @@ import { editGateNow } from '../../olumiView/v12/edit/editGate'
 import { openLaneForm, openLinkRemoval } from '../../olumiView/v12/edit/structuralEdits'
 import { type EditSpec } from '../../olumiView/v12/edit/EditForm'
 import { openRenameCard } from '../../olumiView/v12/edit/renameCard'
+import { startConnection } from '../../olumiView/v12/edit/connect'
 import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
 import { clearLayoutUndo, pressUndo, useUndoChoices } from '../../olumiView/v12/edit/undo'
 import { askAI } from './actions'
@@ -28,10 +29,11 @@ type Toast = (message: string, type: 'error' | 'info' | 'success' | 'warning') =
 type CtxOptions = {
   showToast: Toast; onClose: () => void; openForm: (spec: EditSpec) => void
   openRemove?: LaneMenuCtx['act']['openRemove']
+  openConnect?: LaneMenuCtx['act']['openConnect']
   interactionMode?: 'select' | 'hand'; onSetInteractionMode?: (mode: 'select' | 'hand') => void
 }
 export function useLaneCtx(o: CtxOptions): LaneMenuCtx {
-  const { showToast, onClose, openForm, openRemove, interactionMode, onSetInteractionMode } = o
+  const { showToast, onClose, openForm, openRemove, openConnect, interactionMode, onSetInteractionMode } = o
   const view = useViewStore((s) => s.view), at = useViewStore((s) => s.at), stale = useViewStore((s) => s.stale), error = useViewStore((s) => s.error), sid = useViewStore((s) => s.sid)
   const me = useMe((s) => s.me)
   const level = useLevel()
@@ -42,6 +44,7 @@ export function useLaneCtx(o: CtxOptions): LaneMenuCtx {
     act: {
       open: openForm,
       openRemove,
+      openConnect,
       openDetails: (t) => { useLaneInspector.getState().open(t); onClose() },
       // Surfaces step 5: on the lane a figure is changed in the details' Value row, whichever control asked. The older look keeps its small form.
       openRename: isOlumiCoreLane() ? (id) => { if (openRenameCard(id)) onClose() } : undefined,
@@ -56,7 +59,7 @@ export function useLaneCtx(o: CtxOptions): LaneMenuCtx {
       setMode: onSetInteractionMode === undefined ? undefined : (m) => { onSetInteractionMode(m); onClose() },
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [view, at, stale, error, sid, me, level, undo, interactionMode, onSetInteractionMode, openForm, openRemove, onClose, showToast])
+  }), [view, at, stale, error, sid, me, level, undo, interactionMode, onSetInteractionMode, openForm, openRemove, openConnect, onClose, showToast])
 }
 
 export function useLaneMenu(o: CtxOptions & { target: ContextTarget }): MenuEntry[] {
@@ -74,6 +77,10 @@ export const useLaneItems: MenuItemsHook = (o) => {
   const openRemove = useCallback((link: Parameters<typeof openLinkRemoval>[0]) => {
     openLinkRemoval(link, o.target.opener)
   }, [o.target.opener])
-  const items = useLaneMenu({ target: o.target, showToast: o.showToast, onClose: o.onClose, openForm, openRemove, interactionMode: o.interactionMode, onSetInteractionMode: o.onSetInteractionMode })
+  const opener = o.target.opener
+  const openConnect = useCallback((id: string) => {
+    startConnection(id, { step: 'target', anchor: opener ?? { x, y } }, opener)
+  }, [opener, x, y])
+  const items = useLaneMenu({ target: o.target, showToast: o.showToast, onClose: o.onClose, openForm, openRemove, openConnect, interactionMode: o.interactionMode, onSetInteractionMode: o.onSetInteractionMode })
   return { items, overlay: null }
 }

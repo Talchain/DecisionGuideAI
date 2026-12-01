@@ -216,7 +216,8 @@ describe('the newest next step is not repeated above the composer', () => {
 
 describe('Undo\'s accessible name carries its reason', () => {
   it('core\'s label for a saved edit, the plain move, and why a disabled one is', () => {
-    expect(undoNameOf({ kind: 'saved', undoes: 2, label: 'keeping the idea about the sign-in sheet', note: null })).toBe('Undo: keeping the idea about the sign-in sheet')
+    const label = 'Undo: keeping the idea about the sign-in sheet'
+    expect(undoNameOf({ kind: 'saved', undoes: 2, label, note: null })).toBe(label)
     expect(undoNameOf({ kind: 'saved', undoes: 2, label: UNDO_WORDS.undo, note: null })).toBe('Undo')
     expect(undoNameOf({ kind: 'layout', label: UNDO_WORDS.move, note: null })).toBe('Undo move')
     expect(undoNameOf({ kind: 'none', label: UNDO_WORDS.undo, note: UNDO_WORDS.nothingToUndo })).toBe(NOTHING_TO_UNDO)
