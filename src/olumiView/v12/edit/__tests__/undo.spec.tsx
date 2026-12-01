@@ -10,6 +10,7 @@ import { useCanvasStore } from '../../../../canvas/store'
 import { viewUndoOf } from '../editRoutes'
 import { chooseRedo, chooseUndo, clearLayoutUndo, noteSavedVersion, pressUndo, recordLayoutMove, trackLayoutMoves, UNDO_WORDS, useLayoutUndo } from '../undo'
 import { UndoControl } from '../../UndoControl'
+import { useFrameStage } from '../../frame/useFrameStage'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useViewStore } from '../../../store'
 import type { View } from '../../../client'
@@ -22,7 +23,7 @@ const CORE = { available: true, version: 7, n: 3, label: 'Undo: rename of Entry'
 const NONE = (why: string | null) => ({ available: false, version: null, n: null, label: null, why_not: why })
 const viewUndo = (u: unknown) => viewUndoOf(withUndo(u))
 beforeEach(() => { stub = install(); clearLayoutUndo(); useLayoutUndo.setState({ undo: [], redo: [], seq: 0, savedSeq: 0, last: null }) })
-afterEach(() => { cleanup(); uninstall(); useCanvasStore.setState({ nodes: [] } as never) })
+afterEach(() => { cleanup(); uninstall(); useCanvasStore.setState({ nodes: [] } as never); useFrameStage.setState({ open: false, armedFor: null }) })
 const nodes = (xs: Array<[string, number, number]>) => useCanvasStore.setState({ nodes: xs.map(([id, x, y]) => ({ id, type: 'viewCard', position: { x, y }, data: {} })) } as never)
 const at = (id: string) => useCanvasStore.getState().nodes.find((n) => n.id === id)!.position
 
@@ -151,5 +152,18 @@ describe('the control and the keys', () => {
     mount()
     fireEvent.click(screen.getByTestId('lane-undo'))
     expect(await screen.findByText('Priya has changed the model since your last change, so it cannot be undone here.')).toBeInTheDocument()
+  })
+  it('Ctrl+Z writes a saved undo only when the Frame is closed', async () => {
+    useViewStore.setState({ view: withUndo(CORE) })
+    useFrameStage.getState().show()
+    mount()
+
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true }) })
+    expect(stub.posts()).toHaveLength(0)
+
+    useFrameStage.getState().hide()
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true }) })
+    await waitFor(() => expect(stub.posts()).toHaveLength(1))
+    expect(stub.posts()[0]!.path).toBe(`/api/scenarios/${SID}/undo`)
   })
 })

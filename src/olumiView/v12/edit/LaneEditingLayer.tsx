@@ -23,6 +23,7 @@ import { editorBusy, useLaneEditor } from './editorStore'
 import { useLaneInspector } from './inspectorStore'
 import { useEscapeLayer } from './escapeLayers'
 import { RangeBar } from '../scale/RangeBar'
+import { useFrameStage } from '../frame/useFrameStage'
 import { clearLayoutUndo, noteSavedVersion, pressUndo, trackLayoutMoves, undoChoicesNow } from './undo'
 
 /** Is the keyboard's target a place text is typed? ⌘Z there is the field's own undo. */
@@ -99,6 +100,7 @@ export function LaneEditingLayer(): JSX.Element {
   }, [sid, n])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (useFrameStage.getState().open) return
       if (e.defaultPrevented || e.altKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || isTypingTarget(e.target)) return
       // Nothing to undo or redo: the key does nothing (no error toast for a stray press; the control's tooltip carries core's words).
       if (undoChoicesNow()[e.shiftKey ? 'redo' : 'undo'].kind === 'none') return

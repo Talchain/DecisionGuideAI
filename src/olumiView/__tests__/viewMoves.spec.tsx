@@ -8,9 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import golden from '../golden/whatif.view.json'
+import hiring from '../fixtures/real/hiring-unchecked-first.view3.json'
 import type { View } from '../client'
 import { ViewChat, useViewChat } from '../ViewChat'
 import { useViewStore } from '../store'
+import { useViewLens } from '../lens'
+import { useFrameStage } from '../v12/frame/useFrameStage'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 
 const base = golden as unknown as View
@@ -36,7 +39,12 @@ beforeEach(() => {
   }) as unknown as typeof fetch)
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-441113f79584', sid: SID, view: served, status: 'ready', error: null, stale: false })
 })
-afterEach(() => { cleanup(); setTeamFetch(null); setPagePerson(null); useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null }) })
+afterEach(() => {
+  cleanup(); setTeamFetch(null); setPagePerson(null)
+  useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null })
+  useViewLens.setState({ lens: 'full' })
+  useFrameStage.setState({ open: false, armedFor: null })
+})
 const posts = () => calls.filter((c) => c.method === 'POST')
 const reads = () => calls.filter((c) => c.method === 'GET' && c.path.startsWith(`/api/scenarios/${SID}/view`)).length
 
@@ -80,6 +88,22 @@ describe('the coach\'s next move is one tap', () => {
     await waitFor(() => expect(useViewChat.getState().said).toBe(BUSY))
     expect(useViewChat.getState().gone ?? null).toBeNull()
     expect(screen.getByTestId('view-next-move')).toBeTruthy()
+  })
+
+  it('a pre-mortem move refused with 409 opens the entry lens and closes the Frame', async () => {
+    const session = (hiring as unknown as View).session
+    served = { ...withMove('pre_mortem'), session }
+    refuse = { status: 409, error: session.pre_mortem!.gate }
+    useViewStore.setState({ view: served })
+    useViewLens.setState({ lens: 'full' })
+    useFrameStage.getState().arm(SID)
+    render(<ViewChat />)
+
+    await act(async () => { fireEvent.click(screen.getByTestId('view-next-move')) })
+
+    await waitFor(() => expect(useViewLens.getState().lens).toBe('premortem'))
+    expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'pre_mortem', at: NEXT.at, op: expect.any(String) } }])
+    expect(useFrameStage.getState().open).toBe(false)
   })
 
   it('any other refusal keeps the tap, in core\'s words, and reads nothing again (a move that may be taken still)', async () => {

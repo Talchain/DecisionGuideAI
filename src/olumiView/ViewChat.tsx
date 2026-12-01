@@ -21,6 +21,7 @@ import { verdictOf } from './verdict'
 import { toReadOf } from './toRead'
 import { useViewStore } from './store'
 import { usePreMortemGate, useViewLens } from './lens'
+import { useFrameStage } from './v12/frame/useFrameStage'
 import { chatQuestionsAllOf, isFirstLook, readingHeadingOf, figureFirstOf, nextCardsOf, olumiKey, optionInFocusOf, restingRingOf, sessionOf, type Session } from './layout'
 import { derivedUuidOf } from '../olumiCore/team/sid'
 import { isForThisPage, useMe } from '../olumiCore/me'
@@ -1513,6 +1514,7 @@ async function openPreMortemEntry(): Promise<boolean> {
   await useViewStore.getState().refresh()
   if (useViewStore.getState().view?.session?.pre_mortem?.state !== 'closed') return false
   useViewLens.setState({ lens: 'premortem' })
+  useFrameStage.getState().hide()
   return true
 }
 

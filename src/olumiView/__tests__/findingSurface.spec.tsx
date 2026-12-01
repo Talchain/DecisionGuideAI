@@ -84,7 +84,7 @@ describe('the figure routes to its record', () => {
     { name: 'shows a directly drawn card from the panel and closes the Frame', fronted: true, frame: true },
     { name: 'shows a directly drawn card from the panel with the Frame closed', fronted: true, frame: false },
   ])('$name', ({ fronted, frame }) => {
-    const view = withFigure(base())
+    const view = fronted ? withFigure(base()) : noResult(withFigure(base()))
     const { container } = mountSurfaces(view, { fronted, frame })
     expect(screen.queryByTestId('frame-stage') !== null).toBe(frame)
     if (frame && fronted) frameWithoutFinding()
@@ -104,7 +104,7 @@ describe('the figure routes to its record', () => {
     { name: 'leaves the Frame open when the panel figure cannot be placed', fronted: true },
   ])('$name', ({ fronted }) => {
     vi.mocked(recordReach).mockReturnValue(null)
-    const view = withFigure(base())
+    const view = fronted ? withFigure(base()) : noResult(withFigure(base()))
     const { container } = mountSurfaces(view, { fronted, frame: true })
     const frame = fronted ? frameWithoutFinding() : screen.getByTestId('frame-stage')
     const surface = fronted ? 'panel' : 'frame'
@@ -117,7 +117,7 @@ describe('the figure routes to its record', () => {
   })
 
   it('draws the Frame finding without a button when it names no figure', () => {
-    const { container } = mountSurfaces(base(), { fronted: false, frame: true })
+    const { container } = mountSurfaces(noResult(base()), { fronted: false, frame: true })
     const finding = container.querySelector('[data-finding="frame"]')
     expect(finding).toHaveTextContent(FINDING.text)
     expect(finding?.querySelector('[data-finding-figure]')).toBeNull()
@@ -135,13 +135,19 @@ describe('the finding is drawn in at most one surface', () => {
     cleanup()
     expect(drawnAt(withLead(base()), { fronted: true, frame: true })).toEqual([])
   })
-  it('P3 with the Olumi panel off screen, the open Frame alone draws the finding under the decision', () => {
-    expect(drawnAt(base(), { fronted: false, frame: false })).toEqual(['question'])
+  it('P3 with the Olumi panel off screen and no result, the open Frame alone draws the finding under the decision', () => {
+    expect(drawnAt(noResult(base()), { fronted: false, frame: false })).toEqual(['question'])
     cleanup()
-    expect(drawnAt(base(), { fronted: false, frame: true })).toEqual(['frame'])
+    expect(drawnAt(noResult(base()), { fronted: false, frame: true })).toEqual(['frame'])
     const finding = screen.getByTestId('frame-question').nextElementSibling
     expect(finding).toHaveAttribute('data-finding', 'frame')
     expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
+  })
+  it('with a calculated result and Olumi off screen, the question owns the finding while the Frame is open', () => {
+    const view = base()
+    expect(findingSurfaceOf(view, { olumiFronted: false, frameShown: true })).toBe('question')
+    expect(drawnAt(view, { fronted: false, frame: true })).toEqual(['question'])
+    frameWithoutFinding()
   })
   it('P4 with Olumi fronted and no calculated result, only the open Frame draws the finding sentence', () => {
     expect(drawnAt(noResult(withFigure(base())), ON)).toEqual(['question'])
@@ -166,7 +172,8 @@ describe('the finding is drawn in at most one surface', () => {
     for (const [view, fronted, closed, open] of [
       [base(), true, 'panel', 'panel'],
       [withLead(base()), true, null, null],
-      [base(), false, 'question', 'frame'],
+      [base(), false, 'question', 'question'],
+      [noResult(base()), false, 'question', 'frame'],
       [noResult(base()), true, 'question', 'frame'],
       [withFinding(base(), null), true, null, null],
       [null, true, null, null],

@@ -1,7 +1,7 @@
 /**
  * The Olumi panel, Frame and question card draw Core's `run.finding` only when named here.
  *  - 'panel': the Olumi tab is fronted, an option has a calculated result and the newest answered reply draws no lead.
- *  - 'frame': otherwise, while the Frame stands over the canvas.
+ *  - 'frame': the Frame stands over the canvas and no option has a calculated result.
  *  - 'question': otherwise, on the question card.
  *  - null: Core sends no finding, or the fronted results panel already draws the fact in its newest lead.
  */
@@ -19,9 +19,10 @@ export const useDockFrontsOlumi = create<{ fronted: boolean; set: (fronted: bool
 
 export const findingSurfaceOf = (view: Pick<View, 'model' | 'chat' | 'draft' | 'turn'> | null, ui: { olumiFronted: boolean; frameShown: boolean }): FindingSurface | null => {
   if (findingOf(view?.model) === null) return null
+  const hasResult = hasAnyResult(view?.model)
   // While the Olumi tab is on screen and an option has a result, the panel owns this fact: it draws the finding, or nothing where its newest lead already says it.
-  if (ui.olumiFronted && hasAnyResult(view?.model)) return newestLeadDrawn(view) === null ? 'panel' : null
-  return ui.frameShown ? 'frame' : 'question'
+  if (ui.olumiFronted && hasResult) return newestLeadDrawn(view) === null ? 'panel' : null
+  return ui.frameShown && !hasResult ? 'frame' : 'question'
 }
 
 export const useFindingSurface = (): FindingSurface | null => {
