@@ -68,10 +68,11 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
     }
   }
 
+  const detailType = face ? typography.viewLabel : typography.viewPanelMeta
   const field = draft === undefined ? null : (
     <span className="nodrag nopan block" data-card-action="" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <input ref={input} aria-label="Name" data-testid={face ? 'face-name' : 'lane-inspector-name'} autoComplete="off" value={draft.values.label} readOnly={sending}
-        className={`w-full rounded-sm border border-field bg-panel ${face ? 'ok-card-badge-inset' : 'px-2 py-1'} ${FOCUS}`}
+        className={`w-full rounded-sm border border-field bg-panel ${face ? `ok-card-badge-inset ${typography.viewTitle}` : 'px-2 py-1'} ${FOCUS}`}
         onChange={(e) => useLaneEditor.getState().update(draftKey, { values: { ...draft.values, label: e.target.value }, error: null })}
         onKeyDown={(e) => {
           e.stopPropagation()
@@ -80,8 +81,8 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
           if (e.key === 'Escape' && !sending) useLaneEditor.getState().release(true)
           if (e.key === 'Enter') void save()
         }} />
-      {draft.error == null ? null : <span role="alert" className={`${typography.viewPanelMeta} block text-warning-ink`}>{draft.error}</span>}
-      {at.ok || sending ? null : <span className={`${typography.viewPanelMeta} block text-text-light`}>{at.why}</span>}
+      {draft.error == null ? null : <span role="alert" className={`${detailType} block text-warning-ink`}>{draft.error}</span>}
+      {at.ok || sending ? null : <span className={`${detailType} block text-text-light`}>{at.why}</span>}
     </span>
   )
   if (face) return <>{field ?? children}</>

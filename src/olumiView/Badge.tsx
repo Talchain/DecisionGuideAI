@@ -9,9 +9,7 @@ import { controls } from '../styles/controls'
 import { useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { HoverButton } from './look/Hover'
-import { TIP_GAP } from './look/Tip'
-import { placeHost } from './look/placeHost'
-import { placeNear } from './look/placeNear'
+import { placeFloat } from './look/placeFloat'
 import type { ViewCard } from './client'
 import { useViewStore } from './store'
 import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
@@ -53,23 +51,8 @@ export function BadgePreview({ cardId, badge, button, words, summary, children }
       const anchor = opener.current
       if (newState !== 'open' || anchor === null) return
 
-      current.style.removeProperty('--ok-change-h')
-      const openerRect = anchor.getBoundingClientRect()
-      const panelRect = current.getBoundingClientRect()
-      const open = placeHost.openBoxes().filter((box) => !(
-        box.left === panelRect.left && box.right === panelRect.right &&
-        box.top === panelRect.top && box.bottom === panelRect.bottom
-      ))
-      const { left, top, maxHeight } = placeNear(openerRect, panelRect, {
-        region: placeHost.regionFor(anchor),
-        open,
-        cards: placeHost.cards(anchor),
-        gap: TIP_GAP,
-        limit: TIP_GAP,
-      })
-      current.style.setProperty('--ok-change-x', `${left}px`)
-      current.style.setProperty('--ok-change-y', `${top}px`)
-      if (maxHeight !== null) current.style.setProperty('--ok-change-h', `${maxHeight}px`)
+      placeFloat(current, { element: anchor },
+        { x: '--ok-change-x', y: '--ok-change-y', height: '--ok-change-h' }, 'self')
     }
     current.addEventListener('toggle', toggle)
     return () => current.removeEventListener('toggle', toggle)

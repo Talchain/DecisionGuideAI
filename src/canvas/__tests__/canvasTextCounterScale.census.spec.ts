@@ -347,6 +347,8 @@ const FOREIGN_RENDERED = [
   // with `typography.nodeLabel` (11px × --canvas-label-scale). Both are drawn inside the transform and counter-scale with the card.
   'src/olumiView/Badge.tsx',
   'src/olumiView/FigureEdit.tsx',
+  // The inline name editor runs inside the card transform with counter-scaled `typography.viewTitle` and `typography.viewLabel`.
+  'src/olumiView/v12/edit/RenameHeading.tsx',
 ] as const
 
 const TW_NAMED = new Set(['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl'])

@@ -15,10 +15,9 @@ import { createPortal } from 'react-dom'
 import { typography } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
-import { placeNear } from './placeNear'
-import { placeHost } from './placeHost'
+import { placeFloat } from './placeFloat'
 
-export const TIP_GAP = 8
+export { TIP_GAP } from './placeFloat'
 export const TIP_DELAY = 150
 export const BOARD_NOTE_DELAY = 400
 export const TIP_CLASS = `pointer-events-none fixed left-[var(--tip-x,0px)] top-[var(--tip-y,0px)] ${CANVAS_LAYER_CLASS.menuTooltip} ok-tip whitespace-pre-line break-words ${typography.viewPanelMeta} text-text-body`
@@ -35,20 +34,8 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
   useLayoutEffect(() => {
     const t = el.current
     if (t === null || anchorRect === null) return
-    const element = anchorElement(anchor) ?? null
-    const open = placeHost.openBoxes().filter((box) => !(
-      box.left <= anchorRect.left && box.right >= anchorRect.right &&
-      box.top <= anchorRect.top && box.bottom >= anchorRect.bottom
-    ))
-    const { left, top } = placeNear(anchorRect, t.getBoundingClientRect(), {
-      region: placeHost.regionFor(element),
-      open,
-      cards: placeHost.cards(element),
-      gap: TIP_GAP,
-      limit: TIP_GAP,
-    })
-    t.style.setProperty('--tip-x', `${left}px`)
-    t.style.setProperty('--tip-y', `${top}px`)
+    placeFloat(t, { element: anchorElement(anchor) ?? null, rect: anchorRect },
+      { x: '--tip-x', y: '--tip-y' }, 'anchor-container')
   }, [anchorRect, anchor, text, spacing, icon, lines])
   if (anchorRect === null || (text === '' && !lines?.length)) return null
   if (note !== undefined) return (
