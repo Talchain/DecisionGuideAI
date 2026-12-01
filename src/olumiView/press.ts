@@ -11,8 +11,14 @@
  */
 import type { View } from './client'
 
+/** The kinds the page itself sends with a press (PRESS_CHIPS). */
 export type PressKind = 'explain' | 'ask_about'
-export type TurnPress = { readonly kind: PressKind; readonly card: string | null; readonly label: string }
+/** A press of the page's own kinds, as Core serves it back. Client presses never carry a presser. */
+export type ClientTurnPress = { readonly kind: PressKind; readonly card: string | null; readonly label: string }
+/** Core's build press (Core dfde66d19, PressV3 oneOf): Core sets it itself for a first model built from the conversation. The item is the host's
+ *  line; `by`/`by_id` name the person who pressed. The page draws it and never sends it. */
+export type BuildPress = { readonly kind: 'build'; readonly card: null; readonly label: string; readonly by: string; readonly by_id: string }
+export type TurnPress = ClientTurnPress | BuildPress
 export type AskKind = 'message' | 'challenge' | 'method' | 'move' | 'consider'
 const ASK_KINDS: readonly AskKind[] = ['message', 'challenge', 'method', 'move', 'consider']
 
@@ -20,10 +26,14 @@ const ASK_KINDS: readonly AskKind[] = ['message', 'challenge', 'method', 'move',
 export function pressFieldOf(row: unknown): TurnPress | null {
   const p = row !== null && typeof row === 'object' ? (row as { press?: unknown }).press : undefined
   if (p === null || typeof p !== 'object') return null
-  const { kind, card, label } = p as { kind?: unknown; card?: unknown; label?: unknown }
+  const { kind, card, label, by, by_id } = p as { kind?: unknown; card?: unknown; label?: unknown; by?: unknown; by_id?: unknown }
+  if (typeof label !== 'string' || label.trim() === '') return null
+  if (kind === 'build') {
+    if (card !== null || typeof by !== 'string' || by.trim() === '' || typeof by_id !== 'string' || by_id === '') return null
+    return { kind, card: null, label, by, by_id }
+  }
   if (kind !== 'explain' && kind !== 'ask_about') return null
   if (card !== null && (typeof card !== 'string' || card === '')) return null
-  if (typeof label !== 'string' || label.trim() === '') return null
   return { kind, card, label }
 }
 
@@ -31,6 +41,11 @@ export function pressFieldOf(row: unknown): TurnPress | null {
 export function askFieldOf(row: unknown): AskKind | null {
   const a = row !== null && typeof row === 'object' ? (row as { ask?: unknown }).ask : undefined
   return typeof a === 'string' && (ASK_KINDS as readonly string[]).includes(a) ? (a as AskKind) : null
+}
+
+/** A served press the page may send again as its own (Try again): Core's build press is never the page's to send. */
+export function clientPressOf(p: TurnPress | null): ClientTurnPress | null {
+  return p === null || p.kind === 'build' ? null : p
 }
 
 /** The pressed card's heading in the model this reader is shown (core already nulls a card the reader's model lacks); null without one. */

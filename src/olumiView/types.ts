@@ -1944,6 +1944,12 @@ export type View = {
       kind: "explain" | "ask_about"
       card: string | null
       label: string
+    } | {
+      kind: "build"
+      card: null
+      label: string
+      by: string
+      by_id: string
     }
     not_held?: {
       heading: string
@@ -2225,6 +2231,12 @@ export type View = {
       kind: "explain" | "ask_about"
       card: string | null
       label: string
+    } | {
+      kind: "build"
+      card: null
+      label: string
+      by: string
+      by_id: string
     }
   } | null
   reply?: {

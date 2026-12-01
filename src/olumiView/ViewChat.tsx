@@ -52,7 +52,7 @@ import { noteSaved, noticeWords, useModelNotice } from './notice'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import './look/olumiLook.css'
 import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
-import { askFieldOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
+import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
 import { ReplyLead } from './v12/chat/ReplyLead'
 import { KeepChooser } from './v12/chat/KeepChooser'
 import { EarlyAnswer } from './EarlyAnswer'
@@ -301,6 +301,12 @@ function MethodPress({ said, about, at }: { said: string; about: string | null |
 function PressedLine({ press, at }: { press: TurnPress; at: string }): JSX.Element {
   const view = useViewStore((st) => st.view)
   const heading = pressHeading(press, view)
+  // Core's build press (L47b): the person who pressed, then Core's label verbatim; the item itself is the host's line, so no bubble names an author.
+  if (press.kind === 'build') return (
+    <p className={typography.viewPanelBody} data-testid="view-chat-press" data-press="build">
+      <span data-view={`${at}.press.by`}>{press.by}</span> · <span data-view={`${at}.press.label`}>{press.label}</span>
+    </p>
+  )
   return (
     <p className={typography.viewPanelBody} data-testid="view-chat-press" data-press={press.kind} data-press-card={press.card ?? undefined}>
       <span data-view={`${at}.press.label`}>{press.label}</span>{heading === null ? null : <> · <span data-view={`${at}.press.card`}>{heading}</span></>}
@@ -370,7 +376,7 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
   const asked = askFieldOf(t)
   const pressed = asked === 'challenge' || asked === 'method' ? asked : asked !== null ? null : pressOf(whole?.draft, t)
   const typed = pressFieldOf(t)
-  const said = <div className="ok-said" data-testid="view-chat-said-bubble">{by}{typed !== null ? <PressedLine press={typed} at={at} /> : pressed !== null
+  const said = typed?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={typed} at={at} /></div> : <div className="ok-said" data-testid="view-chat-said-bubble">{by}{typed !== null ? <PressedLine press={typed} at={at} /> : pressed !== null
     ? <p className={`${typography.viewPanelBody} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={pressed}><OkIcon id="method-mark" size={14} decorative />{pressed === 'method' && asked === 'method' ? <MethodPress said={t.said} about={t.about} at={at} /> : PRESSED_WORDS}</p>
     : <p className={typography.viewPanelBody} data-view={`${at}.said`}>{method === null ? null : <MethodMark id={method.id} />}{t.said}</p>}</div>
   // Olumi's reply carries Olumi's own mark (core's key item for Olumi, by its id: layout.ts olumiKey), in the margin beside its words.
@@ -557,11 +563,13 @@ function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest
   const text = <section className="space-y-3 text-left text-text-body" data-testid="view-floor-reply-text"><Blocks parts={[{ text: f.text }]} at={`floor.${f.job}.text`} item={keepEach} everyLine omit={f.lead?.opening} /></section>
   return (
     <li data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
+      {f.press?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={f.press} at={`floor.${f.job}`} /></div> : (
       <div className="ok-said" data-testid="view-floor-said-bubble" data-latest-floor={latest && un !== undefined && un.words === null ? '' : undefined}>
         {/* The bubble names its author. The viewer's own name is kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
         {f.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && f.by_id !== '' && !other ? ' sr-only' : ''}`} data-testid="view-said-by">{f.by}</p>}
         {f.press === undefined ? <p className={typography.viewPanelBody} data-testid="view-floor-said">{f.said}</p> : <PressedLine press={f.press} at={`floor.${f.job}`} />}
       </div>
+      )}
       {/* Contract 3 (Codex 15 Nov): the newest floor exchange's marker is on Olumi's reply, so the thread rests on the reply's first line,
           never on a long brief drawn above it in the same exchange. */}
       {un !== undefined
@@ -632,6 +640,7 @@ export function TurnInFlight({ turn, me, view, shown = false, replyVisible = fal
             The bubble keeps 24 px clear of the waiting line, one 18 px line more than the 4 px it had; the two margins collapse, so the larger one is the gap (Paul, 25 Nov). */}
         {shown || replyVisible || turn === null ? null : turn.said === null
           ? (turn.by_id === me ? null : <p className={typography.viewPanelMeta} data-view="turn.by">{turn.by}</p>)
+          : pressFieldOf(turn)?.kind === 'build' ? <div className="mb-6" data-testid="view-chat-action"><PressedLine press={pressFieldOf(turn)!} at="turn" /></div>
           : <div className="ok-said mb-6">{turn.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${turn.by_id === me ? 'text-text-light' : 'text-text-body'}${alone && me != null && turn.by_id === me ? ' sr-only' : ''}`} data-view="turn.by" data-testid="view-said-by">{turn.by}</p>}{pressFieldOf(turn) !== null ? <PressedLine press={pressFieldOf(turn)!} at="turn" /> : turn.ask === 'challenge' || turn.ask === 'method'
             ? <p className={`${typography.viewPanelBody} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={turn.ask}><OkIcon id="method-mark" size={14} decorative />{turn.ask === 'method' ? <MethodPress said={turn.said} about={turn.about} at="turn" /> : PRESSED_WORDS}</p>
             : <p className={typography.viewPanelBody} data-view="turn.said">{turn.said}</p>}</div>}
@@ -1236,7 +1245,7 @@ export function sayAgain(): Promise<boolean> {
   const said = t.said
   // A pressed message is asked again as the same press about the same card (typed fields 13b, Codex ROOT 02:53:03Z): core's `turn.press`;
   // where core says the card is gone (null), neither goes, and the words are a plain message.
-  const p = pressFieldOf(t)
+  const p = clientPressOf(pressFieldOf(t))
   // A plain message sent about a card keeps that card too (typed fields 13b: core's `turn.about`, null where this reader's model lacks it, absent
   // where it was about none or on an older core, which sends it about none as before).
   const was = (t as { about?: unknown }).about

@@ -16,7 +16,9 @@ import { useViewStore } from '../store'
 import { useMe } from '../../olumiCore/me'
 import { TurnInFlight, ViewComposer, ViewConversation, askOnPress, restorePendingTurn, useViewChat } from '../ViewChat'
 import { useCanvasStore } from '../../canvas/store'
-import { askFieldOf, pressFieldOf, pressKindFor, TEAM_DIFFERENCE_CHIP } from '../press'
+import { askFieldOf, clientPressOf, pressFieldOf, pressKindFor, TEAM_DIFFERENCE_CHIP } from '../press'
+import { floorOf } from '../early'
+import { FramePage } from '../v12/frame/FramePage'
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/core-38eebca9/proposal.view3.json'), 'utf8'))
 const SID = 's_00000000000c', UUID = '00000000-0000-4000-8000-00000000000c'
@@ -89,6 +91,63 @@ describe('13b: a pressed message is drawn as core\'s label and the card, never a
     expect(pressFieldOf({})).toBeNull()
     expect(askFieldOf({ ask: 'consider' })).toBe('consider')
     expect(askFieldOf({ ask: 'other' })).toBeNull()
+  })
+})
+
+// L47b (Core ae0d71157 shape, A2-A3 AGREE 81902): a build-press item is the host's line (by 'Olumi', by_id 'olumi', said = label); its press is
+// the build-only variant { kind: 'build', card: null, label, by, by_id } naming the presser. Client presses never carry by/by_id.
+describe('13b: Core\'s served build press is one action line attributed to the presser, never a said bubble', () => {
+  const BUILD = { kind: 'build', card: null, label: 'Build a model from this', by: 'Paul', by_id: 'p_1' } as const
+  const HOST = { by: 'Olumi', by_id: 'olumi', said: BUILD.label }
+  it('reads the build variant by type: card null and a named presser required; client presses ignore by/by_id; unknown kinds stay an older core', () => {
+    expect(pressFieldOf({ press: BUILD })).toEqual(BUILD)
+    expect(pressFieldOf({ press: { kind: 'build', card: null, label: BUILD.label } })).toBeNull()
+    expect(pressFieldOf({ press: { ...BUILD, by: ' ' } })).toBeNull()
+    expect(pressFieldOf({ press: { ...BUILD, card: CARD.id } })).toBeNull()
+    expect(pressFieldOf({ press: { ...EXPLAIN, by: 'Paul', by_id: 'p_1' } })).toEqual(EXPLAIN)
+    expect(pressFieldOf({ press: { ...BUILD, kind: 'summarise' } })).toBeNull()
+  })
+  it('a saved chat item with a build press draws one action line "<presser> · <label>", with no said bubble and no item author', () => {
+    on(fx)
+    const c = conversation([row({ ...HOST, press: BUILD, ask: 'message' })])
+    const p = c.querySelector('[data-testid="view-chat-press"]')!
+    expect(p).not.toBeNull()
+    expect(p.getAttribute('data-press')).toBe('build')
+    expect(p.textContent).toBe(`${BUILD.by} · ${BUILD.label}`)
+    expect(p.querySelector('[data-view$=".press.by"]')?.textContent).toBe(BUILD.by)
+    expect(c.querySelector('[data-testid="view-chat-said-bubble"]')).toBeNull()
+    expect(c.querySelector('[data-testid="view-said-by"]')).toBeNull()
+    expect(c.textContent).not.toContain('Olumi' + BUILD.label)
+  })
+  it('an unanswered floor item with a build press draws the same action line, with no said bubble and no author', () => {
+    on(fx)
+    const floor = [{ job: 77, at: '2026-12-01T21:30:00Z', ...HOST, text: '', unanswered: { status: 'running', words: null }, press: BUILD }]
+    const c = conversation([], floor)
+    const p = c.querySelector('[data-testid="view-chat-press"]')
+    expect(p?.textContent).toBe(`${BUILD.by} · ${BUILD.label}`)
+    expect(c.querySelector('[data-testid="view-floor-said-bubble"]')).toBeNull()
+    expect(c.querySelector('[data-testid="view-said-by"]')).toBeNull()
+  })
+  it('an ANSWERED floor build item keeps its press through the floor parse (floorOf), as an unanswered one does', () => {
+    const rows = floorOf({ floor: [{ job: 9, at: '2026-12-01T21:31:00Z', ...HOST, text: 'Olumi drafted the model.', press: BUILD }] })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.press).toEqual(BUILD)
+  })
+  it('the Frame (v3, no brief fold) never draws a build item\'s label as the brief', () => {
+    const BRIEF = 'Our launch slips a month; six developers spend a quarter of their time on legacy fixes.'
+    on(fx)
+    const v = { ...fx, id: SID, brief: BRIEF, chat: [row({ ...HOST, press: BUILD, ask: 'message' })] } as View
+    const c = render(<FramePage view={v} onClose={() => {}} />).container
+    expect(c.querySelector('[data-view="chat.0.said"]')).toBeNull()
+    expect(c.textContent).not.toContain(BUILD.label)
+  })
+  it('GUARD (green at base): a build item in flight is the host\'s line and offers no Try again; clientPressOf never returns a build press', () => {
+    const built = turnOf({ ...HOST, press: BUILD })
+    on({ ...fx, turn: built } as View)
+    const c = render(<TurnInFlight turn={built} me="p_1" />).container
+    expect(c.querySelector('[data-testid="view-chat-turn-again"]')).toBeNull()
+    expect(clientPressOf(BUILD)).toBeNull()
+    expect(clientPressOf(EXPLAIN)).toEqual(EXPLAIN)
   })
 })
 
