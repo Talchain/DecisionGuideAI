@@ -135,6 +135,20 @@ describe('Core’s offered answers', () => {
     <OlumiAsks questions={[offered]} scope="s_test" held={false} body={(q) => q.text} onAnswer={async () => true} {...props} />
   )
 
+  it("measure question: Core's two choices are buttons", () => {
+    const [question] = questionsOf({ questions: [{
+      id: 'q-measure', text: 'Is 12 loaves the level that meets your goal?', about: 'r_9', role: 'measure', unit: null,
+      choices: [{ id: 'c1', label: 'Yes, 12 loaves', value: 12 }, { id: 'c2', label: 'Something else', value: null }],
+    }] } as never)
+    const { container, getByTestId } = render(panel({
+      questions: [{ ...A, text: question!.text, answers: question!.id, choices: question!.choices }],
+      onChoose: async () => true,
+    }))
+    fireEvent.click(getByTestId('view-question-toggle'))
+    expect([...container.querySelectorAll('[role="group"] button[data-choice]')].map((button) => button.textContent))
+      .toEqual(['Yes, 12 loaves', 'Something else'])
+  })
+
   it('draws the two labels above the typed box and keeps both buttons disabled until the choice settles', async () => {
     let settle!: (sent: boolean) => void
     const onChoose = vi.fn(() => new Promise<boolean>((resolve) => { settle = resolve }))

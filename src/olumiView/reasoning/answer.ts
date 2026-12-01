@@ -29,8 +29,9 @@ const strOrNull = (x: unknown): x is string | null => x === null || typeof x ===
 
 /** Core's two offered choices. `value`: two figures, as before. `due` (a deadline offered for confirmation, core contract/deadline-offer.ts): c1 is core's words for the exact deadline with its
  *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words.
+ *  `measure` (Core's bar offer): c1 is the exact level with its figure, and c2 is "Something else" with no figure (null).
  *  `route_time` (a batched route duration, core contract/route-time-offer.ts): both choices carry no figure (null). */
-function choicesOf(raw: unknown, role: 'value' | 'due' | 'route_time', alternative?: unknown): readonly Choice[] | null {
+function choicesOf(raw: unknown, role: 'value' | 'due' | 'measure' | 'route_time', alternative?: unknown): readonly Choice[] | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [first, second] = raw as [Partial<Choice> | null, Partial<Choice> | null]
   const two: Choice[] | null = first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) &&
@@ -53,7 +54,7 @@ export function questionsOf(model: ViewModel): Question[] {
     if (!isStr(o.id) || o.id === '' || !isStr(o.text) || o.text === '' || !strOrNull(o.about ?? null)) return []
     const role = o.role === 'value' || o.role === 'due' || o.role === 'measure' || o.role === 'route_time' ? o.role : null
     const unit = o.unit === 'day' || o.unit === 'week' || o.unit === 'month' || o.unit === 'year' ? o.unit : null
-    const choices = role === 'value' || role === 'due' || role === 'route_time' ? choicesOf(o.choices, role, o.alternative) : null
+    const choices = role === 'value' || role === 'due' || role === 'measure' || role === 'route_time' ? choicesOf(o.choices, role, o.alternative) : null
     return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices,
       correctDuration: role === 'route_time' && choices !== null && o.correct_duration === true }]
   })
