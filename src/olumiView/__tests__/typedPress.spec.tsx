@@ -92,24 +92,42 @@ describe('13b: a pressed message is drawn as core\'s label and the card, never a
   })
 })
 
-// L47b (Core b1818e953, PressV3 kind 'build', server-set for a model built from the conversation; client press kinds unchanged).
-describe('13b: Core\'s served build press is drawn as its label, never as the person\'s typed line', () => {
-  const BUILD = { kind: 'build', card: null, label: 'Build a model from this' } as const
-  it('reads kind build by type; an unknown kind stays an older core', () => {
+// L47b (Core ae0d71157 shape, A2-A3 AGREE 81902): a build-press item is the host's line (by 'Olumi', by_id 'olumi', said = label); its press is
+// the build-only variant { kind: 'build', card: null, label, by, by_id } naming the presser. Client presses never carry by/by_id.
+describe('13b: Core\'s served build press is one action line attributed to the presser, never a said bubble', () => {
+  const BUILD = { kind: 'build', card: null, label: 'Build a model from this', by: 'Paul', by_id: 'p_1' } as const
+  const HOST = { by: 'Olumi', by_id: 'olumi', said: BUILD.label }
+  it('reads the build variant by type: card null and a named presser required; client presses ignore by/by_id; unknown kinds stay an older core', () => {
     expect(pressFieldOf({ press: BUILD })).toEqual(BUILD)
+    expect(pressFieldOf({ press: { kind: 'build', card: null, label: BUILD.label } })).toBeNull()
+    expect(pressFieldOf({ press: { ...BUILD, by: ' ' } })).toBeNull()
+    expect(pressFieldOf({ press: { ...BUILD, card: CARD.id } })).toBeNull()
+    expect(pressFieldOf({ press: { ...EXPLAIN, by: 'Paul', by_id: 'p_1' } })).toEqual(EXPLAIN)
     expect(pressFieldOf({ press: { ...BUILD, kind: 'summarise' } })).toBeNull()
   })
-  it('a saved chat turn with press build draws PressedLine with Core\'s label, and no typed said line', () => {
+  it('a saved chat item with a build press draws one action line "<presser> · <label>", with no said bubble and no item author', () => {
     on(fx)
-    const c = conversation([row({ press: BUILD, said: BUILD.label, ask: 'message' })])
+    const c = conversation([row({ ...HOST, press: BUILD, ask: 'message' })])
     const p = c.querySelector('[data-testid="view-chat-press"]')!
     expect(p).not.toBeNull()
     expect(p.getAttribute('data-press')).toBe('build')
-    expect(p.textContent).toBe(BUILD.label)
-    expect(c.querySelector('[data-view$=".said"]')).toBeNull()
+    expect(p.textContent).toBe(`${BUILD.by} · ${BUILD.label}`)
+    expect(p.querySelector('[data-view$=".press.by"]')?.textContent).toBe(BUILD.by)
+    expect(c.querySelector('[data-testid="view-chat-said-bubble"]')).toBeNull()
+    expect(c.querySelector('[data-testid="view-said-by"]')).toBeNull()
+    expect(c.textContent).not.toContain('Olumi' + BUILD.label)
   })
-  it('Try again on a build turn never sends press build, even where a card is named', async () => {
-    const built = turnOf({ press: { ...BUILD, card: CARD.id } })
+  it('an unanswered floor item with a build press draws the same action line, with no said bubble and no author', () => {
+    on(fx)
+    const floor = [{ job: 77, at: '2026-12-01T21:30:00Z', ...HOST, text: '', unanswered: { status: 'running', words: null }, press: BUILD }]
+    const c = conversation([], floor)
+    const p = c.querySelector('[data-testid="view-chat-press"]')
+    expect(p?.textContent).toBe(`${BUILD.by} · ${BUILD.label}`)
+    expect(c.querySelector('[data-testid="view-floor-said-bubble"]')).toBeNull()
+    expect(c.querySelector('[data-testid="view-said-by"]')).toBeNull()
+  })
+  it('Try again on a build item never sends press build', async () => {
+    const built = turnOf({ ...HOST, press: BUILD })
     on({ ...fx, turn: built } as View)
     const c = render(<TurnInFlight turn={built} me="p_1" />).container
     await act(async () => { fireEvent.click(c.querySelector('[data-testid="view-chat-turn-again"]')!) })
