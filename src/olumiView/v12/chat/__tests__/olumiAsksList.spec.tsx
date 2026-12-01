@@ -8,6 +8,11 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QuestionLine } from '../../../ViewChat'
+import type { View } from '../../../client'
+import fixture from '../../../golden/s_ce285b3617bb.view.json'
+import { useViewStore } from '../../../store'
 import { OlumiAsks, resetRemovedQuestions, type AskedQuestion } from '../OlumiAsks'
 import { questionsOf } from '../../../reasoning/answer'
 
@@ -19,6 +24,82 @@ const rows = (c: HTMLElement) => [...c.querySelectorAll<HTMLLIElement>('[data-te
 const chosen = (c: HTMLElement) => rows(c).find((li) => li.getAttribute('aria-current') === 'step')?.querySelector('[data-view]')?.textContent ?? null
 
 afterEach(() => { cleanup(); resetRemovedQuestions() })
+
+describe('Answering the chosen question', () => {
+  it('shows the full question at rest', () => {
+    const question = { ...A, text: 'If the supplier changes its terms midway through the pilot, what would tell us whether the pilot can still meet the goal on time?' }
+    const view = mount([question, B])
+    const row = rows(view.container)[0]!
+    expect(row).toBeVisible()
+    expect(row.textContent).toBe(question.text)
+    for (const element of [row, ...row.querySelectorAll('[class]')]) {
+      expect(element.className).not.toMatch(/line-clamp-|\btruncate\b|overflow-hidden|whitespace-nowrap/)
+    }
+  })
+
+  it('opens and focuses the answer box in one press on the row', () => {
+    const view = mount([A, B])
+    expect(view.queryByTestId('view-question-answer')).toBeNull()
+    fireEvent.click(rows(view.container)[0]!)
+    expect(view.getByTestId('view-question-answer')).toHaveFocus()
+  })
+
+  it.each(['{Enter}', ' '])('opens and focuses the answer box with keyboard input %j', async (key) => {
+    const view = mount([A, B])
+    view.getByRole('button', { name: A.text }).focus()
+    await userEvent.setup().keyboard(key)
+    expect(view.getByTestId('view-question-answer')).toHaveFocus()
+  })
+
+  it('keeps the chevron as an open and close toggle', () => {
+    const view = mount([A])
+    const toggle = view.getByTestId('view-question-toggle')
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveFocus()
+    expect(view.getByTestId('view-question-open')).toBeVisible()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(view.queryByTestId('view-question-open')).toBeNull()
+  })
+
+  it('opens the chosen figure’s QuestionLine editor in one press', () => {
+    const view = fixture as View
+    const card = view.model!.cards.find((c) => c.id === 'horizon')!
+    const edit = card.figure!.edit!
+    const question = { ...A, id: card.id, edit }
+    const { sid, view: previous } = useViewStore.getState()
+    const onAnswer = vi.fn(async () => true)
+    vi.stubEnv('VITE_OLUMI_CORE', '0') // Exercise the in-place QuestionLine editor.
+    try {
+      useViewStore.setState({ sid: view.id, view })
+      const result = render(<OlumiAsks questions={[question]} scope={view.id} held={false} onAnswer={onAnswer}
+        body={() => <QuestionLine text={question.text} id={question.id} edit={edit} />} />)
+      fireEvent.click(rows(result.container)[0]!)
+      expect(result.getByLabelText(edit.prompt)).toHaveFocus()
+      expect(result.queryByTestId('view-question-answer')).toBeNull()
+      expect(onAnswer).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      useViewStore.setState({ sid, view: previous })
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('keeps the trace ids and offered-choice group', () => {
+    const question: AskedQuestion = { ...A, answers: 'typed-id', choices: [{ id: 'c1', label: 'Around 12 loaves' }] }
+    const view = render(<OlumiAsks questions={[question]} scope="s_test" held={false} body={(q) => q.text}
+      onAnswer={async () => true} onChoose={async () => true} />)
+    const panel = within(view.getByTestId('view-model-question'))
+    fireEvent.click(panel.getByTestId('view-question-toggle'))
+    expect(panel.getByTestId('view-question-open')).toHaveAttribute('id', 'view-question-open')
+    const group = panel.getByRole('group', { name: question.text })
+    expect(within(group).getByRole('button', { name: 'Around 12 loaves' })).toHaveAttribute('data-choice', 'c1')
+    fireEvent.change(panel.getByTestId('view-question-answer'), { target: { value: 'About 15 loaves' } })
+    expect(panel.getByTestId('view-question-use')).toHaveTextContent('Use this')
+  })
+})
 
 describe('W3 OlumiAsks list (buddy rows)', () => {
   it('a folded row has the hidden attribute and NO display class; the shown row and every row when opened are flex', () => {

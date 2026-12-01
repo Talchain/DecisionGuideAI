@@ -16,7 +16,7 @@
  * A draft belongs to ONE question of ONE scenario: it is kept under the scenario, the question's key and the question's exact words, so a
  * question core rewrites, or another scenario's question at the same place, never shows words typed for a different question (Codex, 17 Nov).
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { typography } from '../../../styles/typography'
 import { controls } from '../../../styles/controls'
 import { HIT_44 } from '../../../styles/hitArea'
@@ -74,12 +74,19 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   const [correctionNotice, setCorrectionNotice] = useState<{ key: string; text: string } | null>(null)
   const [sending, setSending] = useState(false)
   const [choosing, setChoosing] = useState<string | null>(null)
-  const [open, setOpen] = useState(defaultOpen)
+  const [openedBy, setOpenedBy] = useState<'toggle' | 'row' | null>(defaultOpen ? 'toggle' : null)
+  const open = openedBy !== null
+  const answerBox = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => { if (openedBy === 'row') answerBox.current?.focus() }, [openedBy])
+  const openAnswer = () => {
+    if (open) answerBox.current?.focus()
+    else setOpenedBy('row')
+  }
   // PL 0544.2: a deadline's second meaning (c3) is shown only once its "Something else" (c2) was pressed on this question, on this page; never before.
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set())
   // One surface at a time (Paul, 19 Nov): a card's pop-over opening folds this answer box. What was typed stays in `drafts`, and the question stays as one row.
   const popover = useLaneInspector((s) => (s.current?.kind === 'details' ? s.current.n : null))
-  useEffect(() => { if (popover !== null) setOpen(false) }, [popover])
+  useEffect(() => { if (popover !== null) setOpenedBy(null) }, [popover])
   const [, bump] = useState(0)
   const viewer = useViewStore((st) => st.view?.you_id ?? null)
   const n = questions.length
@@ -123,17 +130,27 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
             {questions.map((x, k) => (
               <li key={x.key} hidden={!open && k !== i}
                 // `flex` would beat the base [hidden] rule (Tailwind preflight), so a folded row carries no display class at all (buddy, 24 Nov).
-                className={!open && k !== i ? undefined : 'flex items-start gap-2'} aria-current={open && n > 1 && k === i ? 'step' : undefined}>
+                className={!open && k !== i ? undefined : 'flex items-start gap-2'} aria-current={open && n > 1 && k === i ? 'step' : undefined}
+                onClick={k !== i ? undefined : (e) => {
+                  const target = e.target
+                  if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('button, form')) return
+                  e.currentTarget.querySelector<HTMLButtonElement>('[data-view] button')?.click()
+                }}>
                 {!open || n === 1 ? null : (
                   <button type="button" onClick={() => setAtKey(x.key)} aria-label={`Question ${k + 1} of ${n}`} data-testid={`view-question-pick-${k}`}
                     className={`${controls.chipIcon} ${HIT_44} mt-0.5 flex-none text-center ${k === i ? 'font-medium text-text-header' : 'text-text-light'}`}>{k + 1}</button>
                 )}
-                <div className={`min-w-0 flex-1${x.role === 'route_time' ? ' whitespace-pre-wrap' : ''}`} data-testid={testid(k)} data-view={x.view} data-question-id={x.id ?? undefined}>{body(x)}</div>
+                <div className={`min-w-0 flex-1${x.role === 'route_time' ? ' whitespace-pre-wrap' : ''}`} data-testid={testid(k)} data-view={x.view} data-question-id={x.id ?? undefined}>
+                  {k !== i || own ? body(x) : (
+                    <button type="button" onClick={openAnswer} aria-expanded={open} aria-controls="view-question-open"
+                      className={`block w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header${x.role === 'route_time' ? ' whitespace-pre-wrap' : ''}`}>{body(x)}</button>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
         </div>
-        <HoverButton words={open ? CLOSE_ANSWER : OPEN_ANSWER} type="button" aria-expanded={open} aria-controls="view-question-open" aria-label={open ? CLOSE_ANSWER : OPEN_ANSWER} data-testid="view-question-toggle" onClick={() => setOpen((o) => !o)}
+        <HoverButton words={open ? CLOSE_ANSWER : OPEN_ANSWER} type="button" aria-expanded={open} aria-controls="view-question-open" aria-label={open ? CLOSE_ANSWER : OPEN_ANSWER} data-testid="view-question-toggle" onClick={() => setOpenedBy((by) => by === null ? 'toggle' : null)}
           className={`${controls.chipIcon} inline-flex flex-none items-center justify-center text-text-light hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
           <FoldChevron open={open} />
         </HoverButton>
@@ -148,7 +165,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
             </div>
           )}
           {!canAnswer ? null : (
-            <textarea rows={2} value={typed} disabled={held || sending || choosing !== null} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
+            <textarea ref={answerBox} rows={2} value={typed} disabled={held || sending || choosing !== null} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
               placeholder={q.correctDuration ? 'For example, 7 weeks' : ANSWER_PLACEHOLDER} data-testid="view-question-answer"
               onChange={(e) => { const v = e.target.value; setDrafts((d) => ({ ...d, [mine]: v })) }}
               className={`${typography.viewPanelBody} block w-full resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body outline-none focus:border-text-light`} />
