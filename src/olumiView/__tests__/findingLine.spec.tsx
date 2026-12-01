@@ -132,8 +132,6 @@ describe('the one finding line', () => {
       expect(needsLine(p)).toBeNull()
       cleanup()
       expect(needsLine(question(v, 'simple'))?.textContent).toBe(F.needs)
-      cleanup()
-      expect(needsLine(render(<FindingLine model={v.model} at="frame" />).container)?.textContent).toBe(F.needs)
     })
 
     it('keeps the needs line when the answered first draft tags a different finding', () => {

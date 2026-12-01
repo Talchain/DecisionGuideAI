@@ -187,7 +187,7 @@ describe('Framing v3', () => {
       progress: 100,
       report: {
         inference_warnings: [{ code: 'GOAL_FIGURES_TARGET_NOT_TESTABLE', message: 'Figures withheld.' }],
-      } as ResultsState['report'],
+      } as unknown as ResultsState['report'],
     },
   })
   afterEach(() => {
@@ -207,7 +207,7 @@ describe('Framing v3', () => {
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
     const turn = answered({ lead: { opening: 'Opening reserved for the panel.', points: [] } })
     const v = viewOf([mine, { ...route, headline: { text: forecast, state: 'chance' } } as ViewCard], {
-      questions: [question], run: { ...fx.model!.run, lead, finding },
+      edit_base: null, questions: [question], run: { ...fx.model!.run, lead, finding },
     })
     page({ ...v, chat: [turn] })
     for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'frame-edit-question', 'view-model-question']) {
@@ -222,22 +222,25 @@ describe('Framing v3', () => {
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
   })
 
-  it('opens the editable bar for its own aim row only when the View offers it on an edit base', () => {
+  it('opens the editable bar for a figure aim and details for a words aim only on an edit base', () => {
     const bar = card({ id: 'deadline_bar', family: 'quantity', bar_of: mine.id,
       figure: { text: '10 weeks', title: '10 weeks', edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
-    const held = viewOf([mine, bar, limit], { edit_base: null })
+    const held = viewOf([mine, bar, olumiAim, limit], { edit_base: null })
     const onClose = vi.fn()
     const { rerender } = page(held, onClose)
     expect(screen.getByText('10 weeks')).toHaveAttribute('data-view', 'deadline_bar.figure.text')
-    expect(screen.queryByTestId('frame-edit-aim_mine')).toBeNull()
+    expect(within(screen.getByTestId('frame-aims')).queryByRole('button', { name: /^Edit:/ })).toBeNull()
     expect(screen.queryByText('Set aside and edit')).toBeNull()
-    const editable = viewOf([mine, bar, limit], { edit_base: 13 })
+    const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
-    expect(screen.queryByTestId('frame-edit-lim_cap')).toBeNull()
-    fireEvent.click(within(screen.getByTestId('frame-card-aim_mine')).getByRole('button', { name: `Edit: ${mine.heading}` }))
+    fireEvent.click(screen.getByTestId(`frame-edit-${mine.id}`))
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
     expect(onClose).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByTestId(`frame-edit-${olumiAim.id}`))
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: olumiAim.id } })
+    expect(useLaneInspector.getState().current).not.toHaveProperty('edit')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('shows route sets and outgoing effects before Olumi and mixed premises, then the served observation', () => {
@@ -283,13 +286,18 @@ describe('Framing v3', () => {
     vi.mocked(takeMove).mockResolvedValue(true)
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
     const turn = answered({ next })
-    page({ ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] })
+    const view = { ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }
+    page(view)
+    act(() => useViewStore.setState({ sid: null }))
     const pass = screen.getByTestId('frame-pass')
     expect(pass).toHaveAttribute('data-view', 'chat.0.answer.next.move')
     expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Start pre-mortem', 'Skip'])
     expect(pass).not.toHaveTextContent(/Aims|Question|Premise|Routes/)
     expect(screen.queryByText(next.label)).toBeNull()
-    await act(async () => { fireEvent.click(within(pass).getByRole('button', { name: 'Start pre-mortem' })) })
+    const start = within(pass).getByRole('button', { name: 'Start pre-mortem' })
+    expect(start).toBeDisabled()
+    act(() => useViewStore.setState({ sid: view.id }))
+    await act(async () => { fireEvent.click(start) })
     expect(takeMove).toHaveBeenCalledWith(turn.id, next)
     expect(askAi).not.toHaveBeenCalled()
   })

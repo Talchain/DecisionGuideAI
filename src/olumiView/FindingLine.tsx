@@ -10,6 +10,7 @@ import { newestFindingsSaid, newestLeadDrawn } from './early'
 import { useViewStore } from './store'
 import { pressCard, ringFrom } from './reasoning/tabRing'
 import { findingOf, hasAnyResult } from './v12/contract'
+import type { FindingSurface } from './findingSurface'
 import { useFrameStage } from './v12/frame/useFrameStage'
 import { recordReach, showRecord } from './v12/showInWorkspace/show'
 import { typography } from '../styles/typography'
@@ -21,7 +22,7 @@ const RING = 'finding'
 /** The pressable figure's own name, said by the same mark Analysis uses for it: a bare card name under the finding read as an orphan (roll5 pictures). */
 export const FINDING_FIGURE = 'The figure this moves most with'
 
-export function FindingLine({ model, at }: { model: ViewModel | null | undefined; at: 'question' | 'frame' | 'panel' }): JSX.Element | null {
+export function FindingLine({ model, at }: { model: ViewModel | null | undefined; at: FindingSurface }): JSX.Element | null {
   const f = findingOf(model)
   const latestOpening = useViewStore((s) => at === 'question' && f !== null
     ? newestLeadDrawn(s.view, { includeFloor: true })?.opening
@@ -37,7 +38,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
   // Said once (Paul 19 Nov: "cannot be worked out" three times): with no calculated result on any option the finding is a status the aim card already says
   // ("needs a target", "No chance yet"), so the question card does not draw its sentence; the figure and the needs line stay. Read by field (`hasAnyResult`), never by words.
   // On the question card, a byte-identical reply opening also replaces the sentence.
-  const sentence = at !== 'question' || (hasAnyResult(model) && f.text !== latestOpening)
+  const sentence = at === 'panel' || (hasAnyResult(model) && f.text !== latestOpening)
   if (!sentence && card === null && f.needs === null) return null
   return (
     <div className="grid min-w-0 gap-0.5" data-finding={at}>
@@ -47,9 +48,9 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
           <button type="button" className={`${controls.chipText} nodrag m-0 flex w-fit max-w-full items-center gap-1 text-left text-text-light underline-offset-2 hover:underline`} aria-label={figureWords} aria-describedby={figure.describedBy}
             onClick={() => {
               const reach = recordReach(card.id)
-              if (at !== 'question' && reach === null) return
+              if (at === 'panel' && reach === null) return
               figure.dismiss()
-              if (at !== 'question') {
+              if (at === 'panel') {
                 const frame = useFrameStage.getState()
                 if (frame.open) flushSync(frame.hide)
                 void showRecord(card.id)
@@ -59,7 +60,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
             {...figure.handlers} onMouseEnter={() => ringFrom(RING, [card.id])} onMouseLeave={() => ringFrom(RING, [])}
             onFocus={(e) => { figure.handlers.onFocus(e); ringFrom(RING, [card.id]) }} onBlur={() => { figure.handlers.onBlur(); ringFrom(RING, []) }} data-finding-figure={card.id}>
             <OkIcon id="why-moves" size={14} inherit decorative /><span className="min-w-0 break-words">{card.heading}</span>
-            {at === 'question' ? null : <OkIcon id="show-in-workspace" size={14} inherit decorative />}
+            {at === 'panel' ? <OkIcon id="show-in-workspace" size={14} inherit decorative /> : null}
           </button>
           {figure.tip}
         </>}

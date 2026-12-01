@@ -4,6 +4,7 @@ import { askAi, askAiStage } from '../../../canvas/conversation/askAi'
 import { revealOlumiSurface } from '../../../canvas/conversation/revealOlumi'
 import { useCanvasStore } from '../../../canvas/store'
 import { typography } from '../../../styles/typography'
+import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View } from '../../client'
 import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
@@ -11,7 +12,6 @@ import { moveKey, takeMove, useViewChat } from '../../ViewChat'
 
 const METHOD = 'pre_mortem'
 const ASK = 'Ask for a pre-mortem'
-const BUTTON = `${typography.viewPanelHeading} min-h-8 rounded-md px-2 text-text-header focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const [skipped, setSkipped] = useState(false)
@@ -46,10 +46,10 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
         <h2 className={`${typography.viewPanelHeadline} m-0 text-text-header`}>Sharpen the frame</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || (served !== null && sid === null)} className={`${BUTTON} border border-panel-border hover:bg-panel-hover disabled:text-text-light`} onClick={start}>
+        <button type="button" disabled={busy || (served !== null && sid === null)} className={VIEW_CHIP_CLASS} onClick={start}>
           {served === null ? ASK : 'Start pre-mortem'}
         </button>
-        <button type="button" className={`${BUTTON} hover:bg-panel-hover`} onClick={() => setSkipped(true)}>Skip</button>
+        <button type="button" className={VIEW_CHIP_CLASS} onClick={() => setSkipped(true)}>Skip</button>
       </div>
     </section>
   )

@@ -1,5 +1,6 @@
 import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
+import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
 import { barCardOf } from '../../layout'
 import { Hover } from '../../look/Hover'
@@ -28,7 +29,14 @@ function AimRow({ card, model, canEdit, onClose }: {
   const bound = card.bound ?? bar?.figure
   const boundAt = card.bound != null ? `${card.id}.bound` : `${bar?.id}.figure`
   const boundAuthor = card.bound != null ? card.bound.olumi : bar?.olumi
-  const target = canEdit ? [bar, targetCardOf(model, card), card].find((c) => c?.figure?.edit != null) : undefined
+  const target = bar?.figure?.edit != null ? bar : targetCardOf(model, card)
+  const edit = () => {
+    const inspector = useLaneInspector.getState()
+    const opened = target === null
+      ? inspector.show({ kind: 'details', target: { kind: 'card', id: card.id } })
+      : inspector.openFigure({ kind: 'card', id: target.id })
+    if (opened) onClose()
+  }
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
@@ -42,10 +50,10 @@ function AimRow({ card, model, canEdit, onClose }: {
           {boundAuthor == null ? null : <span data-view={`${card.bound != null ? boundAt : bar?.id}.olumi.title`}><OlumiMark words={boundAuthor.title} /></span>}
         </span>
       )}
-      {target == null ? null : (
-        <button type="button" className={`${typography.viewPanelMeta} shrink-0 rounded-sm text-text-body underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2`}
-          data-testid={`frame-edit-${card.id}`} data-view={`${target.id}.figure.edit`} aria-label={`${FRAME_WORDS.edit}: ${card.heading}`}
-          onClick={() => { if (useLaneInspector.getState().openFigure({ kind: 'card', id: target.id })) onClose() }}>
+      {!canEdit ? null : (
+        <button type="button" className={VIEW_CHIP_CLASS}
+          data-testid={`frame-edit-${card.id}`} data-view={target === null ? undefined : `${target.id}.figure.edit`} aria-label={`${FRAME_WORDS.edit}: ${card.heading}`}
+          onClick={edit}>
           {FRAME_WORDS.edit}
         </button>
       )}
