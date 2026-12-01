@@ -45,10 +45,12 @@ function AimRow({ card, model, canEdit, onClose }: {
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
-      <span className="inline-flex shrink-0" data-view={`${card.id}.family`}>
-        <OkIcon id={card.family === 'limit' ? 'limit-tag' : 'goal'} size={14} decorative />
+      <span className="flex min-w-0 flex-1 flex-nowrap items-start gap-2">
+        <span className="inline-flex shrink-0" data-view={`${card.id}.family`}>
+          <OkIcon id={card.family === 'limit' ? 'limit-tag' : 'goal'} size={14} decorative />
+        </span>
+        <span className={`${typography.viewPanelHeadline} min-w-0 flex-1 break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       </span>
-      <span className={`${typography.viewPanelHeadline} min-w-0 flex-1 break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       {bound == null ? null : (
         <span className={`${typography.viewPanelBody} inline-flex min-w-0 items-center gap-1 text-text-light`} data-frame="bound">
           <Hover className="min-w-0 break-words" words={bound.title} wordsAt={`${boundAt}.title`} data-view={`${boundAt}.text`}>{bound.text}</Hover>
@@ -92,7 +94,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
           {routes.length > 0 && <FramingPass key={view.id} view={view} />}
           <section className="grid min-w-0 gap-1" aria-label={FRAME_WORDS.decision}>
             <span className={`${typography.viewPanelHeading} text-text-light`}>{FRAME_WORDS.decision}</span>
-            <h2 className={`${typography.h5} m-0 break-words text-text-header`} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
+            <h2 className={`${typography.h5} m-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
               {question ?? view.title}
             </h2>
             {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
@@ -105,7 +107,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
               </ul>
             </section>
           )}
-          <FrameRoutes view={view} model={model} routes={routes} heading={FRAME_WORDS.routes} />
+          <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} />
         </div>
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">

@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { useViewStore } from '../../../store'
-import { ViewConversation } from '../../../ViewChat'
 import { writes } from '../../../client'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { FramePage } from '../FramePage'
@@ -160,6 +160,18 @@ describe('the Question frame says Core\'s bound words (PL a350f889)', () => {
 
 describe('the stage', () => {
   const setView = (v: View) => useViewStore.setState({ uuid: 'u', sid: v.id, view: v, status: 'ready', error: null, stale: false, at: null })
+  const mountStage = () => render(
+    <>
+      <FrameOpener />
+      <div data-testid="view-canvas-root">
+        <div data-testid="canvas-graph"><button type="button">Graph control</button></div>
+        <button type="button">Canvas toolbar control</button>
+        <aside data-testid="outputs-dock"><button type="button">Dock control</button></aside>
+        <FrameStage />
+      </div>
+    </>,
+  )
+
   it('opens once when the scenario loads with a model; Explore the model hides it; the opener brings it back and is pressed', () => {
     setView(viewOf([mine]))
     render(<><FrameOpener /><FrameStage /></>)
@@ -171,6 +183,70 @@ describe('the stage', () => {
     expect(screen.getByTestId('frame-stage')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('frame-stage')).toBeNull()
+  })
+
+  it('opening the Frame from its opener moves focus to the decision heading', () => {
+    const v = viewOf([mine])
+    setView(v)
+    useFrameStage.setState({ open: false, armedFor: v.id })
+    mountStage()
+    const opener = screen.getByTestId('frame-opener')
+    opener.focus()
+    fireEvent.click(opener)
+    const heading = screen.getByTestId('frame-question')
+    expect(heading).toHaveFocus()
+    expect(heading).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('an automatic open leaves focus where it was', () => {
+    const v = viewOf([mine])
+    setView({ ...v, model: null })
+    mountStage()
+    const dockControl = screen.getByRole('button', { name: 'Dock control' })
+    dockControl.focus()
+    expect(dockControl).toHaveFocus()
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+    act(() => setView(v))
+    expect(screen.getByTestId('frame-stage')).toBeInTheDocument()
+    expect(dockControl).toHaveFocus()
+  })
+
+  it('while the Frame stands, no canvas control is focusable, and Tab from the last Frame control reaches the dock, never a canvas control', async () => {
+    const user = userEvent.setup()
+    setView(viewOf([mine]))
+    mountStage()
+    const canvasControls = ['Graph control', 'Canvas toolbar control'].map((name) => screen.getByText(name))
+    // JSDOM does not apply inert to focus. Assert each control inherits it and check Tab order separately.
+    for (const control of canvasControls) expect(control.closest('[inert]')).not.toBeNull()
+    const dock = screen.getByTestId('outputs-dock')
+    expect(dock.closest('[inert]')).toBeNull()
+    const explore = screen.getByTestId('frame-full-graph')
+    explore.focus()
+    await user.tab()
+    expect(within(dock).getByRole('button', { name: 'Dock control' })).toHaveFocus()
+    fireEvent.click(explore)
+    for (const control of canvasControls) expect(control.closest('[inert]')).toBeNull()
+  })
+
+  it('closing the Frame returns focus to the opener', () => {
+    const v = viewOf([mine])
+    setView(v)
+    useFrameStage.setState({ open: false, armedFor: v.id })
+    mountStage()
+    const opener = screen.getByTestId('frame-opener')
+    opener.focus()
+    fireEvent.click(opener)
+    const explore = screen.getByTestId('frame-full-graph')
+    explore.focus()
+    fireEvent.click(explore)
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+    expect(opener).toHaveFocus()
+    fireEvent.click(opener)
+    const reopened = screen.getByTestId('frame-full-graph')
+    reopened.focus()
+    fireEvent.keyDown(reopened, { key: 'Escape' })
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+    expect(opener).toHaveFocus()
   })
 })
 
@@ -330,15 +406,71 @@ describe('Framing v3', () => {
     expect(frame).not.toHaveTextContent(/\bPremise\b/i)
   })
 
-  it('says the shared observation once when the Olumi panel is visible', () => {
-    const turn = answered({ answer: [{ text: testText }] })
-    const v = { ...viewOf([card({ ...route, rows: [nextRow(testText)] })]), chat: [turn] }
-    setView(v)
+  it('a served next_test is drawn on its route card whatever any chat or floor text contains', () => {
+    const floorText = 'Ask a second team how long the same training takes.'
+    const turn = answered({ answer: [{ text: `We could check this. ${testText}` }] })
+    const option = card({ ...route, rows: [nextRow(testText), nextRow(floorText), nextRow(testText)] })
+    const other = card({ ...route, id: 'opt_b', rows: [nextRow(testText)] })
     useDockFrontsOlumi.getState().set(true)
-    render(<><FramePage view={v} onClose={vi.fn()} /><ViewConversation chat={v.chat} /></>)
-    const frame = screen.getByTestId('frame-page')
-    expect(within(frame).queryByText(testText)).toBeNull()
-    expect(screen.getAllByText(testText)).toHaveLength(1)
-    expect(within(frame).queryByText(turn.answer!.next.label)).toBeNull()
+    page({
+      ...viewOf([option, other]),
+      chat: [turn],
+      floor: [{ job: 42, at: '2026-12-01T12:00:00Z', by: 'Person', by_id: 'person', said: 'What else?', text: floorText }],
+    })
+    const firstRoute = within(screen.getByTestId('frame-route-opt_a'))
+    expect(firstRoute.getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
+    expect(firstRoute.getByText(floorText)).toHaveAttribute('data-view', 'opt_a.rows.1.next_test')
+    expect(within(screen.getByTestId('frame-route-opt_b')).getByText(testText)).toHaveAttribute('data-view', 'opt_b.rows.0.next_test')
+  })
+
+  it("two served premises with identical text and different ids both render; within a whose group they keep Core's order", () => {
+    const sameText = 'Training takes time'
+    const option = card({
+      ...route,
+      premises: [
+        { id: 'z-theirs', text: 'A staff member is available', title: 'Staffing', olumi: null },
+        { id: 'z-olumi', text: sameText, title: 'First estimate', olumi: OLUMI },
+        { id: 'a-olumi', text: sameText, title: 'Second estimate', olumi: OLUMI },
+        { id: 'a-theirs', text: 'Training can start in May', title: 'Timing', olumi: null },
+      ],
+      rests_on: [
+        { id: 'z-olumi', label: 'This repeats the premise by id', whose: 'olumi', author: 'First estimate' },
+        { id: 'm', label: 'Training sessions are shared', whose: 'mixed', author: 'Shared estimate' },
+        { id: 'z-theirs', label: 'A staff member is available', whose: 'theirs', author: 'Staffing' },
+        { id: 'a-theirs', label: 'Training can start in May', whose: 'theirs', author: 'Timing' },
+      ],
+    })
+    page(viewOf([option]))
+    const assumptions = within(screen.getByRole('list', { name: 'Assumptions to challenge' }))
+    expect(assumptions.getAllByText(sameText).map((entry) => entry.getAttribute('data-view')))
+      .toEqual(['opt_a.premises.1.text', 'opt_a.premises.2.text'])
+    expect(assumptions.getAllByRole('listitem').map((item) => item.textContent))
+      .toEqual([sameText, sameText, 'Training sessions are shared', 'A staff member is available', 'Training can start in May'])
+  })
+
+  it("each effect line's icon and text are one no-wrap leading group, with the text in a min-w-0 flex-1 span", () => {
+    const causalText = 'More time spent on training reduces the hours available to handle incoming work in the first month.'
+    const baseLink: ViewLink = { ...fx.model!.links[0]!, from: route.id, to: mine.id, role: 'effect', causal: null, effect: null }
+    const links: ViewLink[] = [
+      { ...baseLink, causal: {
+        sign: 'decreases', of: 'choosing_from', target: mine.heading, disputed: false, author: null, text: causalText,
+        strength: { state: 'in_words', figure: null, low: null, likely: null, high: null, unit: null, per: null, share: null, relative_to: null },
+      } },
+      { ...baseLink, to: limit.id, label: 'More cover', effect: { text: 'Two extra shifts', title: 'Expected cover', figure: '2' } },
+    ]
+    page(viewOf([route, mine, limit], { links }))
+    const lines = [...screen.getByTestId('frame-route-opt_a').querySelectorAll('[data-view$=".role"]')]
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line).toHaveClass('flex', 'flex-nowrap', 'items-start')
+      expect(line.children).toHaveLength(2)
+      const [icon, text] = Array.from(line.children)
+      expect(icon).toHaveClass('shrink-0')
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      expect(text!.tagName).toBe('SPAN')
+      expect(text).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    }
+    expect(lines[0]!.lastElementChild).toHaveTextContent(causalText)
+    expect(lines[1]!.lastElementChild).toHaveTextContent('Spend cap More cover Two extra shifts')
   })
 })
