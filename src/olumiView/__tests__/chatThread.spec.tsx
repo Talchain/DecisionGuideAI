@@ -668,6 +668,8 @@ describe('Contract 3 (15 Nov): the pinned proposal is ONE row, closed at rest; o
     // Before: `flex: 0 1 auto; min-height: 0` made the list the only part that gave way (0 px at 1232x704 and 1.33 on held 329).
     expect(rule(".ok-pinned [data-testid='view-chat-proposal'] > [data-testid='view-changes']")).toMatch(/^\s*flex: none;\s*$/)
     expect(rule('.ok-pinned .ok-actions')).toMatch(/position: sticky; bottom: 0/)
+    expect(rule('.ok-pinned .ok-actions')).toContain('box-shadow: 0 var(--space-3) 0 var(--bg-panel);')
+    expect(rule('.ok-pinned .ok-actions-foot')).toContain('box-shadow: 0 var(--space-3) 0 var(--bg-panel);')
     expect(document.querySelector('[data-testid="view-chat-pinned"]') ?? render(<ViewChat />).getByTestId('view-chat-pinned')).toHaveClass('overflow-y-auto')
   })
 

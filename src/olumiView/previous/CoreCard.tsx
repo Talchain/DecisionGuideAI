@@ -351,7 +351,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   const badgeLine = badge === null ? null
     // Content, not an action: what core folded behind this card is always shown (my 16:02 rule hid it until hover, so a qualitative brief's
     // purposes and tensions read as an empty board: Codex H07, 17:12Z).
-    : <p className="ok-count" data-core-badge={id}><Badge cardId={id} badge={badge} at={id === QUESTION ? 'question' : id} />{changeOn === 'badge' ? changeMark : null}</p>
+    : <div className="ok-count" data-core-badge={id}><Badge cardId={id} badge={badge} at={id === QUESTION ? 'question' : id} />{changeOn === 'badge' ? changeMark : null}</div>
   // Detailed places the pencil with the figure or Olumi's author line when available.
   const editCue = card === null || card.figure === null ? null : edit !== null
     ? <span className="nodrag inline-flex align-middle" data-figure-edit-wrap="" data-card-action="" data-card-edit-cue=""><FigureEdit id={id} edit={edit} glyph label={estimate ? 'Give yours' : 'Change figure'} words={false} /></span>

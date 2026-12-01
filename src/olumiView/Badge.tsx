@@ -6,11 +6,99 @@
  * behind a fold is seen before it is approved (final review 00004 #3).
  */
 import { controls } from '../styles/controls'
-import type { ComponentPropsWithoutRef } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { HoverButton } from './look/Hover'
+import { TIP_GAP } from './look/Tip'
+import { placeHost } from './look/placeHost'
+import { placeNear } from './look/placeNear'
 import type { ViewCard } from './client'
 import { useViewStore } from './store'
+import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
+import { ChangeList } from './v12/changes/ChangeList'
+import { badgeChangeLines, reviewBrief, type ReviewChange } from './v12/changes/changeRows'
+import { useEscapeLayer } from './v12/edit/escapeLayers'
+
+const NO_CHANGES: readonly ReviewChange[] = []
+
+export function useBadgeChanges(badge?: BadgeT | null) {
+  const view = useViewStore((s) => badge == null ? null : s.view)
+  const proposal = view?.proposal
+  const changes = (proposal != null ? proposal.changes : view?.version?.review?.changes) ?? NO_CHANGES
+  const records = proposal != null && !badge?.proposed ? undefined : badge?.records
+  const lines = useMemo(() => records === undefined ? [] : badgeChangeLines(changes, records), [changes, records])
+  return { view, changes, lines, at: proposal != null ? 'proposal.changes' : 'version.review.changes' }
+}
+
+export function BadgePreview({ cardId, badge, button, words, summary, children }: {
+  cardId: string
+  badge: BadgeT
+  button: ComponentPropsWithoutRef<'button'> & { [key: `data-${string}`]: string | boolean | undefined }
+  words: string
+  summary: string
+  children: ReactNode
+}) {
+  const id = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const [preview, setPreview] = useState(false)
+  const { view, changes, lines, at } = useBadgeChanges(badge)
+  const hasPreview = lines.length > 0
+  useEffect(() => {
+    const current = panel.current
+    if (current === null) return
+    const toggle = (event: Event) => {
+      const { newState } = event as ToggleEvent
+      if (newState === 'closed') setPreview(false)
+      const anchor = opener.current
+      if (newState !== 'open' || anchor === null) return
+
+      current.style.removeProperty('--ok-change-h')
+      const openerRect = anchor.getBoundingClientRect()
+      const panelRect = current.getBoundingClientRect()
+      const open = placeHost.openBoxes().filter((box) => !(
+        box.left === panelRect.left && box.right === panelRect.right &&
+        box.top === panelRect.top && box.bottom === panelRect.bottom
+      ))
+      const { left, top, maxHeight } = placeNear(openerRect, panelRect, {
+        region: placeHost.regionFor(anchor),
+        open,
+        cards: placeHost.cards(anchor),
+        gap: TIP_GAP,
+        limit: TIP_GAP,
+      })
+      current.style.setProperty('--ok-change-x', `${left}px`)
+      current.style.setProperty('--ok-change-y', `${top}px`)
+      if (maxHeight !== null) current.style.setProperty('--ok-change-h', `${maxHeight}px`)
+    }
+    current.addEventListener('toggle', toggle)
+    return () => current.removeEventListener('toggle', toggle)
+  }, [hasPreview])
+  useEscapeLayer(hasPreview && preview, () => {
+    panel.current?.hidePopover?.()
+    setPreview(false)
+    opener.current?.focus()
+  })
+  if (!hasPreview) return <HoverButton {...button} words={badge.proposed ? summary : words} tipSpacing="list">{children}</HoverButton>
+  const brief = reviewBrief(view, changes, view?.proposal != null ? view.proposal.base === null : view?.version?.n === 1)
+  return (
+    <>
+      <HoverButton {...button} ref={opener} words={summary} aria-expanded={undefined} aria-haspopup="dialog" {...{ popovertarget: id }}
+        onClick={(event) => { event.stopPropagation(); setPreview(true) }}>{children}</HoverButton>
+      <div ref={panel} id={id} {...{ popover: 'auto' }} role="dialog" aria-label={badge.label}
+        className="ok-float ok-change-preview nodrag nopan w-80 max-w-full"
+        onClick={(event) => event.stopPropagation()}>
+        {preview ? <>
+          <ChangeList changes={changes} lines={lines} model={view?.model} brief={brief} at={at} testId="view-badge-changes" scroll />
+          <button type="button" className={VIEW_CHIP_CLASS} {...{ popovertarget: id, popovertargetaction: 'hide' }}
+            onClick={() => void toggleBadge(cardId, badge)}>
+            {badge.open ? 'Hide on the board' : 'Show on the board'}
+          </button>
+        </> : null}
+      </div>
+    </>
+  )
+}
 
 /** `words`: what the badge folds, in core's words ("1 open question", "2 figures, 2 calculations"; core wip/strategy-n2c cba67b49, DL's
  *  ruling 7 Nov); `icon`: its glyphs alone, with no sign and no count ("○", "● ↝ ⚑"; core cd99ab32), since `text` carries the count the
@@ -55,6 +143,6 @@ export function Badge({ cardId, badge, at }: { cardId: string; badge: BadgeT; at
         ? <span className="inline-flex items-start gap-1"><span aria-hidden="true" className="shrink-0 whitespace-nowrap" data-view={`${at}.badge.icon`}>{named.icon}</span><span className="[text-wrap:pretty]" data-view={`${at}.badge.words`}>{named.words}</span></span>
         : <span data-view={`${at}.badge.text`}>{badge.text}</span>}{badge.proposed && badge.change !== '' ? <> <span className="text-info" data-view={`${at}.badge.change`}>{badge.change}</span></> : null}</>
   return lane
-    ? <HoverButton {...button} words={title}>{children}</HoverButton>
+    ? <BadgePreview cardId={cardId} badge={badge} button={button} words={title} summary={badge.words || badge.text}>{children}</BadgePreview>
     : <button {...button} title={title}>{children}</button>
 }

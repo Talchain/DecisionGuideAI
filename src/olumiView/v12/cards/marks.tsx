@@ -21,23 +21,23 @@ export function AdoptedLine({ adopted }: { adopted: NonNullable<ViewCard['adopte
 }
 
 /** A mark with words is an image named by them whose hover is the one Tip (150 ms, keyboard focus too; never a native `title`), the registry's own LabelledIcon (look/icons.tsx: inside a focusable card the card is the one tab stop and its focus opens the tip); one with none is decoration. */
-function Named({ words, className, primaryOnHostFocus, attrs, children }: { words: string | null | undefined; className: string; primaryOnHostFocus?: boolean; attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }): JSX.Element {
+function Named({ words, className, primaryOnHostFocus, focusable, attrs, children }: { words: string | null | undefined; className: string; primaryOnHostFocus?: boolean; focusable?: boolean; attrs?: Readonly<Record<string, string | undefined>>; children: ReactNode }): JSX.Element {
   return words == null || words === ''
     ? <span className={className} {...attrs} aria-hidden>{children}</span>
-    : <LabelledIcon label={words} cls={className} primaryOnHostFocus={primaryOnHostFocus} attrs={attrs}>{children}</LabelledIcon>
+    : <LabelledIcon label={words} cls={className} primaryOnHostFocus={primaryOnHostFocus} focusable={focusable} attrs={attrs}>{children}</LabelledIcon>
 }
 
-type MarkProps = { readonly words?: string | null }
+type MarkProps = { readonly words?: string | null; readonly focusable?: boolean }
 
 const MARK_SIZE = 14
 
 /** Olumi's mark: the product's own, never a sparkle, a speech bubble or a text glyph. */
-export const OlumiMark = ({ words }: MarkProps): JSX.Element => (
-  <Named words={words} className="ok-am ok-am-olumi" attrs={{ 'data-olumi-mark': '' }}><OkIcon id="olumi-mark" size={MARK_SIZE} decorative inherit /></Named>
+export const OlumiMark = ({ words, focusable }: MarkProps): JSX.Element => (
+  <Named words={words} focusable={focusable} className="ok-am ok-am-olumi" attrs={{ 'data-olumi-mark': '' }}><OkIcon id="olumi-mark" size={MARK_SIZE} decorative inherit /></Named>
 )
 /** A person's mark. */
-export const PersonMark = ({ words }: MarkProps): JSX.Element => (
-  <Named words={words} className="ok-am ok-am-person" attrs={{ 'data-person-mark': '' }}><OkIcon id="person-mark" size={MARK_SIZE} decorative inherit /></Named>
+export const PersonMark = ({ words, focusable }: MarkProps): JSX.Element => (
+  <Named words={words} focusable={focusable} className="ok-am ok-am-person" attrs={{ 'data-person-mark': '' }}><OkIcon id="person-mark" size={MARK_SIZE} decorative inherit /></Named>
 )
 
 /** The authorship mark on a card: Olumi's mark or a person's, both where core says the card is mixed; core's author words on hover. */

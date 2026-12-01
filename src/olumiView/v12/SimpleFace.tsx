@@ -5,7 +5,7 @@ import { useAnchoredTip } from '../look/Tip'
 import { Hover } from '../look/Hover'
 import { ICONS } from '../look/icons'
 import type { ViewCard, ViewModel, ViewRow } from '../client'
-import { badgeFace } from '../Badge'
+import { badgeFace, useBadgeChanges } from '../Badge'
 import { measureQuestionOf } from '../reasoning/answer'
 import { typography } from '../../styles/typography'
 import { chanceForDots } from '../resultRange'
@@ -328,7 +328,8 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
     ...(changeMeta === null ? [] : [{ key: 'change', node: changeMeta, words: card.change?.title }]),
   ] : []
   const badge = extra == null ? null : card.badge
-  const badgeWords = badge == null || meta.length === 0 ? null : hoverLines(badgeFace(badge) === null ? null : badge.words, badge.title) || badge.text
+  const { lines: changeLines } = useBadgeChanges(badge)
+  const badgeWords = badge == null || meta.length === 0 || badge.proposed || changeLines.length > 0 ? null : hoverLines(badgeFace(badge) === null ? null : badge.words, badge.title) || badge.text
   // The card Tip holds the other results and the metadata hidden at rest.
   const cardWords = hoverLines(state === null && !hasQualifier ? description : null, targetWords, ...more,
     ...(olumiLook ? [...meta.slice(1).map((m) => m.words), badgeWords] : []))
