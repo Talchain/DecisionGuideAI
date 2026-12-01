@@ -1600,7 +1600,7 @@ export const moveKey = (sid: string, turn: number, move: string) => `${sid}\u000
  * own words to the person, is never sent as theirs. A move core refuses as no longer the newest (409) re-reads the View, and its tap is
  * dropped, not retried.
  */
-async function takeMove(turn: number, next: Next): Promise<boolean> {
+export async function takeMove(turn: number, next: Next): Promise<boolean> {
   const { sid, uuid } = useViewStore.getState()
   if (sid === null) return false
   let stale = false

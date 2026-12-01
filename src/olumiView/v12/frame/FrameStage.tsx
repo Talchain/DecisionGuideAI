@@ -54,5 +54,5 @@ export function FrameStage(): JSX.Element | null {
   // Escape closes it by the one shared rule (v12/edit/escapeLayers.ts): a menu or dialog over it handles its own press first.
   useEscapeLayer(shown, () => useFrameStage.getState().hide())
   if (!shown) return null
-  return <div ref={box} role="region" aria-label={FRAME_WORDS.question} data-testid="frame-stage" className="absolute inset-y-0 left-0 z-[1250] overflow-y-auto bg-canvas"><FramePage view={view!} onClose={() => useFrameStage.getState().hide()} /></div>
+  return <div ref={box} role="region" aria-label={FRAME_WORDS.question} data-testid="frame-stage" className="absolute inset-y-0 left-0 z-[1250] overflow-hidden bg-canvas"><FramePage view={view!} onClose={() => useFrameStage.getState().hide()} /></div>
 }

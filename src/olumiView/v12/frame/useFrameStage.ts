@@ -9,7 +9,7 @@ export const useFrameStage = create<{ open: boolean; armedFor: string | null; sh
   armedFor: null,
   show: () => set({ open: true }),
   hide: () => set({ open: false }),
-  // Opens once per scenario load (the first time a model is there); "Full graph" then keeps it shut until the opener asks.
+  // Opens once per scenario load (the first time a model is there); "Explore the model" then keeps it shut until the opener asks.
   arm: (sid) => set({ open: true, armedFor: sid }),
 }))
 
