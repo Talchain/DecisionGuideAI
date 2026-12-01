@@ -1,6 +1,6 @@
 /**
- * The Olumi panel and question card share ownership of core's `run.finding`. The Frame is mounted alongside them to check that it never
- * draws the finding. The bakery View supplies the fixture with an invented finding and, where needed, an invented lead in the newest reply.
+ * The Olumi panel, Frame and question card share ownership of Core's `run.finding`.
+ * The bakery View supplies an invented finding and, where needed, an invented lead in the newest reply.
  */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,19 +80,16 @@ describe('the figure routes to its record', () => {
   })
 
   it.each([
-    { name: 'keeps a reachable figure on the question card and out of the Frame', fronted: false, frame: true },
+    { name: 'shows a directly drawn card from the Frame and closes it', fronted: false, frame: true },
     { name: 'shows a directly drawn card from the panel and closes the Frame', fronted: true, frame: true },
     { name: 'shows a directly drawn card from the panel with the Frame closed', fronted: true, frame: false },
   ])('$name', ({ fronted, frame }) => {
     const view = withFigure(base())
     const { container } = mountSurfaces(view, { fronted, frame })
     expect(screen.queryByTestId('frame-stage') !== null).toBe(frame)
-    if (frame) frameWithoutFinding()
-    if (!fronted) {
-      expect(container.querySelector('[data-finding="question"] [data-finding-figure]')).toBeInTheDocument()
-      return
-    }
-    const button = container.querySelector<HTMLButtonElement>('[data-finding="panel"] [data-finding-figure]')!
+    if (frame && fronted) frameWithoutFinding()
+    const surface = fronted ? 'panel' : 'frame'
+    const button = container.querySelector<HTMLButtonElement>(`[data-finding="${surface}"] [data-finding-figure]`)!
     vi.mocked(showRecord).mockImplementation(async () => {
       expect(screen.queryByTestId('frame-stage')).toBeNull()
     })
@@ -103,18 +100,15 @@ describe('the figure routes to its record', () => {
   })
 
   it.each([
-    { name: 'keeps an unplaceable figure on the question card and out of the Frame', fronted: false },
+    { name: 'leaves the Frame open when its own figure cannot be placed', fronted: false },
     { name: 'leaves the Frame open when the panel figure cannot be placed', fronted: true },
   ])('$name', ({ fronted }) => {
     vi.mocked(recordReach).mockReturnValue(null)
     const view = withFigure(base())
     const { container } = mountSurfaces(view, { fronted, frame: true })
-    const frame = frameWithoutFinding()
-    if (!fronted) {
-      expect(container.querySelector('[data-finding="question"] [data-finding-figure]')).toBeInTheDocument()
-      return
-    }
-    const button = container.querySelector<HTMLButtonElement>('[data-finding="panel"] [data-finding-figure]')!
+    const frame = fronted ? frameWithoutFinding() : screen.getByTestId('frame-stage')
+    const surface = fronted ? 'panel' : 'frame'
+    const button = container.querySelector<HTMLButtonElement>(`[data-finding="${surface}"] [data-finding-figure]`)!
     fireEvent.click(button)
     expect(vi.mocked(recordReach).mock.calls).toEqual([[view.model!.cards[1]!.id]])
     expect(screen.getByTestId('frame-stage')).toBe(frame)
@@ -122,10 +116,9 @@ describe('the figure routes to its record', () => {
     expect(pressCard).not.toHaveBeenCalled()
   })
 
-  it('keeps a finding with no figure on the question card and out of the Frame', () => {
+  it('draws the Frame finding without a button when it names no figure', () => {
     const { container } = mountSurfaces(base(), { fronted: false, frame: true })
-    frameWithoutFinding()
-    const finding = container.querySelector('[data-finding="question"]')
+    const finding = container.querySelector('[data-finding="frame"]')
     expect(finding).toHaveTextContent(FINDING.text)
     expect(finding?.querySelector('[data-finding-figure]')).toBeNull()
   })
@@ -142,15 +135,25 @@ describe('the finding is drawn in at most one surface', () => {
     cleanup()
     expect(drawnAt(withLead(base()), { fronted: true, frame: true })).toEqual([])
   })
-  it('P3 the question card owns the finding with the Olumi panel off screen, whether the Frame is open or closed', () => {
+  it('P3 with the Olumi panel off screen, the open Frame alone draws the finding under the decision', () => {
     expect(drawnAt(base(), { fronted: false, frame: false })).toEqual(['question'])
     cleanup()
-    expect(drawnAt(base(), { fronted: false, frame: true })).toEqual(['question'])
+    expect(drawnAt(base(), { fronted: false, frame: true })).toEqual(['frame'])
+    const finding = screen.getByTestId('frame-question').nextElementSibling
+    expect(finding).toHaveAttribute('data-finding', 'frame')
+    expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
   })
-  it('P4 with no calculated result, the question card keeps the figure and needs rows, whether the Frame is open or closed', () => {
-    expect(drawnAt(noResult(base()), ON)).toEqual(['question'])
+  it('P4 with Olumi fronted and no calculated result, only the open Frame draws the finding sentence', () => {
+    expect(drawnAt(noResult(withFigure(base())), ON)).toEqual(['question'])
+    expect(document.querySelector('[data-view="run.finding"]')).toBeNull()
+    expect(document.querySelector('[data-finding="question"] [data-finding-figure]')).toBeInTheDocument()
+    expect(document.querySelector('[data-finding="question"] [data-view="run.finding.needs"]')).toBeInTheDocument()
     cleanup()
-    expect(drawnAt(noResult(base()), { fronted: true, frame: true })).toEqual(['question'])
+    expect(drawnAt(noResult(withFigure(base())), { fronted: true, frame: true })).toEqual(['frame'])
+    const finding = screen.getByTestId('frame-question').nextElementSibling
+    expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
+    expect(finding?.querySelector('[data-finding-figure]')).toBeInTheDocument()
+    expect(finding?.querySelector('[data-view="run.finding.needs"]')?.textContent).toBe(FINDING.needs)
   })
   it('P5 CONTRAST: core sends no finding: no surface', () => {
     expect(drawnAt(withFinding(base(), null), ON)).toEqual([])
@@ -158,8 +161,17 @@ describe('the finding is drawn in at most one surface', () => {
     expect(drawnAt(withFinding(base(), null), { fronted: false, frame: true })).toEqual([])
   })
   it('P6 the function itself, for every cell of the state it reads', () => {
-    const cell = (v: View | null, olumiFronted: boolean): FindingSurface | null => findingSurfaceOf(v, { olumiFronted })
-    expect([cell(base(), true), cell(withLead(base()), true), cell(base(), false),
-      cell(noResult(base()), true), cell(withFinding(base(), null), true), cell(null, true)]).toEqual(['panel', null, 'question', 'question', null, null])
+    const cell = (v: View | null, olumiFronted: boolean, frameShown: boolean): FindingSurface | null =>
+      findingSurfaceOf(v, { olumiFronted, frameShown })
+    for (const [view, fronted, closed, open] of [
+      [base(), true, 'panel', 'panel'],
+      [withLead(base()), true, null, null],
+      [base(), false, 'question', 'frame'],
+      [noResult(base()), true, 'question', 'frame'],
+      [withFinding(base(), null), true, null, null],
+      [null, true, null, null],
+    ] as const) {
+      expect([cell(view, fronted, false), cell(view, fronted, true)]).toEqual([closed, open])
+    }
   })
 })

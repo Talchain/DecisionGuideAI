@@ -59,6 +59,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  useFrameStage.setState({ open: false, armedFor: null })
   useDockFrontsOlumi.getState().set(false)
   vi.unstubAllEnvs()
   vi.resetAllMocks()
@@ -197,7 +198,7 @@ describe('Framing v3', () => {
     choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
   }
 
-  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts', () => {
+  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws Core’s finding once', () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
@@ -205,16 +206,21 @@ describe('Framing v3', () => {
     const v = viewOf([mine, { ...route, headline: { text: forecast, state: 'chance' } } as ViewCard], {
       edit_base: null, questions: [question], run: { ...fx.model!.run, lead, finding },
     })
-    page({ ...v, chat: [turn] })
+    useFrameStage.getState().show()
+    const { container } = page({ ...v, chat: [turn] })
     for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'frame-edit-question', 'view-model-question']) {
       expect(screen.queryByTestId(id)).toBeNull()
     }
     const frame = within(screen.getByTestId('frame-page'))
     for (const words of [
       turn.said, turn.answer!.lead!.opening, turn.answer!.next.label, 'Ask the team about timing.', question.text,
-      forecast, lead, finding.text, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
+      forecast, lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
       'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
+    const findingLine = frame.getByText(finding.text, { exact: true })
+    expect(findingLine).toHaveAttribute('data-view', 'run.finding')
+    expect([...container.querySelectorAll('[data-finding]')]).toEqual([screen.getByTestId('frame-question').nextElementSibling])
+    expect(findingLine.parentElement).toHaveAttribute('data-finding', 'frame')
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
   })
 
@@ -225,15 +231,21 @@ describe('Framing v3', () => {
     const onClose = vi.fn()
     const { rerender } = page(held, onClose)
     expect(screen.getByText('10 weeks')).toHaveAttribute('data-view', 'deadline_bar.figure.text')
-    expect(within(screen.getByTestId('frame-aims')).queryByRole('button', { name: /^Edit:/ })).toBeNull()
+    expect(within(screen.getByTestId('frame-aims')).queryByRole('button', { name: /^(Edit|Details):/ })).toBeNull()
     expect(screen.queryByText('Set aside and edit')).toBeNull()
     const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
-    fireEvent.click(screen.getByTestId(`frame-edit-${mine.id}`))
+    const edit = screen.getByRole('button', { name: `Edit: ${mine.heading}` })
+    expect(edit).toHaveTextContent(/^Edit$/)
+    expect(edit).toHaveAttribute('data-view', `${bar.id}.figure.edit`)
+    fireEvent.click(edit)
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
     expect(onClose).toHaveBeenCalledOnce()
-    fireEvent.click(screen.getByTestId(`frame-edit-${olumiAim.id}`))
+    const details = screen.getByRole('button', { name: `Details: ${olumiAim.heading}` })
+    expect(details).toHaveTextContent(/^Details$/)
+    expect(details).not.toHaveAttribute('data-view')
+    fireEvent.click(details)
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: olumiAim.id } })
     expect(useLaneInspector.getState().current).not.toHaveProperty('edit')
     expect(onClose).toHaveBeenCalledTimes(2)

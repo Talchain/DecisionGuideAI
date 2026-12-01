@@ -2,6 +2,8 @@ import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
+import { FindingLine } from '../../FindingLine'
+import { useFindingSurface } from '../../findingSurface'
 import { barCardOf } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
@@ -18,6 +20,7 @@ export const FRAME_WORDS = {
   success: 'What success means',
   routes: 'Routes',
   edit: 'Edit',
+  details: 'Details',
   explore: 'Explore the model',
 } as const
 
@@ -30,11 +33,13 @@ function AimRow({ card, model, canEdit, onClose }: {
   const boundAt = card.bound != null ? `${card.id}.bound` : `${bar?.id}.figure`
   const boundAuthor = card.bound != null ? card.bound.olumi : bar?.olumi
   const target = bar?.figure?.edit != null ? bar : targetCardOf(model, card)
-  const edit = () => {
+  const editTarget = target?.figure?.edit != null ? target : null
+  const label = editTarget === null ? FRAME_WORDS.details : FRAME_WORDS.edit
+  const openAim = () => {
     const inspector = useLaneInspector.getState()
-    const opened = target === null
+    const opened = editTarget === null
       ? inspector.show({ kind: 'details', target: { kind: 'card', id: card.id } })
-      : inspector.openFigure({ kind: 'card', id: target.id })
+      : inspector.openFigure({ kind: 'card', id: editTarget.id })
     if (opened) onClose()
   }
 
@@ -52,9 +57,9 @@ function AimRow({ card, model, canEdit, onClose }: {
       )}
       {!canEdit ? null : (
         <button type="button" className={VIEW_CHIP_CLASS}
-          data-testid={`frame-edit-${card.id}`} data-view={target === null ? undefined : `${target.id}.figure.edit`} aria-label={`${FRAME_WORDS.edit}: ${card.heading}`}
-          onClick={edit}>
-          {FRAME_WORDS.edit}
+          data-testid={`frame-edit-${card.id}`} data-view={editTarget === null ? undefined : `${editTarget.id}.figure.edit`} aria-label={`${label}: ${card.heading}`}
+          onClick={openAim}>
+          {label}
         </button>
       )}
       {/* drawing.ts supplies card authorship and, separately, the bound's attribution. */}
@@ -70,6 +75,7 @@ function AimRow({ card, model, canEdit, onClose }: {
 
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
+  const findingSurface = useFindingSurface()
   const model = view.model
   if (model == null) return null
 
@@ -89,6 +95,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <h2 className={`${typography.h5} m-0 break-words text-text-header`} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
               {question ?? view.title}
             </h2>
+            {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
           </section>
           {aims.length === 0 ? null : (
             <section className="grid min-w-0 gap-2">

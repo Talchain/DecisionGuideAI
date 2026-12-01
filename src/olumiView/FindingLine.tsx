@@ -1,6 +1,6 @@
 /**
- * The one finding line (experience review 18 Nov, change 1): core's `model.run.finding`, drawn verbatim where the eye lands, on the question card
- * and at the top of the Olumi panel. It says what the CURRENT MODEL implies and what it turns on, never what to choose. The figure it moves most with
+ * The one finding line: Core's `model.run.finding`, drawn verbatim on the question card, the Frame or the Olumi panel.
+ * It says what the current model implies and what it turns on. The figure it moves most with
  * is one press away on the canvas; `needs` is a second, quieter line. Absent or null in the View: nothing drawn.
  */
 import { controls } from '../styles/controls'
@@ -38,7 +38,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
   // Said once (Paul 19 Nov: "cannot be worked out" three times): with no calculated result on any option the finding is a status the aim card already says
   // ("needs a target", "No chance yet"), so the question card does not draw its sentence; the figure and the needs line stay. Read by field (`hasAnyResult`), never by words.
   // On the question card, a byte-identical reply opening also replaces the sentence.
-  const sentence = at === 'panel' || (hasAnyResult(model) && f.text !== latestOpening)
+  const sentence = at !== 'question' || (hasAnyResult(model) && f.text !== latestOpening)
   if (!sentence && card === null && f.needs === null) return null
   return (
     <div className="grid min-w-0 gap-0.5" data-finding={at}>
@@ -48,9 +48,9 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
           <button type="button" className={`${controls.chipText} nodrag m-0 flex w-fit max-w-full items-center gap-1 text-left text-text-light underline-offset-2 hover:underline`} aria-label={figureWords} aria-describedby={figure.describedBy}
             onClick={() => {
               const reach = recordReach(card.id)
-              if (at === 'panel' && reach === null) return
+              if (at !== 'question' && reach === null) return
               figure.dismiss()
-              if (at === 'panel') {
+              if (at !== 'question') {
                 const frame = useFrameStage.getState()
                 if (frame.open) flushSync(frame.hide)
                 void showRecord(card.id)
@@ -60,7 +60,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
             {...figure.handlers} onMouseEnter={() => ringFrom(RING, [card.id])} onMouseLeave={() => ringFrom(RING, [])}
             onFocus={(e) => { figure.handlers.onFocus(e); ringFrom(RING, [card.id]) }} onBlur={() => { figure.handlers.onBlur(); ringFrom(RING, []) }} data-finding-figure={card.id}>
             <OkIcon id="why-moves" size={14} inherit decorative /><span className="min-w-0 break-words">{card.heading}</span>
-            {at === 'panel' ? <OkIcon id="show-in-workspace" size={14} inherit decorative /> : null}
+            {at !== 'question' ? <OkIcon id="show-in-workspace" size={14} inherit decorative /> : null}
           </button>
           {figure.tip}
         </>}

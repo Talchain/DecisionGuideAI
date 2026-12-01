@@ -1,6 +1,6 @@
 /**
- * One finding line (experience review 18 Nov, change 1): core's `model.run.finding` drawn verbatim on the question card (both levels) and at the top of
- * the Olumi panel; its title the hover; its figure one press to that card; `needs` only when not null; nothing at all where the field is absent.
+ * Core's `model.run.finding` on the question card, Frame or Olumi panel, with its title on hover,
+ * its figure one press away, and its needs line where supplied and not already said on the panel.
  * Fixture: the bakery View from the wire with an invented finding spread onto its run.
  */
 import '@testing-library/jest-dom/vitest'
@@ -29,7 +29,7 @@ import { useMe } from '../../olumiCore/me'
 import { setDefaultLevel, useSimpleLevel, type Level } from '../v12/simpleStore'
 import { findingOf, hasAnyResult } from '../v12/contract'
 import { findingSurfaceOf, useDockFrontsOlumi } from '../findingSurface'
-import { FINDING_FIGURE } from '../FindingLine'
+import { FINDING_FIGURE, FindingLine } from '../FindingLine'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
 
 const served = structuredClone(JSON.parse(readFileSync(path.resolve('src/olumiView/golden/bakery.view.json'), 'utf8'))) as View
@@ -132,6 +132,8 @@ describe('the one finding line', () => {
       expect(needsLine(p)).toBeNull()
       cleanup()
       expect(needsLine(question(v, 'simple'))?.textContent).toBe(F.needs)
+      cleanup()
+      expect(needsLine(render(<FindingLine model={v.model} at="frame" />).container)?.textContent).toBe(F.needs)
     })
 
     it('keeps the needs line when the answered first draft tags a different finding', () => {
