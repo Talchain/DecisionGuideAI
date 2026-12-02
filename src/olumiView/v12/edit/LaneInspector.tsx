@@ -34,7 +34,7 @@ import { canRenameCard } from './renameCard'
 import { CardWords } from '../../SelectedRename'
 import { changesNoFigure, movedBy, SelectedExplain } from '../../look/SelectedExplain'
 import { useLaneEditor } from './editorStore'
-import { detailsOf, useLaneInspector } from './inspectorStore'
+import { detailsOf, useLaneInspector, type DetailsTarget } from './inspectorStore'
 import { optionValuesOf } from './optionValues'
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 
@@ -113,6 +113,64 @@ function Connections({ card }: { card: ViewCard }): JSX.Element | null {
   )
 }
 
+function LaneSheet({ target: { kind, id }, heading, close, actions, children }: {
+  target: DetailsTarget
+  heading: ReactNode
+  close: ReactNode
+  actions: ReactNode
+  children: ReactNode
+}) {
+  const box = useRef<HTMLElement>(null)
+  const header = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const footer = useRef<HTMLDivElement>(null)
+  const [wholeSheetScrolls, setWholeSheetScrolls] = useState(false)
+  // The keyboard stop moves with the scroller: when the mode switches while the old scroll container itself holds focus, hand focus to the new one.
+  useLayoutEffect(() => {
+    const sheet = box.current, content = body.current, active = sheet?.ownerDocument.activeElement
+    if (wholeSheetScrolls && active === content) sheet?.focus({ preventScroll: true })
+    else if (!wholeSheetScrolls && active === sheet) content?.focus({ preventScroll: true })
+  }, [wholeSheetScrolls])
+  const hasActions = actions != null
+
+  useLayoutEffect(() => stayBeside(() => box.current, { kind, id }, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H }), [kind, id])
+  useLayoutEffect(() => {
+    const sheet = box.current!, top = header.current!, content = body.current!, bottom = footer.current
+    const px = (value: string) => Number.parseFloat(value) || 0
+    // Measure the space left by the chrome in either scroll mode, including the float's inset and gaps.
+    const update = () => {
+      const style = getComputedStyle(sheet)
+      const chrome = top.offsetHeight + (bottom?.offsetHeight ?? 0) + px(style.rowGap) * (hasActions ? 2 : 1)
+      const room = sheet.clientHeight - px(style.paddingTop) - px(style.paddingBottom) - chrome
+      setWholeSheetScrolls(sheet.clientHeight > 0 && room < px(getComputedStyle(content).lineHeight))
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(sheet)
+    observer.observe(top)
+    if (bottom !== null) observer.observe(bottom)
+    return () => observer.disconnect()
+  }, [kind, id, hasActions])
+
+  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${typography.viewPanelBody} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
+  return (
+    <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
+      data-box-card={kind === 'card' ? id : undefined} tabIndex={wholeSheetScrolls ? 0 : undefined} className={frame}>
+      <div ref={header} className="flex shrink-0 items-start justify-between gap-2">
+        {heading}
+        {close}
+      </div>
+      <div ref={body} className={`min-h-0 space-y-3 ${wholeSheetScrolls ? 'shrink-0' : 'overflow-y-auto'}`} tabIndex={wholeSheetScrolls ? undefined : 0}>
+        {children}
+      </div>
+      {hasActions ? <div ref={footer} className="shrink-0 space-y-1" data-testid="lane-inspector-actions">{actions}</div> : null}
+    </aside>
+  )
+}
+
+const proposalIcon = { added: 'proposal-added', changed: 'proposal-changed' } as const
+
 function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const target = useLaneInspector(detailsOf)
   // The shared editor holds an unfinished draft when the sheet closes or hands the field back to the board.
@@ -138,16 +196,9 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   // While "What would change" is on: core's own sentence for each option this card's figure moves most (what the card's pop-up said then).
   const drives = useDriverOf(target?.kind === 'card' ? target.id : '')
   const shown = target !== null && (card !== null || link !== null)
-  const box = useRef<HTMLElement>(null)
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at])
-  useLayoutEffect(() => {
-    if (at === '' || target === null) return
-    return stayBeside(() => box.current, target, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at])
   if (target === null || (card === null && link === null)) return null
-  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${typography.viewPanelBody} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col overflow-hidden`
   const closeX = <button type="button" aria-label="Close details" onClick={() => close()} className={`${controls.chipIcon} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
   const chip = (r: (typeof rows)[number]) => {
     const Icon = r.icon
@@ -156,20 +207,15 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   }
 
   if (link !== null && model !== null) return (
-    <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind="link" className={frame}>
-      <div className="flex items-start justify-between gap-2">
-        <h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>
-        {closeX}
-      </div>
-      <div className="min-h-0 space-y-3 overflow-y-auto">
-        {shared ? <SharedLinkDetails model={model} link={link} /> : <>
-          {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
-          <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
-          {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
-        </>}
-      </div>
-      {rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}
-    </aside>
+    <LaneSheet target={target} close={closeX}
+      heading={<h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
+      actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
+      {shared ? <SharedLinkDetails model={model} link={link} /> : <>
+        {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
+        <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
+        {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
+      </>}
+    </LaneSheet>
   )
 
   const c = card!
@@ -195,77 +241,81 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     .filter((x, i, a): x is string => x != null && x !== '' && x !== value?.text && x !== c.headline?.title && !c.detail.includes(x) && a.indexOf(x) === i)
   const olumiSaid = c.olumi === null || said.has(c.olumi.title) || inDetail(c.olumi.title) ? null : c.olumi.title
   const hasFrom = olumiSaid !== null || c.detail !== '' || figureSaid !== null || explain || also.length > 0
-  return (
-    <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind="card" data-box-card={c.id} className={frame}>
-      {/* Name and authorship. */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          {canRenameCard(c) ? <RenameHeading key={c.id} card={c} gate={ctx.gate} />
-            : <h2 className={`${typography.panelHeader} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
-          <p className={`${typography.viewPanelMeta} m-0 mt-2 flex flex-wrap items-center gap-1.5 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
-            {c.olumi === null ? null : <span role="img" aria-label={c.olumi.title} className="inline-flex" data-testid="lane-inspector-olumi"><OkIcon id="olumi-mark" size={14} decorative /></span>}
-            <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
-            {sourceBesideValue ? <span className="text-info" data-testid="lane-inspector-value-source">{value?.source}</span> : null}
-            {c.status === null ? null : <span data-testid="lane-inspector-status">{c.status}</span>}
-          </p>
-        </div>
-        {closeX}
+  const heading = (
+    <div className="min-w-0">
+      {canRenameCard(c) ? <RenameHeading key={c.id} card={c} gate={ctx.gate} />
+        : <h2 className={`${typography.panelHeader} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
+      <p className={`${typography.viewPanelMeta} m-0 mt-2 flex flex-wrap items-center gap-1.5 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
+        {c.olumi === null ? null : <span role="img" aria-label={c.olumi.title} className="inline-flex" data-testid="lane-inspector-olumi"><OkIcon id="olumi-mark" size={14} decorative /></span>}
+        <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
+        {sourceBesideValue ? <span className="text-info" data-testid="lane-inspector-value-source">{value?.source}</span> : null}
+        {c.status === null ? null : <span data-testid="lane-inspector-status">{c.status}</span>}
+      </p>
+    </div>
+  )
+  const actions = (
+    <>
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={BOX_WORDS.actions}>
+        {option && c.status === null ? <CommitToThisButton option={c.id} secondary={editingValue} /> : null}
+        {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={VIEW_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
+        {!canTry ? null : <button type="button" data-testid="inspector-what-if" onClick={() => { openWhatIf(c.id); close() }} className={VIEW_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.whatIf}</button>}
+        {rows.length === 0 ? null : <OkIconButton id="more" size={14} tone="ghost" className="focus-visible:ring-text-header" pressed={more} onClick={() => setMore((m) => !m)} testid="lane-inspector-more" />}
       </div>
-      <div className="min-h-0 space-y-3 overflow-y-auto">
-        {/* A held proposal's change to this card (core's `change`, the card's own ↻ or + mark, ViewCardNode.tsx:317/:429): said here too, so a value waiting for approval never reads as settled. */}
-        {c.change == null ? null : <p className={`m-0 whitespace-pre-line break-words ${typography.viewPanelMeta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}><span aria-hidden="true">{c.change.glyph} </span>{c.change.title}</p>}
-        {/* Per-option workings and their approval marks. */}
-        {perOption === null ? null : (
-          <div className={row} data-testid="lane-inspector-value">
-            <span className={rowLabel}>{BOX_WORDS.value}</span>
-            <div className="min-w-0 break-words">
-              <ul className="m-0 list-none space-y-3 p-0 text-text-header" data-testid="lane-inspector-figure">
+      {more && rows.length > 0 ? <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div> : null}
+    </>
+  )
+  return (
+    <LaneSheet target={target} heading={heading} close={closeX} actions={actions}>
+      {/* A held proposal's change to this card, in Core's words. */}
+      {c.change == null ? null : (
+        <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${typography.viewPanelMeta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
+          <OkIcon id={proposalIcon[c.change.kind]} size={14} decorative className="ok-lane-proposal-icon" testid={`lane-inspector-change-${c.change.kind}-icon`} />{c.change.title}
+        </Hover>
+      )}
+      {/* Per-option workings and their approval marks. */}
+      {perOption === null ? null : (
+        <div className={row} data-testid="lane-inspector-value">
+          <span className={rowLabel}>{BOX_WORDS.value}</span>
+          <div className="min-w-0 break-words">
+            <ul className="m-0 list-none space-y-3 p-0 text-text-header" data-testid="lane-inspector-figure">
               {perOption.map((o) => (
                 <li key={o.option} data-option-value={o.option} data-option-withheld={o.withheld || undefined}>
                   {o.heading === '' ? null : `${o.heading}: `}<span className={o.withheld ? 'text-text-light' : undefined}>{o.text}</span>
                   {o.ifApproved === null ? null : (
-                    <>{' '}<span className="text-info" data-testid="lane-inspector-if-approved" data-view={`${c.id}.values.${o.at}.if_approved`}><span aria-hidden="true">{o.ifApproved.glyph} </span>{o.ifApproved.title}</span></>
+                    <>{' '}<Hover words={o.ifApproved.title} focusable={false} className="text-info whitespace-pre-line" data-testid="lane-inspector-if-approved" data-view={`${c.id}.values.${o.at}.if_approved`}>
+                      {/* Core sends this mark only when approval would change the current value. */}
+                      <OkIcon id={proposalIcon.changed} size={14} decorative className="ok-lane-proposal-icon" testid="lane-inspector-if-approved-icon" />{o.ifApproved.title}
+                    </Hover></>
                   )}
                 </li>
               ))}
             </ul>
-            </div>
           </div>
+        </div>
+      )}
+      <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
+      {option && c.headline?.add != null && c.headline.add !== '' ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{c.headline.add}</p> : null}
+      {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(c, r)}</div>}
+      {c.figure === null || renaming ? null : <CardValueRow key={c.id} card={c} />}
+      <div className="space-y-4 empty:hidden">
+        {c.figure === null ? null : <WhatItMoves figure={c.id} />}
+        {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
+        {option ? <Committed card={c.id} /> : null}
+        <WhereYouDiffer card={c.id} open={section === 'differ'} />
+        <Connections card={c} />
+        {/* 6. Where it comes from: core's own account, folded. */}
+        {!hasFrom ? null : (
+          <PanelSection variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">
+            {/* Olumi's own account of what it proposed (its mark is in the header, and the value says whose it is): whole here, in Olumi's blue. */}
+            {olumiSaid === null ? null : <p className="m-0 break-words text-info" data-testid="lane-inspector-source">{olumiSaid}</p>}
+            {c.detail === '' ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-detail">{c.detail}</p>}
+            {figureSaid === null ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-figure-said">{figureSaid}</p>}
+            {also.map((x) => <p key={x} className="m-0 break-words text-text-body" data-testid="lane-inspector-also">{x}</p>)}
+            {view === null ? null : <SelectedExplain view={view} id={c.id} testid="lane-inspector-explain" />}
+          </PanelSection>
         )}
-        <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
-        {option && c.headline?.add != null && c.headline.add !== '' ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{c.headline.add}</p> : null}
-        {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(c, r)}</div>}
-        {c.figure === null || renaming ? null : <CardValueRow key={c.id} card={c} />}
-        <div className="space-y-4 empty:hidden">
-          {c.figure === null ? null : <WhatItMoves figure={c.id} />}
-          {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
-          {option ? <Committed card={c.id} /> : null}
-          <WhereYouDiffer card={c.id} open={section === 'differ'} />
-          <Connections card={c} />
-          {/* 6. Where it comes from: core's own account, folded. */}
-          {!hasFrom ? null : (
-            <PanelSection variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">
-              {/* Olumi's own account of what it proposed (its mark is in the header, and the value says whose it is): whole here, in Olumi's blue. */}
-              {olumiSaid === null ? null : <p className="m-0 break-words text-info" data-testid="lane-inspector-source">{olumiSaid}</p>}
-              {c.detail === '' ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-detail">{c.detail}</p>}
-              {figureSaid === null ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-figure-said">{figureSaid}</p>}
-              {also.map((x) => <p key={x} className="m-0 break-words text-text-body" data-testid="lane-inspector-also">{x}</p>)}
-              {view === null ? null : <SelectedExplain view={view} id={c.id} testid="lane-inspector-explain" />}
-            </PanelSection>
-          )}
-        </div>
       </div>
-      {/* 7. One row of actions, outside the scrolling body so it is never cut off. */}
-      <div className="space-y-1" data-testid="lane-inspector-actions">
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={BOX_WORDS.actions}>
-          {option && c.status === null ? <CommitToThisButton option={c.id} secondary={editingValue} /> : null}
-          {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={VIEW_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
-          {!canTry ? null : <button type="button" data-testid="inspector-what-if" onClick={() => { openWhatIf(c.id); close() }} className={VIEW_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.whatIf}</button>}
-          {rows.length === 0 ? null : <OkIconButton id="more" size={14} tone="ghost" className="focus-visible:ring-text-header" pressed={more} onClick={() => setMore((m) => !m)} testid="lane-inspector-more" />}
-        </div>
-        {more && rows.length > 0 ? <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div> : null}
-      </div>
-    </aside>
+    </LaneSheet>
   )
 }
 

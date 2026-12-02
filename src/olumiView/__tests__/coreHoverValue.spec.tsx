@@ -191,7 +191,8 @@ describe('The pinned sheet keeps approval marks on their own values', () => {
   it('P1-1 mixed: the moved option carries core\'s "if approved; now …" beside ITS value, the current option carries none (RED before: the joined line, no mark)', () => {
     for (const row of rows(calc([value(A.id, TA, null), value(B.id, TB, { glyph: '↻', title: NOW })]))) {
       expect(item(row, A.id)?.textContent).toBe(`${A.heading}: ${TA}`)
-      expect(item(row, B.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${B.heading}: ${TB} ↻ ${NOW}`)
+      expect(item(row, B.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${B.heading}: ${TB} ${NOW}`) // the mark is the registry icon, not the glyph
+      expect(item(row, B.id)!.querySelector('[data-testid="lane-inspector-if-approved-icon"]')).not.toBeNull()
       expect(row.querySelectorAll('[data-testid="lane-inspector-if-approved"]').length, 'once, on its own value').toBe(1)
       expect(item(row, A.id)!.querySelector('[data-testid="lane-inspector-if-approved"]')).toBeNull()
     }
@@ -205,7 +206,8 @@ describe('The pinned sheet keeps approval marks on their own values', () => {
   })
   it('P1-3 a single option whose value a proposal moves keeps core\'s mark; CONTROL a single current value keeps its editor and author in the sheet', () => {
     for (const row of rows(calc([value(B.id, TB, { glyph: '↻', title: NOW })]))) {
-      expect(item(row, B.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${B.heading}: ${TB} ↻ ${NOW}`)
+      expect(item(row, B.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${B.heading}: ${TB} ${NOW}`) // the mark is the registry icon, not the glyph
+      expect(item(row, B.id)!.querySelector('[data-testid="lane-inspector-if-approved-icon"]')).not.toBeNull()
     }
     cleanup(); vi.useRealTimers(); useLaneInspector.setState({ current: null })
     const one = current()

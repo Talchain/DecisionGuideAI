@@ -1,10 +1,11 @@
 /** V12 details panel: core's own words for the item, only the edits core takes (each through the one form and its route), no "Take out of comparison" (no core route). */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
+import { DETAILS_H } from '../placeBeside'
 import { linkIdOf } from '../../../layout'
 import type { ViewCard } from '../../../client'
 import { useViewStore } from '../../../store'
@@ -64,6 +65,56 @@ describe('details panel', () => {
       useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } as never })
     }
     const times = (el: Element, w: string): number => el.textContent!.split(w).length - 1
+    it('scrolls the entire sheet when the placed height leaves no room for the open provenance fold', () => {
+      let resize = () => {}
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(private readonly callback: () => void) {}
+        observe(element: Element) {
+          if (element.getAttribute('data-testid') === 'lane-inspector') resize = this.callback
+        }
+        disconnect() {}
+      })
+      try {
+        const lastLine = 'The last line of the provenance.'
+        withCard({ detail: 'The account starts here.', reason: null, author: { by: 'person', text: 'Yours', title: lastLine } })
+        useLaneInspector.getState().open({ kind: 'card', id: 'est' })
+        mount()
+        const sheet = screen.getByTestId('lane-inspector')
+        const fold = screen.getByTestId('lane-inspector-from')
+        const actions = screen.getByTestId('lane-inspector-actions')
+        fireEvent.click(within(fold).getByRole('button', { name: 'Where this comes from' }))
+        expect(within(fold).getByText(lastLine)).toBeVisible()
+
+        const header = screen.getByRole('button', { name: 'Close details' }).parentElement!
+        Object.defineProperty(header, 'offsetHeight', { value: 40 })
+        Object.defineProperty(actions, 'offsetHeight', { value: 32 })
+        let height = 240
+        Object.defineProperty(sheet, 'clientHeight', { get: () => height })
+        act(resize)
+        const body = sheet.querySelector('.overflow-y-auto')
+        expect(body).toContainElement(within(fold).getByText(lastLine))
+        expect(body).not.toContainElement(actions)
+
+        height = 64
+        sheet.style.setProperty(DETAILS_H, `${height}px`)
+        act(resize)
+        expect(sheet).toHaveClass('overflow-y-auto')
+        expect(sheet.querySelector('.overflow-y-auto')).toBeNull()
+        expect(sheet).toContainElement(header)
+        expect(sheet).toContainElement(within(fold).getByText(lastLine))
+        expect(sheet).toContainElement(actions)
+        expect(actions).toContainElement(screen.getByTestId('lane-inspector-more'))
+
+        height = 240
+        sheet.style.removeProperty(DETAILS_H)
+        act(resize)
+        expect(sheet.querySelector('.overflow-y-auto')).toBe(body)
+        expect(sheet).not.toHaveClass('overflow-y-auto')
+      } finally {
+        cleanup()
+        vi.unstubAllGlobals()
+      }
+    })
     it('keeps the source visible and keeps supporting detail folded', () => {
       withCard({ detail: 'A card with its own account.' })
       useLaneInspector.getState().open({ kind: 'card', id: 'est' })
@@ -94,7 +145,7 @@ describe('details panel', () => {
     const changeTitle = 'An invented change\nvalue 10 → 12'
     const author = { by: 'person' as const, text: 'Ana’s figure', title: 'Set by Ana' }
     const figureEdit = { prompt: 'New figure for pending estimate', ask: 'Enter an annual amount.' }
-    const withCard = (change?: { glyph: string; title: string; kind: 'added' | 'changed' } | null) => {
+    const withCard = (change?: ViewCard['change'], values: ViewCard['values'] = null) => {
       const v = approved(), m = v.model!
       const q: ViewCard = {
         ...m.cards.find((c) => c.family === 'quantity')!,
@@ -103,6 +154,7 @@ describe('details panel', () => {
         figure: { text: '£12,000/year', title: 'An invented figure', edit: figureEdit },
         author,
         change: change ?? null,
+        values,
       }
       if (change === undefined) Reflect.deleteProperty(q, 'change')
       useViewStore.setState({ view: { ...v, model: { ...m, cards: [...m.cards, q] } } })
@@ -116,24 +168,39 @@ describe('details panel', () => {
       expect(sheet.getByTestId('lane-inspector-author')).toHaveTextContent(author.text)
     }
 
-    it('shows the change glyph and both title lines in the pinned sheet', () => {
-      withCard({ glyph: '↻', title: changeTitle, kind: 'changed' })
+    it('draws the change icon from its kind and preserves both title lines', () => {
+      withCard({ glyph: '+', title: changeTitle, kind: 'changed' })
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       const pinnedChange = screen.getByTestId('lane-inspector-change')
       expect(pinnedChange, 'the pinned box identifies a changed card').toHaveAttribute('data-change-kind', 'changed')
-      expect(pinnedChange.textContent, 'the pinned box shows the glyph and preserves both title lines').toBe(`↻ ${changeTitle}`)
+      expect(within(pinnedChange).getByTestId('lane-inspector-change-changed-icon')).toHaveAttribute('aria-hidden', 'true')
+      expect(pinnedChange.textContent).toBe(changeTitle)
       expectEditorAndAuthor()
     })
 
-    it('shows the addition glyph and title for an added card', () => {
-      withCard({ glyph: '+', title: 'An invented addition', kind: 'added' })
+    it('draws the addition icon from its kind and preserves its title', () => {
+      withCard({ glyph: '↻', title: 'An invented addition', kind: 'added' })
       useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
       mount()
       const change = screen.getByTestId('lane-inspector-change')
       expect(change, 'the box identifies an added card').toHaveAttribute('data-change-kind', 'added')
-      expect(change.textContent, 'the box shows the addition glyph and its title').toBe('+ An invented addition')
+      expect(within(change).getByTestId('lane-inspector-change-added-icon')).toHaveAttribute('aria-hidden', 'true')
+      expect(change.textContent).toBe('An invented addition')
       expectEditorAndAuthor()
+    })
+
+    it('draws a changed icon beside the if-approved title even without a card change', () => {
+      const title = 'if approved; now £10,000/year'
+      const option = approved().model!.cards.find((c) => c.family === 'option')!
+      withCard(null, [{ option: option.id, text: '£12,000/year', p10: 11000, p50: 12000, p90: 13000, if_absent: [], olumi: true, if_approved: { glyph: '↻', title } }])
+      useLaneInspector.getState().open({ kind: 'card', id: 'pending_est' })
+      mount()
+      const mark = screen.getByTestId('lane-inspector-if-approved')
+      const icon = within(mark).getByTestId('lane-inspector-if-approved-icon')
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      expect(icon.querySelector('svg')).toHaveAttribute('width', '14')
+      expect(mark.textContent).toBe(title)
     })
 
     it('omits the change mark when it is null', () => {
