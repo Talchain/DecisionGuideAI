@@ -153,7 +153,7 @@ export const cardLinks = (model: ViewModel): { link: ViewModel['links'][number];
 
 // View link ids live in a leaf module (no app imports) so stores can resolve a link without importing this layout module (L49 import cycles, DL 06:0xZ).
 export { linkAtId, linkIdOf, linkIndexOf } from './linkIds'
-import { linkAtId, linkIdOf, sameDirectedLinkKey } from './linkIds'
+import { linkAtId, sameDirectedLinkKey } from './linkIds'
 
 type LinkAuthority = { ok: true; link: ViewLink } | { ok: false }
 export type LinkControl = { readonly id: string; readonly link: ViewLink }
