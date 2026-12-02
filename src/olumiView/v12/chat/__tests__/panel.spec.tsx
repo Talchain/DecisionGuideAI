@@ -425,7 +425,8 @@ describe('the conversation ends at its newest turn', () => {
     const shown = q(sheet, 'view-model-question-text-1')
     expect(shown).toBeVisible()
     expect(shown).toHaveTextContent(requested.text)
-    expect(q(sheet, 'view-model-question-text')).not.toBeVisible()
+  // CHANGED BY DESIGN (chip opens expanded): open shows every question, numbered; the requested one is the current step.
+  expect(shown.closest('li')).toHaveAttribute('aria-current', 'step')
     expect([...sheet.querySelectorAll('button')].find((button) => button.textContent === '31 March')).toBeVisible()
   })
 
