@@ -81,7 +81,9 @@ describe('the graph', () => {
     expect(up.startsWith('M124,160')).toBe(true) // the source card's top-centre
     expect(up.endsWith('424,100')).toBe(true) // the target card's foot, centre
     cleanup()
-    const down = draw('high', 'low', 424, 100, 124, 160)
+    // Downward: React Flow hands the bottom handle's OUTER edge (the 12px port box is centred on the card's foot at 100, so 106); the path leaves
+    // at the painted dot, the card's foot centre (GA-ends, SOURCE_PORT_PX), and keeps the target's top handle.
+    const down = draw('high', 'low', 424, 106, 124, 160)
     expect([down.startsWith('M424,100'), down.endsWith('124,160')]).toEqual([true, true])
   })
 })
