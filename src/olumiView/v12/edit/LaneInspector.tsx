@@ -125,6 +125,12 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, children }: 
   const body = useRef<HTMLDivElement>(null)
   const footer = useRef<HTMLDivElement>(null)
   const [wholeSheetScrolls, setWholeSheetScrolls] = useState(false)
+  // The keyboard stop moves with the scroller: when the mode switches while the old scroll container itself holds focus, hand focus to the new one.
+  useLayoutEffect(() => {
+    const sheet = box.current, content = body.current, active = sheet?.ownerDocument.activeElement
+    if (wholeSheetScrolls && active === content) sheet?.focus({ preventScroll: true })
+    else if (!wholeSheetScrolls && active === sheet) content?.focus({ preventScroll: true })
+  }, [wholeSheetScrolls])
   const hasActions = actions != null
 
   useLayoutEffect(() => stayBeside(() => box.current, { kind, id }, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H }), [kind, id])
