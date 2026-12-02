@@ -191,7 +191,7 @@ describe('the one poller while a draft runs', () => {
     served.set(SID_A, drafting(SID_A, 'building'))
     const board = render(<DraftingBoard />).container
     renderHook(() => useViewPoll(true))
-    const viewReads = () => reads.filter((r) => r.includes('/view?')) // (a model that lands also reads its version history once: noteMoved)
+    const viewReads = () => reads.filter((r) => r.includes('/view?')) // (a first draft landing reads no version history because no version was held)
     await tick(DRAFT_POLL_MS + 10)
     expect(viewReads()).toHaveLength(1)
     expect(board.querySelector('[data-view="draft.words"]')?.textContent).toBe('Building the model')

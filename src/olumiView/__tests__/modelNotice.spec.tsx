@@ -47,6 +47,13 @@ describe('the model moved, in words', () => {
     // Neutral (checker, slice 2a): core's versions name who made each, not whether it was an approval or their own direct edit.
     expect([n.kind, noticeWords(n)]).toEqual(['moved', 'Model changed to version 2 by Bea.'])
   })
+  it('CONTRAST: the first version arriving (Olumi\'s auto-saved first draft, no version held) is not "changed"', async () => {
+    useViewStore.setState({ view: { ...at(1), version: null } })
+    renderHook(() => useViewPoll(true))
+    served = at(1); versions = [{ n: 1, by: 'Olumi' }]
+    await tick(POLL_MS + 10)
+    expect(useModelNotice.getState().notice).toBeNull()
+  })
   it('CONTRAST: a version the person approved themselves (another tab, a figure edit) is not "changed" to them', async () => {
     renderHook(() => useViewPoll(true))
     served = at(2); versions = [{ n: 1, by: 'Ada' }, { n: 2, by: 'Ada' }]

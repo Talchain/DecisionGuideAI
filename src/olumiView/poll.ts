@@ -42,8 +42,9 @@ export function useViewPoll(on: boolean): void {
         const was = view?.version?.n ?? 0
         try { await useViewStore.getState().refresh() } finally { going = false }
         // A newer approved version arrived (another member's approval): say so in words, once, with who approved it (`notice.ts`).
+        // The first version arriving (Olumi's auto-saved first draft) is not a change, so nothing is said.
         const now = useViewStore.getState()
-        if (now.at === null && now.sid === sid && now.view !== null && (now.view.version?.n ?? 0) > was) void noteMoved(sid, now.view.version!.n)
+        if (was > 0 && now.at === null && now.sid === sid && now.view !== null && (now.view.version?.n ?? 0) > was) void noteMoved(sid, now.view.version!.n)
       }
       next()
     }
