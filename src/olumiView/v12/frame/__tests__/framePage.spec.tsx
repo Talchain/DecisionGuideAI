@@ -91,7 +91,7 @@ describe('a Frame route’s waits-on figure', () => {
     page(view)
     const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
     const label = within(changes).getByText(set.label)
-    const row = label.parentElement!
+    const row = label.parentElement!.parentElement! // CHANGED BY DESIGN: the label and control share the set wrapper.
     const button = within(row).getByRole('button', { name: editLabel })
     expect(within(changes).getAllByRole('button')).toEqual([button])
     expect(button).toHaveAttribute('aria-label', 'Give a figure for Effect of X')
@@ -105,6 +105,43 @@ describe('a Frame route’s waits-on figure', () => {
     expect(within(unmatched).queryByRole('button')).toBeNull()
     fireEvent.click(button)
     expect(within(row).getByRole('textbox', { name: wait.edit.prompt })).toHaveFocus()
+  })
+
+  it('E1 keeps the set row intact when the edit control gives way to the form beside it', () => {
+    page(view)
+    const label = screen.getByText(set.label)
+    const row = label.parentElement!
+    const wrapper = row.parentElement!
+    const value = within(row).getByText(figure.text)
+    const provenance = row.querySelector(`[data-view="${option.id}.sets.0.whose"]`)
+    const button = within(wrapper).getByRole('button', { name: editLabel })
+    const control = within(wrapper).getByTestId(`frame-give-${wait.id}`)
+    expect(wrapper).toHaveAttribute('data-frame', 'set')
+    expect(row).toHaveClass('flex-nowrap')
+    expect(Array.from(row.children)).toEqual([label, value, provenance])
+    expect(control).toContainElement(button)
+    expect(row.nextElementSibling).toBe(control)
+
+    fireEvent.click(button)
+
+    const field = screen.getByTestId(`frame-typed-${wait.id}`)
+    const form = field.closest('form')
+    expect(row).not.toContainElement(field)
+    expect(form).not.toBeNull()
+    expect(form?.parentElement).toBe(wrapper)
+    expect(row.nextElementSibling).toBe(form)
+    expect(row.children).toHaveLength(3)
+    expect(row.children[0]).toBe(label)
+    expect(row.children[1]).toBe(value)
+    expect(row.children[2]).toBe(provenance)
+  })
+
+  it('E3 keeps a set without a matching wait directly in the changes list', () => {
+    page(view)
+    const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
+    const row = within(changes).getByText('Preparation hours').parentElement!
+    expect(row).toHaveClass('flex-nowrap')
+    expect(row.parentElement).toBe(changes)
   })
 
   it('posts typed 10 to the record id from Core’s run.waits_on.items[].id', async () => {

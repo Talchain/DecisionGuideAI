@@ -152,12 +152,20 @@ function RouteCard({ card, model, checksOpen, setOpenRoute }: {
           {sets.map((set, i) => {
             const at = `${card.id}.sets.${i}`
             const wait = model.run?.waits_on?.items.find((w) => w.id === set.id && w.edit !== null)
-            return (
-              <div key={set.id} className="flex min-w-0 flex-nowrap items-center gap-1">
+            const contents = (
+              <>
                 <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
                 <Hover className="min-w-0 break-words" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
                 <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
-                {wait === undefined || wait.edit === null ? null : <FigureEdit id={wait.id} edit={wait.edit} place="frame" label={giveFigureLabel(set.label)} glyph words={false} />}
+              </>
+            )
+            if (wait === undefined || wait.edit === null) {
+              return <div key={set.id} className="flex min-w-0 flex-nowrap items-center gap-1">{contents}</div>
+            }
+            return (
+              <div key={set.id} className="flex min-w-0 flex-wrap items-center gap-1 [&>form]:basis-full" data-frame="set">
+                <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1">{contents}</div>
+                <FigureEdit id={wait.id} edit={wait.edit} place="frame" label={giveFigureLabel(set.label)} glyph words={false} />
               </div>
             )
           })}
