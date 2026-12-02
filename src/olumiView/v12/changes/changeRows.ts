@@ -42,7 +42,7 @@ function indexOf(model: ViewModel | null | undefined): ModelIndex {
   return index
 }
 
-export function changeRowOf(model: ViewModel | null | undefined, change: ReviewChange) {
+export function changeRowOf(model: ViewModel | null | undefined, change: Pick<ReviewChange, 'id' | 'top' | 'family' | 'text'>) {
   const index = indexOf(model)
   const card = change.top ? undefined : index.cards.get(change.id)
   const link = !change.top && kindOf(card?.family ?? change.family) === 'links' ? index.links.get(change.id) : undefined
@@ -51,12 +51,15 @@ export function changeRowOf(model: ViewModel | null | undefined, change: ReviewC
     return heading ? { heading, at: id === QUESTION ? 'question.text' : `${id}.heading` } : null
   }
   const from = link == null ? null : endOf(link.from), to = link == null ? null : endOf(link.to)
+  const detail = card?.detail || link?.causal?.text || link?.title
+  const amount = card?.figure?.text || link?.effect?.text
   return {
     name: from && to ? `${from.heading} to ${to.heading}` : card?.heading || change.text,
     ends: from && to ? { from, to } : null,
     headingAt: card?.heading ? `${card.id}.heading` : null,
     kind: kindOf(card?.family ?? change.family),
     card,
+    recordDetail: amount && !detail?.includes(amount) ? [detail, amount].filter(Boolean).join('\n') : detail,
     linkAuthor: link?.causal?.author,
   }
 }

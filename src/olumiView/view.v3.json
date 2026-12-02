@@ -10395,6 +10395,165 @@
            ],
            "additionalProperties": false
           }
+         },
+         "outcome": {
+          "type": "object",
+          "properties": {
+           "changes": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "op": {
+               "type": "string",
+               "enum": [
+                "add",
+                "remove",
+                "merge",
+                "unchanged"
+               ]
+              },
+              "kind": {
+               "type": "string"
+              },
+              "id": {
+               "type": "string"
+              },
+              "into": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "op",
+              "kind",
+              "id"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "checks": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "record": {
+               "type": "string"
+              },
+              "quote": {
+               "type": "string"
+              },
+              "speaker": {
+               "type": "string"
+              },
+              "figure": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "record",
+              "quote",
+              "speaker",
+              "figure"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "refused": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "attempt": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "codes": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "person": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "folded": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "attempt",
+              "codes",
+              "person",
+              "folded"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "intake": {
+            "type": "array",
+            "items": {
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "unfiled_route"
+                },
+                "quote": {
+                 "type": "string"
+                },
+                "option": {
+                 "type": "string"
+                },
+                "writer": {
+                 "type": [
+                  "string",
+                  "null"
+                 ]
+                }
+               },
+               "required": [
+                "kind",
+                "quote",
+                "option",
+                "writer"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "unfiled_aim"
+                },
+                "quote": {
+                 "type": "string"
+                }
+               },
+               "required": [
+                "kind",
+                "quote"
+               ],
+               "additionalProperties": false
+              }
+             ]
+            }
+           }
+          },
+          "required": [
+           "changes",
+           "checks",
+           "refused",
+           "intake"
+          ],
+          "additionalProperties": false
          }
         },
         "required": [

@@ -1906,6 +1906,35 @@ export type View = {
         }
         basis: string
       }>
+      outcome?: {
+        changes: Array<{
+          op: "add" | "remove" | "merge" | "unchanged"
+          kind: string
+          id: string
+          into?: string
+        }>
+        checks: Array<{
+          record: string
+          quote: string
+          speaker: string
+          figure: boolean
+        }>
+        refused: Array<{
+          attempt: Array<string>
+          codes: Array<string>
+          person: string | null
+          folded: boolean
+        }>
+        intake: Array<{
+          kind: "unfiled_route"
+          quote: string
+          option: string
+          writer: string | null
+        } | {
+          kind: "unfiled_aim"
+          quote: string
+        }>
+      }
     } | null
     broke: string | null
     problem: string | null

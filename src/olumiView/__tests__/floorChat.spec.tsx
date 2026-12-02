@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 import { useMe } from '../../olumiCore/me'
-import type { View } from '../client'
+import type { View, ViewTurn } from '../client'
 import { useViewStore } from '../store'
 import { useUIStore } from '../../stores/uiStore'
 import { ViewChat, ViewComposer, useViewChat } from '../ViewChat'
@@ -47,6 +47,131 @@ afterEach(() => {
 })
 const type = (c: HTMLElement, text: string) => { fireEvent.change(c.querySelector('#view-chat-text')!, { target: { value: text } }) }
 const send = async (c: HTMLElement) => { await act(async () => { fireEvent.click(c.querySelector('[data-testid="view-composer-send"]')!) }) }
+
+describe('typed reply outcomes', () => {
+  type Answer = NonNullable<ViewTurn['answer']>
+  const prose = 'Here is what changed in this turn.'
+  const heading = 'Proposal history this turn (including earlier versions)'
+  const scenario = () => {
+    const view = golden('whatif')
+    const turn = view.chat.find((entry) => entry.answer !== null)!
+    const answer: Answer = { ...turn.answer!, answer: [{ text: prose }] }
+    return { view, turn, answer }
+  }
+  const path = (c: HTMLElement, field: string) => c.querySelector<HTMLElement>(`[data-view="chat.0.answer.outcome.${field}"]`)!
+
+  it('U1–U2: draws each outcome under the answer in order; disclosures follow the typed flags', () => {
+    const { view, turn, answer } = scenario()
+    answer.outcome = {
+      changes: [
+        { op: 'add', kind: 'figure', id: 'per_specialist' },
+        { op: 'remove', kind: 'option', id: 'hold' },
+        { op: 'merge', kind: 'aim', id: 'capacity_goal', into: 'missing_aim' },
+        { op: 'unchanged', kind: 'formula', id: 'total_def' },
+      ],
+      checks: [
+        { record: 'per_specialist', quote: 'about 20', speaker: 'Ada', figure: true },
+        { record: 'missing_card', quote: 'we might wait', speaker: 'Bea', figure: false },
+      ],
+      refused: [
+        { attempt: ['"First"', '"Second"', '"Third"', '"Fourth"'], codes: ['waits_on_returned'], person: null, folded: true },
+        { attempt: [], codes: [], person: null, folded: true },
+        { attempt: ['"Repaired"'], codes: [], person: 'That reading needed a unit.', folded: true },
+        { attempt: ['"Unrepaired"'], codes: [], person: 'Who gave that figure?', folded: false },
+      ],
+      intake: [
+        { kind: 'unfiled_route', quote: 'hire a contractor', option: 'hold', writer: 'Ada' },
+        { kind: 'unfiled_aim', quote: 'reduce the backlog' },
+      ],
+    }
+    const c = show({ ...view, chat: [{ ...turn, answer }] }, <ViewChat />)
+    const expected = [
+      ['changes.3', 'Nothing needed changing (calculation): "how total capacity is worked out".'],
+      ['checks.0', 'Check: Ada reported the figure for “per specialist”. Whose estimate is it?'],
+      ['checks.1', 'Check: Bea wrote “we might wait”. Whose view were they reporting?'],
+      ['refused.0', 'Attempted "First", "Second", "Third", 1 more. They depended on a change that was not made.'],
+      ['refused.1', 'Attempted a change to the model. It was not made.'],
+      ['refused.2', 'Attempted "Repaired". That reading needed a unit.'],
+      ['changes.0', 'Proposed figure "per specialist".'],
+      ['changes.1', 'Proposed removing "Keep current staffing".'],
+      ['changes.2', 'Proposed merging "At least 100 a week" into another aim.'],
+      ['refused.3', 'Attempted "Unrepaired". Who gave that figure?'],
+      ['intake.0', 'Ada’s words “hire a contractor” may name another route; only “Keep current staffing” is in the model from them.'],
+      ['intake.1', 'Your words “reduce the backlog” may state an aim of yours that is not in the model as yours yet.'],
+    ]
+    const fold = path(c, 'history').querySelector('button')!
+    expect(fold).toHaveTextContent(heading)
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    for (const field of ['refused.0', 'refused.1', 'refused.2', 'changes.0', 'changes.1', 'changes.2']) {
+      expect(path(c, field)).not.toBeVisible()
+    }
+    expect(path(c, 'refused.3')).toBeVisible()
+    expect(path(c, 'changes.3')).toBeVisible()
+    expect(path(c, 'checks.0')).toBeVisible()
+    fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+
+    const block = c.querySelector('[data-view="chat.0.answer.answer.0.text"]')!
+    expect(block).toHaveTextContent(prose)
+    expect(path(c, 'checks.1').compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    let previous: Element = block
+    for (const [field, words] of expected) {
+      const row = path(c, field!)
+      expect(row).toBeVisible()
+      expect(row.firstChild?.textContent).toBe(words)
+      expect(c.querySelectorAll(`[data-view="chat.0.answer.outcome.${field}"]`)).toHaveLength(1)
+      expect(previous.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      previous = row
+    }
+  })
+
+  it('U3: an older reply adds no outcome rows and keeps its original text and history', () => {
+    const { view, turn, answer } = scenario()
+    answer.history = { heading, lines: ['Attempted an earlier edit. It was not made.'] }
+    const c = show({ ...view, chat: [{ ...turn, answer }] }, <ViewChat />)
+    expect(c.querySelector('[data-view^="chat.0.answer.outcome"]')).toBeNull()
+    expect(c.querySelector('[data-testid="view-chat-answer"]')).toHaveTextContent(prose)
+    expect(c.querySelector('[data-testid="view-chat-history"]')).toHaveTextContent(answer.history.lines[0]!)
+  })
+
+  it('U4–U5: missing records use the fixed fallbacks; erasing the answer clears the rows and reopening keeps them', () => {
+    const { view, turn, answer } = scenario()
+    answer.outcome = {
+      changes: [
+        { op: 'unchanged', kind: 'risk', id: 'missing' },
+        { op: 'merge', kind: 'aim', id: 'missing', into: 'also_missing' },
+      ],
+      checks: [],
+      refused: [],
+      intake: [],
+    }
+    const saved = { ...view, chat: [{ ...turn, answer }] }
+    const c = show(saved, <ViewChat />)
+    expect(path(c, 'changes.0')).toHaveTextContent('Nothing needed changing (risk): an item.')
+    expect(path(c, 'changes.1')).toHaveTextContent('Proposed merging an aim into another aim.')
+    cleanup()
+    const reopened = show(structuredClone(saved), <ViewChat />)
+    expect(path(reopened, 'changes.0')).toHaveTextContent('Nothing needed changing (risk): an item.')
+    act(() => useViewStore.setState({ view: { ...saved, chat: [{ ...turn, answer: null }] } }))
+    expect(reopened.querySelector('[data-view^="chat.0.answer.outcome"]')).toBeNull()
+  })
+
+  it('U6: resolves model figure detail and the removed record’s version detail by ID', () => {
+    const { view, turn, answer } = scenario()
+    const detail = 'Raises weekly capacity by 10 tickets/week.'
+    const removed = { id: 'old_effect', top: false, text: 'Extra capacity', detail, family: 'relation', olumi: null }
+    answer.outcome = {
+      changes: [{ op: 'add', kind: 'figure', id: 'per_specialist' }, { op: 'remove', kind: 'link', id: removed.id }],
+      checks: [], refused: [], intake: [],
+    }
+    const version = { ...view.version!, review: { turn: turn.id, groups: null, changes: [removed] } }
+    const c = show({ ...view, version, chat: [{ ...turn, answer }] }, <ViewChat />)
+    fireEvent.click(path(c, 'history').querySelector('button')!)
+    expect(path(c, 'changes.0').querySelector('p')).toHaveTextContent('10 to 30 tickets/week/specialist')
+    expect(path(c, 'changes.1').firstChild?.textContent).toBe('Proposed removing "Extra capacity".')
+    expect(path(c, 'changes.1').querySelector('p')).toHaveTextContent(detail)
+  })
+})
 
 describe('view.floor is drawn as an ordinary conversation where the chat is', () => {
   it('after a failed build: the person\'s words and Olumi\'s reply, as paragraphs and list items, no label; the brief\'s own answer is not drawn twice', () => {
