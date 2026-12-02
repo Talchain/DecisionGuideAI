@@ -26,7 +26,8 @@ describe('cycle guard', () => {
     const cycles = cyclesOf(graph)
     expect(cycles).toHaveLength(1)
     expect(cycles[0]!.filter((f: string) => LEAVES.includes(f))).toHaveLength(3)
-    expect(loopIn(graph, cycles[0]!)).toEqual(['src/olumiView/look/icons.tsx', 'src/olumiView/look/Tip.tsx', 'src/olumiView/v12/edit/inspectorStore.ts', 'src/olumiView/look/icons.tsx'])
+    // The loop starts at the component's first in-scope file in sorted order ('Tip.tsx' sorts before 'icons.tsx').
+    expect(loopIn(graph, cycles[0]!)).toEqual(['src/olumiView/look/Tip.tsx', 'src/olumiView/v12/edit/inspectorStore.ts', 'src/olumiView/look/icons.tsx', 'src/olumiView/look/Tip.tsx'])
   })
 
   it('Tip never imports the editor store, not even for a type (the copy-scope walk follows type imports)', () => {

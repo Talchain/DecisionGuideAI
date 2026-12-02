@@ -2,7 +2,6 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { GUARDED, staleKeys, violations } from '../check-popups.mjs'
 
@@ -11,7 +10,8 @@ const worked = 'src/olumiView/look/WorkedSteps.tsx'
 const marks = 'src/olumiView/v12/cards/marks.tsx'
 const frame = ".olumi-look .react-flow__node [role='group'][aria-label] {}"
 const marksKey = 'v12/cards/marks.tsx'
-const guard = fileURLToPath(new URL('../check-popups.mjs', import.meta.url))
+// From the repo root, not import.meta.url: under the jsdom environment that URL is not a file: URL.
+const guard = join(process.cwd(), 'tools/ci-guards/check-popups.mjs')
 
 describe('popup guard', () => {
   it('enforces the rule in tracked Olumi files, top level included, and excludes __tests__ and untracked files', () => {
