@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // Runtime import cycles that pass through src/olumiView (L49: Tip → inspectorStore → layout → … → icons / FrameRoutes left modules half-initialised,
-// so 83 spec files failed to load). Type-only imports and dynamic import() are not edges: neither runs at module init.
-// Usage: node tools/ci-guards/check-cycles.mjs   (exit 1 on any cycle touching src/olumiView)
+// so 83 spec files failed to load). The runtime baseline excludes type-only imports and dynamic import().
+// Usage: node tools/ci-guards/check-cycles.mjs [--init | --update]
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
 const SCOPE = 'src/olumiView/'
+const BASELINE = new URL('./cycles-baseline.txt', import.meta.url)
+const BASELINE_HEADER = '# Tracked src/olumiView files in runtime import cycles'
 /**
- * Low-level modules every panel imports (the icon registry and its tips, the surface stores, link ids). One of these inside a cycle means a panel
- * can run before them at module init (L49: ICONS read while icons.tsx was still loading). The repo has an older cycle cluster through
- * src/olumiView (150 files at L48 6536749da); it is reported, not failed, until it is broken up. These files must stay outside it.
+ * Low-level modules that must stay out of cycles. A cycle can cause a panel to access them
+ * before they have initialised (L49: ICONS read while icons.tsx was still loading).
  */
 export const LEAVES = [
   'src/olumiView/look/icons.tsx',
@@ -23,6 +24,8 @@ export const LEAVES = [
   'src/olumiView/v12/edit/escapeLayers.ts',
   'src/olumiView/linkIds.ts',
   'src/olumiView/look/surfaceOpen.ts',
+  'src/canvas/components/dockInset.ts',
+  'src/canvas/artefacts/lensBarIds.ts',
 ]
 const EXTS = ['.ts', '.tsx', '.mts', '.js', '.jsx']
 
@@ -117,23 +120,69 @@ export function loopIn(graph, comp) {
   return [start]
 }
 
-export function buildGraph(files, read) {
+export function buildGraph(files, read, { types = false } = {}) {
   const set = new Set(files)
   const graph = new Map()
-  for (const f of files) graph.set(f, [...new Set(runtimeImports(f, read(f)).map((s) => resolve(f, s, set)).filter(Boolean))])
+  for (const f of files) {
+    const source = read(f)
+    const imports = runtimeImports(f, source)
+    // The dependency walk also sees type-only imports and other references reported by TypeScript's preprocessor.
+    if (types) imports.push(...ts.preProcessFile(source, true, true).importedFiles.map((i) => i.fileName))
+    graph.set(f, [...new Set(imports.map((s) => resolve(f, s, set)).filter(Boolean))])
+  }
   return graph
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const tracked = execFileSync('git', ['ls-files', '-z', '--', ':(glob)src/**/*.ts', ':(glob)src/**/*.tsx'], { encoding: 'utf8' })
+export function trackedSourceFiles() {
+  return execFileSync('git', ['ls-files', '-z', '--', ':(glob)src/**/*.ts', ':(glob)src/**/*.tsx'], { encoding: 'utf8' })
     .split('\0').filter((f) => f && !f.endsWith('.d.ts') && !f.split('/').includes('__tests__') && existsSync(f))
+}
+
+export function cycleBaselineIssues(cycles, baseline) {
+  const current = new Set(cycles.flat().filter((f) => f.startsWith(SCOPE)))
+  const previous = new Set(baseline)
+  return [
+    ...[...current].sort().filter((f) => !previous.has(f)).map((file) => ({ file, rule: 'R-new-cycle' })),
+    ...[...previous].sort().filter((f) => !current.has(f)).map((file) => ({ file, rule: 'R-shrunk' })),
+  ]
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mode, ...extraArgs] = process.argv.slice(2)
+  if (extraArgs.length || (mode !== undefined && mode !== '--init' && mode !== '--update')) {
+    throw new Error('Usage: node tools/ci-guards/check-cycles.mjs [--init | --update]')
+  }
+  const tracked = trackedSourceFiles()
   const graph = buildGraph(tracked, (f) => readFileSync(f, 'utf8'))
-  const cycles = cyclesOf(graph)
+  const cycles = cyclesOf(graph, '')
+  const baselineText = readFileSync(BASELINE, 'utf8')
+  const baseline = baselineText.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+  let issues = cycleBaselineIssues(cycles, baseline)
+  if (mode === '--init') {
+    if (baseline.length > 0 || baselineText.startsWith(BASELINE_HEADER)) {
+      throw new Error('The cycle baseline has already been initialised')
+    }
+    const initial = issues.map(({ file }) => file)
+    writeFileSync(BASELINE, [BASELINE_HEADER, ...initial, ''].join('\n'))
+    issues = []
+  } else if (mode === '--update') {
+    const shrunk = new Set(issues.filter(({ rule }) => rule === 'R-shrunk').map(({ file }) => file))
+    if (shrunk.size > 0) {
+      const remaining = baseline.filter((file) => !shrunk.has(file)).sort()
+      writeFileSync(BASELINE, [BASELINE_HEADER, ...remaining, ''].join('\n'))
+      issues = issues.filter(({ rule }) => rule !== 'R-shrunk')
+    }
+  }
   let hits = 0
   for (const comp of cycles) {
     const leaves = LEAVES.filter((f) => comp.includes(f))
+    if (leaves.length === 0 && !comp.some((f) => f.startsWith(SCOPE))) continue
     console.log(`cycle cluster (${comp.length} files)${leaves.length > 0 ? `: LEAF IN CYCLE ${leaves.join(', ')}` : ', no leaf'}: ${loopIn(graph, comp).join(' → ')}`)
     hits += leaves.length
+  }
+  for (const { file, rule } of issues) {
+    console.log(`${file} ${rule}${rule === 'R-shrunk' ? ': remove it from the baseline' : ''}`)
+    hits++
   }
   for (const f of LEAVES) if (!graph.has(f)) { console.log(`${f} R-stale (no tracked file)`); hits++ }
   const trackedSet = new Set(tracked)
@@ -141,6 +190,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!trackedSet.has(from)) { console.log(`${from} R-stale (no tracked file)`); hits++; continue }
     for (const e of forbiddenEdges(from, readFileSync(from, 'utf8'), trackedSet)) { console.log(`${e.from} → ${e.to} R-forbidden-edge`); hits++ }
   }
-  console.log(`cycles: ${hits} leaf hits`)
+  console.log(`cycles: ${hits} violations`)
   if (hits > 0) process.exitCode = 1
 }

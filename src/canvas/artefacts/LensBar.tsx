@@ -24,8 +24,10 @@ import { assumptionMapOf } from './assumptionMapModel'
 import { isUnsettled } from './RestsOnMarker'
 import { useSavedModelProgramState } from '../nodes/shared/savedModelProgram'
 import { barLensesFor, LENS_COPY, LENS_ICON, lensNeedsRun, useCurrentPremortemWorksheet, usePremortemArrival, type BarLens } from './lenses'
+import { LENS_BAR_TESTID } from './lensBarIds'
 
-export const LENS_BAR_TESTID = 'lens-bar'
+export { LENS_BAR_TESTID } from './lensBarIds'
+
 /** The space kept between the bar and the pill, the dock or the window edge. */
 const GAP_PX = 12
 

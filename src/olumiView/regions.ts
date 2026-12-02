@@ -20,8 +20,8 @@
  */
 import { useEffect } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
-import { LENS_BAR_TESTID } from '../canvas/artefacts/LensBar'
+import { measureDockInset } from '../canvas/components/dockInset'
+import { LENS_BAR_TESTID } from '../canvas/artefacts/lensBarIds'
 
 export type Rect = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 /** `keys`: the lens keys floating in the canvas's bottom band (What if, Trade-offs, If it failed); a card's open editor is kept clear of them. */
