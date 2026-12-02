@@ -30,6 +30,13 @@ const REQUIRE = new Set([
   'v12/views/CompareViewsStage.tsx',
 ])
 
+/** Every path the guard keys a rule on. A key no tracked file matches (a rename or split) is a hit, never a silent loss of protection. */
+export const GUARDED = [...REQUIRE, ...ALLOW.keys()]
+export function staleKeys(tracked) {
+  const have = new Set(tracked)
+  return GUARDED.filter((key) => !have.has(`${ROOT}${key}`))
+}
+
 // As in panel-parts, keep quoted text and preserve offsets when masking comments.
 const SOURCE_TOKENS = /"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`|\\.|(\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)/g
 const CSS_TOKENS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|(\/\*[\s\S]*?\*\/)/g
@@ -128,7 +135,12 @@ export function violations(path, source) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...TRACKED], { encoding: 'utf8' })
   let hits = 0
-  for (const file of new Set(tracked.split('\0').filter((file) => file && !file.split('/').includes('__tests__')))) {
+  const files = new Set(tracked.split('\0').filter((file) => file && !file.split('/').includes('__tests__')))
+  for (const key of staleKeys(files)) {
+    console.log(`${ROOT}${key} R-stale`)
+    hits++
+  }
+  for (const file of files) {
     for (const { line, rule } of violations(file, readFileSync(file, 'utf8'))) {
       console.log(`${file}:${line} ${rule}`)
       hits++

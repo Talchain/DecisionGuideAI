@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { violations } from '../check-popups.mjs'
+import { GUARDED, staleKeys, violations } from '../check-popups.mjs'
 
 const css = 'src/olumiView/look/olumiLook.css'
 const worked = 'src/olumiView/look/WorkedSteps.tsx'
 const marks = 'src/olumiView/v12/cards/marks.tsx'
 const frame = ".olumi-look .react-flow__node [role='group'][aria-label] {}"
+const marksKey = 'v12/cards/marks.tsx'
 const guard = fileURLToPath(new URL('../check-popups.mjs', import.meta.url))
 
 describe('popup guard', () => {
@@ -28,6 +29,8 @@ describe('popup guard', () => {
       }
 
       git('init', '--quiet')
+      // Every guarded path exists, each with a real hook call, so only the rows below can fire.
+      for (const key of GUARDED) write(`src/olumiView/${key}`, 'useEscapeLayer(open, close)\n')
       write(css, '.ok-card-frame {}')
       write('src/olumiView/look/__tests__/fixture.tsx', '<div role="dialog" />')
       write('src/olumiView/fixture.tsx', '<div role="dialog" />')
@@ -42,9 +45,20 @@ describe('popup guard', () => {
       const red = run()
       expect(red.status).toBe(1)
       expect(red.out).toContain(`${css}:1 R-frame`)
+      write(css, '.ok-card-frame {}')
+
+      // A2-A3 L83354: a guarded file renamed away leaves its key matching nothing; that is a hit, not a pass.
+      git('mv', '--', `src/olumiView/${marksKey}`, 'src/olumiView/v12/cards/marksRenamed.tsx')
+      expect(run()).toEqual({ status: 1, out: `src/olumiView/${marksKey} R-stale\npopups: 1 hits\n` })
     } finally {
       rmSync(cwd, { recursive: true, force: true })
     }
+  })
+
+  it('names every guarded key that no tracked file matches', () => {
+    const all = GUARDED.map((key) => `src/olumiView/${key}`)
+    expect(staleKeys(all)).toEqual([])
+    expect(staleKeys(all.filter((file) => !file.endsWith('v12/bands/IdeaPanel.tsx')))).toEqual(['v12/bands/IdeaPanel.tsx'])
   })
 
   it('flags both selector spellings and skips comments and declarations', () => {
