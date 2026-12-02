@@ -143,9 +143,10 @@ describe('the next step', () => {
     const view = golden('s_ce285b3617bb'), next = view.chat.at(-1)!.answer!.next
     expect([view.proposal, view.collab.alone, next.text.length > 0]).toEqual([null, true, true])
     const c = show(view)
-    // CHANGED BY DESIGN (P0): the reply's next text is the press, with core's label as its name.
+    // CHANGED BY DESIGN (system spec P2): the reply's own step is drawn ONCE, at the end of that reply (its words, then its tap in core's label); the card at the
+    // top is gone. Was: the one Next step card at the top (and not under the reply).
     expect(step(c)).toBeNull()
-    expect(c.querySelector('[data-testid="view-chat-latest"] [data-testid="view-next-move"]')).toHaveAccessibleName(next.label)
+    expect(c.querySelector('[data-testid="view-chat-latest"] [data-testid="view-next-move"]')?.textContent).toBe(next.label)
     expect(c.querySelectorAll('[data-testid="view-next-move"]')).toHaveLength(1)
     expect(c.querySelectorAll('[data-testid="view-chat-latest"] [data-testid="view-chat-next"]')).toHaveLength(1)
     expect(render(<ViewComposer />).container.querySelectorAll('[data-testid="view-last-reply-text"]')).toHaveLength(0)
@@ -190,17 +191,14 @@ describe('Olumi\'s chronological conversation', () => {
   })
 })
 
-describe('the reply\'s next move is one quiet row at the end of the reply', () => {
+describe('the reply\'s next move is drawn once, at the end of the reply (system spec P2); filled primary only when no Approve / Set aside is pinned beside it', () => {
   const moves = (el: Element | null) => (el === null ? [] : [...el.querySelectorAll('[data-testid="view-next-move"]')])
-  it('catch: beside a pinned Approve / Set aside, the reply\'s move is one quiet row named by core; More ways holds no move', () => {
+  it('catch: beside a pinned Approve / Set aside, the reply\'s move is one SECONDARY button under the reply, in core\'s label; More ways holds no move', () => {
     const view = golden('proposal'), next = view.chat[view.chat.length - 1]!.answer!.next
     expect(nextStepOf(view)).not.toBeNull()
     const c = show(view)
     const under = moves(c.querySelector('[data-testid="view-chat-latest"]'))
-    // CHANGED BY DESIGN (P0): core's label names the row and the next text is inside it.
-    expect(under).toHaveLength(1)
-    expect(under[0]).toHaveAccessibleName(next.label)
-    expect(under[0]!.querySelector('[data-testid="view-chat-next"]')).not.toBeNull()
+    expect(under.map((b) => b.textContent)).toEqual([next.label]) // core's label, verbatim
     // Contract 3: Approve / Set aside are pinned inside the one-row review. Open it (the PL-1083 placement binds the OPEN proposal), then both are there.
     const review = c.querySelector<HTMLElement>('[data-testid="view-chat-pinned"] [data-testid="view-proposal-review"]')!
     expect(isOpen(review)).toBe(false)
@@ -211,7 +209,7 @@ describe('the reply\'s next move is one quiet row at the end of the reply', () =
     expect(under[0]!.className.split(/\s+/)).not.toContain('bg-success') // so the move is not a second filled button
     expect(moves(c.querySelector('[data-testid="view-more-ways"]'))).toHaveLength(0)
     expect(moves(c)).toHaveLength(1)
-    // The label is kept for the name and Tip.
+    // S4 (19 Nov, said once): the press carries core's label, so the bold label is not drawn beside it.
     expect(c.querySelector('[data-testid="view-chat-latest"] [data-testid="view-chat-next"] [data-view$=".answer.next.label"]')).toBeNull()
     expect(render(<ViewComposer />).container.querySelector('[data-testid="view-last-reply-text"]')).toBeNull()
   })
@@ -352,15 +350,15 @@ describe('S4 (19 Nov): nothing is said twice; one clear next action', () => {
   const labelled = (c: HTMLElement, label: string) => [...c.querySelectorAll('[data-testid="view-chat-latest"] *')].filter((e) => e.children.length === 0 && e.textContent === label && !e.closest('.sr-only') && !e.classList.contains('sr-only'))
   afterEach(() => useViewChat.setState({ gone: undefined } as never))
 
-  it('SY2 core\'s next.label names the press and is visible at rest when the move is stale', () => {
+  it('SY2 core\'s next.label is drawn once beside a press that carries it (the bold label is not drawn over the button); CONTRAST: where the press is not drawn (a stale move), the label is', () => {
     const view = golden('proposal'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([next.newest, next.label === '']).toEqual([true, false])
     const c = show(view)
-    const taps = c.querySelectorAll('[data-testid="view-next-move"]')
-    expect(taps).toHaveLength(1)
-    // CHANGED BY DESIGN (P0): the label names the press and the text is the visible content.
-    expect(taps[0]).toHaveAccessibleName(next.label)
-    expect(labelled(c, next.label)).toHaveLength(0)
+    expect(c.querySelectorAll('[data-testid="view-next-move"]')).toHaveLength(1)
+    expect(labelled(c, next.label).map((e) => e.outerHTML.slice(0, 160)), 'one visible copy of the label: the press').toHaveLength(1)
+    // CHANGED BY DESIGN (S4, 19 Nov): the label is drawn inside its tap, bound to its View path there; none is drawn beside the press.
+    const bound = c.querySelectorAll(`[data-view="chat.${k}.answer.next.label"]`)
+    expect([bound.length, bound[0]?.closest('[data-testid="view-next-move"]') !== null], 'the one bound label is inside the press').toEqual([1, true])
     cleanup()
     useViewChat.setState({ gone: moveKey(view.id, view.chat[k]!.id, next.move) } as never)
     const d = show(view)
@@ -379,7 +377,7 @@ describe('S4 (19 Nov): nothing is said twice; one clear next action', () => {
     expect(show(base).querySelectorAll('[data-testid="view-next-move"]'), 'CONTRAST: the same reply with newest true').toHaveLength(1)
   })
 
-  it('SY3 where core offers a next move with no proposal, one quiet row is under the reply', () => {
+  it('SY3 where core offers a next move with no proposal, the filled press is under the reply, once, and there is no Next step row above it', () => {
     const view = sessionView('after-find-first'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([view.proposal, next.newest]).toEqual([null, true])
     const c = show(view)
@@ -387,16 +385,15 @@ describe('S4 (19 Nov): nothing is said twice; one clear next action', () => {
     const taps = c.querySelectorAll<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-next-move"]')
     expect([taps.length, c.querySelectorAll('[data-testid="view-next-move"]').length]).toEqual([1, 1])
     expect(taps[0]!.closest('[hidden]'), 'nothing hides the press at rest').toBeNull()
-    // CHANGED BY DESIGN (P0): the next text is a quiet press even without a proposal.
-    expect(taps[0]!.classList.contains('bg-success')).toBe(false)
-    expect(taps[0]).toHaveAccessibleName(next.label)
+    expect(taps[0]!.className.split(/\s+/), 'filled').toContain('bg-success')
+    expect(taps[0]!.textContent).toBe(next.label)
     // CONTRAST: a View whose reply names no move draws no press, and no step.
     cleanup()
     const none = show(golden('bakery'))
     expect([step(none), none.querySelector('[data-testid="view-next-move"]')]).toEqual([null, null])
   })
   const filled = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-testid="view-chat"] button')].filter((b) => b.className.split(/\s+/).includes('bg-success') && !b.closest('[hidden]'))
-  it('NS4 Approve is the sole filled action when its proposal is open', () => {
+  it('NS4 never two filled at once: a held proposal is the pinned step (Approve filled), the reply\'s move is secondary; the approved after-find-first state has exactly one, the reply\'s own move', () => {
     const c = show(golden('proposal'))
     expect(step(c)!.getAttribute('data-step')).toBe('approve')
     expect(step(c)!.querySelector('[data-testid="view-next-move"], [data-testid="view-next-method"], [data-testid="view-next-invite"]')).toBeNull()
@@ -405,7 +402,6 @@ describe('S4 (19 Nov): nothing is said twice; one clear next action', () => {
     expect(filled(c).map((b) => b.getAttribute('data-testid'))).toEqual(['view-approve'])
     cleanup()
     const d = show(sessionView('after-find-first'))
-    // CHANGED BY DESIGN (P0): the reply's next move never uses the filled treatment.
-    expect(filled(d)).toHaveLength(0)
+    expect(filled(d).map((b) => b.getAttribute('data-testid'))).toEqual(['view-next-move'])
   })
 })

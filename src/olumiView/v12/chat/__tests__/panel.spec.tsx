@@ -89,7 +89,7 @@ describe('1. the proposal waits behind one foot-row chip', () => {
     expect(qa(c, 'view-approve')).toHaveLength(1)
   })
 
-  it('P2: the newest reply\'s move is one quiet row in core\'s words at the end of the reply', () => {
+  it('P2: the newest reply\'s move is drawn once, at the end of that reply, filled, in core\'s words; there is no card at the top', () => {
     const view = session('after-find-first'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([view.proposal, next.newest, typeof next.move]).toEqual([null, true, 'string']) // the fixture's own state, bound here
     const c = show(view)
@@ -98,24 +98,24 @@ describe('1. the proposal waits behind one foot-row chip', () => {
     const latest = q(c, 'view-chat-latest')!
     const tap = q(latest, 'view-next-move')!
     expect(tap.getAttribute('data-move')).toBe(next.move)
-    // CHANGED BY DESIGN (P0): the press contains the next text and uses the label as its name.
-    expect(tap).toHaveAccessibleName(next.label)
-    expect(tap.querySelector(`[data-view="chat.${k}.answer.next.text.0.text"]`)?.textContent).toBe(words(next.text).length > 0 ? (next.text[0] as { text: string }).text : null)
+    expect(tap.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent).toBe(next.label)
+    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.text.0.text"]`)?.textContent).toBe(words(next.text).length > 0 ? (next.text[0] as { text: string }).text : null)
+    // Said once on the whole panel: one tap, one copy of the words, and the tap follows the words.
     expect(qa(c, 'view-next-move')).toHaveLength(1)
     expect(c.querySelectorAll(`[data-view="chat.${k}.answer.next.text.0.text"]`)).toHaveLength(1)
-    expect(tap).toContainElement(q(latest, 'view-chat-next'))
-    expect(tap).not.toHaveClass('bg-success')
+    expect(before(q(latest, 'view-chat-next')!, tap)).toBe(true)
     // An older reply keeps its own next line, under it, with no tap.
     expect(c.querySelector('[data-view-turn="chat.0"] [data-testid="view-chat-next"]')).not.toBeNull()
   })
 
-  it('with a proposal waiting, the newest reply still has one quiet row for its next move', () => {
+  it('with a proposal waiting, the newest reply keeps its own next line and a quiet tap; the one filled button is Approve, at the top', () => {
     const view = golden('proposal'), k = view.chat.length - 1
     const c = show(view)
     const latest = q(c, 'view-chat-latest')!
-    // CHANGED BY DESIGN (P0): the quiet row uses core's label for its name and Tip.
-    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.label"]`)).toBeNull()
-    expect(q(latest, 'view-next-move')).toHaveAccessibleName(view.chat[k]!.answer!.next.label)
+    // S4 (19 Nov, said once): the quiet tap carries core's label; the bold label is not drawn beside it.
+    // The label is drawn once, INSIDE the tap (bound to core's path), never as a second bold line beside it.
+    expect([...latest.querySelectorAll(`[data-view="chat.${k}.answer.next.label"]`)].map((e) => e.closest('[data-testid="view-next-move"]') !== null)).toEqual([true])
+    expect(q(latest, 'view-next-move')?.textContent).toBe(view.chat[k]!.answer!.next.label)
     expect(q(q(c, 'view-chat-pinned')!, 'view-next-move')).toBeNull() // the move is not the step here
     expect(q(c, 'view-chat-step')).toBeNull()
   })
