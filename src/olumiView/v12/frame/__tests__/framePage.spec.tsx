@@ -9,6 +9,7 @@ import { getPagePerson, setPagePerson, setTeamFetch } from '../../../../olumiCor
 import { resetWrites } from '../../../../olumiCore/team/writes'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
+import { giveFigureLabel } from '../../../FigureEdit'
 import { QUESTION } from '../../../layout'
 import { useModelNotice } from '../../../notice'
 import { useViewStore } from '../../../store'
@@ -72,26 +73,30 @@ afterEach(() => {
 describe('a Frame route’s waits-on figure', () => {
   // Core schema.ts:80 and :432-436 (15e9c8ecb): sets[].id and run.waits_on.items[].id identify the same figure record.
   const wait = {
-    id: 'wait_training_hours', text: 'Training hours', title: 'Hours of training per person',
+    id: 'wait_training_hours', text: '‘Effect of X’', title: 'Not sized yet.',
     answer: false, unknown: null, edit: { prompt: 'How many hours?', ask: 'Type the number of hours.' },
   }
   const figure = { text: 'Not sized yet', title: 'Training input still needed' }
+  const set = { id: wait.id, lever: 'factor', label: 'Effect of X', figure, whose: 'theirs', author: null } as const
   const option: ViewCard = { ...route, sets: [
-    { id: wait.id, lever: 'factor', label: wait.text, figure, whose: 'theirs', author: null },
+    set,
     { id: 'wait_training_hours_extra', lever: 'factor', label: 'Preparation hours', figure, whose: 'theirs', author: null },
   ] }
   const view = viewOf([option], {
     run: { ...fx.model!.run!, waits_on: { head: 'The result is waiting', label: 'Still to size', text: 'Waiting for', items: [wait] } },
   })
-  const editLabel = `Give a figure for ${wait.title}`
+  const editLabel = giveFigureLabel(set.label) // CHANGED BY DESIGN
 
   it('opens the matching wait’s editor beside the set hovers and offers no edit for an unmatched set', () => {
     page(view)
     const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
-    const label = within(changes).getByText(wait.text)
+    const label = within(changes).getByText(set.label)
     const row = label.parentElement!
     const button = within(row).getByRole('button', { name: editLabel })
     expect(within(changes).getAllByRole('button')).toEqual([button])
+    expect(button).toHaveAttribute('aria-label', 'Give a figure for Effect of X')
+    expect(within(button).getByTestId(`frame-glyph-${wait.id}`)).toBeInTheDocument()
+    expect(button).toHaveTextContent(/^$/)
     for (const hover of [label, within(row).getByText(figure.text)]) {
       expect(hover).toHaveAttribute('tabindex', '0')
       expect(hover).not.toContainElement(button)

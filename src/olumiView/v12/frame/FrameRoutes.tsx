@@ -2,7 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
-import { FigureEdit } from '../../FigureEdit'
+import { FigureEdit, giveFigureLabel } from '../../FigureEdit'
 import { QUESTION } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { ICONS, OkIcon } from '../../look/icons'
@@ -157,7 +157,7 @@ function RouteCard({ card, model, checksOpen, setOpenRoute }: {
                 <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
                 <Hover className="min-w-0 break-words" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
                 <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
-                {wait === undefined || wait.edit === null ? null : <FigureEdit id={wait.id} edit={wait.edit} place="frame" label={`Give a figure for ${wait.title || wait.text}`} />}
+                {wait === undefined || wait.edit === null ? null : <FigureEdit id={wait.id} edit={wait.edit} place="frame" label={giveFigureLabel(set.label)} glyph words={false} />}
               </div>
             )
           })}

@@ -26,6 +26,10 @@ import { useShowToastSafe } from '../canvas/ToastContext'
 import { SizeEditButton } from './v12/edit/SizeEditButton'
 import { useAnchoredTip } from './look/Tip'
 
+export function giveFigureLabel(name: string): string {
+  return `Give a figure for ${name}`
+}
+
 /**
  * `id`: the quantity (a card's id, or a waits-on item's); `edit`: core's words for changing it; `label`: the button's words; `place`: where
  * it is drawn (its element ids), since the same figure can be offered on its card and as the next step at once; `tab`: the dock tab a try
