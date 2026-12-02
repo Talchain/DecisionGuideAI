@@ -6,6 +6,7 @@ import { FigureEdit, giveFigureLabel } from '../../FigureEdit'
 import { QUESTION } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { ICONS, OkIcon } from '../../look/icons'
+import { KIND_SHAPE } from '../../look/kindShape'
 import { placeFloat } from '../../look/placeFloat'
 import { OlumiMark, PersonMark } from '../cards/marks'
 import { useEscapeLayer } from '../edit/escapeLayers'
@@ -142,7 +143,7 @@ function RouteCard({ card, model, checksOpen, setOpenRoute }: {
   return (
     <li className="flex min-w-0 flex-col gap-1 rounded-lg border border-panel-border bg-panel px-3 py-2" data-testid={`frame-route-${card.id}`}>
       <h4 className={`${typography.viewPanelHeadline} ${ICON_ROW} m-0 text-text-header`}>
-        <span className="inline-flex shrink-0" data-view={`${card.id}.family`}><OkIcon id="option" size={14} decorative /></span>
+        <span aria-hidden="true" className={`size-[9px] shrink-0 self-center ${KIND_SHAPE.option}`} data-view={`${card.id}.family`} />
         <span className="min-w-0 flex-1 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
         {card.olumi == null ? null : <span data-view={`${card.id}.olumi.title`}><OlumiMark words={card.olumi.title} /></span>}
       </h4>
@@ -204,7 +205,9 @@ export function FrameRoutes({ model, routes, heading }: {
   if (routes.length === 0) return null
   return (
     <section className="grid min-w-0 gap-2">
-      <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>{heading}</h3>
+      <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>
+        {heading}{' '}<span className={`${typography.viewPanelMeta} font-normal text-text-light`}>{routes.length}</span>
+      </h3>
       <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
         {routes.map((card) => <RouteCard key={card.id} card={card} model={model} checksOpen={openRoute === card.id} setOpenRoute={setOpenRoute} />)}
       </ul>

@@ -196,6 +196,42 @@ describe('the Frame page', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('R2 shows the aim and route counts in their section headings', () => {
+    page(viewOf([mine, olumiAim, limit, route]))
+
+    const aimsHeading = screen.getByTestId('frame-aims').closest('section')!.querySelector('h3')!
+    expect(aimsHeading).toHaveTextContent(/^What success means 3$/)
+    expect(aimsHeading.querySelector(':scope > span')).toHaveTextContent(/^3$/)
+
+    const routesHeading = screen.getByTestId('frame-routes').closest('section')!.querySelector('h3')!
+    expect(routesHeading.querySelector(':scope > span')).toHaveTextContent(/^1$/)
+  })
+
+  it('R3 uses coloured family markers for goals and routes without their registry icons', () => {
+    page(viewOf([mine, limit, route]))
+
+    const aims = screen.getByTestId('frame-aims')
+    const routes = screen.getByTestId('frame-routes')
+    const goalRow = within(aims).getByTestId(`frame-card-${mine.id}`)
+    const routeRow = within(routes).getByTestId(`frame-route-${route.id}`)
+    expect(goalRow.querySelector(`[data-view="${mine.id}.family"]`)).toHaveClass('bg-goal')
+    expect(routeRow.querySelector(`[data-view="${route.id}.family"]`)).toHaveClass('bg-option')
+
+    // OkIcon only sets a test ID when supplied. The goal and option registry glyphs render as Target and Split.
+    const familyIcons = '[data-icon="goal"], [data-icon="option"], svg.lucide-target, svg.lucide-split'
+    expect(aims.querySelector(familyIcons)).toBeNull()
+    expect(routes.querySelector(familyIcons)).toBeNull()
+  })
+
+  it('R4 keeps the goal heading directly inside its non-wrapping list item', () => {
+    page(viewOf([mine]))
+
+    const row = screen.getByTestId(`frame-card-${mine.id}`)
+    expect(row.tagName).toBe('LI')
+    expect(row.className).not.toContain('flex-wrap')
+    expect(row.querySelector('[data-frame="heading"]')?.parentElement).toBe(row)
+  })
+
   it('uses the scenario title when the question is blank and counts an empty model', () => {
     const v = { ...viewOf([], { question: { ...fx.model!.question, text: ' ' } }), title: 'Original scenario title' }
     page(v)
@@ -421,7 +457,7 @@ describe('Framing v3', () => {
       forecast, lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
       'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
-    // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
+    // CHANGED BY DESIGN: findingSurface.spec P4 covers ownership before an option has a result.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()

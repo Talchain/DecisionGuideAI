@@ -7,16 +7,9 @@ import { typography } from '../../../styles/typography'
 import { META, BODY, H } from '../../../olumiCore/team/ui'
 import { OkIcon, OkIconButton } from '../../look/icons'
 import { Hover } from '../../look/Hover'
-import { MAX_HOLDERS, overviewOf, type Family, type Group, type Holder, type Row } from './overview'
+import { KIND_SHAPE } from '../../look/kindShape'
+import { MAX_HOLDERS, overviewOf, type Group, type Holder, type Row } from './overview'
 
-const SHAPE: Record<Family, string> = {
-  question: 'bg-text-light [clip-path:polygon(50%_0,93%_25%,93%_75%,50%_100%,7%_75%,7%_25%)]',
-  aim: 'bg-goal [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]',
-  option: 'bg-option rounded-sm scale-[0.86]',
-  factor: 'bg-factor rounded-full',
-  risk: 'bg-danger [clip-path:polygon(4%_10%,96%_10%,50%_95%)]',
-  item: 'border border-panel-border bg-canvas rounded-full',
-}
 const AVATAR = `inline-grid h-[22px] w-[22px] flex-none place-items-center rounded-full border border-panel-border bg-canvas ${typography.viewPanelMeta} font-medium leading-none text-text-body`
 
 /** Each holder as a disc with their initial; Olumi as a disc with Olumi's mark (the board's `who ol`), never a letter. */
@@ -35,7 +28,7 @@ function Holders({ holders }: { holders: Holder[] }): JSX.Element {
 function Line({ row }: { row: Row }): JSX.Element {
   return (
     <li data-row={row.id} className="grid min-h-[36px] grid-cols-[14px_minmax(0,1fr)_auto_64px] items-center gap-2.5 rounded-md px-0 py-1.5">
-      <span aria-hidden="true" data-shape={row.family} className={`h-[14px] w-[14px] ${SHAPE[row.family]}`} />
+      <span aria-hidden="true" data-shape={row.family} className={`h-[14px] w-[14px] ${KIND_SHAPE[row.family]}`} />
       <span className={`${BODY} text-text-header`}>{row.title}</span>
       {row.pill === '' ? <span /> : <span data-testid="pill" className={`whitespace-nowrap rounded-full border px-2 py-0.5 ${typography.viewPanelMeta} font-medium text-text-body ${row.info ? 'border-info/30' : 'border-panel-border'}`}>{row.pill}</span>}
       <Holders holders={row.holders} />

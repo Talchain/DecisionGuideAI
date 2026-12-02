@@ -2,11 +2,10 @@ import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
-import { FindingLine } from '../../FindingLine'
-import { useFindingSurface } from '../../findingSurface'
 import { barCardOf } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
+import { KIND_SHAPE } from '../../look/kindShape'
 import { useModelEdit } from '../../model/editing'
 import { targetCardOf } from '../../model/targets'
 import { OlumiMark, PersonMark } from '../cards/marks'
@@ -44,13 +43,13 @@ function AimRow({ card, model, canEdit, onClose }: {
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
-      <span className="flex min-w-0 flex-1 flex-nowrap items-start gap-2">
-        <span className="inline-flex shrink-0" data-view={`${card.id}.family`}>
-          <OkIcon id={card.family === 'limit' ? 'limit-tag' : 'goal'} size={14} decorative />
-        </span>
-        <span className={`${typography.viewPanelHeadline} min-w-0 flex-1 break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
-      </span>
+    <li className="flex min-h-9 items-center gap-2 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
+      {card.family === 'limit' ? (
+        <span className="inline-flex shrink-0" data-view={`${card.id}.family`}><OkIcon id="limit-tag" size={14} decorative /></span>
+      ) : (
+        <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />
+      )}
+      <span className={`${typography.viewPanelHeadline} min-w-0 flex-1 break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       {bound == null ? null : (
         <span className={`${typography.viewPanelBody} inline-flex min-w-0 items-center gap-1 text-text-light`} data-frame="bound">
           <Hover className="min-w-0 break-words" words={bound.title} wordsAt={`${boundAt}.title`} data-view={`${boundAt}.text`}>{bound.text}</Hover>
@@ -77,7 +76,6 @@ function AimRow({ card, model, canEdit, onClose }: {
 
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
-  const findingSurface = useFindingSurface()
   const model = view.model
   if (model == null) return null
 
@@ -96,11 +94,12 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <h2 className={`${typography.h5} m-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
               {question ?? view.title}
             </h2>
-            {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
           </section>
           {aims.length === 0 ? null : (
             <section className="grid min-w-0 gap-2">
-              <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>{FRAME_WORDS.success}</h3>
+              <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>
+                {FRAME_WORDS.success}{' '}<span className={`${typography.viewPanelMeta} font-normal text-text-light`}>{aims.length}</span>
+              </h3>
               <ul className="m-0 list-none divide-y divide-panel-border rounded-lg border border-panel-border bg-panel p-0" data-testid="frame-aims" data-view="model.cards">
                 {aims.map((card) => <AimRow key={card.id} card={card} model={model} canEdit={canEdit} onClose={onClose} />)}
               </ul>
