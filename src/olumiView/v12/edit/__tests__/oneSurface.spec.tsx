@@ -18,6 +18,7 @@ import { canvasChromeMenuBoundary, MENU_ROW } from '../../../look/menu'
 import { LENSES_TESTID } from '../../lenses/LensesMenu'
 import { HOVER_CARD_OPEN_DELAY_MS } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
 import { useLaneInspector } from '../inspectorStore'
+import { useLaneEditor } from '../editorStore'
 import { useFrameStage } from '../../frame/useFrameStage'
 import { anchorOf, FORM_MIN_SHOWN, freeCanvas, placeBeside } from '../placeBeside'
 import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
@@ -338,9 +339,11 @@ describe('surfaces step 2: one thing open at a time', () => {
     fireEvent.click(pencil()); await settle()
     expect(open(), 'the pencil opens the details, never the small form').toEqual(['details'])
     expect(document.activeElement).toBe(screen.getByTestId('inspector-figure-chance'))
+    expect(useLaneEditor.getState().active, 'the pencil starts the chance edit').not.toBeNull()
     fireEvent.keyDown(screen.getByTestId('inspector-figure-chance'), { key: 'Escape' }); await settle()
     expect(open(), 'Escape cancels the edit and leaves details open').toEqual(['details'])
-    expect(screen.queryByTestId('inspector-figure-chance')).toBeNull()
+    // The chance field is the sheet's Value row and stays drawn; the first Escape releases its edit (escapeSurface).
+    expect(useLaneEditor.getState().active, 'the first Escape released the edit').toBeNull()
     fireEvent.click(pencil()); await settle()
     expect(open()).toEqual(['details'])
     act(() => { useViewChat.setState({ armed: 'opposite' }) })

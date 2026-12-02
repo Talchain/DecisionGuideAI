@@ -54,15 +54,20 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); setTeamFetch(null); resetWrites(); useAsideEdit.setState({ id: null }); useModelNotice.setState({ notice: null }); useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none' }); useMe.setState({ me: null, status: 'none' }) })
 
-it('PH P3 suppresses Tips while the set-aside offer is open', () => {
+it('PH P3 suppresses board Tips while the set-aside offer is open; CONTRAST: a control tip off the board still shows', () => {
   vi.stubEnv('VITE_OLUMI_CORE', '1')
   vi.useFakeTimers()
-  render(<><HeldEditOffer id={card.id} guarded /><HoverButton words="Another explanation">Another control</HoverButton></>)
+  // s2-behaviour: only board notes are suppressed while a surface is open (Tip.tsx onBoard: an anchor on a card, link or link words).
+  render(<><HeldEditOffer id={card.id} guarded /><div className="react-flow__node"><HoverButton words="A board explanation">A board control</HoverButton></div><HoverButton words="A chrome explanation">A chrome control</HoverButton></>)
   fireEvent.click(screen.getByTestId(`view-figure-aside-edit-${card.id}`))
   expect(screen.getByTestId(`view-figure-aside-${card.id}`)).toBeInTheDocument()
-  fireEvent.pointerEnter(screen.getByRole('button', { name: 'Another control' }), { pointerType: 'mouse' })
+  fireEvent.pointerEnter(screen.getByRole('button', { name: 'A board control' }), { pointerType: 'mouse' })
   act(() => { vi.advanceTimersByTime(TIP_DELAY) })
   expect(screen.queryByTestId('lane-tip')).toBeNull()
+  fireEvent.pointerLeave(screen.getByRole('button', { name: 'A board control' }))
+  fireEvent.pointerEnter(screen.getByRole('button', { name: 'A chrome control' }), { pointerType: 'mouse' })
+  act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+  expect(screen.getByTestId('lane-tip')).toHaveTextContent('A chrome explanation')
 })
 
 /** The card as the canvas draws it: from the View held now, so a re-read redraws it. */

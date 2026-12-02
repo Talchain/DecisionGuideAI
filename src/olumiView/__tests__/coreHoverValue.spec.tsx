@@ -232,7 +232,8 @@ describe('The pinned sheet keeps approval marks on their own values', () => {
       expect(item(row, B.id)?.textContent).toBe(`${B.heading}: ${WHY}`)
       expect(item(row, B.id)?.getAttribute('data-option-withheld')).toBe('true')
       expect(item(row, B.id)!.querySelector('[data-testid="lane-inspector-if-approved"]')).toBeNull()
-      expect(item(row, A.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${A.heading}: ${TA} ↻ ${NOW}`)
+      expect(item(row, A.id)?.textContent?.replace(/\s+/g, ' ')).toBe(`${A.heading}: ${TA} ${NOW}`) // CHANGED BY DESIGN (PH-sheet f202a22a6): the mark is the registry icon, not the glyph
+      expect(item(row, A.id)!.querySelector('[data-testid="lane-inspector-if-approved-icon"]')).not.toBeNull()
     }
   })
 })
