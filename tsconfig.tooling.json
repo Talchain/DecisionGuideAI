@@ -20,6 +20,11 @@
     // cannot quietly start depending on them.
     "types": ["node", "vite/client", "react", "react-dom"]
   },
+  // `src` is excluded above, but this program still compiles every src file a tooling file reaches through its imports. Those files read the
+  // project-wide Window augmentation, which nothing imports, so it is listed here (a `files` entry is not subject to `exclude`). Without it,
+  // every `window.__OLUMI_DEBUG` reader reached from here is TS2339 (DriversSection.tsx:928 was baselined that way; L49's Tip → inspectorStore
+  // import reached debugPanelVisibility.ts too).
+  "files": ["src/types/global.d.ts"],
   "include": [
     "**/*.ts",
     "**/*.tsx",
