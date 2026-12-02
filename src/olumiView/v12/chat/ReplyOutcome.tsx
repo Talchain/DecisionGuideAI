@@ -58,7 +58,7 @@ export function ReplyOutcome({ outcome, view, reviewChanges, at }: {
     const line = op === 'merge'
       ? `Proposed merging ${label} into ${target ? `"${target}"` : 'another aim'}.`
       : op === 'remove' ? `Proposed removing ${label}.` : `Proposed ${word} ${label}.`
-    const detail = review?.detail || row.recordDetail
+    const detail = kind === 'route_time' ? null : review?.detail || row.recordDetail
     foldedHistory.push(
       <li key={path} data-view={path}>
         <span>{line}</span>

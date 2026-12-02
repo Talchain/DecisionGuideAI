@@ -181,6 +181,7 @@ describe('typed reply outcomes', () => {
     const c = show({ ...view, chat: [{ ...turn, answer }] }, <ViewChat />)
     fireEvent.click(path(c, 'history').querySelector('button')!)
     expect(path(c, 'changes.0').firstChild?.textContent).toBe('Proposed route time for its owner to confirm on "Keep current staffing".')
+    expect(path(c, 'changes.0').querySelector('p')).toBeNull()
   })
 })
 
