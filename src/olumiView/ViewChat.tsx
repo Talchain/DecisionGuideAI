@@ -9,11 +9,10 @@
  * saved, and is sent again only with the same op id, so core saves it once. What was typed and its op ids live in `useViewChat`, so
  * closing the dock loses neither (review 00052).
  */
-import { PanelSection } from './ds/panel'
 import { create } from 'zustand'
 import { FindingLine } from './FindingLine'
 import { useFindingSurface } from './findingSurface'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { call, getPagePerson, newOp, READ_FAILED, TeamApiError, UNCERTAIN_WRITE } from '../olumiCore/team/api'
 import { registerDockedOlumiFocus } from '../canvas/conversation/dockedOlumiFocus'
 import { writes, VIEW_SHAPE_CHANGED, type DraftAccepted, type FigureFirstShown, type View, type ViewTurn } from './client'
@@ -46,7 +45,6 @@ import { FigureEdit } from './FigureEdit'
 import { readingsRest, restTop } from './readingsRest'
 import { V10_METHODS, withMethodPrefix } from '../presentation/V10MethodChips'
 import { endRing, pointRing, restRing } from './ring'
-import { Button } from '../components/ui/Button'
 import { storiesHeadingOf, storiesOf } from './k5'
 import { FIGURE_FIRST_CLOSED, FigureFirstEntryPanel, FigureFirstShownPanel, FigureFirstSideBySide, useFigureFirst } from './ViewFigureFirst'
 import { noteSaved, noticeWords, useModelNotice } from './notice'
@@ -112,12 +110,12 @@ const citesIn = (parts: Said) => parts.flatMap((p) => ('cite' in p ? [p] : [])).
  * One block of a reply, in core's parts. Each cite is numbered by its place in the reply (`first` is this block's first number), with core's
  * cite as its hover, verbatim (R5, the look check: a "◦" read as a stray dot). The number is a position, never a word of the UI's own.
  */
-export function Words({ parts, at, first = 1 }: { parts: Said; at: string; first?: number }) {
+export function Words({ parts, at, first = 1, focusableCites = true }: { parts: Said; at: string; first?: number; focusableCites?: boolean }) {
   let n = first
   return (
     <>
       {parts.map((p, i) => ('cite' in p
-        ? <Hover key={i} as="sup" words={p.cite} className={typography.viewPanelMeta} data-view-cite={`${at}.${i}.cite`} aria-label={p.cite}>{n++}</Hover>
+        ? <Hover key={i} as="sup" words={p.cite} focusable={focusableCites} className={typography.viewPanelMeta} data-view-cite={`${at}.${i}.cite`} aria-label={p.cite}>{n++}</Hover>
         : <span key={i} data-view={`${at}.${i}.text`}>{p.text}</span>))}
     </>
   )
@@ -324,12 +322,11 @@ export function useAlone(): boolean {
   })
 }
 
-function Turn({ t, at, latest = false, moves = false, primary = false, me, floor }: { t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; /** The move tap is the filled primary button: only when no Approve / Set aside is pinned beside it (14 Nov). */ primary?: boolean; me?: string | null }) {
+function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null }) {
   const alone = useAlone()
   // The cards this turn's next step lit are cleared if the turn leaves the page while they are lit (Codex review dgai-v10 00002 ledger).
   const about = t.answer === null ? NO_CARDS : nextCardsOf(t.answer.next)
   const gone = useViewChat((st) => st.gone ?? null)
-  // Said once (S4, 19 Nov): where this reply's move is drawn as its own press, that press carries core's `next.label`; the bold label is not drawn beside it.
   const sidNow = useViewStore((st) => st.sid)
   const tapDrawn = t.answer !== null && moves && t.answer.next.newest && moveTapDrawn(sidNow, t.answer.next, gone === null ? false : sidNow !== null && gone === moveKey(sidNow, t.id, t.answer.next.move))
   const lit = useRef(false)
@@ -355,6 +352,9 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
   // Olumi's initial reply and the check) folded under ONE "Full answer". No lead, or one that says all of it: drawn exactly as before.
   const lead = drawnLeadOf(t, floor)
   const history = t.answer?.history ?? null
+  const hasHistory = history !== null && history.lines.length > 0
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyId = useId()
   // V12 Create: an Olumi method reply (the person's turn is one of core's menu questions) can be kept as an idea, in Olumi's own words.
   // J1 (Codex 008/009a): any Olumi reply whose own list lines separate its routes offers each route to keep, before or after a model is approved;
   // a method reply with no such lines is kept whole.
@@ -428,9 +428,10 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
         : <Blocks parts={t.answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={firstAnswerOf(t.answer)} lead={latest} />}
       {/* v10: the cards this next step is about (core's `next.about`) are lit while it is pointed at; nothing else changes. */}
       {/* P2 (system spec): the reply's own next step is drawn ONCE, here, at the end of the reply; there is no second copy at the top of the panel. */}
-      <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
-        onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>{tapDrawn ? null : <><span className={`${typography.viewPanelHeading} text-text-header${about.length > 0 && !(moves && t.answer.next.newest) ? ' sr-only' : ''}`} data-view={`${at}.answer.next.label`}>{t.answer.next.label}</span>{' '}</>}<Words parts={t.answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} /></p>
-      {tapDrawn ? <MoveTap turn={t.id} next={t.answer.next} primary={primary} at={`${at}.answer.next`} /> : null}
+      {tapDrawn
+        ? <MoveTap turn={t.id} next={t.answer.next} at={`${at}.answer.next`} first={nextFirst} ring={ring} />
+        : <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
+            onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}><span className={`${typography.viewPanelHeading} text-text-header${about.length > 0 && !(moves && t.answer.next.newest) ? ' sr-only' : ''}`} data-view={`${at}.answer.next.label`}>{t.answer.next.label}</span>{' '}<Words parts={t.answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} /></p>}
       <Stories answer={t.answer} at={at} />
     </div>
   )
@@ -451,9 +452,18 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
     <ReplyFacts at={at} about={aboutCards} held={heldNot === null ? null : <NotHeldItems n={heldNot} you={viewer} at={at} />} heldHeading={heldNot?.heading}
       rests={t.answer !== null && hasReceipts(t.answer.claims) ? <ResultReceipts claims={t.answer.claims} /> : null}
       why={t.answer === null || !leads ? null
-        : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}>
+        : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}
+      afterRow={!hasHistory || !historyOpen ? null : (
+        <ul id={historyId} className={typography.viewPanelMeta} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
+          {history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}
+        </ul>
+      )}>
       {idea === null ? null : <KeepIdea sid={idea.sid} turn={t.id} text={idea.text} />}
       {t.answer === null ? null : <ShowInWorkspace turn={t.id} next={t.answer.next} />}
+      {review ? <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askProposalReviewOf(t.id)} /> : null}
+      {reviewVersion === null ? null : <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askVersionReview(reviewVersion)} />}
+      {!hasHistory ? null : <OkIconButton id="held-past-version" tone="ghost" words={history.heading} expanded={historyOpen}
+        controls={historyOpen ? historyId : undefined} onClick={() => setHistoryOpen((open) => !open)} />}
       {stamp}
     </ReplyFacts>
   )
@@ -465,16 +475,9 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
       {lead !== null || early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />}
       {lead !== null || floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>}
       {answer}
-      {review ? <button type="button" className={VIEW_CHIP_CLASS} data-testid="view-chat-reply-review" onClick={() => askProposalReviewOf(t.id)}>{REVIEW_LABEL}</button> : null}
-      {reviewVersion === null ? null : <button type="button" className={VIEW_CHIP_CLASS} data-testid="view-chat-reply-review" onClick={() => askVersionReview(reviewVersion)}>{REVIEW_LABEL}</button>}
       {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
       {/* K1: a lead that is not drawn (it repeats the answer) still says core's `lead.not_held`, under the whole answer, as the lead would have. */}
       {lead !== null || t.answer === null || leadNotHeldOf(t.answer) === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeldOf(t.answer)}</p>}
-      {history !== null && history.lines.length > 0 ? (
-        <PanelSection variant="quiet" fold="closed" heading={history.heading} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
-          <ul className={typography.viewPanelMeta}>{history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}</ul>
-        </PanelSection>
-      ) : null}
       {tools}
       {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
       {t.problem === null ? null : <p role="alert" data-view={`${at}.problem`}>{t.problem}</p>}
@@ -585,7 +588,7 @@ function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest
   )
 }
 /** One row per accepted contribution, with its immediate and model-grounded replies together. */
-export function ViewConversation({ chat, floor = [], draft, moves = false, primary = false, me }: { chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; primary?: boolean; me?: string | null }) {
+export function ViewConversation({ chat, floor = [], draft, moves = false, me }: { chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null }) {
   const entries = entriesOf(draft)
   const rows = shownRows(chat, threadRows(chat, floor, entries))
   if (!rows.length) return null
@@ -599,7 +602,7 @@ export function ViewConversation({ chat, floor = [], draft, moves = false, prima
         if (row.index === null) return <FloorLine key={`floor:${row.floor!.job}`} f={row.floor!} me={me} latest={latest} />
         const t = chat[row.index]!
         const latestAnswer = row.index === newestSaved
-        return <Turn key={t.id} t={t} at={`chat.${row.index}`} floor={row.floor} latest={latestAnswer} moves={moves} primary={primary} me={me} />
+        return <Turn key={t.id} t={t} at={`chat.${row.index}`} floor={row.floor} latest={latestAnswer} moves={moves} me={me} />
       })}
     </ol>
   )
@@ -1632,17 +1635,26 @@ export async function takeMove(turn: number, next: Next): Promise<boolean> {
 /** Whether a move is drawn as a press at all (the same test MoveTap makes): a session, a real move, and not one core refused as stale. */
 export const moveTapDrawn = (sid: string | null, next: Next, gone: boolean): boolean => sid !== null && isRealMove(next.move) && !gone
 
-/** The newest reply's move as one tap, in the shell's button, with core's label for it. `arrow` (the Analysis tab's "Suggested next
- *  step", as the previous PoC drew it): the same tap as a round arrow, core's label as its name and hover. */
-export function MoveTap({ turn, next, arrow = false, primary = false, at }: { turn: number; next: Next; arrow?: boolean; /** Drawn as the filled primary button, under the newest reply (14 Nov: the reply's next move is not tucked away). */ primary?: boolean; /** Where the label sits in the View, for a surface that binds every word to its path. */ at?: string }) {
+/** The reply's next text as one press, or the Analysis tab's round arrow. Core's label names both. */
+export function MoveTap(props: { turn: number; next: Next } & ({ arrow: true } | { arrow?: false; at: string; first: number; ring: (on: boolean) => void })) {
+  const { turn, next } = props
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy), gone = useViewChat((s) => s.gone ?? null)
   if (!moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, turn, next.move))) return null
   return (
-    arrow
+    props.arrow
       ? <HoverButton words={next.label} type="button" data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)} aria-label={next.label}
           className={`${controls.chipIcon} inline-flex flex-none items-center justify-center ${controls.act}`}><OkIcon id="move-tap" size={14} decorative /></HoverButton>
-      : <div><Button size="chip" variant={primary ? 'primary' : 'secondary'} data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)}>{at === undefined ? next.label : <span data-view={`${at}.label`}>{next.label}</span>}</Button></div>
+      : <Hover as="button" words={next.label} wordsAt={`${props.at}.label`} type="button" data-testid="view-next-move" data-move={next.move}
+          disabled={busy} onClick={() => void takeMove(turn, next)} aria-label={next.label}
+          onMouseEnter={() => props.ring(true)} onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) props.ring(false) }}
+          onFocus={() => props.ring(true)} onBlur={() => props.ring(false)}
+          className={`${controls.toolbarButtonChrome} group/move inline-flex items-start gap-1.5 text-left text-text-body no-underline aria-disabled:cursor-not-allowed`}>
+          <OkIcon id="move-tap" size={14} inherit className="mt-0.5 text-text-light" decorative />
+          <span className="min-w-0 group-hover/move:text-success group-hover/move:underline group-focus-visible/move:text-success group-focus-visible/move:underline" data-testid="view-chat-next">
+            <Words parts={next.text} at={`${props.at}.text`} first={props.first} focusableCites={false} />
+          </span>
+        </Hover>
   )
 }
 
@@ -2193,8 +2205,7 @@ export function ViewChat() {
               {briefName === null ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
               <p className={`${typography.viewPanelBody} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </div>}
-            {/* The newest reply's own move, once, at the end of that reply: the filled button, unless Olumi's proposal is pinned (then it is the one filled button). */}
-            {view === null ? null : <ViewConversation chat={view.chat} floor={floor} draft={view.draft} moves primary={!pinned} me={view.you_id} />}
+            {view === null ? null : <ViewConversation chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it

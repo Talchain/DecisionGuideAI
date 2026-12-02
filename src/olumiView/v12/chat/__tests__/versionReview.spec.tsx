@@ -91,15 +91,17 @@ it('reads the saved list without any proposal or approval controls', () => {
   expect(screen.getByTestId('view-version-review').querySelector('[data-testid="check-first"]')).toBeNull()
 })
 
-it('opens the list from the matching answered turn and ignores a stale chip or an absent turn', () => {
+it('opens the list from the matching answered turn and ignores a stale Review press or an absent turn', () => {
   useUIStore.setState({ activeOutputTab: 'results' })
   const view = { ...withReview, chat: [first, { ...first, id: first.id + 1 }] }
-  const { container, unmount } = show(view)
-  const chip = screen.getByTestId('view-chat-reply-review')
-  expect(chip).toHaveAccessibleName(REVIEW_LABEL)
-  expect(chip.closest('[data-view-turn]')).toHaveAttribute('data-view-turn', 'chat.0')
-  expect(chip.previousElementSibling).toBe(container.querySelector('[data-view-turn="chat.0"] [data-testid="view-chat-answer"]'))
-  fireEvent.click(chip)
+  const { unmount } = show(view)
+  const button = screen.getByTestId('view-chat-reply-review')
+  expect(button).toHaveAccessibleName(REVIEW_LABEL)
+  expect(button.closest('[data-view-turn]')).toHaveAttribute('data-view-turn', 'chat.0')
+  // CHANGED BY DESIGN (P0): the saved version's Review icon sits in the facts row.
+  expect(button.closest('[data-testid="view-reply-tools"]')).not.toBeNull()
+  expect(button.querySelector('svg')).not.toBeNull()
+  fireEvent.click(button)
   expect(useUIStore.getState().activeOutputTab).toBe('olumi')
   expect(screen.getByTestId('view-chat-foot-version')).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByTestId('view-changes')).toBeVisible()

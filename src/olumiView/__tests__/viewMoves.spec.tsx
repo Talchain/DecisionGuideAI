@@ -1,5 +1,5 @@
 /**
- * ONE-TAP COACHING MOVES (R2 W1; DL 16:36Z, option b): the newest reply's next move is one tap, in the shell's button, with core's label.
+ * ONE-TAP COACHING MOVES (R2 W1): the newest reply's next text is one quiet press with core's label as its name.
  * A tap sends a structured choice `{ move, at }` through the chat's own write, never words: Olumi's `next.text` is never sent as the
  * person's. A move core refuses as stale (409) re-reads the View and drops the tap, with no retry. The route is a stand-in for core's R2c.
  * Fixture: core's whatif golden, its newest reply carrying a `move` as core's View does from 228d66d.
@@ -52,7 +52,9 @@ describe('the coach\'s next move is one tap', () => {
   it('the newest reply\'s move is one tap with core\'s label; a tap sends the move and where, as a choice, and the View is read again', async () => {
     render(<ViewChat />)
     const tap = screen.getByTestId('view-next-move')
-    expect(tap.textContent).toBe(NEXT.label)
+    // CHANGED BY DESIGN (P0): the next text is the control's visible content.
+    expect(tap).toHaveAccessibleName(NEXT.label)
+    expect(tap).toHaveTextContent(NEXT_WORDS)
     await act(async () => { fireEvent.click(tap) })
     await waitFor(() => expect(reads()).toBe(1))
     expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'outside_view', at: NEXT.at, op: expect.any(String) } }])

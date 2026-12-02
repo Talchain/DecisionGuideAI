@@ -177,7 +177,7 @@ export const ICONS = {
   send: e(ArrowUp, 'Send', '--text-header', 'icon-only', 'person-action', { fill: '--success' }),
   approve: e(Check, 'Approve', '--text-header', 'icon-plus-word', 'person-action', { fill: '--success', keepWords: "core's word where sent" }),
   'approve-ticked': e(CheckCheck, 'Approve only the changes you ticked', '--text-light', 'icon-plus-word', 'person-action'),
-  'review-changes': e(ListChecks, 'Review the changes', '--text-header', 'icon-plus-word', 'person-action', { fill: '--success' }),
+  'review-changes': e(ListChecks, 'Review the changes', '--text-light', 'icon-plus-word', 'person-action', { fill: '--success' }),
   'review-inputs': e(ClipboardList, 'Review all inputs', '--text-light', 'icon-only', 'person-action'),
   'set-aside': e(Ban, 'Set aside', '--text-light', 'icon-only', 'person-action'),
   'skip-question': e(SkipForward, 'Skip', '--text-light', 'icon-only', 'person-action', { hoverColour: '--text-header' }),

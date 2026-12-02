@@ -62,12 +62,13 @@ describe('6. reply bookkeeping is one icon row', () => {
     expect(keep).toBeLessThan(show)
     expect(show).toBeLessThan(version)
   })
-  it('core\'s "A next step" label is kept for readers but not drawn when the pointer line is the whole step', () => {
+  it('core\'s next label names the quiet row and is not drawn at rest', () => {
     const v = session('after-find-first')
     const c = mount(v)
-    const label = q(c, 'view-chat-latest')!.querySelector('[data-view$=".answer.next.label"]')
-    // Drawn only as the tap's own words (inside view-next-move) or kept for readers (sr-only); never a second visible label beside the step.
-    if (label !== null) expect(label.closest('[data-testid="view-next-move"]') !== null || label.className.includes('sr-only')).toBe(true)
+    const latest = q(c, 'view-chat-latest')!
+    // CHANGED BY DESIGN (P0): the label is the press's name and hover words.
+    expect(q(latest, 'view-next-move')).toHaveAccessibleName(v.chat.at(-1)!.answer!.next.label)
+    expect(latest.querySelector('[data-view$=".answer.next.label"]')).toBeNull()
   })
 })
 
