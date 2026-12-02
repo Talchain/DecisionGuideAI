@@ -9,6 +9,7 @@ const HISTORY_HEADING = 'Proposal history this turn (including earlier versions)
 const KIND_WORD = new Map([
   ['figure', 'figure'], ['option', 'option'], ['formula', 'calculation'],
   ['risk', 'risk'], ['aim', 'aim'], ['link', 'link'], ['note', 'note'],
+  ['route_time', 'route time for its owner to confirm on'],
 ])
 
 function refusalLine({ attempt, codes, person }: Outcome['refused'][number]) {

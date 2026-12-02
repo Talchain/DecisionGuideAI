@@ -171,6 +171,17 @@ describe('typed reply outcomes', () => {
     expect(path(c, 'changes.1').firstChild?.textContent).toBe('Proposed removing "Extra capacity".')
     expect(path(c, 'changes.1').querySelector('p')).toHaveTextContent(detail)
   })
+
+  it('U7 (r4): a route-time add row', () => {
+    const { view, turn, answer } = scenario()
+    answer.outcome = {
+      changes: [{ op: 'add', kind: 'route_time', id: 'hold' }],
+      checks: [], refused: [], intake: [],
+    }
+    const c = show({ ...view, chat: [{ ...turn, answer }] }, <ViewChat />)
+    fireEvent.click(path(c, 'history').querySelector('button')!)
+    expect(path(c, 'changes.0').firstChild?.textContent).toBe('Proposed route time for its owner to confirm on "Keep current staffing".')
+  })
 })
 
 describe('view.floor is drawn as an ordinary conversation where the chat is', () => {
