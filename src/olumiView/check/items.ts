@@ -60,8 +60,10 @@ export function checkNeedsOf(model: ViewModel): CheckItem[] {
       seen.add(id)
     }
     const card = cardOf(model, id)
-    const action: Action = edit !== null && card !== null
-      ? { kind: 'edit', id: card.id, edit, label: card.heading }
+    // A waits figure has no card: its edit goes to its own record id (Core schema.ts:80).
+    const editId = card?.id ?? id
+    const action: Action = edit !== null && editId !== null
+      ? { kind: 'edit', id: editId, edit, label: card?.heading ?? long[0]?.text ?? short }
       : NONE
     items.push({ key, kind, icon: ICON_OF[kind], short, at, long, cards: id === null ? [] : [id], action, ...(options === undefined ? {} : { options }) })
   }

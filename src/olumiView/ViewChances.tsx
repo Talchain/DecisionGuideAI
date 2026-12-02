@@ -165,11 +165,14 @@ function WaitsOnItems({ w, unknown }: { w: WaitsOn; unknown: boolean }) {
   return (
     <>
       {w.items.map((it, i) => (
-        <Hover key={it.id} words={it.title}>
-          <span data-view={`run.waits_on.items.${i}.text`}>{it.text}</span>
-          {unknown && it.unknown !== null ? <span data-view={`run.waits_on.items.${i}.unknown`}>{it.unknown}</span> : null}
-          {i < w.items.length - 1 ? ', ' : null}
-        </Hover>
+        <Fragment key={it.id}>
+          <Hover words={it.title}>
+            <span data-view={`run.waits_on.items.${i}.text`}>{it.text}</span>
+            {unknown && it.unknown !== null ? <span data-view={`run.waits_on.items.${i}.unknown`}>{it.unknown}</span> : null}
+            {i < w.items.length - 1 ? ', ' : null}
+          </Hover>
+          {it.edit !== null ? <FigureEdit id={it.id} edit={it.edit} place="analysis" glyph words={false} label={`Give a figure for ${it.title || it.text}`} /> : null}
+        </Fragment>
       ))}
     </>
   )
@@ -395,7 +398,7 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
         {!headline ? null : (
           <div data-testid="view-run-waits-headline">
             <p className={typography.viewPanelMeta} data-view="run.waits_on.head">{run.waits_on!.head}</p>
-            <p><span data-view="run.waits_on.text">{run.waits_on!.text}</span>{': '}<WaitsOnItems w={run.waits_on!} unknown /></p>
+            <div><span data-view="run.waits_on.text">{run.waits_on!.text}</span>{': '}<WaitsOnItems w={run.waits_on!} unknown /></div>
           </div>
         )}
         <SharedBlockers run={run} />
@@ -404,7 +407,7 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
         <div className="space-y-3">{optionCards(model).map((card) => <OptionLines key={card.id} card={card} model={model} />)}</div>
         {run?.most_likely == null ? null : <MostLikely model={model} ml={run.most_likely} />}
         {run === null || run.waits_on === null || headline ? null : (
-          <p data-testid="view-run-waits-on"><span data-view="run.waits_on.label">{run.waits_on.label}</span>{' '}<WaitsOnItems w={run.waits_on} unknown={false} /></p>
+          <div data-testid="view-run-waits-on"><span data-view="run.waits_on.label">{run.waits_on.label}</span>{' '}<WaitsOnItems w={run.waits_on} unknown={false} /></div>
         )}
       </section>
       <SuggestedNext chat={chat} />

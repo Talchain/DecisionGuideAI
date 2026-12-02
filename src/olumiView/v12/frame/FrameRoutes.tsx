@@ -2,6 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
+import { FigureEdit } from '../../FigureEdit'
 import { QUESTION } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { ICONS, OkIcon } from '../../look/icons'
@@ -150,11 +151,13 @@ function RouteCard({ card, model, checksOpen, setOpenRoute }: {
           {/* Core drawing.ts builds the option sets and effect links, projected by view.ts. */}
           {sets.map((set, i) => {
             const at = `${card.id}.sets.${i}`
+            const wait = model.run?.waits_on?.items.find((w) => w.id === set.id && w.edit !== null)
             return (
               <div key={set.id} className="flex min-w-0 flex-nowrap items-center gap-1">
                 <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
                 <Hover className="min-w-0 break-words" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
                 <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
+                {wait === undefined ? null : <FigureEdit id={wait.id} edit={wait.edit} place="frame" label={`Give a figure for ${wait.title || wait.text}`} />}
               </div>
             )
           })}
