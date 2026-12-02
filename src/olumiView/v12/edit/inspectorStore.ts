@@ -126,6 +126,14 @@ export const draftKeyOf = (spec: EditSpec): string => {
 
 /** The details panel's target, or null while something else (or nothing) is open. */
 export const detailsOf = (s: { readonly current: Showing | null }): DetailsTarget | null => (s.current !== null && s.current.kind === 'details' ? s.current.target : null)
+/** Details closed on the lane (Escape or their own close control): focus goes back to the press that opened them, else the card itself. */
+export function returnDetailsFocus(closed: Showing | null): void {
+  if (closed === null || closed.kind !== 'details' || useLaneInspector.getState().current !== null || !isOlumiCoreLane()) return
+  const back = closed.opener?.isConnected ? closed.opener : closed.target.kind === 'card'
+    ? Array.from(document.querySelectorAll<HTMLElement>('.react-flow__node[data-id]')).find((node) => node.dataset.id === closed.target.id)
+    : undefined
+  back?.focus({ preventScroll: true })
+}
 export const anySurfaceOpen = (s: Pick<State, 'current' | 'localSheets'>): boolean => s.current !== null || s.localSheets.size > 0
 
 /** A local pop-up with a close handler shares the canvas surface lifecycle. Other sheets register their presence. */

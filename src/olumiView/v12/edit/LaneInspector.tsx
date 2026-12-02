@@ -34,7 +34,7 @@ import { canRenameCard } from './renameCard'
 import { CardWords } from '../../SelectedRename'
 import { changesNoFigure, movedBy, SelectedExplain } from '../../look/SelectedExplain'
 import { useLaneEditor } from './editorStore'
-import { detailsOf, useLaneInspector, type DetailsTarget } from './inspectorStore'
+import { detailsOf, returnDetailsFocus, useLaneInspector, type DetailsTarget } from './inspectorStore'
 import { optionValuesOf } from './optionValues'
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 
@@ -206,7 +206,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at])
   if (target === null || (card === null && link === null)) return null
-  const closeX = <button type="button" aria-label="Close details" onClick={() => close()} className={`${controls.chipIcon} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
+  const closeX = <button type="button" aria-label="Close details" onClick={() => { const was = useLaneInspector.getState().current; close(); returnDetailsFocus(was) }} className={`${controls.chipIcon} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
   const chip = (r: (typeof rows)[number]) => {
     const Icon = r.icon
     return <HoverButton key={r.id} type="button" disabled={!r.enabled} words={r.enabled ? r.tooltip : (r.disabledReason ?? r.tooltip)} data-testid={`lane-inspector-${r.id}`} onClick={() => { if (!r.enabled) return; setMore(false); r.action() }}

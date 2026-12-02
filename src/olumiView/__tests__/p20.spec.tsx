@@ -402,6 +402,14 @@ it('PH P7 focuses pressed card details and returns focus on one Escape', () => {
   expect(card).toHaveFocus()
 })
 
+it('PH P7 returns focus to the pressed card when its details close by their own X', () => {
+  const card = renderCardNode(CARD_ID)
+  fireEvent.click(card)
+  fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
+  expect(screen.queryByTestId('lane-inspector')).toBeNull()
+  expect(card).toHaveFocus()
+})
+
 it('PH P7 focuses details from a link press and returns focus to its edge wrapper on one Escape', () => {
   const { view, model, first, firstIndex } = parallelFixture(golden())
   install(view)
