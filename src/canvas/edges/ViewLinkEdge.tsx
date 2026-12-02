@@ -34,6 +34,7 @@ import { placeAt } from '../../olumiView/v12/links/place'
 import { useFocusPath } from '../../olumiView/v12/bands/focusPath'
 import { effectMidpoint } from '../../olumiView/v12/links/geometry'
 import { EndMarker, SizeLabel } from '../../olumiView/v12/links/LinkEnds'
+import { SOURCE_PORT_PX } from '../nodes/BaseNode'
 import { railObstacles, useLinkWordsBoxes, useRailBoxes, wordsBefore } from '../../olumiView/railBoxes'
 
 export type ViewLinkData = { link: ViewLink; i: number }
@@ -173,6 +174,9 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const handles = up !== null
     ? { sourceX: up.from.x + up.from.w / 2, sourceY: up.from.y, targetX: up.to.x + up.to.w / 2, targetY: up.to.y + up.to.h, sourcePosition: Position.Top, targetPosition: Position.Bottom }
     : { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }
+  // React Flow gives a Bottom handle's outer edge; the port's dot is painted at the centre of BaseNode's SOURCE_PORT_PX box, which sits centred on the
+  // card's bottom border. So an ordinary departure starts half a box higher, at the dot (GA census: 3.3 px off at 1232 Simple, 5.5 px Detailed).
+  if (up === null && rail === null && sizeAt === null && handles.sourcePosition === Position.Bottom) handles.sourceY -= SOURCE_PORT_PX / 2
   if (parallelSlot !== 0 && rail === null && sizeAt === null) {
     // P3: use the sorted pair's axis directly. Reversing the link flips both the local sign and its axis.
     const alongHandle = parallelSlot * parallelGapOf()

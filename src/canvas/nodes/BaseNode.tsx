@@ -147,6 +147,9 @@ import { RunChangeBadge } from '../graphChanges/RunChangeBadge'
 import { CompareCardMark } from '../../olumiCore/compareMarks'
 import { selectRunChangesRouteLit } from '../graphChanges/routeFocus'
 
+/** The bottom source port's box (px, flow units): centred on the card's bottom border; index.css `.olumi-node-port` paints its dot at the box centre. ViewLinkEdge starts ordinary departures at that dot. */
+export const SOURCE_PORT_PX = 12
+
 /**
  * ⛔ GAP-36 (24 Sep 2026, DESIGN-GAP-AUDIT-20260924.md row 36) REMOVED THIS
  * MAP'S ONLY CALLER. It supplied the longer per-kind description
@@ -3288,8 +3291,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
         isConnectable={livingOnly === null}
         className="olumi-node-port"
         style={{
-          width: 12,
-          height: 12,
+          width: SOURCE_PORT_PX,
+          height: SOURCE_PORT_PX,
         }}
         aria-label="Output connection"
       />
