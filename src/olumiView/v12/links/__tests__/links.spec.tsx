@@ -51,6 +51,16 @@ describe('an ordinary departure starts at the painted bottom dot (GA census G2)'
       </svg></EdgeLabelLayer></ReactFlowProvider>,
     ).container
     expect(line(c).getAttribute('d')).toMatch(/^M\s*100,200(?![\d.])/)
+    expect(line(c).getAttribute('d')).toMatch(/300,400$/)
+  })
+  it('CONTRAST: a departure that does not leave the Bottom port keeps React Flow\'s point (100,206)', () => {
+    const c = render(
+      <ReactFlowProvider><EdgeLabelLayer><svg>
+        <Edge id="e" source="nowhere-a" target="nowhere-b" sourceX={100} sourceY={206} targetX={300} targetY={400}
+          sourcePosition={Position.Right} targetPosition={Position.Top} data={{ link: { ...base, from: 'nowhere-a', to: 'nowhere-b' }, i: 0 }} />
+      </svg></EdgeLabelLayer></ReactFlowProvider>,
+    ).container
+    expect(line(c).getAttribute('d')).toMatch(/^M\s*100,206(?![\d.])/)
   })
 })
 
