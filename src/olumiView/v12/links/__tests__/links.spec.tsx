@@ -42,6 +42,28 @@ const g = (c: HTMLElement) => c.querySelector('g[data-view-link]') as SVGGElemen
 const px = (n: number) => `${n}px`
 const DOTS = '0.1 6' // olumiLook.css `.ok-link-dotted`: round dots, the reason link's recipe
 
+describe('an ordinary departure starts at the painted bottom dot (GA census G2)', () => {
+  it('React Flow hands the Bottom handle box outer edge (100,206); the path starts at the dot, half a 12px box higher (100,200)', () => {
+    const c = render(
+      <ReactFlowProvider><EdgeLabelLayer><svg>
+        <Edge id="e" source="nowhere-a" target="nowhere-b" sourceX={100} sourceY={206} targetX={300} targetY={400}
+          sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link: { ...base, from: 'nowhere-a', to: 'nowhere-b' }, i: 0 }} />
+      </svg></EdgeLabelLayer></ReactFlowProvider>,
+    ).container
+    expect(line(c).getAttribute('d')).toMatch(/^M\s*100,200(?![\d.])/)
+    expect(line(c).getAttribute('d')).toMatch(/300,400$/)
+  })
+  it('CONTRAST: a departure that does not leave the Bottom port keeps React Flow\'s point (100,206)', () => {
+    const c = render(
+      <ReactFlowProvider><EdgeLabelLayer><svg>
+        <Edge id="e" source="nowhere-a" target="nowhere-b" sourceX={100} sourceY={206} targetX={300} targetY={400}
+          sourcePosition={Position.Right} targetPosition={Position.Top} data={{ link: { ...base, from: 'nowhere-a', to: 'nowhere-b' }, i: 0 }} />
+      </svg></EdgeLabelLayer></ReactFlowProvider>,
+    ).container
+    expect(line(c).getAttribute('d')).toMatch(/^M\s*100,206(?![\d.])/)
+  })
+})
+
 describe('style table', () => {
   it('every role has its stroke, dash, end and label', () => {
     expect(LINK_STYLES.effect).toMatchObject({ stroke: EFFECT_STROKES.neutral, dash: null, end: 'arrow' })
