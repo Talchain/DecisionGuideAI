@@ -7,7 +7,7 @@ import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { useViewStore } from '../../store'
 import { dismissMenuForSurface } from '../../look/menuArbiter'
 import type { EditSpec } from './EditForm'
-import { linkAtId } from '../../layout'
+import { linkAtId } from '../../linkIds'
 import { editorBusy, useLaneEditor } from './editorStore'
 import type { OutputTab } from '../../../stores/uiStore'
 

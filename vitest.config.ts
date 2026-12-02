@@ -12,6 +12,7 @@ export default defineConfig({
       'src/**/__tests__/**/*.{test,spec}.?(c|m)[jt]s?(x)',
       'src/**/tests/**/*.{test,spec}.?(c|m)[jt]s?(x)',
       'tools/ci-guards/__tests__/check-popups.spec.ts',
+      'tools/ci-guards/__tests__/check-cycles.spec.ts',
       'tests/**/*.{test,spec}.?(c|m)[jt]s?(x)'
     ],
     exclude: [
