@@ -95,6 +95,7 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   useLayoutEffect(() => {
     if (startKey === null) return
     setAtKey(startKey)
+    setOpenedBy('row')
     if (removed.delete(setKey)) bump((x) => x + 1)
   }, [startKey, setKey])
   if (n === 0 || removed.has(setKey)) return null

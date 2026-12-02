@@ -426,6 +426,7 @@ describe('the conversation ends at its newest turn', () => {
     expect(shown).toBeVisible()
     expect(shown).toHaveTextContent(requested.text)
     expect(q(sheet, 'view-model-question-text')).not.toBeVisible()
+    expect([...sheet.querySelectorAll('button')].find((button) => button.textContent === '31 March')).toBeVisible()
   })
 
   it('the newest reply is the thread’s last child; asks/proposal/note are foot-row chips, closed at rest', async () => {
