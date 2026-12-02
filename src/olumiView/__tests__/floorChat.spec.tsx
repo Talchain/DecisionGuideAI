@@ -173,7 +173,7 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
     expect(c.querySelector('[data-testid="view-next-step"]')).toBeNull()
     // CHANGED BY DESIGN (next move): the press is the composer icon, never in the chat.
     expect(rows[0]!.querySelector('button[data-move="ask:challenge"]')).toBeNull()
-    expect(c.querySelectorAll('button[data-move]')).toHaveLength(1)
+  expect(c.querySelectorAll('button[data-move]')).toHaveLength(0)
     expect(rows[1]!.querySelector('button[data-move]')).toBeNull()
   })
   it('keeps a failed attempt with its early answer and preserves two legacy contributions whose author is unknown', () => {
