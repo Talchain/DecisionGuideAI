@@ -1,4 +1,4 @@
-import { PanelSection } from '../../ds/panel'
+import { PanelSection, PanelSelect } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
@@ -66,7 +66,11 @@ function LinkStrengthRow({ id, link }: LinkControl) {
 
 const CONFIDENCE_LABEL = 'How sure are you of this link?'
 type LinkConfidence = NonNullable<ViewLink['confidence']>
-const CONFIDENCE_WORDS = { likely: 'Likely', unsure: 'Unsure', unknown: 'Don’t know' } satisfies Record<LinkConfidence, string>
+const CONFIDENCE_OPTIONS = [
+  { key: 'likely', text: 'Likely' },
+  { key: 'unsure', text: 'Unsure' },
+  { key: 'unknown', text: 'Don’t know' },
+] satisfies { key: LinkConfidence; text: string }[]
 
 function LinkConfidenceRow({ link }: { link: ViewLink }) {
   const inputId = useId()
@@ -74,14 +78,13 @@ function LinkConfidenceRow({ link }: { link: ViewLink }) {
   const [error, setError] = useState<string | null>(null)
   const edit = link.confidence_edit ?? null
   const author = link.confidence_by ?? null
-  const value = link.confidence ?? null
+  const value = link.confidence ?? ''
   const key = `${sid}:link-confidence:${edit?.record ?? ''}`
   const sending = useWriteSending(key)
-  const canEdit = sid !== null && base !== null && edit !== null
-  if (!canEdit && value === null && author === null && error === null) return null
+  if (sid === null || base === null || edit === null) return null
 
   const save = async (confidence: LinkConfidence) => {
-    if (!canEdit || sending || confidence === value) return
+    if (sending || confidence === value) return
     setError(null)
     const body = { base, record: edit.record, confidence }
     try {
@@ -96,23 +99,13 @@ function LinkConfidenceRow({ link }: { link: ViewLink }) {
 
   return (
     <div className="grid gap-1" data-testid="lane-link-confidence">
-      {canEdit
-        ? <label htmlFor={inputId} className={`${typography.viewPanelMeta} text-text-light`}>{CONFIDENCE_LABEL}</label>
-        : <span className={`${typography.viewPanelMeta} text-text-light`}>Confidence in this link</span>}
+      <label htmlFor={inputId} className={`${typography.viewPanelMeta} text-text-light`}>{CONFIDENCE_LABEL}</label>
       <div className="flex flex-wrap items-center gap-2">
-        {canEdit ? (
-          <select id={inputId} value={value ?? ''} disabled={sending} data-testid="lane-link-confidence-value" data-view="links[].confidence_edit"
-            onChange={(e) => {
-              const next = e.target.value
-              if (next === 'likely' || next === 'unsure' || next === 'unknown') void save(next)
-            }}
-            className={`${typography.viewPanelBody} rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
-            {value === null && <option value="" disabled>Choose</option>}
-            {Object.entries(CONFIDENCE_WORDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        ) : value === null ? null : (
-          <span className={`${typography.viewPanelBody} text-text-body`} data-testid="lane-link-confidence-value" data-view="links[].confidence">{CONFIDENCE_WORDS[value]}</span>
-        )}
+        <PanelSelect id={inputId} label={CONFIDENCE_LABEL} value={value} disabled={sending}
+          data-testid="lane-link-confidence-value" data-view="links[].confidence_edit" options={CONFIDENCE_OPTIONS}
+          onChange={(next) => {
+            if (next === 'likely' || next === 'unsure' || next === 'unknown') void save(next)
+          }} />
         {author === null ? null : (
           <span className={`${typography.viewPanelMeta} inline-flex min-w-0 items-center gap-1 text-text-light`}
             data-testid="lane-link-confidence-by" data-view="links[].confidence_by">

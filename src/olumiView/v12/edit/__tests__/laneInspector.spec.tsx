@@ -60,11 +60,19 @@ describe('details panel', () => {
     return { v, i }
   }
 
-  it.each([{}, { confidence_edit: null }])('shows the served confidence without a control when the offer is %j', (fields) => {
+  it.each([{}, { confidence_edit: null }])('hides the confidence row when the edit offer is %j', (fields) => {
     confidenceView(fields)
     mount()
-    expect(screen.getByTestId('lane-link-confidence-value')).toHaveTextContent('Likely')
-    expect(screen.queryByRole('combobox', { name: 'How sure are you of this link?' })).toBeNull()
+    expect(screen.getByTestId('lane-inspector')).toBeInTheDocument()
+    expect(screen.queryByTestId('lane-link-confidence')).not.toBeInTheDocument()
+  })
+
+  it('hides the confidence row when the edit base is unavailable even with an offer', () => {
+    const { v } = confidenceView({ confidence_edit: { record: 'influence' } })
+    useViewStore.setState({ view: { ...v, model: { ...v.model!, edit_base: null } } })
+    mount()
+    expect(screen.getByTestId('lane-inspector')).toBeInTheDocument()
+    expect(screen.queryByTestId('lane-link-confidence')).not.toBeInTheDocument()
   })
 
   it('posts the confidence on the served record, then draws Core’s re-read', async () => {
@@ -76,10 +84,14 @@ describe('details panel', () => {
     ), { status: init?.method === 'POST' ? 201 : 200 }))
     setTeamFetch(fetch as unknown as typeof globalThis.fetch)
     mount()
-    const select = screen.getByRole('combobox', { name: 'How sure are you of this link?' })
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Likely', 'Unsure', 'Don’t know'])
-    fireEvent.change(select, { target: { value: 'unsure' } })
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'How sure are you of this link?' })).toHaveValue('unsure'))
+    const trigger = screen.getByRole('button', { name: 'How sure are you of this link?' })
+    expect(trigger).toHaveAttribute('data-testid', 'lane-link-confidence-value')
+    expect(trigger).toHaveAccessibleDescription('Likely')
+    fireEvent.click(trigger)
+    const menu = within(screen.getByRole('menu', { name: 'How sure are you of this link?' }))
+    expect(menu.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual(['Likely', 'Unsure', 'Don’t know'])
+    fireEvent.click(menu.getByRole('menuitemradio', { name: 'Unsure' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'How sure are you of this link?' })).toHaveAccessibleDescription('Unsure'))
     expect(fetch.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
       ['GET', '/api/me'], ['POST', `/api/scenarios/${SID}/links/confidence`], ['GET', `/api/scenarios/${SID}/view?schema=3`],
     ])
@@ -88,12 +100,12 @@ describe('details panel', () => {
 
   it.each([false, true])('shows the confidence author beside the value and keeps the contribution (Olumi %s)', async (olumi) => {
     const name = olumi ? 'Olumi' : 'Bea'
-    confidenceView({ confidence_by: { name, olumi } })
+    confidenceView({ confidence_edit: { record: 'influence' }, confidence_by: { name, olumi } })
     mount()
     const value = screen.getByTestId('lane-link-confidence-value')
     const author = screen.getByTestId('lane-link-confidence-by')
     expect(value.parentElement).toContainElement(author)
-    expect(author).toHaveTextContent(name)
+    expect(author).toHaveTextContent(`Set by ${name}`)
     expect(author.querySelector('[data-olumi-mark]') !== null).toBe(olumi)
     const contribution = screen.getByTestId('lane-inspector-source')
     expect(contribution).toHaveTextContent('Originally contributed by Ada')
