@@ -52,7 +52,7 @@ import {
   MessageCircleMore, PenLine, ScanEye, ShieldQuestion, Signpost, UsersRound,
   type LucideIcon,
 } from 'lucide-react'
-import { CheckCircle2, Gauge, LayoutList, LockKeyhole, Unlink2 } from 'lucide-react'
+import { CheckCircle2, FileDiff, Gauge, LayoutList, LockKeyhole, PlusSquare, Unlink2 } from 'lucide-react'
 import { useAnchoredTip } from './Tip'
 import { HIT_44 } from '../../styles/hitArea'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS, VIEW_ICON_BUTTON_CLASS, VIEW_ICON_BUTTON_PRIMARY_CLASS } from '../../v5/blocks/chipClass'
@@ -228,6 +228,8 @@ export const ICONS = {
   challenged: e(AlertTriangle, 'Challenged', '--olumi-mark-orange', 'icon-only', 'state'),
   // Olumi's own provisional observation about a card (core's `worth_checking`): Olumi's blue, because it is Olumi's and not the person's.
   'worth-checking': e(SearchCheck, 'Olumi suggests checking this', '--info', 'icon-only', 'state'),
+  'proposal-added': e(PlusSquare, 'Proposed addition', '--info', 'icon-plus-word', 'state', { keepWords: "Core's title is shown beside the mark and on hover" }),
+  'proposal-changed': e(FileDiff, 'Proposed change', '--info', 'icon-plus-word', 'state', { keepWords: "Core's title is shown beside the mark and on hover" }),
   // Core's own sentence (`card.unused`) is passed as this mark's words, so it is the hover and the name.
   'feeds-no-result': e(Unplug, 'Not used in the analysis yet', '--text-light', 'icon-only', 'state'),
   'went-wrong': e(AlertOctagon, 'Something went wrong', '--danger', 'icon-only', 'state', { keepWords: 'a failure sentence stays words (drawn in --warning-ink)' }),
