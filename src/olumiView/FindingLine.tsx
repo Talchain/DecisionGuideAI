@@ -1,5 +1,5 @@
 /**
- * The one finding line: Core's `model.run.finding`, drawn verbatim on the question card or the Olumi panel.
+ * The one finding line: Core's `model.run.finding`, drawn verbatim on the question card, the Frame or the Olumi panel.
  * It says what the current model implies and what it turns on. The figure it moves most with
  * is one press away on the canvas; `needs` is a second, quieter line. Absent or null in the View: nothing drawn.
  */

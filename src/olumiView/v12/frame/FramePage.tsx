@@ -2,6 +2,8 @@ import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
+import { FindingLine } from '../../FindingLine'
+import { useFindingSurface } from '../../findingSurface'
 import { barCardOf } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
@@ -76,6 +78,7 @@ function AimRow({ card, model, canEdit, onClose }: {
 
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
+  const findingSurface = useFindingSurface()
   const model = view.model
   if (model == null) return null
 
@@ -94,6 +97,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             <h2 className={`${typography.h5} m-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
               {question ?? view.title}
             </h2>
+            {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
           </section>
           {aims.length === 0 ? null : (
             <section className="grid min-w-0 gap-2">

@@ -457,7 +457,7 @@ describe('Framing v3', () => {
       forecast, lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
       'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
-    // CHANGED BY DESIGN: findingSurface.spec P4 covers ownership before an option has a result.
+    // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()

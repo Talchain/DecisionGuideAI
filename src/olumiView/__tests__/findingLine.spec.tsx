@@ -1,5 +1,5 @@
 /**
- * Core's `model.run.finding` on the question card or Olumi panel, with its title on hover,
+ * Core's `model.run.finding` on the question card, Frame or Olumi panel, with its title on hover,
  * its figure one press away, and its needs line where supplied and not already said on the panel.
  * Fixture: the bakery View from the wire with an invented finding spread onto its run.
  */
@@ -29,7 +29,7 @@ import { useMe } from '../../olumiCore/me'
 import { setDefaultLevel, useSimpleLevel, type Level } from '../v12/simpleStore'
 import { findingOf, hasAnyResult } from '../v12/contract'
 import { findingSurfaceOf, useDockFrontsOlumi } from '../findingSurface'
-import { FINDING_FIGURE } from '../FindingLine'
+import { FINDING_FIGURE, FindingLine } from '../FindingLine'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
 
 const served = structuredClone(JSON.parse(readFileSync(path.resolve('src/olumiView/golden/bakery.view.json'), 'utf8'))) as View
@@ -124,7 +124,6 @@ describe('the one finding line', () => {
       ...withFinding(finding), chat: [{ ...firstTurn, answer: { ...firstTurn.answer!, findings } }],
     })
 
-    // CHANGED BY DESIGN: the question card is the only other finding surface.
     it('hides only the needs line on the panel when the newest answer names its key', () => {
       const v = withAnswer(keyedFinding, [needsKey])
       const p = panel(v)
@@ -133,6 +132,8 @@ describe('the one finding line', () => {
       expect(needsLine(p)).toBeNull()
       cleanup()
       expect(needsLine(question(v, 'simple'))?.textContent).toBe(F.needs)
+      cleanup()
+      expect(needsLine(render(<FindingLine model={v.model} at="frame" />).container)?.textContent).toBe(F.needs)
     })
 
     it('keeps the needs line when the answered first draft tags a different finding', () => {
