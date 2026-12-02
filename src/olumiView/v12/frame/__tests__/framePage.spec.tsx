@@ -275,7 +275,7 @@ describe('Framing v3', () => {
     choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
   }
 
-  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws Core’s finding once', () => {
+  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws no finding while an option has a result (no chance on the Frame, S11 #4)', () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
@@ -294,10 +294,9 @@ describe('Framing v3', () => {
       forecast, lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
       'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
-    const findingLine = frame.getByText(finding.text, { exact: true })
-    expect(findingLine).toHaveAttribute('data-view', 'run.finding')
-    expect([...container.querySelectorAll('[data-finding]')]).toEqual([screen.getByTestId('frame-question').nextElementSibling])
-    expect(findingLine.parentElement).toHaveAttribute('data-finding', 'frame')
+    // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
+    expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
+    expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
   })
 

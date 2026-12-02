@@ -159,7 +159,8 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     expect(getByTestId('view-chat-turn-wait')).toBeVisible()
     expect(queryByTestId('view-chat-reply-skeleton')).toBeNull()
     expect(queryByTestId('view-composer-turn-line')).toBeNull()
-    const floorRow = { ...running, said: running.said ?? 'What if demand falls?', text: 'Here is the first part of the reply.' }
+    // A floor row has the floor's own shape (its press is build-only, view.v3 floor[].press), so it is built from the turn's fields, not spread from the turn.
+    const floorRow = { job: running.job, at: running.at, by: running.by, by_id: running.by_id, said: running.said ?? 'What if demand falls?', text: 'Here is the first part of the reply.' }
     act(() => show({ ...active, floor: [{ ...floorRow, job: running.job + 1 }] }))
     expect(getByTestId('view-chat-turn-wait')).toBeVisible()
     act(() => show({ ...active, floor: [floorRow] }))
