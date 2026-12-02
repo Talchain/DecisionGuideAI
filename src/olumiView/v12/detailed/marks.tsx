@@ -12,6 +12,8 @@ import { typography } from '../../../styles/typography'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { BadgePreview, badgeFace, toggleBadge } from '../../Badge'
 import { Hover } from '../../look/Hover'
+import { useEscapeLayer } from '../edit/escapeLayers'
+import { useLocalBoardSheet } from '../edit/inspectorStore'
 import { OkIcon } from '../../look/icons'
 import { cardKind } from '../fields/fields'
 import { optionLetters } from '../cards/letters'
@@ -114,6 +116,10 @@ export const ROW_WORDS_MAX = 80
  */
 export function RowWords({ words, at, reason, ring }: { words: string; at: string; reason?: string; ring?: ReturnType<typeof useWithheldRing> }): JSX.Element | null {
   const [open, setOpen] = useState(false)
+  // One lifecycle with the board's other pop-ups (as cards/marks.tsx's folded marks): Escape closes it, and so does any other surface opening.
+  const close = useCallback(() => setOpen(false), [])
+  useLocalBoardSheet(open, close)
+  useEscapeLayer(open, close)
   if (reason) return <span className={withheldReasonClass} data-row-words={at} data-view={`${at}.title`}>{reason}</span>
   if (words === '') return null
   if (words.length <= ROW_WORDS_MAX) return <span data-row-words={at}>{words}</span>
