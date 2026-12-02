@@ -168,8 +168,9 @@ describe('words off their path stay with their link (PL 7 Nov: never detached; D
     try {
       const everywhere = { id: 'cover', x: -1000, y: -1000, w: 3000, h: 3000 }
       const link = { from: 'a', to: 'b', kind: 'reason', label: '!', title: 't', doubt: false, alert: true, proposed: false, effect: null } as unknown as ViewLink
+      // CHANGED BY DESIGN (GA-ends, A2-A3 83199): React Flow hands a bottom source's OUTER edge (the 12 px port box below the foot at 0), so the edge leaves at 0 and the leader's golden midpoint is unchanged.
       const draw = (selected: boolean) => render(<ReactFlowProvider initialNodes={[node(everywhere)]}><EdgeLabelLayer><svg>
-        <Edge id="e" source="a" target="b" sourceX={0} sourceY={0} targetX={0} targetY={400} sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link, i: 0 }} selected={selected} />
+        <Edge id="e" source="a" target="b" sourceX={0} sourceY={6} targetX={0} targetY={400} sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link, i: 0 }} selected={selected} />
       </svg></EdgeLabelLayer></ReactFlowProvider>).container
       const rest = draw(false)
       // Hidden, not removed (still measured).

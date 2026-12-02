@@ -16,6 +16,7 @@ import { LayerPanel } from '../v12/lenses/LensesMenu'
 import { setDefaultLevel } from '../v12/simpleStore'
 import { LinkDetail } from '../model/detail'
 import { isSizeEdit } from '../v12/edit/EditForm'
+import { SOURCE_PORT_PX } from '../../canvas/nodes/BaseNode'
 
 vi.mock('../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
 vi.mock('../../canvas/components/OlumiAttentionCard', () => ({ OlumiAttentionCard: () => null }))
@@ -190,7 +191,9 @@ function drawPair(view: View, first: ViewLink) {
       initialHeight: 100,
       measured: { width: 240, height: 100 },
       handles: [
-        { type: 'source', position: Position.Bottom, x: 120, y: 100, width: 0, height: 0 },
+        // CHANGED BY DESIGN (GA-ends, A2-A3 83199): the source port as the browser measures it, a SOURCE_PORT_PX box centred on the card's foot, so React
+        // Flow hands its OUTER edge (256); the edge leaves at the dot (250) and every golden path below is unchanged.
+        { type: 'source', position: Position.Bottom, x: 120 - SOURCE_PORT_PX / 2, y: 100 - SOURCE_PORT_PX / 2, width: SOURCE_PORT_PX, height: SOURCE_PORT_PX },
         { type: 'target', position: Position.Top, x: 120, y: 0, width: 0, height: 0 },
       ],
     })),
