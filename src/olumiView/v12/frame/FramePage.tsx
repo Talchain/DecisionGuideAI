@@ -45,15 +45,15 @@ function AimRow({ card, model, canEdit, onClose }: {
   }
 
   return (
-    <li className="flex min-h-9 items-center gap-2 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-9 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
       {card.family === 'limit' ? (
         <span className="inline-flex shrink-0" data-view={`${card.id}.family`}><OkIcon id="limit-tag" size={14} decorative /></span>
       ) : (
         <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />
       )}
-      <span className={`${typography.viewPanelHeadline} min-w-0 flex-1 break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
+      <span className={`${typography.viewPanelHeadline} min-w-0 flex-[1_1_12rem] break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       {bound == null ? null : (
-        <span className={`${typography.viewPanelBody} inline-flex min-w-0 items-center gap-1 text-text-light`} data-frame="bound">
+        <span className={`${typography.viewPanelBody} inline-flex min-w-0 flex-[0_1_auto] items-center gap-1 text-text-light`} data-frame="bound">
           <Hover className="min-w-0 break-words" words={bound.title} wordsAt={`${boundAt}.title`} data-view={`${boundAt}.text`}>{bound.text}</Hover>
           {boundAuthor == null ? null : <span data-view={`${card.bound != null ? boundAt : bar?.id}.olumi.title`}><OlumiMark words={boundAuthor.title} /></span>}
         </span>

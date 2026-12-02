@@ -223,13 +223,25 @@ describe('the Frame page', () => {
     expect(routes.querySelector(familyIcons)).toBeNull()
   })
 
-  it('R4 keeps the goal heading directly inside its non-wrapping list item', () => {
+  it('R4 keeps the goal heading directly inside its wrapping list item with a 12rem flex basis', () => {
     page(viewOf([mine]))
 
     const row = screen.getByTestId(`frame-card-${mine.id}`)
     expect(row.tagName).toBe('LI')
-    expect(row.className).not.toContain('flex-wrap')
-    expect(row.querySelector('[data-frame="heading"]')?.parentElement).toBe(row)
+    expect(row).toHaveClass('flex-wrap')
+    const heading = row.querySelector('[data-frame="heading"]')
+    expect(heading?.parentElement).toBe(row)
+    expect(heading).toHaveClass('flex-[1_1_12rem]')
+  })
+
+  it('R5 lets the bound shrink from its natural width and preserves the heading flex basis', () => {
+    page(viewOf([limit]))
+
+    const row = screen.getByTestId(`frame-card-${limit.id}`)
+    expect(row.querySelector('[data-frame="bound"]')).toHaveClass('flex-[0_1_auto]', 'min-w-0')
+    const heading = row.querySelector('[data-frame="heading"]')
+    expect(heading).toBeInTheDocument()
+    expect(heading).not.toHaveClass('flex-1')
   })
 
   it('uses the scenario title when the question is blank and counts an empty model', () => {
