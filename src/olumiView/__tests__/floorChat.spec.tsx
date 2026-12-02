@@ -171,7 +171,8 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
     // CHANGED BY DESIGN (system spec P2): the newest reply's real move is drawn once, at the end of the reply that carries it (chat.1, core's newest);
     // there is no card at the top, and no other row draws it. Was: the one Next step card at the top (sx-panel, PANEL-SPEC 1).
     expect(c.querySelector('[data-testid="view-next-step"]')).toBeNull()
-    expect(rows[0]!.querySelector('button[data-move="ask:challenge"]')).not.toBeNull()
+    // CHANGED BY DESIGN (next move): the press is the composer icon, never in the chat.
+    expect(rows[0]!.querySelector('button[data-move="ask:challenge"]')).toBeNull()
     expect(c.querySelectorAll('button[data-move]')).toHaveLength(1)
     expect(rows[1]!.querySelector('button[data-move]')).toBeNull()
   })
