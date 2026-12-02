@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { isForThisPage, useMe } from '../../../olumiCore/me'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { runWrite, useWriteSending } from '../../../olumiCore/team/writes'
@@ -39,6 +39,7 @@ function QuestionEdit({ sid }: { sid: string }) {
   const edit = useViewStore((s) => s.sid === sid && s.at === null && s.view !== null && isForThisPage(s.view, me)
     ? shownModel(s)?.question?.edit ?? null
     : null)
+  const stale = useViewStore((s) => s.stale)
   const [draft, setDraft] = useState<{ base: number; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const key = `${sid}:question`
@@ -50,6 +51,10 @@ function QuestionEdit({ sid }: { sid: string }) {
     opener.current.focus({ preventScroll: true })
   }, [draft, edit])
 
+  useEffect(() => {
+    if (!stale) setError((current) => current === SAVED_NOT_SHOWN ? null : current)
+  }, [stale])
+
   const close = () => {
     restoreFocus.current = true
     setDraft(null)
@@ -60,11 +65,10 @@ function QuestionEdit({ sid }: { sid: string }) {
     setError(null)
     try {
       const saved = await runWrite(key, { op: true }, draft, (op) => writes.question(sid, { ...draft, op: op! }))
+      close()
       if (useViewStore.getState().sid !== sid) return
       noteEditSaved(saved)
-      const read = await readAfterSave(sid)
-      if (read === 'shown') close()
-      if (read === 'failed') setError(SAVED_NOT_SHOWN)
+      if (await readAfterSave(sid) === 'failed' && useViewStore.getState().stale) setError(SAVED_NOT_SHOWN)
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
     }

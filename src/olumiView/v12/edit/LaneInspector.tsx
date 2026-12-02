@@ -75,44 +75,52 @@ const CONFIDENCE_OPTIONS = [
 function LinkConfidenceRow({ link }: { link: ViewLink }) {
   const inputId = useId()
   const { sid, base } = useModelEdit()
+  const stale = useViewStore((s) => s.stale)
   const [error, setError] = useState<string | null>(null)
   const edit = link.confidence_edit ?? null
   const author = link.confidence_by ?? null
   const value = link.confidence ?? ''
   const key = `${sid}:link-confidence:${edit?.record ?? ''}`
   const sending = useWriteSending(key)
-  if (sid === null || base === null || edit === null) return null
+  const canEdit = sid !== null && base !== null && edit !== null
+
+  useEffect(() => {
+    if (!stale) setError((current) => current === SAVED_NOT_SHOWN ? null : current)
+  }, [stale])
 
   const save = async (confidence: LinkConfidence) => {
-    if (sending || confidence === value) return
+    if (!canEdit || sending || confidence === value) return
     setError(null)
     const body = { base, record: edit.record, confidence }
     try {
       const saved = await runWrite(key, { op: true }, body, (op) => writes.linkConfidence(sid, { ...body, op: op! }))
       if (useViewStore.getState().sid !== sid) return
       noteEditSaved(saved)
-      if (await readAfterSave(sid) === 'failed') setError(SAVED_NOT_SHOWN)
+      if (await readAfterSave(sid) === 'failed' && useViewStore.getState().stale) setError(SAVED_NOT_SHOWN)
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
     }
   }
 
+  if (!canEdit && error === null) return null
   return (
     <div className="grid gap-1" data-testid="lane-link-confidence">
-      <label htmlFor={inputId} className={`${typography.viewPanelMeta} text-text-light`}>{CONFIDENCE_LABEL}</label>
-      <div className="flex flex-wrap items-center gap-2">
-        <PanelSelect id={inputId} label={CONFIDENCE_LABEL} value={value} disabled={sending}
-          data-testid="lane-link-confidence-value" data-view="links[].confidence_edit" options={CONFIDENCE_OPTIONS}
-          onChange={(next) => {
-            if (next === 'likely' || next === 'unsure' || next === 'unknown') void save(next)
-          }} />
-        {author === null ? null : (
-          <span className={`${typography.viewPanelMeta} inline-flex min-w-0 items-center gap-1 text-text-light`}
-            data-testid="lane-link-confidence-by" data-view="links[].confidence_by">
-            {author.olumi ? <OlumiMark /> : null}<span className="break-words">Set by {author.name}</span>
-          </span>
-        )}
-      </div>
+      {canEdit && <>
+        <label htmlFor={inputId} className={`${typography.viewPanelMeta} text-text-light`}>{CONFIDENCE_LABEL}</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <PanelSelect id={inputId} label={CONFIDENCE_LABEL} value={value} disabled={sending}
+            data-testid="lane-link-confidence-value" data-view="links[].confidence_edit" options={CONFIDENCE_OPTIONS}
+            onChange={(next) => {
+              if (next === 'likely' || next === 'unsure' || next === 'unknown') void save(next)
+            }} />
+          {author === null ? null : (
+            <span className={`${typography.viewPanelMeta} inline-flex min-w-0 items-center gap-1 text-text-light`}
+              data-testid="lane-link-confidence-by" data-view="links[].confidence_by">
+              {author.olumi ? <OlumiMark /> : null}<span className="break-words">Set by {author.name}</span>
+            </span>
+          )}
+        </div>
+      </>}
       {error === null ? null : <p role="alert" className={`${typography.viewPanelMeta} m-0 text-danger`}>{error}</p>}
     </div>
   )

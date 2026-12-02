@@ -8,6 +8,7 @@ import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import { setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
 import { resetWrites } from '../../../../olumiCore/team/writes'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
+import { SAVED_NOT_SHOWN } from '../../../FigureEdit'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
@@ -120,6 +121,32 @@ describe('the Frame page', () => {
     expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
   })
 
+  it.each(['failed', 'stopped'] as const)('shows no question editor for a first draft with draft.status = %s and model = null', (status) => {
+    const view: View = {
+      ...fx, version: null, proposal: null, model: null,
+      draft: { status, reason: null, at: '2026-12-01T12:00:00Z' },
+    }
+    page(view)
+    expect(screen.queryByTestId('frame-page')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
+  })
+
+  it('shows no question editor on a blocked first draft with proposal.problem and model.question.edit = null', () => {
+    const v = questionView(null)
+    const view: View = {
+      ...v, version: null,
+      draft: { status: 'done', reason: null, at: '2026-12-01T12:00:00Z' },
+      proposal: { id: 13, base: null, heading: 'Olumi proposes a change', on: 'new scenario', removed: null,
+        problem: 'The model could not run.', marks: [], changes: [], groups: null, from: null },
+      model: { ...v.model!, first_draft: true, edit_base: null },
+    }
+    page(view)
+    expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
+  })
+
   it('a frozen View offers no question or aim editor', () => {
     const v = questionView({ base: 13 })
     v.model!.cards = [mine]
@@ -157,6 +184,44 @@ describe('the Frame page', () => {
     ])
     expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ base: 19, text: next.model.question.text, op: expect.any(String) })
     expect(useViewStore.getState().view?.title).toBe(v.title)
+  })
+
+  it('closes an acknowledged question save despite a failed re-read and clears the warning on a successful refresh', async () => {
+    const v = questionView({ base: 19 })
+    const submitted = 'What would shorten onboarding?'
+    const next: View = {
+      ...v, version: { ...v.version!, id: 20, n: 2, label: 'Version 2' },
+      model: { ...v.model!, edit_base: 20, question: { ...v.model!.question, edit: { base: 20 }, text: submitted } },
+    }
+    let serveSavedView = false
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/me') return new Response('{"me":null}')
+      if (init?.method === 'POST') return new Response('{"version":20,"n":2,"receipt":"question:20"}', { status: 201 })
+      return serveSavedView ? new Response(JSON.stringify(next)) : new Response('{"error":"The View is unavailable."}', { status: 503 })
+    })
+    setTeamFetch(fetch as unknown as typeof globalThis.fetch)
+    setView(v)
+    render(<LiveQuestion />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: submitted } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save question' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(SAVED_NOT_SHOWN)
+    expect(useViewStore.getState().stale).toBe(true)
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
+
+    await act(async () => { await useViewStore.getState().refresh() })
+    expect(screen.getByRole('alert').textContent).toBe(SAVED_NOT_SHOWN)
+
+    serveSavedView = true
+    await act(async () => { await useViewStore.getState().refresh() })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTestId('frame-question')).toHaveTextContent(submitted)
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    expect(screen.getByRole('textbox', { name: 'Question' })).toHaveValue('')
   })
 
   it('keeps the person’s typing and shows Core’s question refusal verbatim', async () => {
