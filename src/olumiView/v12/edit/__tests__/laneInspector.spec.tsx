@@ -3,10 +3,12 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
+import { setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { linkIdOf } from '../../../layout'
-import type { ViewCard } from '../../../client'
+import type { ViewCard, ViewLink } from '../../../client'
+import { SAVED_NOT_SHOWN } from '../../../FigureEdit'
 import { useViewStore } from '../../../store'
 import { SimpleFace } from '../../SimpleFace'
 import { SID, approved, install, uninstall, type Stub } from './harness'
@@ -14,7 +16,7 @@ import { SID, approved, install, uninstall, type Stub } from './harness'
 let stub: Stub
 // Surfaces step 5: the lane's panel (a figure, a risk's size and a link's strength are changed in its Value row); the older look's panel keeps its buttons (oneFigureEditor.spec.tsx S5-C2).
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install() })
-afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
+afterEach(() => { cleanup(); uninstall(); setPagePerson(null); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
 // The layer draws the details panel and the one small form its buttons open (in the panel's place: one thing open at a time).
 const mount = () => render(<ToastProvider><LaneEditingLayer /></ToastProvider>)
 
@@ -42,6 +44,114 @@ describe('details panel', () => {
     expect(screen.getByTestId('inspector-figure-typed'), 'the strength is changed in the Value row').toBeInTheDocument()
     expect(screen.queryByTestId('lane-inspector-size')).toBeNull()
     expect(screen.getByTestId('lane-inspector-remove-link')).toBeInTheDocument()
+  })
+
+  function confidenceView(fields: Partial<ViewLink> = {}) {
+    const v = approved()
+    const model = v.model!
+    const i = model.links.findIndex((link) => link.size?.edit != null)
+    const { size: _size, confidence_edit: _edit, ...link } = model.links[i]!
+    model.links[i] = {
+      ...link, confidence: 'likely', remove: null,
+      causal: { ...link.causal!, author: { by: 'person', text: 'Originally contributed by Ada', title: 'Ada observed this in last year’s pilot' } },
+      ...fields,
+    }
+    useViewStore.setState({ view: v })
+    useLaneInspector.getState().open({ kind: 'link', id: linkIdOf(model, i) })
+    return { v, i }
+  }
+
+  it.each([{}, { confidence_edit: null }])('hides the confidence row when the edit offer is %j', (fields) => {
+    confidenceView(fields)
+    mount()
+    expect(screen.getByTestId('lane-inspector')).toBeInTheDocument()
+    expect(screen.queryByTestId('lane-link-confidence')).not.toBeInTheDocument()
+  })
+
+  it('hides the confidence row when the edit base is unavailable even with an offer', () => {
+    const { v } = confidenceView({ confidence_edit: { record: 'influence' } })
+    useViewStore.setState({ view: { ...v, model: { ...v.model!, edit_base: null } } })
+    mount()
+    expect(screen.getByTestId('lane-inspector')).toBeInTheDocument()
+    expect(screen.queryByTestId('lane-link-confidence')).not.toBeInTheDocument()
+  })
+
+  it('posts the confidence on the served record, then draws Core’s re-read', async () => {
+    const record = 'INFLUENCE Record / 12'
+    const { v, i } = confidenceView({ confidence_edit: { record } })
+    const read = { ...v, model: { ...v.model!, links: v.model!.links.map((l, j) => j === i ? { ...l, confidence: 'unsure' } : l) } }
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(
+      url === '/api/me' ? { me: { id: v.you_id } } : init?.method === 'POST' ? { version: 9, n: 3, receipt: 'confidence:9' } : read,
+    ), { status: init?.method === 'POST' ? 201 : 200 }))
+    setTeamFetch(fetch as unknown as typeof globalThis.fetch)
+    mount()
+    const trigger = screen.getByRole('button', { name: 'How sure are you of this link?' })
+    expect(trigger).toHaveAttribute('data-testid', 'lane-link-confidence-value')
+    expect(trigger).toHaveAccessibleDescription('Likely')
+    fireEvent.click(trigger)
+    const menu = within(screen.getByRole('menu', { name: 'How sure are you of this link?' }))
+    expect(menu.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual(['Likely', 'Unsure', 'Don’t know'])
+    fireEvent.click(menu.getByRole('menuitemradio', { name: 'Unsure' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'How sure are you of this link?' })).toHaveAccessibleDescription('Unsure'))
+    expect(fetch.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
+      ['GET', '/api/me'], ['POST', `/api/scenarios/${SID}/links/confidence`], ['GET', `/api/scenarios/${SID}/view?schema=3`],
+    ])
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ base: v.model!.edit_base, record, confidence: 'unsure', op: expect.any(String) })
+  })
+
+  it('shows the save warning while a failed re-read makes the View stale and hides the confidence control', async () => {
+    const { v } = confidenceView({ confidence_edit: { record: 'influence' } })
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/me') return new Response(JSON.stringify({ me: { id: v.you_id } }))
+      if (init?.method === 'POST') return new Response('{"version":9,"n":3,"receipt":"confidence:9"}', { status: 201 })
+      return new Response('{"error":"The View is unavailable."}', { status: 503 })
+    })
+    setTeamFetch(fetch as unknown as typeof globalThis.fetch)
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'How sure are you of this link?' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Unsure' }))
+
+    const alert = await within(screen.getByTestId('lane-inspector')).findByRole('alert')
+    expect(alert.textContent).toBe(SAVED_NOT_SHOWN)
+    expect(useViewStore.getState().stale).toBe(true)
+    expect(screen.queryByTestId('lane-link-confidence-value')).toBeNull()
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/me', `/api/scenarios/${SID}/links/confidence`, `/api/scenarios/${SID}/view?schema=3`,
+    ])
+  })
+
+  it('shows Core’s confidence refusal verbatim and keeps the served links[].confidence value', async () => {
+    const { v } = confidenceView({ confidence_edit: { record: 'influence' } })
+    const words = 'That link’s confidence cannot be changed.'
+    stub.answer = { status: 400, body: { error: words } }
+    mount()
+    const trigger = screen.getByRole('button', { name: 'How sure are you of this link?' })
+    expect(trigger).toHaveAccessibleDescription('Likely')
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Unsure' }))
+
+    const alert = await within(screen.getByTestId('lane-inspector')).findByRole('alert')
+    expect(alert.textContent).toBe(words)
+    expect(screen.getByTestId('lane-link-confidence-value')).toHaveAccessibleDescription('Likely')
+    expect(useViewStore.getState().view).toBe(v)
+    expect(stub.calls.map(({ path }) => path)).toEqual(['/api/me', `/api/scenarios/${SID}/links/confidence`])
+    expect(stub.posts()[0]!.body).toMatchObject({ confidence: 'unsure' })
+  })
+
+  it.each([false, true])('shows the confidence author beside the value and keeps the contribution (Olumi %s)', async (olumi) => {
+    const name = olumi ? 'Olumi' : 'Bea'
+    confidenceView({ confidence_edit: { record: 'influence' }, confidence_by: { name, olumi } })
+    mount()
+    const value = screen.getByTestId('lane-link-confidence-value')
+    const author = screen.getByTestId('lane-link-confidence-by')
+    expect(value.parentElement).toContainElement(author)
+    expect(author).toHaveTextContent(`Set by ${name}`)
+    expect(author.querySelector('[data-olumi-mark]') !== null).toBe(olumi)
+    const contribution = screen.getByTestId('lane-inspector-source')
+    expect(contribution).toHaveTextContent('Originally contributed by Ada')
+    fireEvent.pointerEnter(contribution)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Ada observed this in last year’s pilot')
+    expect(screen.getByTestId('lane-link-confidence')).not.toHaveTextContent(/chance|switch.point|size/i)
   })
   it('while Olumi\'s change is held the Value row cannot save, says why in core\'s words, and nothing is sent', () => {
     useViewStore.setState({ view: { ...approved(), model: { ...approved().model!, edit_base: null } } as never })

@@ -281,6 +281,25 @@
            "type": "null"
           }
          ]
+        },
+        "edit": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "base": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "base"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "null"
+          }
+         ]
         }
        },
        "required": [
@@ -4875,6 +4894,48 @@
              "unsure",
              "unknown"
             ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "confidence_edit": {
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "record": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "record"
+            ],
+            "additionalProperties": false
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "confidence_by": {
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string"
+             },
+             "olumi": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "name",
+             "olumi"
+            ],
+            "additionalProperties": false
            },
            {
             "type": "null"

@@ -122,6 +122,10 @@ export const writes = {
   edit: (sid: string, base: number, quantity: string, typed: string, op: string) => call<{ version: number; n: number; receipt: string }>('POST', `${scenarioPath(sid)}/edit`, { base, quantity, typed, op }),
   /** R25: their own name for a card (DL contract 02:14Z): saved at once as a person-authored version, only the name changes. */
   rename: (sid: string, base: number, record: string, label: string, op: string) => call<{ version: number; n: number; receipt: string }>('POST', `${scenarioPath(sid)}/rename`, { base, record, label, op }),
+  question: (sid: string, body: NonNullable<GeneratedModel['question']['edit']> & { text: GeneratedModel['question']['text']; op: string }) =>
+    call<{ version: number; n: number; receipt: string }>('POST', `${scenarioPath(sid)}/question`, body),
+  linkConfidence: (sid: string, body: NonNullable<ViewLink['confidence_edit']> & { base: number; confidence: NonNullable<ViewLink['confidence']>; op: string }) =>
+    call<{ version: number; n: number; receipt: string }>('POST', `${scenarioPath(sid)}/links/confidence`, body),
   /** R25: one link taken off (core API, R25 7 Nov): the relation record core names on the line (`links[].remove.record`), saved at once. */
   /** R25 (core c63693bc, DL 7 Nov): the View's `links[].remove` object posted verbatim, `{ record, part }` (`part` null: the whole record;
    *  a part: that one added part of a sum). Core says in the version's own words what the removal leaves without effect. */

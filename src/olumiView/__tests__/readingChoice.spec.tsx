@@ -14,6 +14,7 @@ import { useViewStore } from '../store'
 import { useUIStore } from '../../stores/uiStore'
 import { READINGS_CHANGED, READINGS_NOTE, ViewChat, useViewChat } from '../ViewChat'
 import { setTeamFetch } from '../../olumiCore/team/api'
+import { HeldEditOffer, ASIDE_WORDS } from '../FigureEdit'
 
 const golden: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden', 'proposal.view.json'), 'utf8'))
 const p0 = golden.proposal!
@@ -62,6 +63,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); setTeamFetch(null); useViewChat.setState({ busy: false, said: null }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none', error: null }) })
 
 describe('choose per reading', () => {
+  it('a held first reading with no saved base goes through review and approval', async () => {
+    const v = withMarks([ADA])
+    show({ ...v, version: null, proposal: { ...v.proposal!, base: null }, model: { ...v.model!, edit_base: null } })
+    render(<HeldEditOffer id="first-reading-figure" />)
+    expect(screen.queryByRole('button', { name: new RegExp(ASIDE_WORDS.offer) })).toBeNull()
+    expect(screen.queryByText(ASIDE_WORDS.confirm)).toBeNull()
+    expect(radio(0, 'keep').closest('label')).toHaveTextContent('Keep the original')
+    expect(radio(0, 'use').closest('label')).toHaveTextContent('Use Olumi’s reading')
+    fireEvent.click(radio(0, 'use'))
+    fireEvent.click(screen.getByTestId('view-approve'))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({ path: `/api/proposals/${p0.id}/approve`, body: { base: null, only_readings: ['rd_ada'] } })
+    await waitFor(() => expect(screen.queryByTestId('view-chat-proposal')).toBeNull())
+  })
+
   // PL-661 / PL-629 (13 Nov): neither answer is chosen until the person chooses; an unanswered reading is not a refusal. (Was: on "Keep the
   // original" by default, which made an explicit Keep indistinguishable from none, so a carried reading could never be refused: a 409 always.)
   it('each offered reading has a two-way choice, neither chosen until the person chooses; its source words are core\'s, in view; said once that nothing is saved until Approve', () => {

@@ -1,14 +1,21 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { isForThisPage, useMe } from '../../../olumiCore/me'
+import { TeamApiError } from '../../../olumiCore/team/api'
+import { runWrite, useWriteSending } from '../../../olumiCore/team/writes'
 import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
-import type { View, ViewCard, ViewModel } from '../../client'
+import { writes, type View, type ViewCard, type ViewModel } from '../../client'
+import { SAVED_NOT_SHOWN } from '../../FigureEdit'
 import { FindingLine } from '../../FindingLine'
 import { useFindingSurface } from '../../findingSurface'
 import { barCardOf } from '../../layout'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
-import { useModelEdit } from '../../model/editing'
+import { readAfterSave, useModelEdit } from '../../model/editing'
 import { targetCardOf } from '../../model/targets'
+import { noteEditSaved } from '../../notice'
+import { shownModel, useViewStore } from '../../store'
 import { OlumiMark, PersonMark } from '../cards/marks'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { FramingPass } from './FramingPass'
@@ -23,6 +30,76 @@ export const FRAME_WORDS = {
   details: 'Details',
   explore: 'Explore the model',
 } as const
+
+function QuestionEdit({ sid }: { sid: string }) {
+  const inputId = useId()
+  const opener = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
+  const me = useMe((s) => s.me)
+  const edit = useViewStore((s) => s.sid === sid && s.at === null && s.view !== null && isForThisPage(s.view, me)
+    ? shownModel(s)?.question?.edit ?? null
+    : null)
+  const stale = useViewStore((s) => s.stale)
+  const [draft, setDraft] = useState<{ base: number; text: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const key = `${sid}:question`
+  const sending = useWriteSending(key)
+
+  useLayoutEffect(() => {
+    if (!restoreFocus.current || draft !== null || opener.current === null) return
+    restoreFocus.current = false
+    opener.current.focus({ preventScroll: true })
+  }, [draft, edit])
+
+  useEffect(() => {
+    if (!stale) setError((current) => current === SAVED_NOT_SHOWN ? null : current)
+  }, [stale])
+
+  const close = () => {
+    restoreFocus.current = true
+    setDraft(null)
+    setError(null)
+  }
+  const save = async () => {
+    if (edit === null || draft === null || draft.text.trim() === '' || sending) return
+    setError(null)
+    try {
+      const saved = await runWrite(key, { op: true }, draft, (op) => writes.question(sid, { ...draft, op: op! }))
+      close()
+      if (useViewStore.getState().sid !== sid) return
+      noteEditSaved(saved)
+      if (await readAfterSave(sid) === 'failed' && useViewStore.getState().stale) setError(SAVED_NOT_SHOWN)
+    } catch (e) {
+      setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
+    }
+  }
+
+  if (edit === null && error === null) return null
+  return (
+    <div className="grid justify-items-start gap-2">
+      {edit !== null && draft === null && <button ref={opener} type="button" className={VIEW_CHIP_CLASS} data-testid="frame-edit-question"
+        onClick={() => { setError(null); setDraft({ base: edit.base, text: '' }) }}>Edit question</button>}
+      {edit !== null && draft !== null && (
+        <form className="grid w-full min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); void save() }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            if (!sending) close()
+          }}>
+          <label htmlFor={inputId} className={typography.viewPanelHeading}>{FRAME_WORDS.question}</label>
+          <input id={inputId} value={draft.text} autoFocus autoComplete="off" readOnly={sending}
+            onChange={(e) => { setDraft({ ...draft, text: e.target.value }); setError(null) }}
+            className={`${typography.viewPanelBody} w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={sending || draft.text.trim() === ''} className={VIEW_CHIP_CLASS}>Save question</button>
+            <button type="button" disabled={sending} className={VIEW_CHIP_CLASS} onClick={close}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {error === null ? null : <p role="alert" className={`${typography.viewPanelMeta} m-0 text-danger`}>{error}</p>}
+    </div>
+  )
+}
 
 function AimRow({ card, model, canEdit, onClose }: {
   card: ViewCard; model: ViewModel; canEdit: boolean; onClose: () => void
@@ -97,6 +174,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
               {question ?? view.title}
             </h2>
             {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
+            <QuestionEdit key={view.id} sid={view.id} />
           </section>
           {aims.length === 0 ? null : (
             <section className="grid min-w-0 gap-2">

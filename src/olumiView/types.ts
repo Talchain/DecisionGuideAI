@@ -59,6 +59,9 @@ export type View = {
         face: string
         icon: string
       } | null
+      edit?: {
+        base: number
+      } | null
     }
     whole: boolean
     cards: Array<{
@@ -866,6 +869,13 @@ export type View = {
       } | null
       direction?: "raises" | "lowers" | "depends" | "disputed" | "unknown" | null
       confidence?: "likely" | "unsure" | "unknown" | null
+      confidence_edit?: {
+        record: string
+      } | null
+      confidence_by?: {
+        name: string
+        olumi: boolean
+      } | null
       label_key?: string | null
     }>
     run: {
