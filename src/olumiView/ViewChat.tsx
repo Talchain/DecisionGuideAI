@@ -9,11 +9,10 @@
  * saved, and is sent again only with the same op id, so core saves it once. What was typed and its op ids live in `useViewChat`, so
  * closing the dock loses neither (review 00052).
  */
-import { PanelSection } from './ds/panel'
 import { create } from 'zustand'
 import { FindingLine } from './FindingLine'
 import { useFindingSurface } from './findingSurface'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { call, getPagePerson, newOp, READ_FAILED, TeamApiError, UNCERTAIN_WRITE } from '../olumiCore/team/api'
 import { registerDockedOlumiFocus } from '../canvas/conversation/dockedOlumiFocus'
 import { writes, VIEW_SHAPE_CHANGED, type DraftAccepted, type FigureFirstShown, type View, type ViewTurn } from './client'
@@ -355,6 +354,9 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
   // Olumi's initial reply and the check) folded under ONE "Full answer". No lead, or one that says all of it: drawn exactly as before.
   const lead = drawnLeadOf(t, floor)
   const history = t.answer?.history ?? null
+  const hasHistory = history !== null && history.lines.length > 0
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyId = useId()
   // V12 Create: an Olumi method reply (the person's turn is one of core's menu questions) can be kept as an idea, in Olumi's own words.
   // J1 (Codex 008/009a): any Olumi reply whose own list lines separate its routes offers each route to keep, before or after a model is approved;
   // a method reply with no such lines is kept whole.
@@ -451,9 +453,18 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
     <ReplyFacts at={at} about={aboutCards} held={heldNot === null ? null : <NotHeldItems n={heldNot} you={viewer} at={at} />} heldHeading={heldNot?.heading}
       rests={t.answer !== null && hasReceipts(t.answer.claims) ? <ResultReceipts claims={t.answer.claims} /> : null}
       why={t.answer === null || !leads ? null
-        : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}>
+        : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}
+      afterRow={!hasHistory || !historyOpen ? null : (
+        <ul id={historyId} className={typography.viewPanelMeta} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
+          {history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}
+        </ul>
+      )}>
       {idea === null ? null : <KeepIdea sid={idea.sid} turn={t.id} text={idea.text} />}
       {t.answer === null ? null : <ShowInWorkspace turn={t.id} next={t.answer.next} />}
+      {review ? <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askProposalReviewOf(t.id)} /> : null}
+      {reviewVersion === null ? null : <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askVersionReview(reviewVersion)} />}
+      {!hasHistory ? null : <OkIconButton id="held-past-version" tone="ghost" words={history.heading} expanded={historyOpen}
+        controls={historyOpen ? historyId : undefined} onClick={() => setHistoryOpen((open) => !open)} />}
       {stamp}
     </ReplyFacts>
   )
@@ -465,16 +476,9 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
       {lead !== null || early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />}
       {lead !== null || floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>}
       {answer}
-      {review ? <button type="button" className={VIEW_CHIP_CLASS} data-testid="view-chat-reply-review" onClick={() => askProposalReviewOf(t.id)}>{REVIEW_LABEL}</button> : null}
-      {reviewVersion === null ? null : <button type="button" className={VIEW_CHIP_CLASS} data-testid="view-chat-reply-review" onClick={() => askVersionReview(reviewVersion)}>{REVIEW_LABEL}</button>}
       {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
       {/* K1: a lead that is not drawn (it repeats the answer) still says core's `lead.not_held`, under the whole answer, as the lead would have. */}
       {lead !== null || t.answer === null || leadNotHeldOf(t.answer) === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeldOf(t.answer)}</p>}
-      {history !== null && history.lines.length > 0 ? (
-        <PanelSection variant="quiet" fold="closed" heading={history.heading} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
-          <ul className={typography.viewPanelMeta}>{history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}</ul>
-        </PanelSection>
-      ) : null}
       {tools}
       {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
       {t.problem === null ? null : <p role="alert" data-view={`${at}.problem`}>{t.problem}</p>}

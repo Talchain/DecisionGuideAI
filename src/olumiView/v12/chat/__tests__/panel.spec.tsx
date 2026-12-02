@@ -19,7 +19,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import type { View, ViewTurn } from '../../../client'
 import { useViewStore } from '../../../store'
 import { useUIStore } from '../../../../stores/uiStore'
-import { REST_ITEMS, REVIEW_CHANGES, ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
+import { REST_ITEMS, REVIEW_CHANGES, REVIEW_LABEL, ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
 import { VIEW_NOTE_SLOT } from '../../../note'
 import { typography } from '../../../../styles/typography'
 import { askProposalReview, useProposalAsk } from '../proposalAsk'
@@ -139,17 +139,20 @@ describe('1. the proposal waits behind one foot-row chip', () => {
 })
 
 describe('the pending proposal’s reply', () => {
-  it('puts one Review chip between the matching reply and its facts, even with a newer turn', () => {
+  it('puts one Review icon in the matching reply’s facts, even with a newer turn', () => {
     const view = golden('proposal'), p = view.proposal!
     const c = show({ ...view, chat: [...view.chat, { ...view.chat[0]!, id: p.id + 1 }] })
     const turn = c.querySelector(`[data-view-turn="chat.${view.chat.findIndex((t) => t.id === p.id)}"]`)!
-    const chip = q(turn, 'view-chat-reply-review')!
-    expect(qa(c, 'view-chat-reply-review')).toEqual([chip])
-    expect(chip.previousElementSibling).toBe(q(turn, 'view-chat-answer'))
-    expect(chip.nextElementSibling).toBe(q(turn, 'view-reply-tools'))
+    // CHANGED BY DESIGN (P0): Review is an icon button in the facts row, before the version.
+    const row = q(turn, 'view-reply-tools')!
+    const button = q(row, 'view-chat-reply-review')!
+    expect(qa(c, 'view-chat-reply-review')).toEqual([button])
+    expect(button).toHaveAccessibleName(REVIEW_LABEL)
+    expect(button.querySelector('svg')).not.toBeNull()
+    expect(before(button, q(row, 'view-chat-version')!)).toBe(true)
   })
 
-  it('does not draw a Review chip on the pending proposal’s turn when it has no answer', () => {
+  it('does not draw a Review icon on the pending proposal’s turn when it has no answer', () => {
     const view = golden('proposal'), id = view.proposal!.id
     const chat = view.chat.map((t) => (t.id === id ? { ...t, answer: null } : t))
     const c = show({ ...view, chat })
@@ -159,7 +162,7 @@ describe('the pending proposal’s reply', () => {
     expect(q(turn!, 'view-chat-reply-review')).toBeNull()
   })
 
-  it('removes the original reply’s Review chip when the proposal is replaced or cleared', () => {
+  it('removes the original reply’s Review icon when the proposal is replaced or cleared', () => {
     const view = golden('proposal'), p = view.proposal!
     const c = show(view)
     expect(q(c, 'view-chat-reply-review')).toBeVisible()

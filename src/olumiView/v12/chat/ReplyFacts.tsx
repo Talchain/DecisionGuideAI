@@ -13,7 +13,7 @@ import { RESULTS_REST_ON } from '../../ResultReceipts'
 /** The why lines' heading, chrome (it was the fold's summary). */
 export const WHY_AND_WHAT_MOVES_IT = 'Why, and what moves it'
 
-export function ReplyFacts({ at, about, rests, why, held, heldHeading, children }: {
+export function ReplyFacts({ at, about, rests, why, held, heldHeading, children, afterRow }: {
   at: string
   about: readonly AboutCard[]
   /** The receipts' body (ResultReceipts), or null when the reply used no figure. */
@@ -23,8 +23,10 @@ export function ReplyFacts({ at, about, rests, why, held, heldHeading, children 
   /** Core's `not_held` items (NotHeld.tsx) and its heading (the disclosure's part name), or null. */
   held?: ReactNode | null
   heldHeading?: string
-  /** The rest of the row, in order: keep, show in the workspace, the version icon. */
+  /** The rest of the row, including the version icon. */
   children?: ReactNode
+  /** The open history list, directly below its trigger's row. */
+  afterRow?: ReactNode
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const body = useId()
@@ -39,6 +41,7 @@ export function ReplyFacts({ at, about, rests, why, held, heldHeading, children 
         )}
         {children}
       </div>
+      {afterRow}
       {!open || parts.length === 0 ? null : (
         <div id={body} className="ok-section ok-stack" data-reply-more={at} data-testid="view-reply-rests-body">
           {rests === null ? null : <section className="ok-stack" aria-label={RESULTS_REST_ON}><p className={`${typography.viewPanelHeading} text-text-header`}>{RESULTS_REST_ON}</p>{rests}</section>}

@@ -37,31 +37,43 @@ const showTurn = (view: View) => show(view).querySelector<HTMLElement>('[data-vi
 const withHistory = (lines = ['L one', 'L two']) => withTurn(base, 1, { history: { heading: 'H words', lines } } as Partial<Answer> & { history: { heading: string; lines: string[] } })
 
 describe('proposal history', () => {
-  it('puts closed history between the next step and the version in the same turn', () => {
+  it('puts one collapsed history icon in the reply’s facts row', () => {
     const turn = showTurn(withHistory())
-    const details = q(turn, 'view-chat-history')!
-    const toggle = within(details).getByRole('button', { name: 'H words' })
-    expect(details).toHaveAttribute('data-ds', 'panel-section')
+    const row = q(turn, 'view-reply-tools')!
+    // CHANGED BY DESIGN (P0): the icon is in the facts row and the history list is absent at rest.
+    const toggle = within(row).getByRole('button', { name: 'H words' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle.textContent).toBe('H words')
-    expect([...details.querySelectorAll('li')].map((line) => line.textContent)).toEqual(['L one', 'L two'])
-    expect(q(turn, 'view-chat-next')!.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(details.compareDocumentPosition(q(turn, 'view-chat-version')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(toggle.querySelector('svg')).not.toBeNull()
+    expect(toggle.textContent).toBe('')
+    expect(q(turn, 'view-chat-history')).toBeNull()
   })
 
   it('opens and closes when the toggle is clicked', () => {
-    const details = q(showTurn(withHistory()), 'view-chat-history')!
-    const toggle = within(details).getByRole('button', { name: 'H words' })
+    const turn = showTurn(withHistory())
+    const row = q(turn, 'view-reply-tools')!
+    const toggle = within(row).getByRole('button', { name: 'H words' })
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    // CHANGED BY DESIGN (P0): opening mounts one list directly below the icon row.
+    const list = q(turn, 'view-chat-history')!
+    expect(row.nextElementSibling).toBe(list)
+    expect(list.tagName).toBe('UL')
+    expect(list).toHaveAttribute('data-view', 'chat.1.answer.history')
+    expect([...list.querySelectorAll('li')].map((line) => [line.getAttribute('data-view'), line.textContent])).toEqual([
+      ['chat.1.answer.history.lines.0', 'L one'],
+      ['chat.1.answer.history.lines.1', 'L two'],
+    ])
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(q(turn, 'view-chat-history')).toBeNull()
   })
 
-  it('omits the fold when history is absent or empty', () => {
-    expect(q(show(base), 'view-chat-history')).toBeNull()
+  it('omits the history control when history is absent or empty', () => {
+    // CHANGED BY DESIGN (P0): check the trigger, since a closed list is always absent.
+    const trigger = (turn: HTMLElement) => within(q(turn, 'view-reply-tools')!).queryByRole('button', { name: 'H words' })
+    expect(trigger(showTurn(base))).toBeNull()
     cleanup()
-    expect(q(show(withHistory([])), 'view-chat-history')).toBeNull()
+    expect(trigger(showTurn(withHistory([])))).toBeNull()
   })
 
   it('draws the same answer text with and without history', () => {
