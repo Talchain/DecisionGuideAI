@@ -45,7 +45,6 @@ import { FigureEdit } from './FigureEdit'
 import { readingsRest, restTop } from './readingsRest'
 import { V10_METHODS, withMethodPrefix } from '../presentation/V10MethodChips'
 import { endRing, pointRing, restRing } from './ring'
-import { Button } from '../components/ui/Button'
 import { storiesHeadingOf, storiesOf } from './k5'
 import { FIGURE_FIRST_CLOSED, FigureFirstEntryPanel, FigureFirstShownPanel, FigureFirstSideBySide, useFigureFirst } from './ViewFigureFirst'
 import { noteSaved, noticeWords, useModelNotice } from './notice'
@@ -323,12 +322,12 @@ export function useAlone(): boolean {
   })
 }
 
-function Turn({ t, at, latest = false, moves = false, primary = false, me, floor }: { t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; /** The move tap is the filled primary button: only when no Approve / Set aside is pinned beside it (14 Nov). */ primary?: boolean; me?: string | null }) {
+function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null }) {
   const alone = useAlone()
   // The cards this turn's next step lit are cleared if the turn leaves the page while they are lit (Codex review dgai-v10 00002 ledger).
   const about = t.answer === null ? NO_CARDS : nextCardsOf(t.answer.next)
   const gone = useViewChat((st) => st.gone ?? null)
-  // Said once (S4, 19 Nov): where this reply's move is drawn as its own press, that press carries core's `next.label`; the bold label is not drawn beside it.
+  // The composer icon carries core's label when the move is drawn.
   const sidNow = useViewStore((st) => st.sid)
   const tapDrawn = t.answer !== null && moves && t.answer.next.newest && moveTapDrawn(sidNow, t.answer.next, gone === null ? false : sidNow !== null && gone === moveKey(sidNow, t.id, t.answer.next.move))
   const lit = useRef(false)
@@ -432,7 +431,6 @@ function Turn({ t, at, latest = false, moves = false, primary = false, me, floor
       {/* P2 (system spec): the reply's own next step is drawn ONCE, here, at the end of the reply; there is no second copy at the top of the panel. */}
       <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
         onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>{tapDrawn ? null : <><span className={`${typography.viewPanelHeading} text-text-header${about.length > 0 && !(moves && t.answer.next.newest) ? ' sr-only' : ''}`} data-view={`${at}.answer.next.label`}>{t.answer.next.label}</span>{' '}</>}<Words parts={t.answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} /></p>
-      {tapDrawn ? <MoveTap turn={t.id} next={t.answer.next} primary={primary} at={`${at}.answer.next`} /> : null}
       <Stories answer={t.answer} at={at} />
     </div>
   )
@@ -589,7 +587,7 @@ function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest
   )
 }
 /** One row per accepted contribution, with its immediate and model-grounded replies together. */
-export function ViewConversation({ chat, floor = [], draft, moves = false, primary = false, me }: { chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; primary?: boolean; me?: string | null }) {
+export function ViewConversation({ chat, floor = [], draft, moves = false, me }: { chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null }) {
   const entries = entriesOf(draft)
   const rows = shownRows(chat, threadRows(chat, floor, entries))
   if (!rows.length) return null
@@ -603,7 +601,7 @@ export function ViewConversation({ chat, floor = [], draft, moves = false, prima
         if (row.index === null) return <FloorLine key={`floor:${row.floor!.job}`} f={row.floor!} me={me} latest={latest} />
         const t = chat[row.index]!
         const latestAnswer = row.index === newestSaved
-        return <Turn key={t.id} t={t} at={`chat.${row.index}`} floor={row.floor} latest={latestAnswer} moves={moves} primary={primary} me={me} />
+        return <Turn key={t.id} t={t} at={`chat.${row.index}`} floor={row.floor} latest={latestAnswer} moves={moves} me={me} />
       })}
     </ol>
   )
@@ -1636,17 +1634,14 @@ export async function takeMove(turn: number, next: Next): Promise<boolean> {
 /** Whether a move is drawn as a press at all (the same test MoveTap makes): a session, a real move, and not one core refused as stale. */
 export const moveTapDrawn = (sid: string | null, next: Next, gone: boolean): boolean => sid !== null && isRealMove(next.move) && !gone
 
-/** The newest reply's move as one tap, in the shell's button, with core's label for it. `arrow` (the Analysis tab's "Suggested next
- *  step", as the previous PoC drew it): the same tap as a round arrow, core's label as its name and hover. */
-export function MoveTap({ turn, next, arrow = false, primary = false, at }: { turn: number; next: Next; arrow?: boolean; /** Drawn as the filled primary button, under the newest reply (14 Nov: the reply's next move is not tucked away). */ primary?: boolean; /** Where the label sits in the View, for a surface that binds every word to its path. */ at?: string }) {
+/** The Analysis tab's suggested next step, with core's label as the arrow's name and hover. */
+export function MoveTap({ turn, next }: { turn: number; next: Next; arrow: true }) {
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy), gone = useViewChat((s) => s.gone ?? null)
   if (!moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, turn, next.move))) return null
   return (
-    arrow
-      ? <HoverButton words={next.label} type="button" data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)} aria-label={next.label}
-          className={`${controls.chipIcon} inline-flex flex-none items-center justify-center ${controls.act}`}><OkIcon id="move-tap" size={14} decorative /></HoverButton>
-      : <div><Button size="chip" variant={primary ? 'primary' : 'secondary'} data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)}>{at === undefined ? next.label : <span data-view={`${at}.label`}>{next.label}</span>}</Button></div>
+    <HoverButton words={next.label} type="button" data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)} aria-label={next.label}
+      className={`${controls.chipIcon} inline-flex flex-none items-center justify-center ${controls.act}`}><OkIcon id="move-tap" size={14} decorative /></HoverButton>
   )
 }
 
@@ -1829,7 +1824,7 @@ export type NextStep = V12NextStep
 
 /**
  * The one step the panel pins: a proposal Olumi holds (checked first; nothing is kept until it is approved), else none. The newest reply's own
- * move is drawn once, at the end of that reply (Turn, MoveTap); the UI chooses no method, figure or invitation of its own (system spec P2).
+ * move is offered in the composer (system spec P2).
  */
 export function nextStepOf(view: View): NextStep | null {
   return nextStepFor(view)
@@ -1954,8 +1949,7 @@ export function runTool(id: ToolId): void {
 }
 
 /** The panel's one pinned step: the proposal Olumi holds, as ONE row (Contract 3, ONE-PLAN 15 Nov: the pending review collapses to one row; all changes
- *  can be read without approving). Closed at rest so the thread keeps its room; opening shows every change, its readings and Approve / Set aside.
- *  Every other next step is the newest reply's own, at that reply's end (system spec P2). */
+ *  can be read without approving). Closed at rest so the thread keeps its room; opening shows every change, its readings and Approve / Set aside. */
 function NextStepCard({ view, busy }: { view: View; busy: boolean }) {
   const p = view.proposal!
   return (
@@ -2197,8 +2191,7 @@ export function ViewChat() {
               {briefName === null ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
               <p className={`${typography.viewPanelBody} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </div>}
-            {/* The newest reply's own move, once, at the end of that reply: the filled button, unless Olumi's proposal is pinned (then it is the one filled button). */}
-            {view === null ? null : <ViewConversation chat={view.chat} floor={floor} draft={view.draft} moves primary={!pinned} me={view.you_id} />}
+            {view === null ? null : <ViewConversation chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it
@@ -2280,7 +2273,7 @@ export function ViewComposer({ analysisAction }: { analysisAction?: AIInputBarPr
 // The same composer in either surface (A2 stop/float, DL 10 Nov).
 function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps['analysisAction'] }): ReactNode {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), error = useViewStore((s) => s.error), past = useViewStore((s) => s.at)
-  const { text, busy, said, prefilled, briefSend, asked } = useViewChat()
+  const { text, busy, gone, said, prefilled, briefSend, asked } = useViewChat()
   const askedAbout = asked === undefined ? undefined : boundAbout(asked, text)
   const askedCard = askedAbout == null ? undefined : view?.model?.cards.find((card) => card.id === askedAbout)
   const popped = useChatFloat((st) => st.floating)
@@ -2348,6 +2341,12 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   // The four methods as icon buttons under the typing line (Paul, 15 Nov: "I don't want to lose the functions and the icons"): same rule as
   // "More ways" (they need a model; none for a brief, a model-less conversation or while a write holds the composer). What a press does: `pressChallenge`.
   const methods = view !== null && !held && !takesBrief(sid, view) && !onFloor(view)
+  const chat = view?.chat ?? []
+  let lastAnswered = chat.length - 1
+  while (lastAnswered >= 0 && chat[lastAnswered]!.answer === null) lastAnswered--
+  const turn = chat[lastAnswered]
+  const next = turn?.answer?.next
+  const pinned = pinsProposal(view)
   const session = view === null || brief ? null : sessionOf(view), menu = view === null || brief ? null : menuOf(view), build = buildOfferOf(view)
   // V12 boards: one sentence in the box once there is a model to ask about (it replaces the stage-by-stage lines); the first brief keeps its example.
   const briefLabel = brief || waitingBrief !== null
@@ -2387,6 +2386,10 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
         {waitingBrief !== null ? null : <div className="flex items-center gap-1 px-2 pb-1.5" data-testid="view-composer-footer">
           {held ? null : <span className="flex items-center" data-testid="view-composer-attach">{attach.trigger}</span>}
+          {turn !== undefined && next?.newest && moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, turn.id, next.move)) ? (
+            <OkIconButton id="move-tap" tone={pinned ? 'ghost' : 'primary'} words={next.label} testid="view-composer-next-move"
+              disabled={busy} onClick={() => void takeMove(turn.id, next)} />
+          ) : null}
           {!methods ? null : (
             <span role="group" aria-label="Ways to test the model" className="flex items-center gap-0.5" data-testid="view-composer-methods">
               {/* The four methods are the registry's method icons, neutral (Paul, 17 Nov: icons carry no hue); the method's own label is the hover. */}

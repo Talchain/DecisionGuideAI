@@ -62,12 +62,13 @@ describe('6. reply bookkeeping is one icon row', () => {
     expect(keep).toBeLessThan(show)
     expect(show).toBeLessThan(version)
   })
-  it('core\'s "A next step" label is kept for readers but not drawn when the pointer line is the whole step', () => {
+  // CHANGED BY DESIGN (S4): the reply's move label names the composer icon.
+  it('core\'s next step label names the composer icon without adding a label to the reply', () => {
     const v = session('after-find-first')
     const c = mount(v)
     const label = q(c, 'view-chat-latest')!.querySelector('[data-view$=".answer.next.label"]')
-    // Drawn only as the tap's own words (inside view-next-move) or kept for readers (sr-only); never a second visible label beside the step.
-    if (label !== null) expect(label.closest('[data-testid="view-next-move"]') !== null || label.className.includes('sr-only')).toBe(true)
+    expect(label).toBeNull()
+    expect(q(c, 'view-composer-next-move')).toHaveAccessibleName(v.chat.at(-1)!.answer!.next.label)
   })
 })
 

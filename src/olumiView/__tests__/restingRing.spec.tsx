@@ -61,12 +61,12 @@ describe('coaching on its card: the newest reply\'s next step keeps the cards it
     expect(container.querySelectorAll(`[data-view-turn="chat.${LAST}"] [data-testid="view-chat-next"]`)).toHaveLength(1)
     expect(container.querySelector('[data-testid="view-last-reply-text"]')).toBeNull()
     cleanup()
-    const panel = render(<ViewChat />).container
+    const panel = render(<><ViewChat /><ViewComposer /></>).container
     expect(panel.querySelector('[data-testid="view-next-step"]')).toBeNull()
     const line = panel.querySelector<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-chat-next"]')!
-    // CHANGED BY DESIGN (S4, 19 Nov): core's label is drawn inside its tap (the press), not beside the line; the line is core's words, and the label is said once.
-    const tap = panel.querySelector<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-next-move"]')!
-    expect(tap.textContent).toBe(next.label)
+    // CHANGED BY DESIGN (S4): core's label names the composer icon. The line keeps core's words.
+    const tap = panel.querySelector<HTMLElement>('[data-testid="view-composer-footer"] [data-testid="view-composer-next-move"]')!
+    expect(tap.getAttribute('aria-label')).toBe(next.label)
     expect(line.textContent).not.toContain(next.label)
     expect(line.textContent).toContain(next.text.map((p) => ('text' in p ? p.text : '')).join('').trim().slice(0, 40))
   })

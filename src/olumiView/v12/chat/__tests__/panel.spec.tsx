@@ -26,9 +26,9 @@ import { askProposalReview, useProposalAsk } from '../proposalAsk'
 
 const golden = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden', `${n}.view.json`), 'utf8'))
 const session = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/session', `${n}.view3.json`), 'utf8'))
-const show = (view: View) => {
+const show = (view: View, composer = false) => {
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null })
-  return render(<ViewChat />).container
+  return render(<><ViewChat />{composer ? <ViewComposer /> : null}</>).container
 }
 const q = <T extends Element = HTMLElement>(c: ParentNode, id: string) => c.querySelector<T & HTMLElement>(`[data-testid="${id}"]`)
 const qa = (c: ParentNode, id: string) => [...c.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)]
@@ -89,34 +89,39 @@ describe('1. the proposal waits behind one foot-row chip', () => {
     expect(qa(c, 'view-approve')).toHaveLength(1)
   })
 
-  it('P2: the newest reply\'s move is drawn once, at the end of that reply, filled, in core\'s words; there is no card at the top', () => {
+  // CHANGED BY DESIGN (S4): the move sits before the method icons, and the reply keeps its step words.
+  it('P2: the newest reply\'s move is one filled composer icon named with core\'s words', () => {
     const view = session('after-find-first'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([view.proposal, next.newest, typeof next.move]).toEqual([null, true, 'string']) // the fixture's own state, bound here
-    const c = show(view)
+    const c = show(view, true)
     expect(q(c, 'view-chat-step')).toBeNull()
     expect(q(c, 'view-next-step')).toBeNull()
     const latest = q(c, 'view-chat-latest')!
-    const tap = q(latest, 'view-next-move')!
-    expect(tap.getAttribute('data-move')).toBe(next.move)
-    expect(tap.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent).toBe(next.label)
-    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.text.0.text"]`)?.textContent).toBe(words(next.text).length > 0 ? (next.text[0] as { text: string }).text : null)
-    // Said once on the whole panel: one tap, one copy of the words, and the tap follows the words.
-    expect(qa(c, 'view-next-move')).toHaveLength(1)
+    const footer = q(c, 'view-composer-footer')!
+    const tap = q(footer, 'view-composer-next-move')!
+    expect(tap).toHaveAccessibleName(next.label)
+    expect(tap).toHaveClass('ok-icon-btn-primary')
+    const thread = q(c, 'view-chat-turns')!
+    expect(q(thread, 'view-next-move')).toBeNull()
+    expect(q(thread, 'view-composer-next-move')).toBeNull()
+    expect(q(latest, 'view-chat-next')!.textContent).toBe(words(next.text))
+    expect(qa(c, 'view-composer-next-move')).toHaveLength(1)
     expect(c.querySelectorAll(`[data-view="chat.${k}.answer.next.text.0.text"]`)).toHaveLength(1)
-    expect(before(q(latest, 'view-chat-next')!, tap)).toBe(true)
+    expect(before(tap, q(footer, 'view-composer-methods')!)).toBe(true)
     // An older reply keeps its own next line, under it, with no tap.
     expect(c.querySelector('[data-view-turn="chat.0"] [data-testid="view-chat-next"]')).not.toBeNull()
   })
 
-  it('with a proposal waiting, the newest reply keeps its own next line and a quiet tap; the one filled button is Approve, at the top', () => {
+  // CHANGED BY DESIGN (S4): the composer icon uses the ghost tone while a proposal is pinned.
+  it('with a proposal waiting, the next step stays in the reply and the composer icon uses the ghost tone', () => {
     const view = golden('proposal'), k = view.chat.length - 1
-    const c = show(view)
+    const c = show(view, true)
     const latest = q(c, 'view-chat-latest')!
-    // S4 (19 Nov, said once): the quiet tap carries core's label; the bold label is not drawn beside it.
-    // The label is drawn once, INSIDE the tap (bound to core's path), never as a second bold line beside it.
-    expect([...latest.querySelectorAll(`[data-view="chat.${k}.answer.next.label"]`)].map((e) => e.closest('[data-testid="view-next-move"]') !== null)).toEqual([true])
-    expect(q(latest, 'view-next-move')?.textContent).toBe(view.chat[k]!.answer!.next.label)
-    expect(q(q(c, 'view-chat-pinned')!, 'view-next-move')).toBeNull() // the move is not the step here
+    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.label"]`)).toBeNull()
+    const tap = q(q(c, 'view-composer-footer')!, 'view-composer-next-move')!
+    expect(tap).toHaveAccessibleName(view.chat[k]!.answer!.next.label)
+    expect(tap).toHaveClass('ok-icon-btn')
+    expect(tap).not.toHaveClass('ok-icon-btn-primary')
     expect(q(c, 'view-chat-step')).toBeNull()
   })
 
