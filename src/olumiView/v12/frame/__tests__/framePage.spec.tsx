@@ -429,6 +429,21 @@ describe('Framing v3', () => {
     expect(chip).toHaveFocus()
   })
 
+  it('closes To check when the Frame scrolls or the window resizes, so it never floats away from its chip', async () => {
+    page(viewOf([card({ ...route, rows: [nextRow(testText)] })]))
+    const user = userEvent.setup()
+    const chip = screen.getByRole('button', { name: 'To check 1' })
+    await user.click(chip)
+    const scroller = chip.closest('.overflow-y-auto')!
+    fireEvent.scroll(scroller)
+    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+    await user.click(chip)
+    expect(screen.getByRole('dialog', { name: 'To check' })).toBeInTheDocument()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
+  })
+
   it('docks the framing pass with Explore and lets the user skip it without a write', () => {
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
     page({ ...viewOf([mine, route]), chat: [answered({ next })] })

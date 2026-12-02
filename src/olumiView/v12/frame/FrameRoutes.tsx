@@ -74,18 +74,11 @@ function RouteChecks({ routeId, open, setOpenRoute, premises, observations }: {
     const win = doc.defaultView
     if (win === null) return
     const scroller = anchor.closest('.overflow-y-auto')
-    const place = () => placeFloat(sheet, { element: anchor }, CHECK_POSITION, 'self')
-    place()
+    placeFloat(sheet, { element: anchor }, CHECK_POSITION, 'self')
     sheet.focus({ preventScroll: true })
 
-    let frame = 0
-    const schedulePlacement = () => {
-      if (frame !== 0) return
-      frame = win.requestAnimationFrame(() => {
-        frame = 0
-        place()
-      })
-    }
+    // The sheet is placed once, beside its chip. Scrolling the Frame or resizing the window closes it, so it never floats away from the chip or over the dock.
+    const dismiss = () => close()
     const onOutsidePress = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Node) || anchor.contains(target) || sheet.contains(target)) return
@@ -93,19 +86,15 @@ function RouteChecks({ routeId, open, setOpenRoute, premises, observations }: {
       event.preventDefault()
       close()
     }
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedulePlacement)
-    if (scroller !== null) observer?.observe(scroller)
-    scroller?.addEventListener('scroll', schedulePlacement, { passive: true })
-    win.addEventListener('scroll', schedulePlacement, { passive: true })
-    win.addEventListener('resize', schedulePlacement)
+    scroller?.addEventListener('scroll', dismiss, { passive: true })
+    win.addEventListener('scroll', dismiss, { passive: true })
+    win.addEventListener('resize', dismiss)
     doc.addEventListener('pointerdown', onOutsidePress, true)
     return () => {
-      observer?.disconnect()
-      scroller?.removeEventListener('scroll', schedulePlacement)
-      win.removeEventListener('scroll', schedulePlacement)
-      win.removeEventListener('resize', schedulePlacement)
+      scroller?.removeEventListener('scroll', dismiss)
+      win.removeEventListener('scroll', dismiss)
+      win.removeEventListener('resize', dismiss)
       doc.removeEventListener('pointerdown', onOutsidePress, true)
-      if (frame !== 0) win.cancelAnimationFrame(frame)
     }
   }, [open, close])
 
