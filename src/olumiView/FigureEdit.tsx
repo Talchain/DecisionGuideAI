@@ -18,7 +18,7 @@ import { writes, type View } from './client'
 import { useLaneInspector, useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { useViewStore } from './store'
-import { OLDER_VIEW_CHIP_PRIMARY_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
+import { OLDER_VIEW_CHIP_PRIMARY_CLASS, VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import { noteEditSaved } from './notice'
 import { isSizeEdit, type CoreEdit } from './v12/edit/EditForm'
 import { editGateNow } from './v12/edit/editGate'
@@ -105,16 +105,16 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
     </>
   )
   return (
-    <div className="nodrag nopan grid gap-2" role="group" aria-label={ASIDE_WORDS.offer} data-testid={`${place}-aside-${id}`}
+    <div className="ok-float ok-held-edit-offer nodrag nopan grid" role="group" aria-label={ASIDE_WORDS.offer} data-testid={`${place}-aside-${id}`}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' && !busy) close() }}>
       <p className={typography.viewLabel}>{ASIDE_WORDS.first}</p>
       <p className={`${typography.viewLabel} text-text-light`}><span data-view="proposal.heading">{p.heading}</span> · <span data-view="proposal.on">{p.on}</span></p>
       {error && <p role="alert" data-testid={`${place}-aside-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-[var(--ok-float-stack,var(--space-2))]">
         <button type="button" autoFocus disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
           className={isOlumiCoreLane() ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS}>{ASIDE_WORDS.confirm}</button>
         <button type="button" disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => { if (!busy) close() }}
-          className={(isOlumiCoreLane() ? `${controls.chipText} cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
+          className={VIEW_CHIP_CLASS}>Cancel</button>
       </div>
     </div>
   )

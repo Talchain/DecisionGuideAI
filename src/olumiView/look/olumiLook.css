@@ -20,8 +20,6 @@
 .olumi-look .react-flow__node .ok-card-frame {
   width: var(--ok-frame-width);
   min-width: var(--ok-frame-min-width);
-}
-.olumi-look .react-flow__node [role='group'][aria-label] {
   --ok-gap-tight: calc(var(--space-1) * var(--o-s));
   --ok-gap-stack: calc(var(--space-2) * var(--o-s));
   --ok-gap-inset: calc(var(--space-3) * var(--o-s));
@@ -33,8 +31,8 @@
   transition: background-color 120ms ease;
 }
 /* Hover changes the background only. Selection draws the board's neutral 2px ring. */
-.olumi-look .react-flow__node [role='group'][aria-label]:hover { background: var(--bg-panel-hover); }
-.olumi-look .react-flow__node.selected [role='group'][aria-label] {
+.olumi-look .react-flow__node .ok-card-frame:hover { background: var(--bg-panel-hover); }
+.olumi-look .react-flow__node.selected .ok-card-frame {
   box-shadow: 0 0 0 2px var(--focus-color, var(--text-light));
 }
 /* Card actions hide at rest except the figure edit cues. */
@@ -189,7 +187,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
   position: absolute; left: 0; top: calc(100% + var(--ok-gap-tight)); z-index: 40; width: calc(280px * var(--o-s)); max-width: none; margin: 0; white-space: normal;
   color: var(--text-body);
 }
-.olumi-look .ok-steps > .ok-float, .olumi-look .ok-pop {
+.olumi-look .ok-steps > .ok-float, .olumi-look .ok-pop, .olumi-look .ok-card-frame .ok-held-edit-offer {
   --ok-float-inset: var(--ok-gap-inset);
   --ok-float-stack: var(--ok-gap-stack);
 }
@@ -224,7 +222,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 /* Each option's worked-out value: one quiet line, no rule (the card's status line keeps the rule). */
 .olumi-look .ok-face [data-core-value] { border-left: 0; padding-left: 0; }
 /* A card that carries marks at its foot (the What would change driver, a goal's marks) keeps their row, so no mark sits on its words. */
-.olumi-look .react-flow__node [role='group'][aria-label]:where(:not([data-simple-compact]):has(> [data-testid*='-bottom-marks-'] > *)) { padding-bottom: calc((var(--space-8) - 1px) * var(--o-s)); }
+.olumi-look .react-flow__node .ok-card-frame:where(:not([data-simple-compact]):has(> [data-testid*='-bottom-marks-'] > *)) { padding-bottom: calc((var(--space-8) - 1px) * var(--o-s)); }
 /* An option's chance at true scale: core's number (rows[].chance), no multiplier, no marker, no leader styling. */
 .olumi-look .ok-track { display: block; position: relative; height: 3px; border-radius: 999px; background: var(--border-default); margin: 0; }
 .olumi-look .ok-track > span { display: block; height: 100%; width: var(--chart-width); background: var(--text-light); border-radius: 999px; position: relative; }
@@ -382,8 +380,8 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
    simpleScaleOf: production's counter-scale), its padding the card's own, and no title or line is clamped: a long name wraps whole (R6, 16 Nov). ── */
 /* A compact option card with the main-driver badge at its foot keeps a row for it, and so does a worked-out card holding an option's withheld row
    (the foot marks otherwise sat over its words). Only those: a reserve on every card with foot marks made the board a band taller. */
-.olumi-look .react-flow__node [role='group'][aria-label]:where([data-simple-compact]:has(> [data-testid*='-bottom-marks-'] [data-testid^='view-driver-'])) { padding-bottom: calc((var(--space-6) + var(--space-1)) * var(--o-s)); }
-.olumi-look .react-flow__node [role='group'][aria-label]:where([data-simple-compact]:has(> [data-testid*='-bottom-marks-'] > *):has([data-simple-withheld])) { padding-bottom: calc((var(--space-6) + var(--space-1)) * var(--o-s)); }
+.olumi-look .react-flow__node .ok-card-frame:where([data-simple-compact]:has(> [data-testid*='-bottom-marks-'] [data-testid^='view-driver-'])) { padding-bottom: calc((var(--space-6) + var(--space-1)) * var(--o-s)); }
+.olumi-look .react-flow__node .ok-card-frame:where([data-simple-compact]:has(> [data-testid*='-bottom-marks-'] > *):has([data-simple-withheld])) { padding-bottom: calc((var(--space-6) + var(--space-1)) * var(--o-s)); }
 
 /* ── Shape says what a thing is (DS v5 section 10; C2). CoreCard puts the kind on the face (`data-ok-kind`: factor | option | goal | outcome |
    risk | decision; an assumption also `data-ok-assumption`) and hands the same kind to BaseNode, which draws its real marker (NodeShapeIndicator,
@@ -398,7 +396,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 /* A limit (17 Nov): the constraint kind's grey frame and outlined-square marker, never the goal's yellow diamond. */
 .olumi-look .react-flow__node:has([data-ok-kind='constraint']) { --ok-kc: var(--text-light); }
 /* The frame is the kind's full hue, 1 px, solid (R2); where the frame says something else (Olumi's blue, challenge orange) the card's own class wins. */
-.olumi-look .react-flow__node:has([data-ok-kind]) [role='group'][aria-label]:not([class*='border-info']):not([class*='olumi-mark-orange']) { border-color: var(--ok-kc); }
+.olumi-look .react-flow__node:has([data-ok-kind]) .ok-card-frame:not([class*='border-info']):not([class*='olumi-mark-orange']) { border-color: var(--ok-kc); }
 
 /* An option's letter (A, B, C... in core's option card order; CoreCard sets `--ok-letter`): plain 12 / 500 light text before the title, a 6px
    gap, no box. Drawn absolutely so it holds in the compact card's clamped (-webkit-box) title; the title makes room only where a letter exists. */
@@ -512,7 +510,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
    card's own 12 / 14 / 18 at the board's scale; tokens only. ── */
 /* Detailed fits its content within the slot that BaseNode caps with max-width.
    Its floor cannot exceed the slot width from CoreCard on narrow boards. */
-.olumi-look .react-flow__node:not(.react-flow__node-viewQuestion):has([data-ok-detailed]) [role='group'][aria-label] {
+.olumi-look .react-flow__node:not(.react-flow__node-viewQuestion):has([data-ok-detailed]) .ok-card-frame {
   width: fit-content; min-width: min(calc(208px * var(--o-s)), var(--ok-slot, calc(208px * var(--o-s))));
 }
 /* The foot (C1, 20 Nov): one compact row at the bottom right on both faces (Simple's is `[data-simple-foot]`, `ml-auto`): state marks, count badges, the Simple pencil, and whose it is last. */
@@ -695,11 +693,11 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 .olumi-look .ok-link-leader { fill: none; stroke: var(--link-tone); stroke-width: 1px; stroke-dasharray: 2 3; }
 .olumi-look .ok-link-size-label { fill: var(--text-light); paint-order: stroke; stroke: var(--bg-canvas); stroke-width: 3px; }
 /* Highlight the lit path in its existing colours; off-path cards and links keep their normal look. */
-.olumi-look .react-flow__node.v12-on-path[data-path-tone='olumi'] [role='group'][aria-label] { outline: 2px solid var(--info); }
-.olumi-look .react-flow__node.v12-on-path[data-path-tone='person'] [role='group'][aria-label] { outline: 2px solid var(--text-light); }
+.olumi-look .react-flow__node.v12-on-path[data-path-tone='olumi'] .ok-card-frame { outline: 2px solid var(--info); }
+.olumi-look .react-flow__node.v12-on-path[data-path-tone='person'] .ok-card-frame { outline: 2px solid var(--text-light); }
 .olumi-look .react-flow__edge .react-flow__edge-path.ok-link-line.ok-link-on-path { stroke-width: 3px; }
 @media (prefers-reduced-motion: no-preference) {
-  .olumi-look .react-flow__node [role='group'][aria-label] { transition: background-color 120ms ease, outline-color 120ms ease; }
+  .olumi-look .react-flow__node .ok-card-frame { transition: background-color 120ms ease, outline-color 120ms ease; }
 }
 /* A link's words, its remove control and a stance chip sit in the label layer, where --link-x/--link-y say. They stand above a resting card (z 1, GOAL_CHANCE_DRIVER_TAG_Z), the control one above them. */
 .olumi-look .ok-link-words { position: absolute; background: var(--bg-canvas); pointer-events: none; z-index: 1; transform: translate(-50%, -50%) translate(var(--link-x, 0px), var(--link-y, 0px)); }

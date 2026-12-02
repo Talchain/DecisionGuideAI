@@ -21,6 +21,7 @@ import { useModelNotice } from '../notice'
 import { ASIDE_WORDS, useAsideEdit } from '../FigureEdit'
 import { CoreCard } from '../previous/CoreCard'
 import { levelOf, setDefaultLevel } from '../v12/simpleStore'
+import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
 
 vi.mock('@xyflow/react', async () => ({ ...(await vi.importActual<object>('@xyflow/react')), Handle: () => null }))
 
@@ -93,6 +94,20 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
     expect(confirm).toHaveFocus()
     return { confirm, cancel: screen.getByRole('button', { name: 'Cancel' }) }
   }
+
+  it('uses the floating shell inside the Simple card frame', async () => {
+    await openSimpleFooter(userEvent.setup())
+    const offer = screen.getByRole('group', { name: ASIDE_WORDS.offer })
+    expect(offer.parentElement?.closest('.ok-card-frame')).toContainElement(offer)
+    expect(offer).not.toHaveClass('ok-card-frame')
+    expect(offer).toHaveClass('ok-float')
+  })
+
+  it('uses the secondary chip for Cancel in the Simple footer confirmation', async () => {
+    const { cancel } = await openSimpleFooter(userEvent.setup())
+    expect(cancel).toHaveClass(VIEW_CHIP_CLASS)
+    expect(cancel).not.toHaveClass('underline')
+  })
 
   it('keeps the Simple footer confirmation keyboard-focusable while busy and guards both actions', async () => {
     let rejectDiscard!: (reason: TeamApiError) => void

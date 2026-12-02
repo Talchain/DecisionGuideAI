@@ -14,7 +14,7 @@ const SMALL = ['.ok-qual', '.ok-status', '.ok-count', '.ok-caption', '.ok-quiet'
 describe("the look's recipes, each written once", () => {
   it('scales the card inset, the title gap and the face gaps with the same card scale', () => {
     const bodyOf = (selector: string) => rules.find((rule) => rule.selectors.includes(selector))!.body
-    const frame = bodyOf(".olumi-look .react-flow__node [role='group'][aria-label]")
+    const frame = bodyOf(".olumi-look .react-flow__node .ok-card-frame")
     expect(frame).toContain('--ok-gap-tight: calc(var(--space-1) * var(--o-s));')
     expect(frame).toContain('--ok-gap-stack: calc(var(--space-2) * var(--o-s));')
     expect(frame).toContain('--ok-gap-inset: calc(var(--space-3) * var(--o-s));')
@@ -40,7 +40,7 @@ describe("the look's recipes, each written once", () => {
     expect(rules.filter((r) => /\.ok-am svg/.test(r.selectors.join(',')) && !r.selectors.every((x) => x.includes('[data-simple-foot]')))).toEqual([])
   })
   it('the Detailed card\'s floor is never wider than its layout slot (--ok-slot): at 1232 a 228.8 px floor drew cards over their neighbours', () => {
-    const r = rules.filter((x) => x.selectors.some((y) => y.includes(':has([data-ok-detailed])') && y.includes("[role='group'][aria-label]")))
+    const r = rules.filter((x) => x.selectors.some((y) => y.includes(':has([data-ok-detailed])') && y.includes('.ok-card-frame')))
     expect(r.map((x) => /min-width: min\(calc\(208px \* var\(--o-s\)\), var\(--ok-slot,/.test(x.body))).toEqual([true])
   })
   it('a text action (a press that opens something) is light and underlined, never blue', () => {
