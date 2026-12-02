@@ -12,6 +12,8 @@ import type { ViewCard } from './client'
 import { useViewStore } from './store'
 import { useViewLens } from './lens'
 import { chanceAtOf, NEUTRAL_REST_WORDS, rangeBandOf, restWordsOf, restsShareOf, shareWidths } from './resultRange'
+import { useEscapeLayer } from './v12/edit/escapeLayers'
+import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 
 export function ChanceBand({ card }: { card: ViewCard }): JSX.Element | null {
   const at = chanceAtOf(card)
@@ -39,12 +41,15 @@ export function RestsShareFill({ card }: { card: ViewCard }): JSX.Element | null
   const model = useViewStore((s) => s.view?.model ?? null)
   const share = restsShareOf(model, card)
   const [open, setOpen] = useState(false)
-  if (share === null) return null
-  const said = restWordsOf(share)
+  // A press shows the whole sentence out of the card's flow so keyboard and touch can reach it.
+  const said = share === null ? null : restWordsOf(share)
+  const whole = said?.basis === 'line' ? said.words : share?.hover
+  const shown = open && Boolean(whole)
+  const close = () => setOpen(false)
+  useLocalBoardSheet(shown, close)
+  useEscapeLayer(shown, close)
+  if (share === null || said === null) return null
   const w = shareWidths(share)
-  // DL 15 Nov: a Tip is transient; pressing the label also shows the whole sentence under it, out of the card's flow (as "Why not"), so
-  // keyboard and touch reach it. Not in the page until pressed: the face keeps only the label.
-  const whole = said.basis === 'line' ? said.words : share.hover
   return (
     <span className="ok-share-wrap" data-rests-wrap={card.id}>
       <HoverButton type="button" data-node-tooltip={whole ? true : undefined} className={`${controls.chipText} ok-share nodrag nopan`} data-rests-share={card.id} data-rests-basis={said.basis} words={whole} aria-expanded={open}
@@ -58,7 +63,7 @@ export function RestsShareFill({ card }: { card: ViewCard }): JSX.Element | null
             line is the button's Tip, and pressing it opens Rests on, which draws every entry's line whole (restsOf). */}
         <span data-rests-neutral={card.id}>{NEUTRAL_REST_WORDS}</span>
       </HoverButton>
-      {open && whole ? <p className="ok-float ok-pop nodrag nopan" role="note" data-rests-said={card.id}>{whole}</p> : null}
+      {shown ? <p className="ok-float ok-pop nodrag nopan" role="note" data-card-action="" data-rests-said={card.id}>{whole}</p> : null}
     </span>
   )
 }

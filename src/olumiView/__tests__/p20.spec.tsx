@@ -392,6 +392,31 @@ it('opens a focused model card’s details on Enter', () => {
   expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: CARD_ID } })
 })
 
+it('PH P7 focuses pressed card details and returns focus on one Escape', () => {
+  const card = renderCardNode(CARD_ID)
+  fireEvent.click(card)
+  const sheet = screen.getByTestId('lane-inspector')
+  expect(sheet).toContainElement(document.activeElement as HTMLElement)
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(screen.queryByTestId('lane-inspector')).toBeNull()
+  expect(card).toHaveFocus()
+})
+
+it('PH P7 focuses details from a link press and returns focus to its edge wrapper on one Escape', () => {
+  const { view, model, first, firstIndex } = parallelFixture(golden())
+  install(view)
+  drawPair(view, first)
+  render(<ViewCanvas />)
+  const edge = mountedEdge(linkIdOf(model, firstIndex))
+  fireEvent.click(edge.querySelector('.react-flow__edge-interaction')!)
+  const sheet = screen.getByTestId('lane-inspector')
+  expect(sheet).toHaveAttribute('data-kind', 'link')
+  expect(sheet).toContainElement(document.activeElement as HTMLElement)
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(screen.queryByTestId('lane-inspector')).toBeNull()
+  expect(edge).toHaveFocus()
+})
+
 it('opens a focused model card’s details on Space', () => {
   const card = renderCardNode(CARD_ID)
   act(() => card.focus())

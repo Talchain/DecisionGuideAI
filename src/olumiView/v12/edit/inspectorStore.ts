@@ -1,5 +1,5 @@
 /** The canvas's pinned sheet, menu or form. The active title and value field live in editorStore. */
-import { useId, useLayoutEffect } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { create } from 'zustand'
 import type { ContextTarget } from '../../../canvas/contextMenu/types'
 import { useWrites } from '../../../olumiCore/team/writes'
@@ -16,7 +16,7 @@ export type DetailsTarget = { readonly kind: 'card' | 'link'; readonly id: strin
 export type Point = { readonly x: number; readonly y: number }
 
 export type Surface =
-  | { readonly kind: 'details'; readonly target: DetailsTarget; /** Focus the shared field. `try` opens it for a what-if only. `aside` says the pending change was set aside. */ readonly edit?: 'value' | 'try' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details was a mark about one section: it is drawn open. */ readonly section?: 'differ' }
+  | { readonly kind: 'details'; readonly target: DetailsTarget; readonly opener?: HTMLElement | SVGElement; /** Focus the shared field. `try` opens it for a what-if only. `aside` says the pending change was set aside. */ readonly edit?: 'value' | 'try' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details was a mark about one section: it is drawn open. */ readonly section?: 'differ' }
   | { readonly kind: 'add-menu'; readonly opener: HTMLElement }
   | { readonly kind: 'menu'; readonly target: ContextTarget }
   | { readonly kind: 'form'; readonly spec: EditSpec; readonly anchor?: Point; /** The lane's form stands beside this card or link, or is centred when absent. */ readonly beside?: DetailsTarget; readonly opener?: HTMLElement; readonly busyKey: string }
@@ -25,13 +25,14 @@ export type Surface =
 /** The open one; `n` is new for every showing, so a form opened again starts from its own words and not the last one's. */
 export type Showing = Surface & { readonly n: number }
 export type Drafts = Readonly<Record<string, Readonly<Record<string, string>>>>
+type LocalSheet = { readonly id: string; readonly close?: () => void }
 
 type State = {
   readonly current: Showing | null
   readonly drafts: Drafts
-  readonly localSheets: ReadonlySet<string>
+  readonly localSheets: ReadonlySet<LocalSheet>
   /** Details panel: show a card or link. (Kept as the name the canvas, the bands and the specs already use.) */
-  readonly open: (t: DetailsTarget) => void
+  readonly open: (t: DetailsTarget, opener?: HTMLElement | SVGElement) => void
   /** Pin the sheet and focus the shared value field. */
   readonly openFigure: (t: DetailsTarget, how?: 'value' | 'try' | 'aside', opts?: { readonly tab?: OutputTab }) => boolean
   /** Show any surface in place of whatever is open. False, nothing changed, when the open one is saving. */
@@ -70,13 +71,14 @@ export const surfaceBusy = (s: Showing | null): boolean => busyKeysOf(s).some((k
 
 export const useLaneInspector = create<State>()((set, get) => ({
   current: null, drafts: {}, localSheets: new Set(),
-  open: (target) => { get().show({ kind: 'details', target }) },
+  open: (target, opener) => { get().show({ kind: 'details', target, ...(opener === undefined ? {} : { opener }) }) },
   openFigure: (target, how = 'value', opts = {}) => get().show({ kind: 'details', target, edit: how, ...(opts.tab !== undefined ? { tab: opts.tab } : {}) }),
   show: (s) => {
     const cur = get().current
     // A write in flight keeps its surface until it settles.
     if (surfaceBusy(cur) || editorBusy()) return false
     useLaneEditor.getState().release()
+    for (const sheet of get().localSheets) sheet.close?.()
     // The same item's details asked for again (a second press on its card): the section a mark opened stays open, never shut under the reader.
     const section = s.kind === 'details' && s.section === undefined && cur !== null && cur.kind === 'details' && cur.target.kind === s.target.kind && cur.target.id === s.target.id ? cur.section : undefined
     set({ current: { ...s, ...(section !== undefined ? { section } : {}), n: ++seq } })
@@ -126,16 +128,31 @@ export const draftKeyOf = (spec: EditSpec): string => {
 export const detailsOf = (s: { readonly current: Showing | null }): DetailsTarget | null => (s.current !== null && s.current.kind === 'details' ? s.current.target : null)
 export const anySurfaceOpen = (s: Pick<State, 'current' | 'localSheets'>): boolean => s.current !== null || s.localSheets.size > 0
 
-/** A sheet that manages its own open state registers while it covers the board. */
-export function useLocalBoardSheet(open: boolean): void {
+/** A local pop-up with a close handler shares the canvas surface lifecycle. Other sheets register their presence. */
+export function useLocalBoardSheet(open: boolean, close?: () => void): void {
   const id = useId()
+  const closeRef = useRef(close)
+  closeRef.current = close
+  const replaceable = close !== undefined
   useLayoutEffect(() => {
     if (!open) return
-    useLaneInspector.setState(({ localSheets }) => ({ localSheets: new Set([...localSheets, id]) }))
+    if (replaceable) {
+      const inspector = useLaneInspector.getState()
+      inspector.dismiss(false)
+      if (useLaneInspector.getState().current !== null || editorBusy()) {
+        closeRef.current?.()
+        return
+      }
+      dismissMenuForSurface()
+      // One thing open: another local pop-up that can close (a floating working, a mark's list, a result popover) closes for this one.
+      for (const other of useLaneInspector.getState().localSheets) if (other.id !== id) other.close?.()
+    }
+    const sheet: LocalSheet = { id, close: replaceable ? () => closeRef.current?.() : undefined }
+    useLaneInspector.setState(({ localSheets }) => ({ localSheets: new Set([...localSheets, sheet]) }))
     return () => useLaneInspector.setState(({ localSheets }) => ({
-      localSheets: new Set([...localSheets].filter((sheet) => sheet !== id)),
+      localSheets: new Set([...localSheets].filter((sheet) => sheet.id !== id)),
     }))
-  }, [id, open])
+  }, [id, open, replaceable])
 }
 
 /** A board edit takes the inspector's place while it has focus. */

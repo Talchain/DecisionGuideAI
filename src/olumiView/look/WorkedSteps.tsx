@@ -8,7 +8,8 @@
  * project, and this display therefore does not draw: the relation's form (sum, product, stock: how the steps combine) and each term's input
  * figure per option. Named in the channel with this card (DL-529 slice 2); nothing is inferred from the link titles' words.
  */
-import { useState, type ComponentPropsWithoutRef } from 'react'
+import { useRef, useState, type ComponentPropsWithoutRef } from 'react'
+import { useEscapeLayer } from '../v12/edit/escapeLayers'
 import { useLocalBoardSheet } from '../v12/edit/inspectorStore'
 import type { View, ViewCard, ViewLink } from '../client'
 import { FigureEdit } from '../FigureEdit'
@@ -91,9 +92,15 @@ function Operand({ s, option, coefficient = false }: { s: Omit<CoreStep, 'role'>
 }
 
 function WorkedDisclosure({ floating, open, ...props }: ComponentPropsWithoutRef<'details'> & { floating: boolean }) {
+  const disclosure = useRef<HTMLDetailsElement>(null)
   const [expanded, setExpanded] = useState(open ?? false)
-  useLocalBoardSheet(floating && expanded)
-  return <details {...props} open={open} onToggle={(event) => setExpanded(event.currentTarget.open)} />
+  const close = () => {
+    if (disclosure.current !== null) disclosure.current.open = false
+    setExpanded(false)
+  }
+  useLocalBoardSheet(floating && expanded, close)
+  useEscapeLayer(floating && expanded, close)
+  return <details {...props} ref={disclosure} data-card-action={floating ? '' : undefined} open={open} onToggle={(event) => setExpanded(event.currentTarget.open)} />
 }
 
 function CoreWorked({ card, worked, option, mine, open, inline, listClassName, floating }: { floating: boolean; card: ViewCard; worked: CoreWorkedOf; option?: string; mine?: ReadonlySet<string>; open?: boolean; inline?: boolean; listClassName: string }): JSX.Element {

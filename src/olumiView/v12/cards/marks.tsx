@@ -11,6 +11,8 @@ import { Hover } from '../../look/Hover'
 import { ICONS, LabelledIcon, OkIcon, type IconId } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
 import { cardAttributionText } from '../edit/boardNoteLines'
+import { useEscapeLayer } from '../edit/escapeLayers'
+import { useLocalBoardSheet } from '../edit/inspectorStore'
 import { authorWordsOf, whoseOf, type AuthorFact } from './authorFacts'
 import { ADOPTED_LEAD } from './words'
 
@@ -200,7 +202,10 @@ export function CardMarks({ card, taken = 0, omit = [] }: { card: ViewCard; take
   const over = all.slice(Math.max(0, MARK_CAP - taken)), words = over.map((m) => m.words)
   // Once nothing is past the cap the control is gone, so its open state goes with it: marks that return later start folded (line review, 18 Nov).
   const none = over.length === 0
+  const close = () => setOpen(false)
   useEffect(() => { if (none) setOpen(false) }, [none])
+  useLocalBoardSheet(open && !none, close)
+  useEscapeLayer(open && !none, close)
   // The "+N" hover is the one Tip: the folded marks' words, one per line (aria-label keeps them whole for a screen reader).
   const moreTip = useAnchoredTip(open ? MORE_MARKS.fewer : [`${MORE_MARKS.lead}:`, ...words].join('\n'))
   if (all.length === 0) return null

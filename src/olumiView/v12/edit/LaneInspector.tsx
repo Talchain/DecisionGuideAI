@@ -113,11 +113,12 @@ function Connections({ card }: { card: ViewCard }): JSX.Element | null {
   )
 }
 
-function LaneSheet({ target: { kind, id }, heading, close, actions, children }: {
+function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening, children }: {
   target: DetailsTarget
   heading: ReactNode
   close: ReactNode
   actions: ReactNode
+  plainOpening: number | null
   children: ReactNode
 }) {
   const box = useRef<HTMLElement>(null)
@@ -125,12 +126,17 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, children }: 
   const body = useRef<HTMLDivElement>(null)
   const footer = useRef<HTMLDivElement>(null)
   const [wholeSheetScrolls, setWholeSheetScrolls] = useState(false)
-  // The keyboard stop moves with the scroller: when the mode switches while the old scroll container itself holds focus, hand focus to the new one.
+  // A plain opening focuses the keyboard stop. The stop follows the scroller when the sheet changes scroll mode.
   useLayoutEffect(() => {
-    const sheet = box.current, content = body.current, active = sheet?.ownerDocument.activeElement
-    if (wholeSheetScrolls && active === content) sheet?.focus({ preventScroll: true })
-    else if (!wholeSheetScrolls && active === sheet) content?.focus({ preventScroll: true })
-  }, [wholeSheetScrolls])
+    const sheet = box.current, content = body.current
+    if (sheet === null || content === null) return
+    const active = sheet.ownerDocument.activeElement
+    const scroller = wholeSheetScrolls ? sheet : content
+    const previousScroller = wholeSheetScrolls ? content : sheet
+    if (active === previousScroller || (plainOpening !== null && !sheet.contains(active))) {
+      scroller.focus({ preventScroll: true })
+    }
+  }, [plainOpening, wholeSheetScrolls])
   const hasActions = actions != null
 
   useLayoutEffect(() => stayBeside(() => box.current, { kind, id }, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H }), [kind, id])
@@ -177,6 +183,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const editingValue = useLaneEditor((s) => s.active?.host.startsWith('sheet:value:') === true)
   const renaming = useLaneEditor((s) => s.active?.host.startsWith('sheet:name:') === true)
   const section = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' ? s.current.section ?? null : null))
+  const plainOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.edit === undefined ? s.current.n : null)
   const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
   const close = useLaneInspector((s) => s.close)
   const view = useViewStore((s) => s.view)
@@ -207,7 +214,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   }
 
   if (link !== null && model !== null) return (
-    <LaneSheet target={target} close={closeX}
+    <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
       heading={<h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
       actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
       {shared ? <SharedLinkDetails model={model} link={link} /> : <>
@@ -265,7 +272,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     </>
   )
   return (
-    <LaneSheet target={target} heading={heading} close={closeX} actions={actions}>
+    <LaneSheet target={target} heading={heading} close={closeX} actions={actions} plainOpening={plainOpening}>
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (
         <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${typography.viewPanelMeta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>

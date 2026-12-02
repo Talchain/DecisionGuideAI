@@ -8,7 +8,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import { writes, type View } from '../client'
@@ -18,7 +18,9 @@ import { setTeamFetch, TeamApiError } from '../../olumiCore/team/api'
 import { resetWrites } from '../../olumiCore/team/writes'
 import { useMe } from '../../olumiCore/me'
 import { useModelNotice } from '../notice'
-import { ASIDE_WORDS, useAsideEdit } from '../FigureEdit'
+import { ASIDE_WORDS, HeldEditOffer, useAsideEdit } from '../FigureEdit'
+import { HoverButton } from '../look/Hover'
+import { TIP_DELAY } from '../look/Tip'
 import { CoreCard } from '../previous/CoreCard'
 import { levelOf, setDefaultLevel } from '../v12/simpleStore'
 import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
@@ -50,7 +52,18 @@ beforeEach(() => {
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-0123456789ab', sid: SID, view: held, status: 'ready', error: null, stale: false, at: null })
   useMe.setState({ me: { id: approved.you_id, name: approved.you }, status: 'ready' })
 })
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); setTeamFetch(null); resetWrites(); useAsideEdit.setState({ id: null }); useModelNotice.setState({ notice: null }); useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none' }); useMe.setState({ me: null, status: 'none' }) })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); setTeamFetch(null); resetWrites(); useAsideEdit.setState({ id: null }); useModelNotice.setState({ notice: null }); useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none' }); useMe.setState({ me: null, status: 'none' }) })
+
+it('PH P3 suppresses Tips while the set-aside offer is open', () => {
+  vi.stubEnv('VITE_OLUMI_CORE', '1')
+  vi.useFakeTimers()
+  render(<><HeldEditOffer id={card.id} guarded /><HoverButton words="Another explanation">Another control</HoverButton></>)
+  fireEvent.click(screen.getByTestId(`view-figure-aside-edit-${card.id}`))
+  expect(screen.getByTestId(`view-figure-aside-${card.id}`)).toBeInTheDocument()
+  fireEvent.pointerEnter(screen.getByRole('button', { name: 'Another control' }), { pointerType: 'mouse' })
+  act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+  expect(screen.queryByTestId('lane-tip')).toBeNull()
+})
 
 /** The card as the canvas draws it: from the View held now, so a re-read redraws it. */
 function Live({ id }: { id: string }) { const v = useViewStore((s) => s.view)!; return <ViewCard card={v.model!.cards.find((c) => c.id === id)!} /> }

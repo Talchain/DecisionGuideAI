@@ -77,12 +77,16 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   const [restoreFocus, setRestoreFocus] = useState(false)
   const tip = useAnchoredTip(ASIDE_WORDS.offer)
   const p = heldEditProposal(view, sid, at, me)
-  useLocalBoardSheet(isOlumiCoreLane() && p !== null && open)
-  if (p === null) return null
-  const close = () => {
-    if (guarded) setRestoreFocus(true)
+  const fold = () => {
+    setRestoreFocus(false)
     setOpen(false)
     setError(null)
+  }
+  useLocalBoardSheet(isOlumiCoreLane() && p !== null && open, fold)
+  if (p === null) return null
+  const close = () => {
+    fold()
+    if (guarded) setRestoreFocus(true)
   }
   const aside = async () => {
     if (busy) return
@@ -157,7 +161,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const heldHere = useLaneInspector((s) => s.current !== null && s.current.kind === 'editor' && s.current.key === surfaceKey)
   const [openLocal, setOpenLocal] = useState(false)
   const open = onCanvas ? heldHere : openLocal
-  useLocalBoardSheet(lane && !onCanvas && open)
+  useLocalBoardSheet(lane && !onCanvas && open, () => setOpenLocal(false))
   const key = `${sid}:edit:${id}`
   const setOpen = (v: boolean): void => {
     if (!onCanvas) setOpenLocal(v)

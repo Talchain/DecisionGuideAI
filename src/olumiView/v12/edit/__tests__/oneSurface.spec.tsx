@@ -24,6 +24,10 @@ import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCar
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import type { View } from '../../../client'
 import { approved, install, uninstall } from './harness'
+import type { ReactNode } from 'react'
+import { WorkedSteps } from '../../../look/WorkedSteps'
+import { HoverButton } from '../../../look/Hover'
+import { TIP_DELAY } from '../../../look/Tip'
 
 vi.mock('../../../../canvas/components/OutputsDock', () => ({ OutputsDock: () => null }))
 // Use the attention note's board shell without depending on its placement measurements.
@@ -43,12 +47,12 @@ afterEach(() => { lane.on = true; attention.visible = false; cleanup(); useLaneI
 const FIG = 'starting_customers', FIG2 = 'customer_target', OPT = 'broader_entry', OTHER = 'single_country_test'
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 60)) })
 let root: HTMLElement
-async function board(withComposer = false, view: View = approved()) {
+async function board(withComposer = false, view: View = approved(), extra?: ReactNode) {
   const stub = install(view)
   const model = currentModel({ view, error: null, stale: false })!
   const places = await causalPlaces(model, new Map())
   act(() => { drawViewCanvas(model, places) })
-  root = render(<div style={{ width: 1232, height: 704 }}><ViewCanvas />{withComposer ? <ViewComposer /> : null}</div>).container
+  root = render(<div style={{ width: 1232, height: 704 }}><ViewCanvas />{withComposer ? <ViewComposer /> : null}{extra}</div>).container
   await settle()
   return stub
 }
@@ -78,6 +82,66 @@ const FIELD: Partial<Record<Name, () => HTMLElement>> = {
   form: () => screen.getByTestId('lane-edit-text'),
   add: () => screen.getByTestId('lane-edit-label'),
 }
+
+it.each(['working', 'details'] as const)('PH P1 opens %s over the other surface', async (next) => {
+  const fixture = approved()
+  const view = { ...fixture, model: { ...fixture.model!, cards: fixture.model!.cards.map((card) => card.id === FIG
+    ? { ...card, worked: { form: 'sum' as const, steps: [] } } : card) } }
+  await board(false, fixture, <WorkedSteps view={view} id={FIG} floating />)
+  const working = root.querySelector<HTMLDetailsElement>(`details[data-view="${FIG}.worked"]`)!
+  const surfaces = () => document.querySelectorAll(`[data-testid="lane-inspector"], details[data-view="${FIG}.worked"][open]`)
+  const openWorking = async () => {
+    fireEvent.click(working.querySelector('summary')!)
+    await settle()
+  }
+  if (next === 'working') {
+    await OPENERS.details()
+    expect(SEEN.details()).toBeInTheDocument()
+    await openWorking()
+    expect(working.open).toBe(true)
+    expect(SEEN.details()).toBeNull()
+  } else {
+    await openWorking()
+    expect(working.open).toBe(true)
+    await OPENERS.details()
+    expect(working.open).toBe(false)
+    expect(SEEN.details()).toBeInTheDocument()
+  }
+  expect(surfaces()).toHaveLength(1)
+})
+
+it('PH P3 clears an open board Tip on pinning and blocks new board Tips until details close; CONTRAST: a control tip off the board still shows', async () => {
+  await board(false, approved(), <>
+    <div className="react-flow__node"><HoverButton words="A control’s explanation">Hover here</HoverButton></div>
+    <HoverButton words="A chrome control’s explanation">Chrome control</HoverButton>
+  </>)
+  const trigger = screen.getByRole('button', { name: 'Hover here' })
+  vi.useFakeTimers()
+  const hover = () => {
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' })
+    act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+  }
+  hover()
+  expect(screen.getByTestId('lane-tip')).toHaveTextContent('A control’s explanation')
+  fireEvent.click(node(OPT))
+  expect(SEEN.details()).toBeInTheDocument()
+  expect(screen.queryByTestId('lane-tip')).toBeNull()
+  fireEvent.pointerLeave(trigger)
+  hover()
+  expect(screen.queryByTestId('lane-tip')).toBeNull()
+  fireEvent.pointerLeave(trigger)
+  // CONTRAST: a tip whose control is not on the board (s2: only board notes are silenced) still shows while the sheet is open.
+  const chrome = screen.getByRole('button', { name: 'Chrome control' })
+  fireEvent.pointerEnter(chrome, { pointerType: 'mouse' })
+  act(() => { vi.advanceTimersByTime(TIP_DELAY) })
+  expect(screen.getByTestId('lane-tip')).toHaveTextContent('A chrome control’s explanation')
+  fireEvent.pointerLeave(chrome)
+  fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
+  expect(screen.queryByTestId('lane-tip')).toBeNull()
+  fireEvent.pointerLeave(trigger)
+  hover()
+  expect(screen.getByTestId('lane-tip')).toHaveTextContent('A control’s explanation')
+})
 
 it('a card’s More actions button reaches the same focused rename heading as right-click', async () => {
   await board()
@@ -268,7 +332,7 @@ describe('surfaces step 2: one thing open at a time', () => {
     expect(document.activeElement).toBe(screen.getByTestId('inspector-figure-typed'))
   })
 
-  it('ONE-11 a risk card\'s pencil opens its details with the Value row (its chance field focused); Escape closes it; a waiting challenge is not cancelled while it is open', async () => {
+  it('ONE-11 / PH P7 a risk card\'s pencil focuses the chance field, which gets Escape before the sheet or waiting challenge', async () => {
     await board(true)
     const pencil = () => within(node('slow_ramp')).getByTestId('view-figure-edit-slow_ramp')
     fireEvent.click(pencil()); await settle()
@@ -276,6 +340,7 @@ describe('surfaces step 2: one thing open at a time', () => {
     expect(document.activeElement).toBe(screen.getByTestId('inspector-figure-chance'))
     fireEvent.keyDown(screen.getByTestId('inspector-figure-chance'), { key: 'Escape' }); await settle()
     expect(open(), 'Escape cancels the edit and leaves details open').toEqual(['details'])
+    expect(screen.queryByTestId('inspector-figure-chance')).toBeNull()
     fireEvent.click(pencil()); await settle()
     expect(open()).toEqual(['details'])
     act(() => { useViewChat.setState({ armed: 'opposite' }) })

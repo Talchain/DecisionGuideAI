@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { typography } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
+import { anySurfaceOpen, useLaneInspector } from '../v12/edit/inspectorStore'
 import { placeFloat } from './placeFloat'
 
 export { TIP_GAP } from './placeFloat'
@@ -72,15 +73,26 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
 let openTip: { close: () => void; element: HTMLElement; focusedNote: boolean } | null = null
 
 /** The tip's delay (default TIP_DELAY, 150 ms): shown that long after the pointer comes to rest on a row, gone at once when it leaves. */
+/** A board tip (on a card, a link or a link's words) and not inside an open surface: the only tips an open sheet, form, menu or popover silences
+ *  (s2-behaviour.md: board notes are suppressed while a surface is open; a control's own tip inside the surface still shows). */
+const onBoard = (el: Element): boolean =>
+  el.closest('.react-flow__node, .react-flow__edge, .react-flow__edgelabel-renderer') !== null
+  && el.closest('.ok-float, [data-testid="lane-inspector"], [role="dialog"], [role="menu"]') === null
+
 export function useTipDelay(delay = TIP_DELAY) {
+  const lane = isOlumiCoreLane()
+  const blocked = useLaneInspector((s) => lane && anySurfaceOpen(s))
   const [active, setActive] = useState<{ text: string; rect: DOMRect; element: HTMLElement; itemId?: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const close = useRef<() => void>(() => {})
   close.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setActive(null) }
   const mine = useRef(() => close.current())
   const showTooltip = (text: string, element: HTMLElement, itemId?: string, immediate = false) => {
+    if (lane && onBoard(element) && anySurfaceOpen(useLaneInspector.getState())) return
     if (timer.current) clearTimeout(timer.current)
     const show = () => {
+      timer.current = null
+      if (lane && onBoard(element) && anySurfaceOpen(useLaneInspector.getState())) return
       const current = openTip
       if (current !== null && current.close !== mine.current) {
         if (current.focusedNote && current.element === element && !immediate) return
@@ -96,8 +108,18 @@ export function useTipDelay(delay = TIP_DELAY) {
     close.current()
     if (openTip?.close === mine.current) openTip = null
   }
+  useLayoutEffect(() => {
+    if (!blocked) return
+    if (openTip?.close === mine.current && onBoard(openTip.element)) {
+      openTip = null
+      close.current()
+    } else if (timer.current !== null) {
+      clearTimeout(timer.current)
+      timer.current = null
+    }
+  }, [blocked])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (openTip?.close === mine.current) openTip = null }, [])
-  return { activeTooltip: active, showTooltip, hideTooltip }
+  return { activeTooltip: blocked && active !== null && onBoard(active.element) ? null : active, showTooltip, hideTooltip }
 }
 
 export const focusRing = (e: SyntheticEvent<HTMLElement>): boolean => {

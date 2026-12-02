@@ -537,7 +537,8 @@ function ViewFlow() {
         onNodeClick={(e, n) => {
           // The lane's own (the older look keeps its press as it was): a press on one of the card's own controls (its pencil, a quick action) or the open figure editor's panel, label and padding included, is that control's, never also "open details": it would close what the control just opened.
           if (isOlumiCoreLane() && e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [data-card-action], [data-figure-edit-panel]') !== null) return
-          if (opensCardDetails(n.id)) useLaneInspector.getState().open({ kind: 'card', id: n.id })
+          if (opensCardDetails(n.id)) useLaneInspector.getState().open({ kind: 'card', id: n.id },
+            e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined)
         }}
         onKeyDown={isOlumiCoreLane() ? (e) => {
           if (e.key === 'F2' && e.target instanceof HTMLElement && e.target.classList.contains('react-flow__node')) {
@@ -545,19 +546,19 @@ function ViewFlow() {
             if (id !== null && openFaceRename(id, e.target)) e.preventDefault()
             return
           }
-          if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.classList.contains('react-flow__node')) {
+          if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLElement && e.target.classList.contains('react-flow__node')) {
             const id = e.target.getAttribute('data-id')
             if (id === null || !opensCardDetails(id)) return
             e.preventDefault()
-            useLaneInspector.getState().open({ kind: 'card', id })
+            useLaneInspector.getState().open({ kind: 'card', id }, e.target)
             return
           }
           if (e.key !== 'Enter') return
-          if (!(e.target instanceof Element) || !e.target.matches(`.react-flow__edge-${VIEW_LINK}`)) return
+          if (!(e.target instanceof HTMLElement || e.target instanceof SVGElement) || !e.target.matches(`.react-flow__edge-${VIEW_LINK}`)) return
           const id = focusedLinkOf(e.target)
           if (id === null) return
           e.preventDefault()
-          useLaneInspector.getState().open({ kind: 'link', id })
+          useLaneInspector.getState().open({ kind: 'link', id }, e.target)
         } : undefined}
         className={framed ? 'olumi-look' : 'olumi-look ok-board-unframed'} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
         onPaneContextMenu={(e) => { e.preventDefault(); setMenu({ kind: 'pane', screenPos: { x: e.clientX, y: e.clientY } }) }}

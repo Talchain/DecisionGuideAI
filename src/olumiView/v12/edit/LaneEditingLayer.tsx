@@ -19,6 +19,7 @@ import { useViewStore } from '../../store'
 import { LaneEditForm } from './EditForm'
 import { LaneInspector } from './LaneInspector'
 import { useCanvasStore } from '../../../canvas/store'
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { editorBusy, useLaneEditor } from './editorStore'
 import { useLaneInspector } from './inspectorStore'
 import { useEscapeLayer } from './escapeLayers'
@@ -48,7 +49,14 @@ function escapeSurface(): void {
   // Escape puts the form away and keeps what was typed in it (the draft store): pressing the form's own Cancel is what forgets it.
   const closed = store.dismiss(false)
   // The card's details box and its selection chip go together (Paul's bar: nothing is left standing in the composer after Escape).
-  if (closed && open.kind === 'details') useCanvasStore.getState().clearSelection()
+  if (closed && open.kind === 'details' && useLaneInspector.getState().current === null) {
+    useCanvasStore.getState().clearSelection()
+    if (!isOlumiCoreLane()) return
+    const opener = open.opener?.isConnected ? open.opener : open.target.kind === 'card'
+      ? Array.from(document.querySelectorAll<HTMLElement>('.react-flow__node[data-id]')).find((node) => node.dataset.id === open.target.id)
+      : undefined
+    opener?.focus({ preventScroll: true })
+  }
 }
 
 /** The one small edit form, wherever it was asked for (a right-click row or the details panel). A form opened again starts from its own words. */
