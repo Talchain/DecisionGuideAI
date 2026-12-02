@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
@@ -50,44 +50,75 @@ const ICON_ROW = 'flex min-w-0 flex-nowrap items-start gap-2'
 const DETAIL = `${typography.viewPanelBody} grid min-w-0 gap-1 border-t border-panel-border pt-1 text-text-body`
 const EFFECT_ROW = 'flex min-w-0 flex-nowrap items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
 const CHECK_LABEL = 'To check'
+const CHECK_POSITION = { x: '--ok-change-x', y: '--ok-change-y', height: '--ok-change-h' }
+type SetOpenRoute = (id: string | null) => void
 
-function RouteChecks({ premises, observations }: { premises: Premise[]; observations: { at: string; text: string }[] }): JSX.Element {
+function RouteChecks({ routeId, open, setOpenRoute, premises, observations }: {
+  routeId: string; open: boolean; setOpenRoute: SetOpenRoute
+  premises: Premise[]; observations: { at: string; text: string }[]
+}): JSX.Element {
   const id = useId()
   const opener = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const popover = panel.current
-    if (popover === null) return
-    const toggle = (event: Event) => {
-      if ((event as ToggleEvent).newState === 'closed') {
-        setOpen(false)
-        return
-      }
-      const anchor = opener.current
-      if (anchor !== null) placeFloat(popover, { element: anchor },
-        { x: '--ok-change-x', y: '--ok-change-y', height: '--ok-change-h' }, 'self')
-    }
-    popover.addEventListener('toggle', toggle)
-    return () => popover.removeEventListener('toggle', toggle)
-  }, [])
-  useEscapeLayer(open, () => {
-    panel.current?.hidePopover?.()
-    setOpen(false)
+  const close = useCallback(() => {
+    setOpenRoute(null)
     opener.current?.focus({ preventScroll: true })
-  })
+  }, [setOpenRoute])
+
+  useEscapeLayer(open, close)
+  useLayoutEffect(() => {
+    const anchor = opener.current
+    const sheet = panel.current
+    if (!open || anchor === null || sheet === null) return
+    const doc = anchor.ownerDocument
+    const win = doc.defaultView
+    if (win === null) return
+    const scroller = anchor.closest('.overflow-y-auto')
+    const place = () => placeFloat(sheet, { element: anchor }, CHECK_POSITION, 'self')
+    place()
+    sheet.focus({ preventScroll: true })
+
+    let frame = 0
+    const schedulePlacement = () => {
+      if (frame !== 0) return
+      frame = win.requestAnimationFrame(() => {
+        frame = 0
+        place()
+      })
+    }
+    const onOutsidePress = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node) || anchor.contains(target) || sheet.contains(target)) return
+      // Preserve the restored focus through the press. The outside control can still receive its click.
+      event.preventDefault()
+      close()
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedulePlacement)
+    if (scroller !== null) observer?.observe(scroller)
+    scroller?.addEventListener('scroll', schedulePlacement, { passive: true })
+    win.addEventListener('scroll', schedulePlacement, { passive: true })
+    win.addEventListener('resize', schedulePlacement)
+    doc.addEventListener('pointerdown', onOutsidePress, true)
+    return () => {
+      observer?.disconnect()
+      scroller?.removeEventListener('scroll', schedulePlacement)
+      win.removeEventListener('scroll', schedulePlacement)
+      win.removeEventListener('resize', schedulePlacement)
+      doc.removeEventListener('pointerdown', onOutsidePress, true)
+      if (frame !== 0) win.cancelAnimationFrame(frame)
+    }
+  }, [open, close])
 
   return (
     <div className="mt-auto" data-frame="checks">
-      <button ref={opener} type="button" className={VIEW_CHIP_OUTLINE_CLASS} aria-expanded={open} aria-controls={id} aria-haspopup="dialog"
-        {...{ popovertarget: id }} onClick={() => setOpen((shown) => !shown)}>
+      <button ref={opener} type="button" className={VIEW_CHIP_OUTLINE_CLASS} aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog"
+        onClick={() => { if (open) close(); else setOpenRoute(routeId) }}>
         <OkIcon id="method-have_true" size={14} decorative testid="method-have_true" />
         {CHECK_LABEL} {premises.length + observations.length}
       </button>
-      <div ref={panel} id={id} {...{ popover: 'auto' }} role="dialog" aria-label={CHECK_LABEL} hidden={!open}
-        className={`ok-float ok-change-preview w-80 max-w-full overflow-auto ${typography.viewPanelBody} text-text-body`}>
-        {open && (
+      {open && (
+        <div ref={panel} id={id} role="dialog" aria-label={CHECK_LABEL} tabIndex={-1}
+          className={`ok-float fixed z-10 left-[var(--ok-change-x)] top-[var(--ok-change-y)] w-80 max-w-[calc(100vw-32px)] max-h-[min(var(--ok-change-h,100vh),calc(100vh-32px))] overflow-auto ${typography.viewPanelBody} text-text-body`}>
           <ul className="m-0 grid list-none gap-2 p-0">
             {premises.map((premise) => (
               <li key={premise.at} className={ICON_ROW}>
@@ -97,13 +128,15 @@ function RouteChecks({ premises, observations }: { premises: Premise[]; observat
             ))}
             {observations.map(({ at, text }) => <li key={at} className="break-words" data-frame="observation" data-view={at}>{text}</li>)}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
 
-function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.Element {
+function RouteCard({ card, model, checksOpen, setOpenRoute }: {
+  card: ViewCard; model: ViewModel; checksOpen: boolean; setOpenRoute: SetOpenRoute
+}): JSX.Element {
   const sets = card.sets ?? []
   const effects = model.links.flatMap((link, i) => link.from === card.id && link.role === 'effect' ? [{ link, i }] : [])
   const premises = premisesOf(card)
@@ -130,8 +163,8 @@ function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.E
             const at = `${card.id}.sets.${i}`
             return (
               <div key={set.id} className="flex min-w-0 flex-nowrap items-center gap-1">
-                <Hover className="min-w-0 truncate" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
-                <Hover className="min-w-0 truncate" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
+                <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
+                <Hover className="min-w-0 break-words" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
                 <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
               </div>
             )
@@ -151,13 +184,15 @@ function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.E
                 words={causal ?? link.effect?.title} wordsAt={`${at}.${causal === undefined ? 'effect.title' : 'causal.text'}`}
                 onKeyDown={(event) => { if (event.key === 'Escape' && event.currentTarget.hasAttribute('aria-describedby')) event.preventDefault() }}>
                 <OkIcon id={glyph} size={14} decorative testid={glyph} />
-                <span className="min-w-0 flex-1 truncate" data-view={headingAt}>{heading}</span>
+                <span className="min-w-0 flex-1 break-words" data-view={headingAt}>{heading}</span>
               </Hover>
             )
           })}
         </div>
       )}
-      {premises.length + observations.length > 0 && <RouteChecks premises={premises} observations={observations} />}
+      {premises.length + observations.length > 0 && (
+        <RouteChecks routeId={card.id} open={checksOpen} setOpenRoute={setOpenRoute} premises={premises} observations={observations} />
+      )}
     </li>
   )
 }
@@ -165,12 +200,13 @@ function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.E
 export function FrameRoutes({ model, routes, heading }: {
   model: ViewModel; routes: ViewCard[]; heading: string
 }): JSX.Element | null {
+  const [openRoute, setOpenRoute] = useState<string | null>(null)
   if (routes.length === 0) return null
   return (
     <section className="grid min-w-0 gap-2">
       <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>{heading}</h3>
       <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
-        {routes.map((card) => <RouteCard key={card.id} card={card} model={model} />)}
+        {routes.map((card) => <RouteCard key={card.id} card={card} model={model} checksOpen={openRoute === card.id} setOpenRoute={setOpenRoute} />)}
       </ul>
     </section>
   )
