@@ -405,6 +405,21 @@ it('PH P7 focuses pressed card details and returns focus on one Escape', () => {
   expect(card).toHaveFocus()
 })
 
+// GUARD (DL 09:4xZ; reproduced green in jsdom, A4 L84222 leg c, 32 rows "Escape closed 0 surfaces, not 1" on the "Where this comes from" chip): open the fold, then Escape.
+it('PH P7 GUARD: after opening "Where this comes from", one Escape closes the details and focus returns to the card', () => {
+  const card = renderCardNode(CARD_ID)
+  fireEvent.click(card)
+  const from = screen.queryByTestId('lane-inspector-from')
+  expect(from, 'this card shows "Where this comes from"').not.toBeNull()
+  const fold = from!.querySelector('button')!
+  fireEvent.click(fold)
+  expect(fold).toHaveAttribute('aria-expanded', 'true')
+  fold.focus()
+  fireEvent.keyDown(fold, { key: 'Escape' })
+  expect(screen.queryByTestId('lane-inspector')).toBeNull()
+  expect(card).toHaveFocus()
+})
+
 it('PH P7 returns focus to the pressed card when its details close by their own X', () => {
   const card = renderCardNode(CARD_ID)
   fireEvent.click(card)
