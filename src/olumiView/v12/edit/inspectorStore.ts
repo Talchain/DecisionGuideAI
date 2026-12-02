@@ -9,6 +9,7 @@ import { dismissMenuForSurface } from '../../look/menuArbiter'
 import type { EditSpec } from './EditForm'
 import { linkAtId } from '../../linkIds'
 import { editorBusy, useLaneEditor } from './editorStore'
+import { useSurfaceOpen } from '../../look/surfaceOpen'
 import type { OutputTab } from '../../../stores/uiStore'
 
 /** What the details panel is showing: a card (by its record id) or a link (by its canvas edge id, `from->to:kind`). */
@@ -135,6 +136,8 @@ export function returnDetailsFocus(closed: Showing | null): void {
   back?.focus({ preventScroll: true })
 }
 export const anySurfaceOpen = (s: Pick<State, 'current' | 'localSheets'>): boolean => s.current !== null || s.localSheets.size > 0
+// The tip layer reads whether a surface is open from the leaf, never from this store (see surfaceOpen.ts).
+useLaneInspector.subscribe((s) => { const open = anySurfaceOpen(s); if (useSurfaceOpen.getState().open !== open) useSurfaceOpen.setState({ open }) })
 
 /** A local pop-up with a close handler shares the canvas surface lifecycle. Other sheets register their presence. */
 export function useLocalBoardSheet(open: boolean, close?: () => void): void {

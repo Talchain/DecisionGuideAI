@@ -22,8 +22,18 @@ export const LEAVES = [
   'src/olumiView/v12/edit/editorStore.ts',
   'src/olumiView/v12/edit/escapeLayers.ts',
   'src/olumiView/linkIds.ts',
+  'src/olumiView/look/surfaceOpen.ts',
 ]
 const EXTS = ['.ts', '.tsx', '.mts', '.js', '.jsx']
+
+/** Edges that must never exist, type-only imports included (the Reasoning tab's copy-scope walk follows those too). L49: Tip → inspectorStore. */
+export const FORBIDDEN = [{ from: 'src/olumiView/look/Tip.tsx', to: 'src/olumiView/v12/edit/' }]
+export function forbiddenEdges(file, source, files) {
+  const rules = FORBIDDEN.filter((r) => r.from === file)
+  if (rules.length === 0) return []
+  const all = ts.preProcessFile(source, true, true).importedFiles.map((i) => resolve(file, i.fileName, files)).filter(Boolean)
+  return rules.flatMap((r) => all.filter((t) => t.startsWith(r.to)).map((t) => ({ from: file, to: t })))
+}
 
 /** The module specifiers a file imports at runtime (value imports and re-exports). */
 export function runtimeImports(file, source) {
@@ -126,6 +136,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     hits += leaves.length
   }
   for (const f of LEAVES) if (!graph.has(f)) { console.log(`${f} R-stale (no tracked file)`); hits++ }
+  const trackedSet = new Set(tracked)
+  for (const { from } of FORBIDDEN) {
+    if (!trackedSet.has(from)) { console.log(`${from} R-stale (no tracked file)`); hits++; continue }
+    for (const e of forbiddenEdges(from, readFileSync(from, 'utf8'), trackedSet)) { console.log(`${e.from} → ${e.to} R-forbidden-edge`); hits++ }
+  }
   console.log(`cycles: ${hits} leaf hits`)
   if (hits > 0) process.exitCode = 1
 }

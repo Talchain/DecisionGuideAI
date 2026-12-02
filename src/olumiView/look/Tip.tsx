@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom'
 import { typography } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
-import { anySurfaceOpen, useLaneInspector } from '../v12/edit/inspectorStore'
+import { useSurfaceOpen } from './surfaceOpen'
 import { placeFloat } from './placeFloat'
 
 export { TIP_GAP } from './placeFloat'
@@ -81,18 +81,18 @@ const onBoard = (el: Element): boolean =>
 
 export function useTipDelay(delay = TIP_DELAY) {
   const lane = isOlumiCoreLane()
-  const blocked = useLaneInspector((s) => lane && anySurfaceOpen(s))
+  const blocked = useSurfaceOpen((s) => lane && s.open)
   const [active, setActive] = useState<{ text: string; rect: DOMRect; element: HTMLElement; itemId?: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const close = useRef<() => void>(() => {})
   close.current = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setActive(null) }
   const mine = useRef(() => close.current())
   const showTooltip = (text: string, element: HTMLElement, itemId?: string, immediate = false) => {
-    if (lane && onBoard(element) && anySurfaceOpen(useLaneInspector.getState())) return
+    if (lane && onBoard(element) && useSurfaceOpen.getState().open) return
     if (timer.current) clearTimeout(timer.current)
     const show = () => {
       timer.current = null
-      if (lane && onBoard(element) && anySurfaceOpen(useLaneInspector.getState())) return
+      if (lane && onBoard(element) && useSurfaceOpen.getState().open) return
       const current = openTip
       if (current !== null && current.close !== mine.current) {
         if (current.focusedNote && current.element === element && !immediate) return

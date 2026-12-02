@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cyclesOf, LEAVES, loopIn, runtimeImports } from '../check-cycles.mjs'
+import { cyclesOf, forbiddenEdges, LEAVES, loopIn, runtimeImports } from '../check-cycles.mjs'
 
 describe('cycle guard', () => {
   it('counts value imports and re-exports, never type-only imports or dynamic import()', () => {
@@ -27,6 +27,14 @@ describe('cycle guard', () => {
     expect(cycles).toHaveLength(1)
     expect(cycles[0]!.filter((f: string) => LEAVES.includes(f))).toHaveLength(3)
     expect(loopIn(graph, cycles[0]!)).toEqual(['src/olumiView/look/icons.tsx', 'src/olumiView/look/Tip.tsx', 'src/olumiView/v12/edit/inspectorStore.ts', 'src/olumiView/look/icons.tsx'])
+  })
+
+  it('Tip never imports the editor store, not even for a type (the copy-scope walk follows type imports)', () => {
+    const files = new Set(['src/olumiView/look/Tip.tsx', 'src/olumiView/v12/edit/inspectorStore.ts', 'src/olumiView/look/surfaceOpen.ts'])
+    expect(forbiddenEdges('src/olumiView/look/Tip.tsx', "import { anySurfaceOpen } from '../v12/edit/inspectorStore'", files))
+      .toEqual([{ from: 'src/olumiView/look/Tip.tsx', to: 'src/olumiView/v12/edit/inspectorStore.ts' }])
+    expect(forbiddenEdges('src/olumiView/look/Tip.tsx', "import type { S } from '../v12/edit/inspectorStore'", files)).toHaveLength(1)
+    expect(forbiddenEdges('src/olumiView/look/Tip.tsx', "import { useSurfaceOpen } from './surfaceOpen'", files)).toEqual([])
   })
 
   it('L49 fix: with the store resolving links from the leaf, the loop is gone', () => {
