@@ -2,12 +2,15 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
+import { getPagePerson, setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
+import { resetWrites } from '../../../../olumiCore/team/writes'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { QUESTION } from '../../../layout'
+import { useModelNotice } from '../../../notice'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
 import { useLaneInspector } from '../../edit/inspectorStore'
@@ -64,6 +67,69 @@ afterEach(() => {
   useDockFrontsOlumi.getState().set(false)
   vi.unstubAllEnvs()
   vi.resetAllMocks()
+})
+
+describe('a Frame route’s waits-on figure', () => {
+  // Core schema.ts:80 and :432-436 (15e9c8ecb): sets[].id and run.waits_on.items[].id identify the same figure record.
+  const wait = {
+    id: 'wait_training_hours', text: 'Training hours', title: 'Hours of training per person',
+    answer: false, unknown: null, edit: { prompt: 'How many hours?', ask: 'Type the number of hours.' },
+  }
+  const figure = { text: 'Not sized yet', title: 'Training input still needed' }
+  const option: ViewCard = { ...route, sets: [
+    { id: wait.id, lever: 'factor', label: wait.text, figure, whose: 'theirs', author: null },
+    { id: 'wait_training_hours_extra', lever: 'factor', label: 'Preparation hours', figure, whose: 'theirs', author: null },
+  ] }
+  const view = viewOf([option], {
+    run: { ...fx.model!.run!, waits_on: { head: 'The result is waiting', label: 'Still to size', text: 'Waiting for', items: [wait] } },
+  })
+  const editLabel = `Give a figure for ${wait.title}`
+
+  it('opens the matching wait’s editor beside the set hovers and offers no edit for an unmatched set', () => {
+    page(view)
+    const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
+    const label = within(changes).getByText(wait.text)
+    const row = label.parentElement!
+    const button = within(row).getByRole('button', { name: editLabel })
+    expect(within(changes).getAllByRole('button')).toEqual([button])
+    for (const hover of [label, within(row).getByText(figure.text)]) {
+      expect(hover).toHaveAttribute('tabindex', '0')
+      expect(hover).not.toContainElement(button)
+    }
+    const unmatched = within(changes).getByText('Preparation hours').parentElement!
+    expect(within(unmatched).queryByRole('button')).toBeNull()
+    fireEvent.click(button)
+    expect(within(row).getByRole('textbox', { name: wait.edit.prompt })).toHaveFocus()
+  })
+
+  it('posts typed 10 to the record id from Core’s run.waits_on.items[].id', async () => {
+    const previousPerson = getPagePerson()
+    const { notice } = useModelNotice.getState()
+    const posts = vi.fn()
+    setPagePerson(view.you_id)
+    setTeamFetch(async (url, init) => {
+      if (String(url) === '/api/me') return Response.json({ me: { id: view.you_id } })
+      if (init?.method !== 'POST') return Response.json(view)
+      posts(String(url), JSON.parse(String(init.body)))
+      return Response.json({ version: 7, n: 7, receipt: 'saved' }, { status: 201 })
+    })
+    try {
+      page(view)
+      fireEvent.click(screen.getByRole('button', { name: editLabel }))
+      fireEvent.change(screen.getByRole('textbox', { name: wait.edit.prompt }), { target: { value: '10' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set figure' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: editLabel })).toBeInTheDocument())
+      expect(posts).toHaveBeenCalledTimes(1)
+      expect(posts).toHaveBeenCalledWith(`/api/scenarios/${view.id}/edit`, {
+        base: view.model!.edit_base, quantity: wait.id, typed: '10', op: expect.any(String),
+      })
+    } finally {
+      setTeamFetch(null)
+      setPagePerson(previousPerson)
+      useModelNotice.setState({ notice })
+      resetWrites()
+    }
+  })
 })
 
 describe('the Frame page', () => {

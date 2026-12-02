@@ -10,8 +10,9 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import type { View, ViewModel } from '../client'
+import effects from '../fixtures/r5/effects.view3.json'
 import { ViewChances } from '../ViewChances'
 import { BEHIND_SHOWN } from '../layout'
 import { useViewStore } from '../store'
@@ -23,6 +24,32 @@ afterEach(() => { cleanup(); useViewStore.setState({ uuid: null, sid: null, view
 const worth = base.run!.science[0]!
 const model: ViewModel = { ...base, run: { ...base.run!, science: [0, 1, 2, 3].map((k) => ({ ...worth, id: `W${k}`, line: `${worth.line} (${k})` })) } }
 const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+it.each([false, true])('Analysis offers each wait’s own edit separately from its hover (all_withheld=%s)', (allWithheld) => {
+  const fixture = effects as unknown as View
+  // Core schema.ts:80 (15e9c8ecb): run.waits_on.items supplies id, text, title and edit for each wait.
+  const item = {
+    id: 'wait_training_hours', text: 'Training hours', title: 'Hours of training per person',
+    answer: false, unknown: null, edit: { prompt: 'How many hours?', ask: 'Type the number of hours.' },
+  }
+  const readOnly = { ...item, id: 'wait_trainer_count', text: 'Trainer count', title: 'Number of trainers', edit: null }
+  const model: ViewModel = { ...fixture.model!, run: {
+    ...fixture.model!.run!, all_withheld: allWithheld,
+    waits_on: { head: 'The result is waiting', label: 'Still to size', text: 'Waiting for', items: [item, readOnly] },
+  } }
+  useViewStore.setState({ sid: fixture.id, view: { ...fixture, model }, at: null })
+  useMe.setState({ me: { id: fixture.you_id, name: fixture.you }, status: 'ready' })
+  const { getByTestId } = render(<ViewChances model={model} />)
+  const waits = within(getByTestId(allWithheld ? 'view-run-waits-headline' : 'view-run-waits-on'))
+  const button = waits.getByRole('button', { name: `Give a figure for ${item.title}` })
+  expect(waits.getAllByRole('button')).toEqual([button])
+  const hover = waits.getByText(item.text).parentElement!
+  expect(hover).toHaveAttribute('tabindex', '0')
+  expect(hover).not.toContainElement(button)
+  expect(waits.getByText(readOnly.text)).toBeInTheDocument()
+  fireEvent.click(button)
+  expect(waits.getByRole('textbox', { name: item.edit.prompt }).closest('form')?.closest('p')).toBeNull()
+})
 
 describe('Analysis in the previous PoC\'s sections', () => {
   it('order: the chances box, then Behind this result, then the notes; each option and the lead sit in the chances box', () => {
