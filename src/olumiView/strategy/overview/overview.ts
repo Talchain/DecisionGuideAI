@@ -4,10 +4,11 @@
  * sentence, "<who> added evidence") and its holders. No word, count or order is made here; a View without the key has no overview.
  */
 import type { View } from '../../client'
+import type { Family } from '../../look/kindShape'
 
 type Section = NonNullable<View['strategy']>['overview']['sections'][number]
 type Line = Section['lines'][number]
-export type Family = 'question' | 'aim' | 'option' | 'factor' | 'risk' | 'item'
+export type { Family } from '../../look/kindShape'
 export type Holder = { id: string; name: string }
 export type Row = { id: string; family: Family; title: string; pill: string; info: boolean; holders: Holder[] }
 export type Group = { id: string; heading: string; count: number | null; rows: Row[]; empty: string }
