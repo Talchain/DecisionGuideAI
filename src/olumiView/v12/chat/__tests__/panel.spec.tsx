@@ -406,6 +406,7 @@ describe('the conversation ends at its newest turn', () => {
       turn: null,
       model: {
         ...view.model!,
+        edit_base: 7,
         trial_questions: [],
         questions: [firstQuestion, {
           ...requested, about: null, role: 'due', unit: 'day',
@@ -425,8 +426,8 @@ describe('the conversation ends at its newest turn', () => {
     const shown = q(sheet, 'view-model-question-text-1')
     expect(shown).toBeVisible()
     expect(shown).toHaveTextContent(requested.text)
-  // CHANGED BY DESIGN (chip opens expanded): open shows every question, numbered; the requested one is the current step.
-  expect(shown!.closest('li')).toHaveAttribute('aria-current', 'step')
+    // CHANGED BY DESIGN (chip opens expanded): open shows every question, numbered; the requested one is the current step.
+    expect(shown!.closest('li')).toHaveAttribute('aria-current', 'step')
     expect([...sheet.querySelectorAll('button')].find((button) => button.textContent === '31 March')).toBeVisible()
   })
 
