@@ -30,13 +30,13 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
     void takeMove(served.turn, served.next).then((sent) => { if (sent) setSkipped(true) })
   }
   return (
-    <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2" data-testid="frame-pass"
+    <section className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-panel-border bg-panel px-2 py-1" data-testid="frame-pass"
       data-view={`chat.${answerIndex}.answer.next.move`}>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1">
         <span className="inline-flex shrink-0 text-text-light"><OkIcon id="method-mark" size={14} decorative inherit /></span>
-        <h2 className={`${typography.viewPanelHeadline} m-0 text-text-header`}>Sharpen the frame</h2>
+        <h2 className={`${typography.viewPanelHeading} m-0 text-text-header`}>Sharpen the frame</h2>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1">
         <button type="button" disabled={busy || sid === null} className={VIEW_CHIP_CLASS} onClick={start}>
           Start pre-mortem
         </button>

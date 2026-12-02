@@ -1,9 +1,13 @@
+import { useEffect, useId, useRef, useState } from 'react'
 import { typography } from '../../../styles/typography'
+import { VIEW_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
 import { QUESTION } from '../../layout'
 import { Hover } from '../../look/Hover'
-import { OkIcon } from '../../look/icons'
+import { ICONS, OkIcon } from '../../look/icons'
+import { placeFloat } from '../../look/placeFloat'
 import { OlumiMark, PersonMark } from '../cards/marks'
+import { useEscapeLayer } from '../edit/escapeLayers'
 
 type Whose = 'olumi' | 'mixed' | 'theirs'
 type Premise = { at: string; text: string; words?: string | null; wordsAt: string; whose?: Whose; authorAt: string }
@@ -42,18 +46,78 @@ function premisesOf(card: ViewCard): Premise[] {
   return premises.sort((a, b) => priority(a) - priority(b))
 }
 
-const ROW = 'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 break-words'
 const ICON_ROW = 'flex min-w-0 flex-nowrap items-start gap-2'
-const DETAIL = `${typography.viewPanelBody} grid gap-1 border-t border-panel-border pt-2 text-text-body`
+const DETAIL = `${typography.viewPanelBody} grid min-w-0 gap-1 border-t border-panel-border pt-1 text-text-body`
+const EFFECT_ROW = 'flex min-w-0 flex-nowrap items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
+const CHECK_LABEL = 'To check'
+
+function RouteChecks({ premises, observations }: { premises: Premise[]; observations: { at: string; text: string }[] }): JSX.Element {
+  const id = useId()
+  const opener = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const popover = panel.current
+    if (popover === null) return
+    const toggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === 'closed') {
+        setOpen(false)
+        return
+      }
+      const anchor = opener.current
+      if (anchor !== null) placeFloat(popover, { element: anchor },
+        { x: '--ok-change-x', y: '--ok-change-y', height: '--ok-change-h' }, 'self')
+    }
+    popover.addEventListener('toggle', toggle)
+    return () => popover.removeEventListener('toggle', toggle)
+  }, [])
+  useEscapeLayer(open, () => {
+    panel.current?.hidePopover?.()
+    setOpen(false)
+    opener.current?.focus({ preventScroll: true })
+  })
+
+  return (
+    <div className="mt-auto" data-frame="checks">
+      <button ref={opener} type="button" className={VIEW_CHIP_OUTLINE_CLASS} aria-expanded={open} aria-controls={id} aria-haspopup="dialog"
+        {...{ popovertarget: id }} onClick={() => setOpen((shown) => !shown)}>
+        <OkIcon id="method-have_true" size={14} decorative testid="method-have_true" />
+        {CHECK_LABEL} {premises.length + observations.length}
+      </button>
+      <div ref={panel} id={id} {...{ popover: 'auto' }} role="dialog" aria-label={CHECK_LABEL} hidden={!open}
+        className={`ok-float ok-change-preview w-80 max-w-full overflow-auto ${typography.viewPanelBody} text-text-body`}>
+        {open && (
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {premises.map((premise) => (
+              <li key={premise.at} className={ICON_ROW}>
+                <Hover className="min-w-0 break-words" words={premise.words} wordsAt={premise.wordsAt} data-view={premise.at}>{premise.text}</Hover>
+                {premise.whose === undefined ? null : <span className="inline-flex shrink-0 gap-1" data-view={premise.authorAt}><Provenance whose={premise.whose} words={premise.words} /></span>}
+              </li>
+            ))}
+            {observations.map(({ at, text }) => <li key={at} className="break-words" data-frame="observation" data-view={at}>{text}</li>)}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.Element {
   const sets = card.sets ?? []
   const effects = model.links.flatMap((link, i) => link.from === card.id && link.role === 'effect' ? [{ link, i }] : [])
   const premises = premisesOf(card)
-  const observations = new Set<string>()
+  const seen = new Set<string>()
+  // Core view.ts nextTestFor supplies rows[].next_test through next-test.ts.
+  const observations = (card.rows ?? []).flatMap((row, i) => {
+    const text = row.kind === 'none' ? row.next_test : undefined
+    if (!text?.trim() || seen.has(text)) return []
+    seen.add(text)
+    return [{ at: `${card.id}.rows.${i}.next_test`, text }]
+  })
 
   return (
-    <li className="grid min-w-0 content-start gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2" data-testid={`frame-route-${card.id}`}>
+    <li className="flex min-w-0 flex-col gap-1 rounded-lg border border-panel-border bg-panel px-3 py-2" data-testid={`frame-route-${card.id}`}>
       <h4 className={`${typography.viewPanelHeadline} ${ICON_ROW} m-0 text-text-header`}>
         <span className="inline-flex shrink-0" data-view={`${card.id}.family`}><OkIcon id="option" size={14} decorative /></span>
         <span className="min-w-0 flex-1 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
@@ -65,49 +129,35 @@ function RouteCard({ card, model }: { card: ViewCard; model: ViewModel }): JSX.E
           {sets.map((set, i) => {
             const at = `${card.id}.sets.${i}`
             return (
-              <div key={set.id} className={ROW}>
-                <span data-view={`${at}.label`}>{set.label}</span>
-                <Hover words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
-                <span className="inline-flex gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
+              <div key={set.id} className="flex min-w-0 flex-nowrap items-center gap-1">
+                <Hover className="min-w-0 truncate" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
+                <Hover className="min-w-0 truncate" words={set.figure.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure.text}</Hover>
+                <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}><Provenance whose={set.whose} words={set.author} /></span>
               </div>
             )
           })}
           {effects.map(({ link, i }) => {
             const at = `model.links.${i}`
+            const isQuestion = link.to === QUESTION
             const target = model.cards.find((c) => c.id === link.to)
+            const heading = isQuestion ? model.question.text : target?.heading
+            const headingAt = isQuestion ? 'model.question.text' : target && `${target.id}.heading`
+            // The sign describes the target's measure. The registry gives every direction the same grey.
+            const glyph = link.direction === 'raises' ? 'link-raises' : link.direction === 'lowers' ? 'link-lowers' : 'model-link-to'
+            const causal = link.causal?.text?.trim() ? link.causal.text : undefined
             return (
-              <div key={i} className={ICON_ROW} data-view={`${at}.role`}>
-                <OkIcon id="model-link-to" size={14} decorative />
-                <span className="min-w-0 flex-1 break-words">
-                  {link.causal?.text?.trim() ? <span data-view={`${at}.causal.text`}>{link.causal.text}</span> : <>
-                    {target != null ? <span data-view={`${target.id}.heading`}>{target.heading}</span>
-                      : link.to === QUESTION ? <span data-view="model.question.text">{model.question.text}</span> : null}
-                    {link.label ? <> <span data-view={`${at}.label`}>{link.label}</span></> : null}
-                    {link.effect == null ? null : <> <Hover words={link.effect.title} wordsAt={`${at}.effect.title`} data-view={`${at}.effect.text`}>{link.effect.text}</Hover></>}
-                  </>}
-                </span>
-              </div>
+              <Hover as="div" key={i} className={EFFECT_ROW} data-view={`${at}.role`} role="group"
+                aria-label={[ICONS[glyph].hover, heading].filter(Boolean).join(' ')}
+                words={causal ?? link.effect?.title} wordsAt={`${at}.${causal === undefined ? 'effect.title' : 'causal.text'}`}
+                onKeyDown={(event) => { if (event.key === 'Escape' && event.currentTarget.hasAttribute('aria-describedby')) event.preventDefault() }}>
+                <OkIcon id={glyph} size={14} decorative testid={glyph} />
+                <span className="min-w-0 flex-1 truncate" data-view={headingAt}>{heading}</span>
+              </Hover>
             )
           })}
         </div>
       )}
-      {premises.length === 0 ? null : (
-        <ul aria-label="Assumptions to challenge" className={`${DETAIL} m-0 list-none px-0 pb-0`} data-frame="assumptions">
-          {premises.map((premise) => (
-            <li key={premise.at} className={ICON_ROW}>
-              {premise.whose === undefined ? null : <span className="inline-flex shrink-0 gap-1" data-view={premise.authorAt}><Provenance whose={premise.whose} words={premise.words} /></span>}
-              <Hover className="min-w-0 flex-1 break-words" words={premise.words} wordsAt={premise.wordsAt} data-view={premise.at}>{premise.text}</Hover>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Core view.ts nextTestFor supplies rows[].next_test through next-test.ts. */}
-      {card.rows?.map((row, i) => {
-        const text = row.kind === 'none' ? row.next_test : undefined
-        if (!text?.trim() || observations.has(text)) return null
-        observations.add(text)
-        return <p key={i} className={`${DETAIL} m-0 break-words`} data-frame="observation" data-view={`${card.id}.rows.${i}.next_test`}>{text}</p>
-      })}
+      {premises.length + observations.length > 0 && <RouteChecks premises={premises} observations={observations} />}
     </li>
   )
 }
@@ -119,7 +169,7 @@ export function FrameRoutes({ model, routes, heading }: {
   return (
     <section className="grid min-w-0 gap-2">
       <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>{heading}</h3>
-      <ul className="m-0 grid list-none grid-cols-2 items-start gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
+      <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
         {routes.map((card) => <RouteCard key={card.id} card={card} model={model} />)}
       </ul>
     </section>

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
+import { QUESTION } from '../../../layout'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
 import { useLaneInspector } from '../../edit/inspectorStore'
@@ -79,7 +80,7 @@ describe('the Frame page', () => {
     expect(screen.queryByText('A factor')).toBeNull()
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent('4 cards')
     expect(screen.getByTestId('frame-card-count')).toHaveAttribute('data-view', 'model.cards')
-    expect(screen.getByTestId('frame-routes')).toHaveClass('grid-cols-2')
+    expect(screen.getByTestId('frame-routes')).toHaveClass('grid-cols-2', 'items-stretch')
     const explore = screen.getByRole('button', { name: 'Explore the model' })
     expect(explore).toHaveAttribute('data-testid', 'frame-full-graph')
     expect(explore).toHaveClass('bg-success')
@@ -327,7 +328,7 @@ describe('Framing v3', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('shows route sets and outgoing effects before Olumi and mixed premises, then the served observation', () => {
+  it('shows route sets and outgoing effects with one To check chip for verbatim assumptions and the observation', async () => {
     const option = card({
       ...route,
       headline: { state: 'chance', text: 'About 51% chance', rank: 1 },
@@ -350,20 +351,53 @@ describe('Framing v3', () => {
     expect(drawn.firstElementChild).toHaveTextContent(route.heading)
     expect(drawn).not.toHaveTextContent(/chance|51%|rank|best/i)
     expect(drawn.querySelector('[data-view="opt_a.olumi.title"] [data-olumi-mark]')).toBeInTheDocument()
-    expect(Array.from(drawn.children).slice(1).map((section) => section.getAttribute('data-frame'))).toEqual(['changes', 'assumptions', 'observation'])
+    expect(Array.from(drawn.children).slice(1).map((section) => section.getAttribute('data-frame'))).toEqual(['changes', 'checks'])
     expect(within(drawn).getByText('People on the team')).toHaveAttribute('data-view', 'opt_a.sets.0.label')
     expect(within(drawn).getByText('2 people')).toHaveAttribute('data-view', 'opt_a.sets.0.figure.text')
     expect(drawn.querySelector('[data-view="opt_a.sets.0.whose"] [data-olumi-mark]')).toBeInTheDocument()
-    expect(within(drawn).getByText('More cover')).toHaveAttribute('data-view', 'model.links.0.label')
-    expect(drawn).not.toHaveTextContent(/Unrelated reason|Incoming effect/)
-    const assumptions = within(drawn).getByRole('list', { name: 'Assumptions to challenge' })
-    expect(within(assumptions).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Training takes time', 'Shared training range', 'Existing capacity'])
-    expect(within(assumptions).getByText('Training takes time')).toHaveAttribute('data-view', 'opt_a.premises.1.text')
-    const mixed = within(assumptions).getByText('Shared training range')
+    expect(drawn.querySelectorAll('[data-view$=".role"]')).toHaveLength(1)
+    expect(within(drawn).getByText(mine.heading)).toHaveAttribute('data-view', `${mine.id}.heading`)
+    expect(drawn).not.toHaveTextContent(/More cover|Unrelated reason|Incoming effect/)
+    const chip = within(drawn).getByRole('button', { name: 'To check 4' })
+    expect(within(chip).getByTestId('method-have_true')).toBeInTheDocument()
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+    for (const text of ['Training takes time', 'Shared training range', 'Existing capacity', testText]) {
+      expect(within(drawn).queryByText(text)).not.toBeInTheDocument()
+    }
+    const user = userEvent.setup()
+    await user.click(chip)
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    const checks = within(screen.getByRole('dialog', { name: 'To check' })).getByRole('list')
+    expect(within(checks).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Training takes time', 'Shared training range', 'Existing capacity', testText])
+    const training = within(checks).getByText('Training takes time')
+    expect(training).toHaveAttribute('data-view', 'opt_a.premises.1.text')
+    expect(training.closest('li')?.querySelector('[data-olumi-mark]')).toBeInTheDocument()
+    const mixed = within(checks).getByText('Shared training range')
     expect(mixed).toHaveAttribute('data-view', 'opt_a.rests_on.m.label')
     expect(mixed.closest('li')?.querySelectorAll('[data-olumi-mark], [data-person-mark]')).toHaveLength(2)
-    expect(within(drawn).getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
+    const existing = within(checks).getByText('Existing capacity')
+    expect(existing.closest('li')?.querySelector('[data-person-mark]')).toBeInTheDocument()
+    const observation = within(checks).getByText(testText)
+    expect(observation).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
+    expect(observation.closest('li')?.querySelector('[data-olumi-mark], [data-person-mark]')).toBeNull()
     expect(screen.getByTestId('frame-route-opt_b').children).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+    expect(chip).toHaveFocus()
+    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
+  })
+
+  it('docks the framing pass with Explore and lets the user skip it without a write', () => {
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
+    page({ ...viewOf([mine, route]), chat: [answered({ next })] })
+    const explore = screen.getByTestId('frame-full-graph')
+    const pass = screen.getByTestId('frame-pass')
+    expect(explore.closest('footer')).toContainElement(pass)
+    expect(pass).not.toHaveTextContent('1 of 5')
+    fireEvent.click(within(pass).getByRole('button', { name: 'Skip' }))
+    expect(screen.queryByTestId('frame-pass')).not.toBeInTheDocument()
+    expect(explore).toBeInTheDocument()
+    expect(writes.move).not.toHaveBeenCalled()
   })
 
   // S4 red-first rows (pass card Core-only brief): the press reaches Core's own move route, and nothing renders without a served move.
@@ -402,11 +436,12 @@ describe('Framing v3', () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
     page(viewOf([mine, option]))
     const frame = screen.getByTestId('frame-page')
-    expect(within(frame).getByText('Training takes time')).toBeInTheDocument()
+    fireEvent.click(within(frame).getByRole('button', { name: 'To check 1' }))
+    expect(within(screen.getByRole('dialog', { name: 'To check' })).getByText('Training takes time')).toBeInTheDocument()
     expect(frame).not.toHaveTextContent(/\bPremise\b/i)
   })
 
-  it('a served next_test is drawn on its route card whatever any chat or floor text contains', () => {
+  it('a served next_test stays in its route checks whatever any chat or floor text contains', () => {
     const floorText = 'Ask a second team how long the same training takes.'
     const turn = answered({ answer: [{ text: `We could check this. ${testText}` }] })
     const option = card({ ...route, rows: [nextRow(testText), nextRow(floorText), nextRow(testText)] })
@@ -418,9 +453,13 @@ describe('Framing v3', () => {
       floor: [{ job: 42, at: '2026-12-01T12:00:00Z', by: 'Person', by_id: 'person', said: 'What else?', text: floorText }],
     })
     const firstRoute = within(screen.getByTestId('frame-route-opt_a'))
-    expect(firstRoute.getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
-    expect(firstRoute.getByText(floorText)).toHaveAttribute('data-view', 'opt_a.rows.1.next_test')
-    expect(within(screen.getByTestId('frame-route-opt_b')).getByText(testText)).toHaveAttribute('data-view', 'opt_b.rows.0.next_test')
+    fireEvent.click(firstRoute.getByRole('button', { name: 'To check 2' }))
+    const firstChecks = within(firstRoute.getByRole('dialog', { name: 'To check' }))
+    expect(firstChecks.getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
+    expect(firstChecks.getByText(floorText)).toHaveAttribute('data-view', 'opt_a.rows.1.next_test')
+    const otherRoute = within(screen.getByTestId('frame-route-opt_b'))
+    fireEvent.click(otherRoute.getByRole('button', { name: 'To check 1' }))
+    expect(within(otherRoute.getByRole('dialog', { name: 'To check' })).getByText(testText)).toHaveAttribute('data-view', 'opt_b.rows.0.next_test')
   })
 
   it("two served premises with identical text and different ids both render; within a whose group they keep Core's order", () => {
@@ -441,36 +480,67 @@ describe('Framing v3', () => {
       ],
     })
     page(viewOf([option]))
-    const assumptions = within(screen.getByRole('list', { name: 'Assumptions to challenge' }))
+    fireEvent.click(screen.getByRole('button', { name: 'To check 5' }))
+    const assumptions = within(within(screen.getByRole('dialog', { name: 'To check' })).getByRole('list'))
     expect(assumptions.getAllByText(sameText).map((entry) => entry.getAttribute('data-view')))
       .toEqual(['opt_a.premises.1.text', 'opt_a.premises.2.text'])
     expect(assumptions.getAllByRole('listitem').map((item) => item.textContent))
       .toEqual([sameText, sameText, 'Training sessions are shared', 'A staff member is available', 'Training can start in May'])
   })
 
-  it("each effect line's icon and text are one no-wrap leading group, with the text in a min-w-0 flex-1 span", () => {
+  it('uses grey direction glyphs and registry names, with Core effect words on hover and keyboard focus only', async () => {
     const causalText = 'More time spent on training reduces the hours available to handle incoming work in the first month.'
     const baseLink: ViewLink = { ...fx.model!.links[0]!, from: route.id, to: mine.id, role: 'effect', causal: null, effect: null }
     const links: ViewLink[] = [
-      { ...baseLink, causal: {
+      { ...baseLink, direction: 'raises', causal: {
         sign: 'decreases', of: 'choosing_from', target: mine.heading, disputed: false, author: null, text: causalText,
         strength: { state: 'in_words', figure: null, low: null, likely: null, high: null, unit: null, per: null, share: null, relative_to: null },
-      } },
-      { ...baseLink, to: limit.id, label: 'More cover', effect: { text: 'Two extra shifts', title: 'Expected cover', figure: '2' } },
+      }, effect: { text: 'Unused effect text', title: 'Unused fallback', figure: '2' } },
+      { ...baseLink, direction: 'lowers', to: limit.id, label: 'More cover', effect: { text: 'Two extra shifts', title: 'Expected cover', figure: '2' } },
+      { ...baseLink, direction: 'depends', to: QUESTION },
+      { ...baseLink, direction: undefined, to: mine.id },
     ]
     page(viewOf([route, mine, limit], { links }))
-    const lines = [...screen.getByTestId('frame-route-opt_a').querySelectorAll('[data-view$=".role"]')]
-    expect(lines).toHaveLength(2)
-    for (const line of lines) {
-      expect(line).toHaveClass('flex', 'flex-nowrap', 'items-start')
+    const drawn = screen.getByTestId('frame-route-opt_a')
+    const lines = [...drawn.querySelectorAll<HTMLElement>('[data-view$=".role"]')]
+    const ids = ['link-raises', 'link-lowers', 'model-link-to', 'model-link-to'] as const
+    expect(lines).toHaveLength(ids.length)
+    for (const [i, line] of lines.entries()) {
+      expect(line).toHaveClass('flex', 'flex-nowrap')
       expect(line.children).toHaveLength(2)
       const [icon, text] = Array.from(line.children)
-      expect(icon).toHaveClass('shrink-0')
+      expect(icon).toHaveAttribute('data-testid', ids[i])
+      expect(icon).toHaveClass('shrink-0', 'text-text-light')
+      expect(icon!.className).toBe(lines[0]!.firstElementChild!.className)
       expect(icon).toHaveAttribute('aria-hidden', 'true')
-      expect(text!.tagName).toBe('SPAN')
-      expect(text).toHaveClass('min-w-0', 'flex-1', 'break-words')
+      expect(text).toHaveClass('min-w-0', 'flex-1', 'truncate')
     }
-    expect(lines[0]!.lastElementChild).toHaveTextContent(causalText)
-    expect(lines[1]!.lastElementChild).toHaveTextContent('Spend cap More cover Two extra shifts')
+    expect(lines[0]).toHaveAccessibleName(`Increases ${mine.heading}`)
+    expect(lines[1]).toHaveAccessibleName(`Decreases ${limit.heading}`)
+    expect(lines[2]!.lastElementChild).toHaveTextContent(fx.model!.question.text)
+    expect(drawn).not.toHaveTextContent(causalText)
+    expect(drawn).not.toHaveTextContent(/Expected cover|Two extra shifts|More cover|Unused fallback|Unused effect text/)
+    expect(screen.queryByText(causalText)).not.toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.hover(lines[0]!)
+    const hovered = await screen.findByRole('tooltip')
+    expect(hovered).toHaveTextContent(causalText)
+    expect(hovered).toHaveAttribute('data-view', 'model.links.0.causal.text')
+    await user.unhover(lines[0]!)
+    expect(screen.queryByText(causalText)).not.toBeInTheDocument()
+    const routeMark = within(drawn).getByRole('img', { name: OLUMI.title })
+    act(() => routeMark.focus())
+    await user.tab()
+    expect(lines[0]).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(causalText)
+    await user.tab()
+    expect(lines[1]).toHaveFocus()
+    const fallback = await screen.findByRole('tooltip')
+    expect(fallback).toHaveTextContent('Expected cover')
+    expect(fallback).toHaveAttribute('data-view', 'model.links.1.effect.title')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(lines[1]).toHaveFocus()
   })
 })

@@ -91,7 +91,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
     <div className="flex h-full min-h-0 flex-col" data-testid="frame-page">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl content-start gap-4 px-4 pb-4 pt-16 lg:px-6">
-          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
           <section className="grid min-w-0 gap-1" aria-label={FRAME_WORDS.decision}>
             <span className={`${typography.viewPanelHeading} text-text-light`}>{FRAME_WORDS.decision}</span>
             <h2 className={`${typography.h5} m-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
@@ -112,10 +111,11 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2 lg:px-6">
-          <span className={`${typography.viewPanelMeta} text-text-light`} data-testid="frame-card-count" data-view="model.cards">
+          <span className={`${typography.viewPanelMeta} whitespace-nowrap text-text-light`} data-testid="frame-card-count" data-view="model.cards">
             {model.cards.length} {model.cards.length === 1 ? 'card' : 'cards'}
           </span>
-          <button type="button" className={`${typography.viewPanelHeadline} ${controls.actColours} inline-flex items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
+          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
+          <button type="button" className={`${typography.viewPanelHeadline} ${controls.actColours} ml-auto inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
             data-testid="frame-full-graph" onClick={onClose}>
             {FRAME_WORDS.explore}<OkIcon id="model-link-to" size={14} decorative inherit />
           </button>
