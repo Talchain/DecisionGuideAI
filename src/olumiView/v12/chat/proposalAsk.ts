@@ -36,3 +36,15 @@ export function askVersionReview(id: number): boolean {
   useUIStore.getState().forceActivateOutputTab('olumi')
   return true
 }
+
+export const useQuestionAsk = create<{ key: string | null; n: number }>(() => ({ key: null, n: 0 }))
+
+export function clearQuestionAsk(): void {
+  useQuestionAsk.setState({ key: null })
+}
+
+export function askQuestion(key: string): boolean {
+  useQuestionAsk.setState(({ n }) => ({ key, n: n + 1 }))
+  useUIStore.getState().forceActivateOutputTab('olumi')
+  return true
+}

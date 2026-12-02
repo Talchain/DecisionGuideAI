@@ -7,13 +7,15 @@ import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import { getPagePerson, setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
 import { resetWrites } from '../../../../olumiCore/team/writes'
-import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
+import { useUIStore } from '../../../../stores/uiStore'
+import type { View, ViewCard, ViewLink, ViewModel, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { giveFigureLabel } from '../../../FigureEdit'
 import { QUESTION } from '../../../layout'
 import { useModelNotice } from '../../../notice'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
+import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { FramePage } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
@@ -34,6 +36,11 @@ const mine = card({ id: 'aim_mine', family: 'goal', heading: 'Pay back within 12
 const olumiAim = card({ id: 'aim_olumi', family: 'goal', heading: 'Payback time within one year', olumi: OLUMI, bound: bound('at most 1 year', OLUMI) })
 const limit = card({ id: 'lim_cap', family: 'limit', heading: 'Spend cap', bound: bound('at most £5,000', OLUMI), author: { by: 'person', text: 'Olumi’s wording of what you said', title: '' } })
 const route = card({ id: 'opt_a', family: 'option', heading: 'Carry on as now', olumi: OLUMI })
+type ModelQuestions = NonNullable<ViewModel['questions']>
+const question: ModelQuestions[number] = {
+  id: 'offered-deadline', text: 'Is 31 March your deadline?', about: null, role: 'due', unit: 'day',
+  choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
+}
 
 
 const first = fx.chat[0]!
@@ -275,6 +282,51 @@ describe('the Frame page', () => {
   })
 })
 
+describe('the Frame goal’s offered deadline', () => {
+  const dueQuestion = { ...question, about: olumiAim.id }
+  const chipId = `frame-due-${olumiAim.id}`
+  const goalRow = () => screen.getByTestId(`frame-card-${olumiAim.id}`)
+
+  it('D1 shows exactly one confirmation chip after the bound', () => {
+    page(viewOf([olumiAim], { questions: [dueQuestion] }))
+    const row = goalRow()
+    const chip = within(row).getByTestId(chipId)
+    const boundLine = row.querySelector('[data-frame="bound"]')!
+    expect(chip.textContent).toBe('Not confirmed: confirm or correct')
+    expect(boundLine.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  const hiddenCases: { label: string; questions: ModelQuestions }[] = [
+    { label: 'the question is absent', questions: [] },
+    { label: 'the question is about another id', questions: [{ ...dueQuestion, about: mine.id }] },
+    {
+      label: 'the question has the value role',
+      questions: [{
+        ...dueQuestion, role: 'value',
+        choices: [{ id: 'c1', label: '90 days', value: 90 }, { id: 'c2', label: '120 days', value: 120 }],
+      }],
+    },
+  ]
+  it.each(hiddenCases)('D2 hides the chip when $label', ({ questions }) => {
+    page(viewOf([olumiAim], { questions }))
+    expect(within(goalRow()).queryByTestId(chipId)).toBeNull()
+  })
+
+  it('D3 requests the question by id when the chip is clicked', () => {
+    const ui = useUIStore.getState()
+    const ask = useQuestionAsk.getState()
+    try {
+      useQuestionAsk.setState(useQuestionAsk.getInitialState())
+      page(viewOf([olumiAim], { questions: [dueQuestion] }))
+      fireEvent.click(within(goalRow()).getByTestId(chipId))
+      expect(useQuestionAsk.getState().key).toBe(`q:${dueQuestion.id}`)
+    } finally {
+      useQuestionAsk.setState(ask)
+      useUIStore.setState(ui)
+    }
+  })
+})
+
 describe('an Olumi bound is marked on the bound alone whether or not it is measured', () => {
   it('measured or not, the bound line is Core\'s own words with the mark on Olumi\'s bounds alone (PL a350f889)', () => {
     const unmeasured = card({ id: 'lim_u', family: 'limit', heading: 'Cap', bound: bound('hidden words', OLUMI, false) })
@@ -445,11 +497,6 @@ describe('Framing v3', () => {
   })
 
   const nextRow = (text: string) => ({ kind: 'none', aim_id: mine.id, text: 'Not calculated', title: 'Not calculated', next_test: text })
-  const question = {
-    id: 'offered-deadline', text: 'Is 31 March your deadline?', about: null, role: 'due', unit: 'day',
-    choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
-  }
-
   it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws no finding while an option has a result (no chance on the Frame, S11 #4)', () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'

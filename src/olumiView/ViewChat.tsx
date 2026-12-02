@@ -80,7 +80,7 @@ import { selectedKindMark, selectedRename, useDetailsOpenFor } from './SelectedR
 import { methodOfSaid, MethodMark } from './v12/chat/MethodChip'
 import { KeptIdeas } from './v12/chat/KeptIdeas'
 import { ChatFootRow } from './v12/chat/ChatFootRow'
-import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearVersionAsk, useProposalAsk, useVersionAsk } from './v12/chat/proposalAsk'
+import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearQuestionAsk, clearVersionAsk, useProposalAsk, useQuestionAsk, useVersionAsk } from './v12/chat/proposalAsk'
 import { versionReviewOf } from './v12/chat/versionReview'
 import { ChangeList, type ChangeSelection } from './v12/changes/ChangeList'
 import { changeKey as keyOf, changeRowOf, reviewBrief } from './v12/changes/changeRows'
@@ -2021,6 +2021,7 @@ export function ViewChat() {
   const view = useViewStore((s) => s.view), error = useViewStore((s) => s.error)
   const { id: askedProposal, n: askNumber } = useProposalAsk()
   const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
+  const { key: askedQuestion, n: questionAskNumber } = useQuestionAsk()
   const busy = useViewChat((s) => s.busy), past = useViewStore((s) => s.at), sid = useViewStore((s) => s.sid)
   const savedExpectationCount = useSavedExpectationCount()
   const surface = useFindingSurface()
@@ -2168,9 +2169,10 @@ export function ViewChat() {
   useEffect(() => {
     if (askedVersion !== null && askedVersion !== reviewVersion) clearVersionAsk()
   }, [askedVersion, reviewVersion])
-  const footAsk = pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
-    : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber } : null
   const questions = chatQuestionsAllOf(view?.model)
+  const footAsk = pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
+    : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber }
+    : questions.some((q) => q.key === askedQuestion) ? { source: 'asks', n: questionAskNumber } : null
   const editBase = view?.model?.edit_base
   const chat = (
     <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
@@ -2210,7 +2212,7 @@ export function ViewChat() {
       {/* CatchUp only opens the history panel, with no inline open area. Use the permitted foot-row fallback
           for kept ideas and intake rather than rewriting CatchUp and its history-panel contract. */}
       <ChatFootRow key={view?.id ?? ''} ask={footAsk}
-        onAskOpened={footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk} sources={[
+        onAskOpened={footAsk?.source === 'version' ? clearVersionAsk : footAsk?.source === 'asks' ? clearQuestionAsk : clearProposalAsk} sources={[
         { id: 'proposal', label: 'Olumi’s proposal', icon: 'olumi-mark', count: pinned ? 1 : 0,
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
         ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1,
@@ -2220,6 +2222,7 @@ export function ViewChat() {
               key={view?.id ?? ''}
               scope={view?.id ?? ''}
               questions={questions}
+              startKey={footAsk?.source === 'asks' ? askedQuestion : null}
               body={(q) => <QuestionLine text={q.text} id={q.id} edit={q.edit as { prompt: string; ask: string } | null} />}
               held={held}
               {...askHandlersOf(editBase)} /></> },

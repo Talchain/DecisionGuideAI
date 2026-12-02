@@ -48,13 +48,13 @@ export const draftKeyOf = (scope: string, q: Pick<AskedQuestion, 'key' | 'text'>
 
 /** Question sets the person removed (Paul, 19 Nov: "not just collapse, but remove"): the card stays gone on this page, for this viewer, for
  *  exactly these questions in these words (draftKeyOf: scenario, key and text; Codex 11:15:52Z), and comes back for a new or reworded question.
- *  Page and session only: nothing is written to core or to storage. */
+ *  A targeted open restores the set. Page and session only: nothing is written to core or to storage. */
 const removed = new Set<string>()
 export const REMOVE_QUESTIONS = 'Remove these questions'
 /** Tests only: forget every removal (the set lives for the page). */
 export const resetRemovedQuestions = (): void => removed.clear()
 
-export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, defaultOpen = false }: {
+export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, defaultOpen = false, startKey = null }: {
   questions: readonly AskedQuestion[]
   /** The scenario these questions belong to (the View's id): part of every draft's identity. */
   scope: string
@@ -67,9 +67,10 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   onChoose?: (q: AskedQuestion, choice: ChoiceId) => Promise<boolean>
   /** Opens at rest (the first screen's offer, DL 30 Nov); every other caller keeps the folded default. */
   defaultOpen?: boolean
+  startKey?: string | null
 }): JSX.Element | null {
   // The chosen question by its identity, not its place: core drops a question once it has its answer, so a place would skip the next one (buddy, 24 Nov).
-  const [atKey, setAtKey] = useState<string | null>(null)
+  const [atKey, setAtKey] = useState<string | null>(startKey)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
   const [correctionNotice, setCorrectionNotice] = useState<{ key: string; text: string } | null>(null)
   const [sending, setSending] = useState(false)
@@ -91,6 +92,11 @@ export function OlumiAsks({ questions, scope, body, held, onAnswer, onChoose, de
   const viewer = useViewStore((st) => st.view?.you_id ?? null)
   const n = questions.length
   const setKey = JSON.stringify([viewer, ...questions.map((x) => draftKeyOf(scope, x))])
+  useLayoutEffect(() => {
+    if (startKey === null) return
+    setAtKey(startKey)
+    if (removed.delete(setKey)) bump((x) => x + 1)
+  }, [startKey, setKey])
   if (n === 0 || removed.has(setKey)) return null
   const found = atKey === null ? -1 : questions.findIndex((x) => x.key === atKey)
   const i = found >= 0 ? found : 0, q = questions[i]!

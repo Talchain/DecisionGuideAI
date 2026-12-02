@@ -10,7 +10,9 @@ import { OkIcon } from '../../look/icons'
 import { KIND_SHAPE } from '../../look/kindShape'
 import { useModelEdit } from '../../model/editing'
 import { targetCardOf } from '../../model/targets'
+import { questionsOf } from '../../reasoning/answer'
 import { OlumiMark, PersonMark } from '../cards/marks'
+import { askQuestion } from '../chat/proposalAsk'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { FramingPass } from './FramingPass'
 import { FrameRoutes } from './FrameRoutes'
@@ -36,6 +38,8 @@ function AimRow({ card, model, canEdit, onClose }: {
   const target = bar?.figure?.edit != null ? bar : targetCardOf(model, card)
   const editTarget = target?.figure?.edit != null ? target : null
   const label = editTarget === null ? FRAME_WORDS.details : FRAME_WORDS.edit
+  const dueQuestion = questionsOf(model).find((q) =>
+    q.about === card.id && q.role === 'due' && q.choices?.some((choice) => choice.id === 'c1'))
   const openAim = () => {
     const inspector = useLaneInspector.getState()
     const opened = editTarget === null
@@ -57,6 +61,12 @@ function AimRow({ card, model, canEdit, onClose }: {
           <Hover className="min-w-0 break-words" words={bound.title} wordsAt={`${boundAt}.title`} data-view={`${boundAt}.text`}>{bound.text}</Hover>
           {boundAuthor == null ? null : <span data-view={`${card.bound != null ? boundAt : bar?.id}.olumi.title`}><OlumiMark words={boundAuthor.title} /></span>}
         </span>
+      )}
+      {dueQuestion === undefined ? null : (
+        <button type="button" className={VIEW_CHIP_CLASS} data-testid={`frame-due-${card.id}`}
+          onClick={() => askQuestion(`q:${dueQuestion.id}`)}>
+          Not confirmed: confirm or correct
+        </button>
       )}
       {!canEdit ? null : (
         <button type="button" className={VIEW_CHIP_CLASS}

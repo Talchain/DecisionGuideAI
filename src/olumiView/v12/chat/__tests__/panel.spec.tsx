@@ -22,7 +22,7 @@ import { useUIStore } from '../../../../stores/uiStore'
 import { REST_ITEMS, REVIEW_CHANGES, REVIEW_LABEL, ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
 import { VIEW_NOTE_SLOT } from '../../../note'
 import { typography } from '../../../../styles/typography'
-import { askProposalReview, useProposalAsk } from '../proposalAsk'
+import { askProposalReview, useProposalAsk, useQuestionAsk } from '../proposalAsk'
 
 const golden = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden', `${n}.view.json`), 'utf8'))
 const session = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/session', `${n}.view3.json`), 'utf8'))
@@ -41,6 +41,7 @@ beforeEach(() => useUIStore.setState({ activeOutputTab: 'olumi' } as never))
 afterEach(() => {
   cleanup()
   useProposalAsk.setState(useProposalAsk.getInitialState())
+  useQuestionAsk.setState(useQuestionAsk.getInitialState())
   useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none', error: null, at: null })
   useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null })
 })
@@ -396,6 +397,37 @@ describe('5 and 6. no form unless asked; the composer keeps its tools', () => {
 
 
 describe('the conversation ends at its newest turn', () => {
+  it('D3b opens the asks foot sheet with the requested question in view', () => {
+    const view = golden('proposal')
+    const firstQuestion = { id: 'training', text: 'How long does training take?', about: null, role: null, unit: null }
+    const requested = { id: 'deadline', text: 'Is 31 March your deadline?' }
+    const c = show({
+      ...view,
+      turn: null,
+      model: {
+        ...view.model!,
+        trial_questions: [],
+        questions: [firstQuestion, {
+          ...requested, about: null, role: 'due', unit: 'day',
+          choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
+        }],
+      },
+    })
+    const chip = q(c, 'view-chat-foot-asks')!
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
+
+    act(() => useQuestionAsk.setState(({ n }) => ({ key: `q:${requested.id}`, n: n + 1 })))
+
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    const sheet = q(c, 'view-model-question')!
+    expect(sheet).toBeVisible()
+    expect(sheet).toHaveAttribute('data-asked', '2')
+    const shown = q(sheet, 'view-model-question-text-1')
+    expect(shown).toBeVisible()
+    expect(shown).toHaveTextContent(requested.text)
+    expect(q(sheet, 'view-model-question-text')).not.toBeVisible()
+  })
+
   it('the newest reply is the thread’s last child; asks/proposal/note are foot-row chips, closed at rest', async () => {
     const view = golden('proposal')
     const c = show({ ...view, turn: null, model: { ...view.model!, coaching_questions: ['What evidence is missing?'] } })
