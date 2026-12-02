@@ -98,8 +98,10 @@ describe('what a selected card\'s headline rests on, in core\'s words (ORDER-UI-
 })
 
 describe('rename a card', () => {
-  it('catch: in the dock\'s "Selected:" row, prefilled with its name; posts core\'s contract on the opening base; says core\'s version', async () => {
+  it('a bootstrap Version 1 offers its existing rename, posts on the opening base and records the person’s edit', async () => {
+    useViewStore.setState({ view: { ...approved, proposal: null, version: { ...approved.version!, n: 1, label: 'Version 1' } } })
     const row = selectedRow(card.id)
+    expect(row.textContent).not.toMatch(/approved|you accepted/i)
     const open = screen.getByTestId(`view-rename-${card.id}`)
     expect(row.querySelector('[data-testid="ai-panel-selection-pill"]')!.contains(open)).toBe(true) // next to the selection's name
     fireEvent.click(open)

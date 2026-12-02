@@ -144,10 +144,14 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
     expect(posts()).toEqual([])
   })
 
-  it('catch: the offer shows core\'s heading and base; the press sets aside, then the editor opens; the edit posts on the fresh base and says core\'s version', async () => {
+  it('a held change on a prior base sets aside, re-reads the View, opens with its receipt and saves on the returned base', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '0') // surfaces step 5: this row binds the older look's editor (on the lane a figure is changed in the details' Value row: oneFigureEditor.spec.tsx)
     await setAside()
     expect(posts().map((c) => c.path)).toEqual([`/api/proposals/${proposal.id}/discard`])
+    expect(calls.slice(calls.findIndex((c) => c.method === 'POST')).map((c) => [c.method, c.path])).toEqual([
+      ['POST', `/api/proposals/${proposal.id}/discard`],
+      ['GET', `/api/scenarios/${SID}/view?schema=3`],
+    ])
     fireEvent.change(screen.getByTestId(`view-figure-typed-${card.id}`), { target: { value: '12' } })
     fireEvent.click(screen.getByTestId(`view-figure-set-${card.id}`))
     await waitFor(() => expect(posts()).toHaveLength(2))

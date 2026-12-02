@@ -2,9 +2,11 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
+import { setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
+import { resetWrites } from '../../../../olumiCore/team/writes'
 import type { View, ViewCard, ViewLink, ViewTurn } from '../../../client'
 import { useDockFrontsOlumi } from '../../../findingSurface'
 import { useViewStore } from '../../../store'
@@ -59,6 +61,9 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setTeamFetch(null)
+  setPagePerson(null)
+  resetWrites()
   useFrameStage.setState({ open: false, armedFor: null })
   useDockFrontsOlumi.getState().set(false)
   vi.unstubAllEnvs()
@@ -73,6 +78,7 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
     expect(screen.getByTestId('frame-question')).toHaveAttribute('data-view', 'model.question.text')
     expect(screen.getByTestId('frame-question')).toHaveClass('text-lg')
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
     expect(screen.getByTestId('frame-card-aim_mine')).toHaveTextContent(mine.heading)
     expect(screen.getByTestId('frame-card-lim_cap')).toHaveTextContent(limit.heading)
     expect(screen.getByTestId('frame-route-opt_a')).toHaveTextContent(route.heading)
@@ -92,9 +98,81 @@ describe('the Frame page', () => {
     page(v)
     expect(screen.getByTestId('frame-question')).toHaveTextContent(v.title)
     expect(screen.getByTestId('frame-question')).toHaveAttribute('data-view', 'title')
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent('0 cards')
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
+  })
+
+  const questionView = (edit?: NonNullable<View['model']>['question']['edit']) => {
+    const { edit: _edit, ...question } = fx.model!.question
+    return { ...viewOf([], { edit_base: 13, question: edit === undefined ? question : { ...question, edit } }), title: 'Original scenario title' }
+  }
+
+  it.each([null, undefined])('shows no question editor when question.edit is %s despite an edit base', (edit) => {
+    const offered = questionView({ base: 13 })
+    const { rerender } = page(offered)
+    expect(screen.getByRole('button', { name: 'Edit question' })).toBeInTheDocument()
+    const withheld = questionView(edit)
+    act(() => setView(withheld))
+    rerender(<FramePage view={withheld} onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Edit question' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
+  })
+
+  it('a frozen View offers no question or aim editor', () => {
+    const v = questionView({ base: 13 })
+    v.model!.cards = [mine]
+    page(v)
+    expect(screen.getByRole('button', { name: 'Edit question' })).toBeInTheDocument()
+    act(() => useViewStore.setState({ at: 1 }))
+    expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
+    expect(screen.queryByTestId('frame-edit-aim_mine')).toBeNull()
+  })
+
+  function LiveQuestion() {
+    const view = useViewStore((s) => s.view)!
+    return <FramePage view={view} onClose={() => undefined} />
+  }
+
+  it('saves only the person’s question on the base served by the question row and draws the re-read', async () => {
+    const v = questionView({ base: 19 })
+    const next = { ...v, model: { ...v.model!, question: { ...v.model!.question, text: 'What would shorten onboarding?' } } }
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(
+      url === '/api/me' ? { me: null } : init?.method === 'POST' ? { version: 20, n: 2, receipt: 'question:20' } : next,
+    ), { status: init?.method === 'POST' ? 201 : 200 }))
+    setTeamFetch(fetch as unknown as typeof globalThis.fetch)
+    setView(v)
+    render(<LiveQuestion />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    const input = screen.getByRole('textbox', { name: 'Question' })
+    expect(input).toHaveValue('')
+    expect(screen.queryByText('Use this wording')).toBeNull()
+    fireEvent.change(input, { target: { value: next.model.question.text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save question' }))
+    await waitFor(() => expect(screen.getByTestId('frame-question')).toHaveTextContent(next.model.question.text))
+    expect(fetch.mock.calls.map(([url, init]) => [init?.method, url])).toEqual([
+      ['GET', '/api/me'], ['POST', `/api/scenarios/${v.id}/question`], ['GET', `/api/scenarios/${v.id}/view?schema=3`],
+    ])
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual({ base: 19, text: next.model.question.text, op: expect.any(String) })
+    expect(useViewStore.getState().view?.title).toBe(v.title)
+  })
+
+  it('keeps the person’s typing and shows Core’s question refusal verbatim', async () => {
+    const words = 'This question changed. Read it again before rewording it.'
+    const fetch = vi.fn(async (url: string) => url === '/api/me' ? new Response('{"me":null}') : new Response(JSON.stringify({ error: words }), { status: 409 }))
+    setTeamFetch(fetch as unknown as typeof globalThis.fetch)
+    const v = questionView({ base: 13 })
+    page(v)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+    const input = screen.getByRole('textbox', { name: 'Question' })
+    fireEvent.change(input, { target: { value: 'My question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save question' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    expect(input).toHaveValue('My question')
+    expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/me', `/api/scenarios/${v.id}/question`])
   })
 
   it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
@@ -274,7 +352,7 @@ describe('Framing v3', () => {
     choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
   }
 
-  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws Core’s finding once', () => {
+  it('omits the old read, forecast, path, next step, brief and context, keeps editing unavailable without an offer, and draws Core’s finding once', () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
@@ -300,7 +378,7 @@ describe('Framing v3', () => {
     expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
   })
 
-  it('opens the editable bar for a figure aim and details for a words aim only on an edit base', () => {
+  it('a bootstrap Version 1 opens the served figure edit and keeps a words aim as details', () => {
     const bar = card({ id: 'deadline_bar', family: 'quantity', bar_of: mine.id,
       figure: { text: '10 weeks', title: '10 weeks', edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
     const held = viewOf([mine, bar, olumiAim, limit], { edit_base: null })
@@ -309,7 +387,10 @@ describe('Framing v3', () => {
     expect(screen.getByText('10 weeks')).toHaveAttribute('data-view', 'deadline_bar.figure.text')
     expect(within(screen.getByTestId('frame-aims')).queryByRole('button', { name: /^(Edit|Details):/ })).toBeNull()
     expect(screen.queryByText('Set aside and edit')).toBeNull()
-    const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
+    const editable = {
+      ...viewOf([mine, bar, olumiAim, limit], { edit_base: 13 }),
+      proposal: null, version: { ...fx.version!, id: 13, n: 1, label: 'Version 1' },
+    }
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
     const edit = screen.getByRole('button', { name: `Edit: ${mine.heading}` })

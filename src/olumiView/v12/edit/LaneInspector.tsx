@@ -1,7 +1,9 @@
 import { PanelSection } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
+import { TeamApiError } from '../../../olumiCore/team/api'
+import { runWrite, useWriteSending } from '../../../olumiCore/team/writes'
 import { OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import { typography } from '../../../styles/typography'
@@ -13,7 +15,11 @@ import { useCanvasStore } from '../../../canvas/store'
 import { CANVAS_LAYER_CLASS } from '../../../canvas/layers'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import type { NodeTarget } from '../../../canvas/contextMenu/types'
-import type { ViewCard, ViewLink, ViewModel } from '../../client'
+import { writes, type ViewCard, type ViewLink, type ViewModel } from '../../client'
+import { SAVED_NOT_SHOWN } from '../../FigureEdit'
+import { readAfterSave, useModelEdit } from '../../model/editing'
+import { noteEditSaved } from '../../notice'
+import { OlumiMark } from '../cards/marks'
 import type { FigureRange } from '../contract'
 import { figureRange } from '../contract'
 import { WhereYouDiffer } from '../../../olumiCore/team/CardDispute'
@@ -56,6 +62,67 @@ function LinkStrengthRow({ id, link }: LinkControl) {
   const edit = link.size?.edit
   if (drawn.current === undefined && isSizeEdit(edit)) drawn.current = { id, link }
   return drawn.current === undefined ? null : <ValueRow item={{ kind: 'link', id, linkControl: drawn.current, edit: isSizeEdit(edit) ? edit : null, subject: link.size?.text ?? '' }} />
+}
+
+const CONFIDENCE_LABEL = 'How sure are you of this link?'
+type LinkConfidence = NonNullable<ViewLink['confidence']>
+const CONFIDENCE_WORDS = { likely: 'Likely', unsure: 'Unsure', unknown: 'Don’t know' } satisfies Record<LinkConfidence, string>
+
+function LinkConfidenceRow({ link }: { link: ViewLink }) {
+  const inputId = useId()
+  const { sid, base } = useModelEdit()
+  const [error, setError] = useState<string | null>(null)
+  const edit = link.confidence_edit ?? null
+  const author = link.confidence_by ?? null
+  const value = link.confidence ?? null
+  const key = `${sid}:link-confidence:${edit?.record ?? ''}`
+  const sending = useWriteSending(key)
+  const canEdit = sid !== null && base !== null && edit !== null
+  if (!canEdit && value === null && author === null && error === null) return null
+
+  const save = async (confidence: LinkConfidence) => {
+    if (!canEdit || sending || confidence === value) return
+    setError(null)
+    const body = { base, record: edit.record, confidence }
+    try {
+      const saved = await runWrite(key, { op: true }, body, (op) => writes.linkConfidence(sid, { ...body, op: op! }))
+      if (useViewStore.getState().sid !== sid) return
+      noteEditSaved(saved)
+      if (await readAfterSave(sid) === 'failed') setError(SAVED_NOT_SHOWN)
+    } catch (e) {
+      setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
+    }
+  }
+
+  return (
+    <div className="grid gap-1" data-testid="lane-link-confidence">
+      {canEdit
+        ? <label htmlFor={inputId} className={`${typography.viewPanelMeta} text-text-light`}>{CONFIDENCE_LABEL}</label>
+        : <span className={`${typography.viewPanelMeta} text-text-light`}>Confidence in this link</span>}
+      <div className="flex flex-wrap items-center gap-2">
+        {canEdit ? (
+          <select id={inputId} value={value ?? ''} disabled={sending} data-testid="lane-link-confidence-value" data-view="links[].confidence_edit"
+            onChange={(e) => {
+              const next = e.target.value
+              if (next === 'likely' || next === 'unsure' || next === 'unknown') void save(next)
+            }}
+            className={`${typography.viewPanelBody} rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+            {value === null && <option value="" disabled>Choose</option>}
+            {Object.entries(CONFIDENCE_WORDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        ) : value === null ? null : (
+          <span className={`${typography.viewPanelBody} text-text-body`} data-testid="lane-link-confidence-value" data-view="links[].confidence">{CONFIDENCE_WORDS[value]}</span>
+        )}
+        {author === null ? null : (
+          <span className={`${typography.viewPanelMeta} inline-flex min-w-0 items-center gap-1 text-text-light`}
+            data-testid="lane-link-confidence-by" data-view="links[].confidence_by">
+            {author.olumi ? <OlumiMark /> : null}<span className="break-words">Set by {author.name}</span>
+          </span>
+        )}
+      </div>
+      {error === null ? null : <p role="alert" className={`${typography.viewPanelMeta} m-0 text-danger`}>{error}</p>}
+    </div>
+  )
 }
 /**
  * The one small form, from the box's buttons: it takes the box's place (one thing open at a time). On the lane it is placed beside the same
@@ -165,8 +232,9 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         {shared ? <SharedLinkDetails model={model} link={link} /> : <>
           {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
           <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
-          {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
         </>}
+        <LinkConfidenceRow key={`${view?.id}:${target.id}:${opening}`} link={link} />
+        {shared || link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
       </div>
       {rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}
     </aside>
