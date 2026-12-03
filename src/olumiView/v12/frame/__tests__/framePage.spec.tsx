@@ -477,8 +477,8 @@ describe('Framing v3', () => {
   const elseDo = { id: 'else_do', text: 'What else could we do?', first: false }
   const preMortem = { id: 'pre_mortem', text: 'Imagine it failed', first: false }
   const differ = { id: 'differ', text: "Does anyone's figure change the answer?", first: false }
-  const withMethods = (view: View, ...methods: SessionMethod[]) => ({
-    ...view, session: { goal: null, set_by: null, goals: [], methods },
+  const withMethods = (view: View, ...methods: SessionMethod[]): View => ({
+    ...view, session: { ...view.session, goal: null, set_by: null, goals: [], methods },
   })
 
   it('places the Sharpen box directly under Routes and counts the served framing steps', () => {
