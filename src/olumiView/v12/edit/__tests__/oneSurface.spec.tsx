@@ -5,6 +5,7 @@
  * pop-up is never up while one is. Each is bound by the test ids the components render.
  */
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ViewCanvas } from '../../../ViewCanvas'
@@ -24,7 +25,8 @@ import { anchorOf, FORM_MIN_SHOWN, freeCanvas, placeBeside } from '../placeBesid
 import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import type { View } from '../../../client'
-import { approved, install, uninstall } from './harness'
+import { approved, install, SID, uninstall } from './harness'
+import { restsOn, worthChecking } from './boardNoteFixtures'
 import type { ReactNode } from 'react'
 import { WorkedSteps } from '../../../look/WorkedSteps'
 import { HoverButton } from '../../../look/Hover'
@@ -182,6 +184,82 @@ it.each(['goal', 'limit'] as const)('Frame Details on a %s in words opens its ow
   expect(screen.queryByTestId('frame-stage')).toBeNull()
   expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', aim.id)
   expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(aim.heading)
+})
+
+// CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+it('Frame Add an option closes the stage and opens the lane option form', async () => {
+  const view = approved()
+  const core = await board(false, view)
+  act(() => useFrameStage.getState().show())
+  const addRoute = within(screen.getByTestId('frame-stage')).getByRole('button', { name: 'Add an option' })
+  expect(addRoute).not.toHaveAttribute('aria-disabled')
+  fireEvent.click(addRoute)
+  expect(screen.queryByTestId('frame-stage')).toBeNull()
+  expect(useLaneInspector.getState().current).toMatchObject({
+    kind: 'form',
+    spec: { kind: 'item', sid: SID, base: view.model!.edit_base, item: 'choice', concerns: [], about: null, pickFigure: null },
+  })
+  const form = screen.getByRole('dialog', { name: 'Add an option' })
+  expect(form).toHaveAttribute('data-kind', 'item')
+  expect(within(form).getByRole('textbox', { name: 'Option' })).toHaveFocus()
+  expect(core.posts()).toEqual([])
+})
+
+describe('a Frame route hands off to the pinned Sheet', () => {
+  const fixture: View = JSON.parse(readFileSync('src/olumiView/fixtures/r5/effects.view3.json', 'utf8'))
+  const routeId = 'opt_a'
+  const testText = 'One missing input: an answer to ‘How long does training take?’'
+  const openRoute = async (content: 'premise' | 'next-test') => {
+    const model = fixture.model!
+    const base = model.cards.find((card) => card.family === 'goal')!
+    const route = {
+      ...base, id: routeId, family: 'option', heading: 'Carry on as now', bound: null, author: null, rests_on: [], figure: null,
+      olumi: { glyph: '◆', title: 'Proposed by Olumi' },
+      premises: content === 'premise' ? [{ id: 'p1', text: 'Training takes time' }] : [],
+      rows: content === 'next-test' ? [{ kind: 'none', aim_id: 'aim_mine', text: 'Not calculated', title: 'Not calculated', next_test: testText }] : [],
+    } as unknown as typeof base
+    await board(false, { ...fixture, id: SID, model: { ...model, cards: [route] } })
+    act(() => useFrameStage.getState().show())
+    fireEvent.click(screen.getByTestId(`frame-route-${routeId}`))
+    await settle()
+    return screen.getByTestId('lane-inspector')
+  }
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): opening closes the Frame, focuses the Sheet and Escape returns to the board card.
+  it('closes the Frame on handoff and closes the Sheet on Escape', async () => {
+    const sheet = await openRoute('premise')
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+    expect(sheet).toHaveAttribute('data-box-card', routeId)
+    expect(sheet).toContainElement(document.activeElement as HTMLElement)
+    expect(within(sheet).getByRole('button', { name: 'To check' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sheet).getByText('Training takes time', { exact: true })).toBeVisible()
+    expect(within(sheet).queryByRole('dialog', { name: 'To check' })).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByTestId('lane-inspector')).toBeNull()
+    expect(node(routeId)).toHaveFocus()
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+  })
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): an inside press preserves the Sheet, and a canvas press dismisses it.
+  it('stays open for an inside press and dismisses on the empty canvas', async () => {
+    const sheet = await openRoute('next-test')
+    fireEvent.pointerDown(within(sheet).getByText(testText, { exact: true }))
+    expect(sheet).toBeInTheDocument()
+    fireEvent.click(pane())
+    expect(sheet).not.toBeInTheDocument()
+  })
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): scrolling and resizing keep To check with the Sheet.
+  it('keeps the first fold open through Sheet scroll and window resize', async () => {
+    const sheet = await openRoute('next-test')
+    const checks = within(sheet).getByTestId('lane-inspector-to-check')
+    fireEvent.scroll(checks.parentElement!)
+    fireEvent(window, new Event('resize'))
+    await settle()
+    expect(screen.getByTestId('lane-inspector')).toBe(sheet)
+    expect(within(checks).getByRole('button', { name: 'To check' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(checks).getByText(testText, { exact: true })).toBeVisible()
+  })
 })
 
 describe('surfaces step 2: one thing open at a time', () => {
@@ -840,6 +918,8 @@ describe('Graph editing step A', () => {
         olumi: { glyph: '◆', title: 'Olumi’s estimate' },
         status: 'Unconfirmed',
         change: { kind: 'changed', glyph: '↻', title: 'Held change' },
+        rests_on: restsOn('mixed'),
+        worth_checking: worthChecking,
         values: [{ option: OPT, text: '440 customers', p10: 420, p50: 440, p90: 460, if_absent: [], olumi: true,
           if_approved: { glyph: '↻', title: 'If approved' } }],
       }
@@ -855,10 +935,12 @@ describe('Graph editing step A', () => {
       'lane-inspector-title', 'lane-inspector-authorship', 'lane-inspector-olumi', 'lane-inspector-author',
       'lane-inspector-value-source', 'lane-inspector-status', 'lane-inspector-change', 'lane-inspector-value',
       'inspector-your-figure', 'inspector-moves', 'lane-inspector-connections',
+      'lane-inspector-rests-on', 'lane-inspector-to-check',
       'lane-inspector-from', 'lane-inspector-actions',
     ]
     const orderedIds = [...expected, 'lane-inspector-add', 'lane-inspector-committed', 'lane-differ']
     const selectors = orderedIds.map((id) => `[data-testid="${id}"]`).join(', ')
+    // CHANGED BY DESIGN (one box per card, S1a): the note's assumptions and checks belong after connections and before provenance.
     expect([...sheet.querySelectorAll(selectors)].map((part) => part.getAttribute('data-testid'))).toEqual(expected)
 
     const body = sheet.querySelector('.overflow-y-auto')
@@ -961,8 +1043,11 @@ describe('Graph editing step A', () => {
   })
 
   it('A-4 what a card is connected to comes from the links the board draws, by core\'s names and each card\'s own drawn shape: an option "Changes" what its links lead to; a factor "Affects" and is "Driven by" non-option cards only; a reason link lists nothing; three names, then the count', async () => {
-    await board()
-    const model = currentModel({ view: approved(), error: null, stale: false })!
+    // CHANGED BY DESIGN (one box per card, S1a): verify the drawn-link cap and filters with no note effects to extend the groups.
+    const view = approved()
+    view.model!.links = view.model!.links.map((link) => ({ ...link, causal: null }))
+    await board(false, view)
+    const model = currentModel({ view, error: null, stale: false })!
     const bears = useCanvasStore.getState().edges.filter((e) => (e.data as { link?: { kind?: string } } | undefined)?.link?.kind !== 'reason')
     const card = (id: string) => model.cards.find((c) => c.id === id)
     const name = (id: string) => card(id)!.heading
@@ -970,7 +1055,8 @@ describe('Graph editing step A', () => {
     // (A card that feeds itself, drawn as a loop, is not listed as its own driver or effect.)
     const out = (id: string) => [...new Set(bears.filter((e) => e.source === id).map((e) => e.target))].filter((t) => t !== id && notOption(t))
     const into = (id: string) => [...new Set(bears.filter((e) => e.target === id).map((e) => e.source))].filter((t) => t !== id && notOption(t))
-    const groups = () => [...box()!.querySelectorAll('[data-connections]')].map((g) => ({ heading: g.getAttribute('data-connections'), names: [...g.querySelectorAll('[data-connected]')].map((e) => e.textContent), kinds: [...g.querySelectorAll('[data-connected]')].map((e) => e.getAttribute('data-connected-kind')), more: Number(g.querySelector('[data-connections-more]')?.getAttribute('data-connections-more') ?? 0) }))
+    // CHANGED BY DESIGN (one box per card, S1a): query the name within a connection row, which can also contain causal wording.
+    const groups = () => [...box()!.querySelectorAll('[data-connections]')].map((g) => ({ heading: g.getAttribute('data-connections'), names: [...g.querySelectorAll('[data-connected-name]')].map((e) => e.textContent), kinds: [...g.querySelectorAll('[data-connected]')].map((e) => e.getAttribute('data-connected-kind')), more: Number(g.querySelector('[data-connections-more]')?.getAttribute('data-connections-more') ?? 0) }))
     const want = (heading: string, ids: string[]) => ({ heading, names: ids.slice(0, 3).map(name), kinds: ids.slice(0, 3).map((id) => drawKindOf(card(id)!, model)), more: Math.max(0, ids.length - 3) })
     expect(out(OPT).length, 'precondition: the option has drawn links').toBeGreaterThan(0)
     fireEvent.click(node(OPT)); await settle()

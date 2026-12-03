@@ -33,17 +33,18 @@ export function changesNoFigure(view: View, card: ViewCard): boolean {
 }
 
 /** `testid`: the root test id (default the dock's; the details panel passes its own, so one page never holds two of the same). */
-export function SelectedExplain({ view, id, testid = 'selected-explain' }: { view: View; id: string; testid?: string }): JSX.Element | null {
+export function SelectedExplain({ view, id, testid = 'selected-explain', workingsOnly = false }: { view: View; id: string; testid?: string; workingsOnly?: boolean }): JSX.Element | null {
   const card = view.model?.cards.find((c) => c.id === id) ?? null
   if (card === null || card.family !== 'option') return null
   const sets = card.sets ?? [], premises = card.premises ?? [], moved = movedBy(view, card)
   const empty = sets.length === 0 && premises.length === 0 && moved.length === 0
-  if (empty && !changesNoFigure(view, card)) return null
+  const noFigure = empty && changesNoFigure(view, card)
+  if (!noFigure && (workingsOnly ? moved.length === 0 : empty)) return null
   const own = new Set([card.id, ...sets.map((s) => s.id)])
   return (
     <div className="ok-explain basis-full" data-testid={testid} data-ok-own={[...own].join(' ')}>
-      {empty ? <p data-testid={`${testid}-none`}>{NO_FIGURE_WORDS}</p> : null}
-      {sets.length === 0 ? null : (
+      {noFigure ? <p data-testid={`${testid}-none`}>{NO_FIGURE_WORDS}</p> : null}
+      {workingsOnly || sets.length === 0 ? null : (
         <section data-testid={`${testid}-sets`}>
           <p className="ok-explain-head">What it changes</p>
           <ul>{sets.map((s, i) => (
@@ -54,7 +55,7 @@ export function SelectedExplain({ view, id, testid = 'selected-explain' }: { vie
           ))}</ul>
         </section>
       )}
-      {premises.length === 0 ? null : (
+      {workingsOnly || premises.length === 0 ? null : (
         <section data-testid={`${testid}-premises`}>
           <p className="ok-explain-head">Rests on</p>
           <ul>{premises.map((p, i) => (

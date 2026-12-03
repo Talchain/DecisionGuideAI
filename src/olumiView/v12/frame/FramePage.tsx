@@ -5,7 +5,7 @@ import type { View, ViewCard, ViewModel } from '../../client'
 import { FindingLine } from '../../FindingLine'
 import { useFindingSurface } from '../../findingSurface'
 import { barCardOf } from '../../layout'
-import { Hover } from '../../look/Hover'
+import { Hover, HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { KIND_SHAPE } from '../../look/kindShape'
 import { useModelEdit } from '../../model/editing'
@@ -21,8 +21,13 @@ export const FRAME_WORDS = {
   question: 'Question',
   decision: 'Your decision',
   success: 'What success means',
-  routes: 'Routes',
+  routes: 'Options',
   edit: 'Edit',
+  editDecision: 'Edit the decision',
+  addAim: 'Add an aim',
+  setTarget: 'Set a target',
+  addRoute: 'Add an option',
+  pendingEdit: 'Not available yet: Olumi is adding this.',
   details: 'Details',
   explore: 'Explore the model',
 } as const
@@ -68,6 +73,12 @@ function AimRow({ card, model, canEdit, onClose }: {
           Not confirmed: confirm or correct
         </button>
       )}
+      {bound == null && editTarget === null && (
+        <HoverButton type="button" className={VIEW_CHIP_CLASS} disabled words={FRAME_WORDS.pendingEdit}
+          aria-label={`${FRAME_WORDS.setTarget}: ${card.heading}`}>
+          {FRAME_WORDS.setTarget}
+        </HoverButton>
+      )}
       {!canEdit ? null : (
         <button type="button" className={VIEW_CHIP_CLASS}
           data-testid={`frame-edit-${card.id}`} data-view={editTarget === null ? undefined : `${editTarget.id}.figure.edit`} aria-label={`${label}: ${card.heading}`}
@@ -104,22 +115,34 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
         <div className="mx-auto grid w-full max-w-3xl content-start gap-4 px-4 pb-4 pt-16 lg:px-6">
           <section className="grid min-w-0 gap-1" aria-label={FRAME_WORDS.decision}>
             <span className={`${typography.viewPanelHeading} text-text-light`}>{FRAME_WORDS.decision}</span>
-            <h2 className={`${typography.h5} m-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
-              {question ?? view.title}
-            </h2>
+            <div className="flex min-w-0 items-start gap-2">
+              <h2 className={`${typography.h5} m-0 min-w-0 flex-1 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
+                {question ?? view.title}
+              </h2>
+              <HoverButton type="button" className={`${VIEW_CHIP_CLASS} shrink-0`} disabled
+                data-testid="frame-edit-question" aria-label={FRAME_WORDS.editDecision} words={FRAME_WORDS.pendingEdit}>
+                <OkIcon id="edit" size={14} decorative inherit />
+              </HoverButton>
+            </div>
             {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
           </section>
-          {aims.length === 0 ? null : (
-            <section className="grid min-w-0 gap-2">
+          <section className="grid min-w-0 gap-2">
+            <div className="flex items-center justify-between gap-2">
               <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>
                 {FRAME_WORDS.success}{' '}<span className={`${typography.viewPanelMeta} font-normal text-text-light`}>{aims.length}</span>
               </h3>
+              <HoverButton type="button" className={`${VIEW_CHIP_CLASS} shrink-0`} disabled words={FRAME_WORDS.pendingEdit}>
+                <OkIcon id="add" size={14} decorative inherit />{FRAME_WORDS.addAim}
+              </HoverButton>
+            </div>
+            {aims.length > 0 && (
               <ul className="m-0 list-none divide-y divide-panel-border rounded-lg border border-panel-border bg-panel p-0" data-testid="frame-aims" data-view="model.cards">
                 {aims.map((card) => <AimRow key={card.id} card={card} model={model} canEdit={canEdit} onClose={onClose} />)}
               </ul>
-            </section>
-          )}
-          <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} />
+            )}
+          </section>
+          <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} addLabel={FRAME_WORDS.addRoute} onClose={onClose} />
+          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
         </div>
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">
@@ -127,7 +150,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
           <span className={`${typography.viewPanelMeta} whitespace-nowrap text-text-light`} data-testid="frame-card-count" data-view="model.cards">
             {model.cards.length} {model.cards.length === 1 ? 'card' : 'cards'}
           </span>
-          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
           <button type="button" className={`${typography.viewPanelHeadline} ${controls.actColours} ml-auto inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
             data-testid="frame-full-graph" onClick={onClose}>
             {FRAME_WORDS.explore}<OkIcon id="model-link-to" size={14} decorative inherit />

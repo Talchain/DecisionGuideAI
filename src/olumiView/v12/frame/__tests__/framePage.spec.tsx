@@ -2,28 +2,27 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '../../../../canvas/ToastContext'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
-import { getPagePerson, setPagePerson, setTeamFetch } from '../../../../olumiCore/team/api'
-import { resetWrites } from '../../../../olumiCore/team/writes'
+import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { useUIStore } from '../../../../stores/uiStore'
-import type { View, ViewCard, ViewLink, ViewModel, ViewTurn } from '../../../client'
-import { useDockFrontsOlumi } from '../../../findingSurface'
-import { giveFigureLabel } from '../../../FigureEdit'
-import { QUESTION } from '../../../layout'
-import { useModelNotice } from '../../../notice'
+import type { View, ViewCard, ViewModel, ViewTurn } from '../../../client'
+import { type SessionMethod } from '../../../layout'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
+import { useViewChat } from '../../../ViewChat'
 import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
+import { LaneInspector } from '../../edit/LaneInspector'
 import { FramePage } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
 import { useFrameStage } from '../useFrameStage'
 
 vi.mock('../../../client', async (original) => {
   const real = await original<typeof import('../../../client')>()
-  return { ...real, writes: { ...real.writes, move: vi.fn() } }
+  return { ...real, writes: { ...real.writes, method: vi.fn(), move: vi.fn() } }
 })
 
 const fx: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/r5/effects.view3.json'), 'utf8'))
@@ -44,7 +43,6 @@ const question: ModelQuestions[number] = {
 
 
 const first = fx.chat[0]!
-const testText = 'One missing input: an answer to ‘How long does training take?’'
 const answered = (over: Partial<NonNullable<ViewTurn['answer']>> = {}): ViewTurn => ({
   ...first,
   said: 'An example brief.',
@@ -71,114 +69,10 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setTeamFetch(null)
   useFrameStage.setState({ open: false, armedFor: null })
-  useDockFrontsOlumi.getState().set(false)
   vi.unstubAllEnvs()
   vi.resetAllMocks()
-})
-
-describe('a Frame route’s waits-on figure', () => {
-  // Core schema.ts:80 and :432-436 (15e9c8ecb): sets[].id and run.waits_on.items[].id identify the same figure record.
-  const wait = {
-    id: 'wait_training_hours', text: '‘Effect of X’', title: 'Not sized yet.',
-    answer: false, unknown: null, edit: { prompt: 'How many hours?', ask: 'Type the number of hours.' },
-  }
-  const figure = { text: 'Not sized yet', title: 'Training input still needed' }
-  const set = { id: wait.id, lever: 'factor', label: 'Effect of X', figure, whose: 'theirs', author: null } as const
-  const option: ViewCard = { ...route, sets: [
-    set,
-    { id: 'wait_training_hours_extra', lever: 'factor', label: 'Preparation hours', figure, whose: 'theirs', author: null },
-  ] }
-  const view = viewOf([option], {
-    run: { ...fx.model!.run!, waits_on: { head: 'The result is waiting', label: 'Still to size', text: 'Waiting for', items: [wait] } },
-  })
-  const editLabel = giveFigureLabel(set.label) // CHANGED BY DESIGN
-
-  it('opens the matching wait’s editor beside the set hovers and offers no edit for an unmatched set', () => {
-    page(view)
-    const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
-    const label = within(changes).getByText(set.label)
-    const row = label.parentElement!.parentElement! // CHANGED BY DESIGN: the label and control share the set wrapper.
-    const button = within(row).getByRole('button', { name: editLabel })
-    expect(within(changes).getAllByRole('button')).toEqual([button])
-    expect(button).toHaveAttribute('aria-label', 'Give a figure for Effect of X')
-    expect(within(button).getByTestId(`frame-glyph-${wait.id}`)).toBeInTheDocument()
-    expect(button).toHaveTextContent(/^$/)
-    for (const hover of [label, within(row).getByText(figure.text)]) {
-      expect(hover).toHaveAttribute('tabindex', '0')
-      expect(hover).not.toContainElement(button)
-    }
-    const unmatched = within(changes).getByText('Preparation hours').parentElement!
-    expect(within(unmatched).queryByRole('button')).toBeNull()
-    fireEvent.click(button)
-    expect(within(row).getByRole('textbox', { name: wait.edit.prompt })).toHaveFocus()
-  })
-
-  it('E1 keeps the set row intact when the edit control gives way to the form beside it', () => {
-    page(view)
-    const label = screen.getByText(set.label)
-    const row = label.parentElement!
-    const wrapper = row.parentElement!
-    const value = within(row).getByText(figure.text)
-    const provenance = row.querySelector(`[data-view="${option.id}.sets.0.whose"]`)
-    const button = within(wrapper).getByRole('button', { name: editLabel })
-    const control = within(wrapper).getByTestId(`frame-give-${wait.id}`)
-    expect(wrapper).toHaveAttribute('data-frame', 'set')
-    expect(row).toHaveClass('flex-nowrap')
-    expect(Array.from(row.children)).toEqual([label, value, provenance])
-    expect(control).toContainElement(button)
-    expect(row.nextElementSibling).toBe(control)
-
-    fireEvent.click(button)
-
-    const field = screen.getByTestId(`frame-typed-${wait.id}`)
-    const form = field.closest('form')
-    expect(row).not.toContainElement(field)
-    expect(form).not.toBeNull()
-    expect(form?.parentElement).toBe(wrapper)
-    expect(row.nextElementSibling).toBe(form)
-    expect(row.children).toHaveLength(3)
-    expect(row.children[0]).toBe(label)
-    expect(row.children[1]).toBe(value)
-    expect(row.children[2]).toBe(provenance)
-  })
-
-  it('E3 keeps a set without a matching wait directly in the changes list', () => {
-    page(view)
-    const changes = screen.getByTestId(`frame-route-${option.id}`).querySelector<HTMLElement>('[data-frame="changes"]')!
-    const row = within(changes).getByText('Preparation hours').parentElement!
-    expect(row).toHaveClass('flex-nowrap')
-    expect(row.parentElement).toBe(changes)
-  })
-
-  it('posts typed 10 to the record id from Core’s run.waits_on.items[].id', async () => {
-    const previousPerson = getPagePerson()
-    const { notice } = useModelNotice.getState()
-    const posts = vi.fn()
-    setPagePerson(view.you_id)
-    setTeamFetch(async (url, init) => {
-      if (String(url) === '/api/me') return Response.json({ me: { id: view.you_id } })
-      if (init?.method !== 'POST') return Response.json(view)
-      posts(String(url), JSON.parse(String(init.body)))
-      return Response.json({ version: 7, n: 7, receipt: 'saved' }, { status: 201 })
-    })
-    try {
-      page(view)
-      fireEvent.click(screen.getByRole('button', { name: editLabel }))
-      fireEvent.change(screen.getByRole('textbox', { name: wait.edit.prompt }), { target: { value: '10' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Set figure' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: editLabel })).toBeInTheDocument())
-      expect(posts).toHaveBeenCalledTimes(1)
-      expect(posts).toHaveBeenCalledWith(`/api/scenarios/${view.id}/edit`, {
-        base: view.model!.edit_base, quantity: wait.id, typed: '10', op: expect.any(String),
-      })
-    } finally {
-      setTeamFetch(null)
-      setPagePerson(previousPerson)
-      useModelNotice.setState({ notice })
-      resetWrites()
-    }
-  })
 })
 
 describe('the Frame page', () => {
@@ -211,6 +105,8 @@ describe('the Frame page', () => {
     expect(aimsHeading.querySelector(':scope > span')).toHaveTextContent(/^3$/)
 
     const routesHeading = screen.getByTestId('frame-routes').closest('section')!.querySelector('h3')!
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    expect(routesHeading).toHaveTextContent(/^Options 1$/)
     expect(routesHeading.querySelector(':scope > span')).toHaveTextContent(/^1$/)
   })
 
@@ -259,6 +155,9 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent('0 cards')
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    expect(screen.getByRole('button', { name: 'Add an option' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
@@ -457,25 +356,6 @@ describe('the stage', () => {
     expect(screen.queryByTestId('frame-stage')).toBeNull()
     expect(opener).toHaveFocus()
   })
-
-  it('the first Escape closes only To check and the second closes the Frame', async () => {
-    setView(viewOf([card({ ...route, premises: [{ id: 'p1', text: 'Training takes time' }] })]))
-    mountStage()
-    const user = userEvent.setup()
-    const chip = screen.getByRole('button', { name: 'To check 1' })
-
-    await user.click(chip)
-    expect(screen.getByRole('dialog', { name: 'To check' })).toHaveFocus()
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    expect(chip).toHaveFocus()
-    expect(screen.getByTestId('frame-stage')).toBeInTheDocument()
-
-    await user.keyboard('{Escape}')
-    expect(screen.queryByTestId('frame-stage')).not.toBeInTheDocument()
-    expect(screen.getByTestId('frame-opener')).toHaveFocus()
-  })
 })
 
 describe('Framing v3', () => {
@@ -496,30 +376,77 @@ describe('Framing v3', () => {
     useCanvasStore.setState({ hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results })
   })
 
-  const nextRow = (text: string) => ({ kind: 'none', aim_id: mine.id, text: 'Not calculated', title: 'Not calculated', next_test: text })
-  it('omits the old read, forecast, path, next step, brief, context and editing shortcuts, and draws no finding while an option has a result (no chance on the Frame, S11 #4)', () => {
+  it('keeps the route headline and shows disabled Frame actions on a held view', async () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
+    const heldReason = 'Review the wording Olumi proposed before editing this model.'
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
     const turn = answered({ lead: { opening: 'Opening reserved for the panel.', points: [] } })
     const v = viewOf([mine, { ...route, headline: { text: forecast, state: 'chance' } } as ViewCard], {
       edit_base: null, questions: [question], run: { ...fx.model!.run, lead, finding },
     })
     useFrameStage.getState().show()
-    const { container } = page({ ...v, chat: [turn] })
-    for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'frame-edit-question', 'view-model-question']) {
+    const onClose = vi.fn()
+    const { container } = page({
+      ...v, chat: [turn], model_words: { ...v.model_words, withdrawnHeld: heldReason },
+      proposal: { id: 7, base: 6, heading: 'A held change', on: 'the model', removed: null, problem: null, marks: [], changes: [], groups: null, from: null },
+    }, onClose)
+    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): add controls and the decision pencil stay visible while held.
+    for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'view-model-question']) {
       expect(screen.queryByTestId(id)).toBeNull()
     }
     const frame = within(screen.getByTestId('frame-page'))
     for (const words of [
       turn.said, turn.answer!.lead!.opening, turn.answer!.next.label, 'Ask the team about timing.', question.text,
-      forecast, lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
-      'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
+      lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
+      'Model context', 'Full graph', 'Add aim', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
+    expect(frame.getByTestId('frame-edit-question')).toHaveAttribute('aria-disabled', 'true')
+    expect(frame.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    const addRoute = frame.getByRole('button', { name: 'Add an option' })
+    expect(addRoute).toHaveAttribute('aria-disabled', 'true')
+    const user = userEvent.setup()
+    await user.hover(addRoute)
+    expect((await screen.findByRole('tooltip')).textContent).toBe(heldReason)
+    await user.click(addRoute)
+    expect(useLaneInspector.getState().current).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): a held route still draws Core's headline.
+    expect(within(frame.getByTestId('frame-route-opt_a')).getByText(forecast, { exact: true })).toBeVisible()
     // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
-    expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
+    expect(within(frame.getByTestId('frame-aims')).queryByRole('button', { name: /^(Edit|Details):/ })).toBeNull()
+  })
+
+  it('shows the Core-pending actions with a Tip and takes no action on press', async () => {
+    const request = vi.fn(async () => new Response(null, { status: 500 }))
+    setTeamFetch(request)
+    const onClose = vi.fn()
+    page(viewOf([mine, limit, route]), onClose)
+    const user = userEvent.setup()
+    const row = within(screen.getByTestId(`frame-card-${mine.id}`))
+    const buttons = [
+      screen.getByRole('button', { name: 'Edit the decision' }),
+      screen.getByRole('button', { name: 'Add an aim' }),
+      row.getByRole('button', { name: `Set a target: ${mine.heading}` }),
+    ]
+    expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText('Set a target')).toBeNull()
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(button).not.toHaveAttribute('disabled')
+      expect(button).not.toHaveAttribute('title')
+      await user.hover(button)
+      expect((await screen.findByRole('tooltip')).textContent).toBe('Not available yet: Olumi is adding this.')
+      await user.click(button)
+      expect(button).toHaveFocus()
+      await user.keyboard('{Enter} ')
+      await user.unhover(button)
+    }
+    expect(useLaneInspector.getState().current).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('opens the editable bar for a figure aim and details for a words aim only on an edit base', () => {
@@ -534,6 +461,7 @@ describe('Framing v3', () => {
     const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
+    expect(within(screen.getByTestId(`frame-card-${mine.id}`)).queryByText('Set a target')).toBeNull()
     const edit = screen.getByRole('button', { name: `Edit: ${mine.heading}` })
     expect(edit).toHaveTextContent(/^Edit$/)
     expect(edit).toHaveAttribute('data-view', `${bar.id}.figure.edit`)
@@ -549,262 +477,217 @@ describe('Framing v3', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('shows route sets and outgoing effects with one To check chip for verbatim assumptions and the observation', async () => {
-    const option = card({
-      ...route,
-      headline: { state: 'chance', text: 'About 51% chance', rank: 1 },
-      sets: [{ id: 's1', lever: 'factor', label: 'People on the team', figure: { text: '2 people', title: '2 people' }, whose: 'olumi', author: 'Olumi’s estimate' }],
-      premises: [{ id: 'p1', text: 'Existing capacity', olumi: null, title: 'Team’s figure' },
-        { id: 'p2', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }],
-      rests_on: [{ id: 'm', label: 'Shared training range', whose: 'mixed', author: 'A shared estimate' },
-        { id: 'p1', label: 'Existing capacity', whose: 'theirs', author: 'Team’s figure' }],
-      rows: [nextRow(testText)],
-    })
-    const baseLink: ViewLink = { ...fx.model!.links[0]!, causal: null, effect: null }
-    const links: ViewLink[] = [
-      { ...baseLink, from: route.id, to: mine.id, role: 'effect', label: 'More cover' },
-      { ...baseLink, from: route.id, to: limit.id, role: 'reason', label: 'Unrelated reason' },
-      { ...baseLink, from: limit.id, to: route.id, role: 'effect', label: 'Incoming effect' },
-    ]
-    const emptyRoute = card({ id: 'opt_b', family: 'option', heading: 'Try a pilot' })
-    page(viewOf([option, emptyRoute, mine, limit], { links }))
-    const drawn = screen.getByTestId('frame-route-opt_a')
-    expect(drawn.firstElementChild).toHaveTextContent(route.heading)
-    expect(drawn).not.toHaveTextContent(/chance|51%|rank|best/i)
-    expect(drawn.querySelector('[data-view="opt_a.olumi.title"] [data-olumi-mark]')).toBeInTheDocument()
-    expect(Array.from(drawn.children).slice(1).map((section) => section.getAttribute('data-frame'))).toEqual(['changes', 'checks'])
-    const setLabel = within(drawn).getByText('People on the team')
-    const setFigure = within(drawn).getByText('2 people')
-    expect(setLabel).toHaveAttribute('data-view', 'opt_a.sets.0.label')
-    expect(setFigure).toHaveAttribute('data-view', 'opt_a.sets.0.figure.text')
-    expect(screen.getByTestId('frame-routes').querySelector('.truncate')).toBeNull()
-    expect(setLabel).toHaveClass('min-w-0', 'break-words')
-    expect(setFigure).toHaveClass('min-w-0', 'break-words')
-    expect(drawn.querySelector('[data-view="opt_a.sets.0.whose"] [data-olumi-mark]')).toBeInTheDocument()
-    expect(drawn.querySelectorAll('[data-view$=".role"]')).toHaveLength(1)
-    expect(within(drawn).getByText(mine.heading)).toHaveAttribute('data-view', `${mine.id}.heading`)
-    expect(drawn).not.toHaveTextContent(/More cover|Unrelated reason|Incoming effect/)
-    const chip = within(drawn).getByRole('button', { name: 'To check 4' })
-    expect(within(chip).getByTestId('method-have_true')).toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    for (const text of ['Training takes time', 'Shared training range', 'Existing capacity', testText]) {
-      expect(within(drawn).queryByText(text)).not.toBeInTheDocument()
-    }
-    const user = userEvent.setup()
-    await user.click(chip)
-    expect(chip).toHaveAttribute('aria-expanded', 'true')
-    const panel = screen.getByRole('dialog', { name: 'To check' })
-    expect(panel).toHaveFocus()
-    expect(panel).toHaveAttribute('tabindex', '-1')
-    expect(panel).toHaveClass('ok-float')
-    const checks = within(panel).getByRole('list')
-    expect(within(checks).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Training takes time', 'Shared training range', 'Existing capacity', testText])
-    const training = within(checks).getByText('Training takes time')
-    expect(training).toHaveAttribute('data-view', 'opt_a.premises.1.text')
-    expect(training.closest('li')?.querySelector('[data-olumi-mark]')).toBeInTheDocument()
-    const mixed = within(checks).getByText('Shared training range')
-    expect(mixed).toHaveAttribute('data-view', 'opt_a.rests_on.m.label')
-    expect(mixed.closest('li')?.querySelectorAll('[data-olumi-mark], [data-person-mark]')).toHaveLength(2)
-    const existing = within(checks).getByText('Existing capacity')
-    expect(existing.closest('li')?.querySelector('[data-person-mark]')).toBeInTheDocument()
-    const observation = within(checks).getByText(testText)
-    expect(observation).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
-    expect(observation.closest('li')?.querySelector('[data-olumi-mark], [data-person-mark]')).toBeNull()
-    expect(screen.getByTestId('frame-route-opt_b').children).toHaveLength(1)
-    await user.keyboard('{Escape}')
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    expect(chip).toHaveFocus()
-    expect(panel).not.toBeInTheDocument()
+  const success = { id: 'success', text: 'What counts as success?', first: false }
+  const rightQuestion = { id: 'right_question', text: 'Are we asking the right question?', first: true }
+  const haveTrue = { id: 'have_true', text: 'What would have to be true?', first: false }
+  const elseDo = { id: 'else_do', text: 'What else could we do?', first: false }
+  const preMortem = { id: 'pre_mortem', text: 'Imagine it failed', first: false }
+  const differ = { id: 'differ', text: "Does anyone's figure change the answer?", first: false }
+  const withMethods = (view: View, ...methods: SessionMethod[]): View => ({
+    ...view, session: { ...view.session, goal: null, set_by: null, goals: [], methods },
   })
 
-  it('closes To check on an outside press and returns focus to its chip', async () => {
-    page(viewOf([card({ ...route, rows: [nextRow(testText)] })]))
-    const user = userEvent.setup()
-    const chip = screen.getByRole('button', { name: 'To check 1' })
-    await user.click(chip)
-    const panel = screen.getByRole('dialog', { name: 'To check' })
-
-    fireEvent.pointerDown(within(panel).getByText(testText))
-    expect(panel).toBeInTheDocument()
-    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByTestId('frame-full-graph') })
-    expect(panel).not.toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    expect(chip).toHaveFocus()
-  })
-
-  it('closes To check when the Frame scrolls or the window resizes, so it never floats away from its chip', async () => {
-    page(viewOf([card({ ...route, rows: [nextRow(testText)] })]))
-    const user = userEvent.setup()
-    const chip = screen.getByRole('button', { name: 'To check 1' })
-    await user.click(chip)
-    const scroller = chip.closest('.overflow-y-auto')!
-    fireEvent.scroll(scroller)
-    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
-    await user.click(chip)
-    expect(screen.getByRole('dialog', { name: 'To check' })).toBeInTheDocument()
-    fireEvent(window, new Event('resize'))
-    expect(screen.queryByRole('dialog', { name: 'To check' })).not.toBeInTheDocument()
-  })
-
-  it('docks the framing pass with Explore and lets the user skip it without a write', () => {
-    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
-    page({ ...viewOf([mine, route]), chat: [answered({ next })] })
+  // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+  it('places the Sharpen box directly under Options and counts the served framing steps', () => {
+    page(withMethods({ ...viewOf([mine, route]), chat: [answered()] }, elseDo, differ, preMortem, haveTrue, rightQuestion, success))
     const explore = screen.getByTestId('frame-full-graph')
     const pass = screen.getByTestId('frame-pass')
-    expect(explore.closest('footer')).toContainElement(pass)
-    expect(pass).not.toHaveTextContent('1 of 5')
-    fireEvent.click(within(pass).getByRole('button', { name: 'Skip' }))
-    expect(screen.queryByTestId('frame-pass')).not.toBeInTheDocument()
-    expect(explore).toBeInTheDocument()
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the box follows Options in flow and Explore stays in the footer.
+    expect(screen.getByTestId('frame-routes').closest('section')?.nextElementSibling).toBe(pass)
+    expect(pass).not.toHaveClass('ok-float')
+    expect(explore.closest('footer')).not.toContainElement(pass)
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): progress counts the served framing steps.
+    expect(pass).toHaveTextContent('Sharpen the frame · 1 of 5')
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): each served framing step has an icon tab in the mock order.
+    const tabs = within(pass).getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))
+    const labels = ['What counts as success', 'Revisit the question', 'What needs to be true', 'Explore alternatives', 'Imagine it failed']
+    expect(tabs).toEqual(labels.map((name) => within(pass).getByRole('button', { name })))
+    expect(tabs.map((tab) => tab.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+    expect(within(pass).queryByRole('button', { name: 'Different perspectives' })).toBeNull()
+    expect(within(pass).getByText(success.text)).toHaveAttribute('data-view', 'session.methods.5.text')
+    const questionTab = within(pass).getByRole('button', { name: 'Revisit the question' })
+    fireEvent.click(questionTab)
+    expect(questionTab).toHaveAttribute('aria-pressed', 'true')
+    expect(pass).toHaveTextContent('2 of 5')
+    expect(within(pass).getByText(rightQuestion.text)).toBeInTheDocument()
+  })
+
+  it('Start sends the selected method id once through writes.method', async () => {
+    vi.mocked(writes.method).mockResolvedValue({ proposal: null })
+    const view = withMethods({ ...viewOf([route]), chat: [answered()] }, rightQuestion, success)
+    page(view)
+    const pass = within(screen.getByTestId('frame-pass'))
+    fireEvent.click(pass.getByRole('button', { name: 'Revisit the question' }))
+    await act(async () => { fireEvent.click(pass.getByRole('button', { name: 'Start' })) })
+    expect(writes.method).toHaveBeenCalledTimes(1)
+    expect(writes.method).toHaveBeenCalledWith(view.id, rightQuestion.id, expect.any(String), undefined, null)
     expect(writes.move).not.toHaveBeenCalled()
   })
 
-  // S4 red-first rows (pass card Core-only brief): the press reaches Core's own move route, and nothing renders without a served move.
-  it('the Start click sends Core\'s served pre-mortem move once through the real write (writes.move), as the panel\'s MoveTap does', async () => {
+  it('disables Start while busy and keeps the tabs, Skip and Next working', () => {
+    page(withMethods({ ...viewOf([route]), chat: [answered()] }, success, rightQuestion, haveTrue))
+    const { busy } = useViewChat.getState()
+    try {
+      act(() => useViewChat.setState({ busy: true }))
+      const pass = within(screen.getByTestId('frame-pass'))
+      const startDisabled = pass.getByRole('button', { name: 'Start' }).matches(':disabled')
+      const questionTab = pass.getByRole('button', { name: 'Revisit the question' })
+      const assumptionsTab = pass.getByRole('button', { name: 'What needs to be true' })
+      fireEvent.click(questionTab)
+      const selectedAfterTab = questionTab.getAttribute('aria-pressed')
+      fireEvent.click(pass.getByRole('button', { name: 'Skip' }))
+      const selectedAfterSkip = assumptionsTab.getAttribute('aria-pressed')
+      fireEvent.click(pass.getByRole('button', { name: 'Next' }))
+      expect({ startDisabled, selectedAfterTab, selectedAfterSkip, boxAfterNext: screen.queryByTestId('frame-pass') })
+        .toEqual({ startDisabled: true, selectedAfterTab: 'true', selectedAfterSkip: 'true', boxAfterNext: null })
+    } finally {
+      act(() => useViewChat.setState({ busy }))
+    }
+  })
+
+  it.each(['Skip', 'Next'])('%s advances locally and closes on the last step without a write', (action) => {
+    page(withMethods({ ...viewOf([route]), chat: [answered()] }, elseDo, success))
+    const box = screen.getByTestId('frame-pass')
+    const pass = within(box)
+    expect(box).toHaveTextContent('1 of 2')
+    expect(pass.getByRole('button', { name: 'Next: Explore alternatives' })).toBeEnabled()
+    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? 'Next: Explore alternatives' : action }))
+    expect(box).toHaveTextContent('2 of 2')
+    expect(pass.getByText(elseDo.text)).toBeInTheDocument()
+    fireEvent.click(pass.getByRole('button', { name: action }))
+    expect(screen.queryByTestId('frame-pass')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Explore the model' })).toBeInTheDocument()
+    expect(writes.method).not.toHaveBeenCalled()
+    expect(writes.move).not.toHaveBeenCalled()
+  })
+
+  it('Start on pre-mortem sends the newest served move once through writes.move', async () => {
     vi.mocked(writes.move).mockResolvedValue({ proposal: null })
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
     const turn = answered({ next })
-    const view = { ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }
+    const view = withMethods({
+      ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }],
+    }, preMortem)
     page(view)
     const pass = screen.getByTestId('frame-pass')
-    expect(pass).toHaveAttribute('data-view', 'chat.0.answer.next.move')
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Start pre-mortem', 'Skip'])
-    expect(pass).not.toHaveTextContent(/Aims|Question|Premise|Routes/)
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): a single served step still has its tab, body, and all three actions.
+    expect(pass).toHaveTextContent('1 of 1')
+    expect(within(pass).getByRole('button', { pressed: true, name: 'Imagine it failed' })).toBeInTheDocument()
+    expect(within(pass).getByText(preMortem.text)).toBeInTheDocument()
+    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['', 'Start', 'Skip', 'Next'])
     expect(screen.queryByText(next.label)).toBeNull()
-    const start = within(pass).getByRole('button', { name: 'Start pre-mortem' })
+    const start = within(pass).getByRole('button', { name: 'Start' })
+    expect(start).toHaveAttribute('data-view', 'chat.0.answer.next.move')
     expect(start).toBeEnabled()
     await act(async () => { fireEvent.click(start) })
     expect(writes.move).toHaveBeenCalledTimes(1)
     expect(writes.move).toHaveBeenCalledWith(view.id, 'pre_mortem', next.at, expect.any(String))
+    expect(writes.method).not.toHaveBeenCalled()
   })
 
-  it('renders no pass card and no pre-mortem words when Core serves no pre-mortem move', () => {
+  it('renders no box when Core serves a move without any framing methods', () => {
     setWithheldRun()
-    page({ ...viewOf([mine, route]), chat: [answered()] })
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
+    page(withMethods({ ...viewOf([mine, route]), chat: [answered({ next })] }))
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the move alone cannot make the box appear.
     expect(screen.queryByTestId('frame-pass')).toBeNull()
     expect(screen.getByTestId('frame-page')).not.toHaveTextContent(/pre-mortem/i)
   })
 
-  it('hides the pass without an option card even when Core serves a pre-mortem move', () => {
-    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
-    page({ ...viewOf([mine]), chat: [answered({ next })] })
+  it('hides the box without an option card even when Core serves a framing method', () => {
+    page(withMethods({ ...viewOf([mine]), chat: [answered()] }, success))
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): served methods still require an option card.
     expect(screen.queryByTestId('frame-pass')).toBeNull()
   })
 
-  it('never shows the word Premise in the Frame', () => {
+  it('uses the registry tip for have_true and never shows the word Premise in the Frame', async () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
-    page(viewOf([mine, option]))
+    page(withMethods(viewOf([mine, option]), haveTrue))
+    render(<ToastProvider><LaneInspector /></ToastProvider>)
     const frame = screen.getByTestId('frame-page')
-    fireEvent.click(within(frame).getByRole('button', { name: 'To check 1' }))
-    expect(within(screen.getByRole('dialog', { name: 'To check' })).getByText('Training takes time')).toBeInTheDocument()
+    const user = userEvent.setup()
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the have_true tab tips the registry words.
+    const tab = within(frame).getByRole('button', { name: 'What needs to be true' })
+    await user.hover(tab)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^What needs to be true$/)
+    // CHANGED BY DESIGN (Frame To check = the route's Sheet, Paul 3 Dec)
+    await user.click(within(frame).getByTestId('frame-route-opt_a'))
+    const sheet = screen.getByTestId('lane-inspector')
+    expect(sheet).toHaveAttribute('data-box-card', option.id)
+    const checks = within(sheet).getByTestId('lane-inspector-to-check')
+    const toggle = within(checks).getByRole('button', { name: 'To check' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(checks).getByText('Training takes time')).toBeVisible()
+    await user.hover(toggle)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent(/^What needs to be true$/)
+    expect(toggle).toHaveAttribute('aria-describedby', tip.id)
     expect(frame).not.toHaveTextContent(/\bPremise\b/i)
+    expect(sheet).not.toHaveTextContent(/\bPremise\b/i)
   })
+})
 
-  it('a served next_test stays in its route checks whatever any chat or floor text contains', () => {
-    const floorText = 'Ask a second team how long the same training takes.'
-    const turn = answered({ answer: [{ text: `We could check this. ${testText}` }] })
-    const option = card({ ...route, rows: [nextRow(testText), nextRow(floorText), nextRow(testText)] })
-    const other = card({ ...route, id: 'opt_b', rows: [nextRow(testText)] })
-    useDockFrontsOlumi.getState().set(true)
-    page({
-      ...viewOf([option, other]),
-      chat: [turn],
-      floor: [{ job: 42, at: '2026-12-01T12:00:00Z', by: 'Person', by_id: 'person', said: 'What else?', text: floorText }],
-    })
-    const firstRoute = within(screen.getByTestId('frame-route-opt_a'))
-    const firstChip = firstRoute.getByRole('button', { name: 'To check 2' })
-    fireEvent.click(firstChip)
-    const firstPanel = firstRoute.getByRole('dialog', { name: 'To check' })
-    const firstChecks = within(firstPanel)
-    expect(firstChecks.getByText(testText)).toHaveAttribute('data-view', 'opt_a.rows.0.next_test')
-    expect(firstChecks.getByText(floorText)).toHaveAttribute('data-view', 'opt_a.rows.1.next_test')
-    const otherRoute = within(screen.getByTestId('frame-route-opt_b'))
-    fireEvent.click(otherRoute.getByRole('button', { name: 'To check 1' }))
-    expect(firstPanel).not.toBeInTheDocument()
-    expect(firstChip).toHaveAttribute('aria-expanded', 'false')
-    expect(within(otherRoute.getByRole('dialog', { name: 'To check' })).getByText(testText)).toHaveAttribute('data-view', 'opt_b.rows.0.next_test')
-  })
-
-  it("two served premises with identical text and different ids both render; within a whose group they keep Core's order", () => {
-    const sameText = 'Training takes time'
+describe('Frame route cards', () => {
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): a route is one button with its marker, name, Core headline and conditional mark.
+  it.each([
+    ['chance', 'About 51% chance'],
+    ['fixed', 'Meets the aim'],
+    ['none', 'No chance yet'],
+  ] as const)('reads Core’s %s headline verbatim and opens its Sheet', async (state, text) => {
+    const title = 'Core’s full wording for this route'
     const option = card({
       ...route,
-      premises: [
-        { id: 'z-theirs', text: 'A staff member is available', title: 'Staffing', olumi: null },
-        { id: 'z-olumi', text: sameText, title: 'First estimate', olumi: OLUMI },
-        { id: 'a-olumi', text: sameText, title: 'Second estimate', olumi: OLUMI },
-        { id: 'a-theirs', text: 'Training can start in May', title: 'Timing', olumi: null },
-      ],
-      rests_on: [
-        { id: 'z-olumi', label: 'This repeats the premise by id', whose: 'olumi', author: 'First estimate' },
-        { id: 'm', label: 'Training sessions are shared', whose: 'mixed', author: 'Shared estimate' },
-        { id: 'z-theirs', label: 'A staff member is available', whose: 'theirs', author: 'Staffing' },
-        { id: 'a-theirs', label: 'Training can start in May', whose: 'theirs', author: 'Timing' },
-      ],
+      headline: { state, text, title, rank: 1 },
+      sets: [{ id: 's1', lever: 'factor', label: 'People on the team', figure: { text: '2 people', title: '2 people' }, whose: 'olumi', author: 'Olumi’s estimate' }],
+      premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }],
     })
-    page(viewOf([option]))
-    fireEvent.click(screen.getByRole('button', { name: 'To check 5' }))
-    const assumptions = within(within(screen.getByRole('dialog', { name: 'To check' })).getByRole('list'))
-    expect(assumptions.getAllByText(sameText).map((entry) => entry.getAttribute('data-view')))
-      .toEqual(['opt_a.premises.1.text', 'opt_a.premises.2.text'])
-    expect(assumptions.getAllByRole('listitem').map((item) => item.textContent))
-      .toEqual([sameText, sameText, 'Training sessions are shared', 'A staff member is available', 'Training can start in May'])
+    const emptyRoute = card({ id: 'opt_b', family: 'option', heading: 'Try a pilot' })
+    const onClose = vi.fn()
+    page(viewOf([option, emptyRoute, mine]), onClose)
+    const drawn = screen.getByTestId('frame-route-opt_a')
+    expect(drawn.tagName).toBe('BUTTON')
+    expect(drawn).toHaveClass('flex', 'py-2')
+    expect(Array.from(drawn.children).map((child) => child.getAttribute('data-view')))
+      .toEqual(['opt_a.family', 'opt_a.heading', 'opt_a.headline.text', 'opt_a.olumi.title'])
+    expect(within(drawn).getByText(route.heading, { exact: true })).toBeVisible()
+    expect(within(drawn).getByText(text, { exact: true })).toBeVisible()
+    expect(drawn.querySelector('[data-view="opt_a.olumi.title"] [data-olumi-mark]')).toBeInTheDocument()
+    expect(drawn).not.toHaveTextContent(/rank|best|To check|Premise|People on the team|2 people|Training takes time/i)
+    const empty = screen.getByTestId('frame-route-opt_b')
+    expect(empty).toHaveTextContent(/^Try a pilot$/)
+    expect(empty.querySelector('[data-olumi-mark]')).toBeNull()
+    const user = userEvent.setup()
+    act(() => drawn.focus())
+    // Focusing the button exposes the full Core wording through the light Tip.
+    expect(drawn).toHaveFocus()
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent(title)
+    expect(tip).toHaveAttribute('data-view', 'opt_a.headline.title')
+    if (state === 'chance') await user.keyboard('{Enter}')
+    else await user.click(drawn)
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: option.id }, section: 'check' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('uses grey direction glyphs and registry names, with Core effect words on hover and keyboard focus only', async () => {
-    const causalText = 'More time spent on training reduces the hours available to handle incoming work in the first month.'
-    const baseLink: ViewLink = { ...fx.model!.links[0]!, from: route.id, to: mine.id, role: 'effect', causal: null, effect: null }
-    const links: ViewLink[] = [
-      { ...baseLink, direction: 'raises', causal: {
-        sign: 'decreases', of: 'choosing_from', target: mine.heading, disputed: false, author: null, text: causalText,
-        strength: { state: 'in_words', figure: null, low: null, likely: null, high: null, unit: null, per: null, share: null, relative_to: null },
-      }, effect: { text: 'Unused effect text', title: 'Unused fallback', figure: '2' } },
-      { ...baseLink, direction: 'lowers', to: limit.id, label: 'More cover', effect: { text: 'Two extra shifts', title: 'Expected cover', figure: '2' } },
-      { ...baseLink, direction: 'depends', to: QUESTION },
-      { ...baseLink, direction: undefined, to: mine.id },
-    ]
-    page(viewOf([route, mine, limit], { links }))
-    const drawn = screen.getByTestId('frame-route-opt_a')
-    const lines = [...drawn.querySelectorAll<HTMLElement>('[data-view$=".role"]')]
-    const ids = ['link-raises', 'link-lowers', 'model-link-to', 'model-link-to'] as const
-    expect(lines).toHaveLength(ids.length)
-    for (const [i, line] of lines.entries()) {
-      expect(line).toHaveClass('flex', 'flex-nowrap')
-      expect(line.children).toHaveLength(2)
-      const [icon, text] = Array.from(line.children)
-      expect(icon).toHaveAttribute('data-testid', ids[i])
-      expect(icon).toHaveClass('shrink-0', 'text-text-light')
-      expect(icon!.className).toBe(lines[0]!.firstElementChild!.className)
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-      expect(text).toHaveClass('min-w-0', 'flex-1', 'break-words')
-    }
-    expect(lines[0]).toHaveAccessibleName(`Increases ${mine.heading}`)
-    expect(lines[1]).toHaveAccessibleName(`Decreases ${limit.heading}`)
-    expect(lines[2]!.lastElementChild).toHaveTextContent(fx.model!.question.text)
-    expect(drawn).not.toHaveTextContent(causalText)
-    expect(drawn).not.toHaveTextContent(/Expected cover|Two extra shifts|More cover|Unused fallback|Unused effect text/)
-    expect(screen.queryByText(causalText)).not.toBeInTheDocument()
-
-    const user = userEvent.setup()
-    await user.hover(lines[0]!)
-    const hovered = await screen.findByRole('tooltip')
-    expect(hovered).toHaveTextContent(causalText)
-    expect(hovered).toHaveAttribute('data-view', 'model.links.0.causal.text')
-    await user.unhover(lines[0]!)
-    expect(screen.queryByText(causalText)).not.toBeInTheDocument()
-    const routeMark = within(drawn).getByRole('img', { name: OLUMI.title })
-    act(() => routeMark.focus())
-    await user.tab()
-    expect(lines[0]).toHaveFocus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(causalText)
-    await user.tab()
-    expect(lines[1]).toHaveFocus()
-    const fallback = await screen.findByRole('tooltip')
-    expect(fallback).toHaveTextContent('Expected cover')
-    expect(fallback).toHaveAttribute('data-view', 'model.links.1.effect.title')
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    expect(lines[1]).toHaveFocus()
+  it('draws Core’s shared blockers once above the routes', () => {
+    const reason = 'The chance of reaching the aim cannot be worked out yet: the aim has no measure.'
+    const head = { state: 'none', text: 'No chance yet', aim_id: mine.id, shared: true }
+    page(viewOf([
+      card({ ...route, headline: head }),
+      card({ ...route, id: 'opt_b', headline: head }),
+      card({ ...route, id: 'opt_c', headline: { ...head, shared: false } }),
+    ], {
+      run: { ...fx.model!.run!, shared_blockers: [
+        { aim_id: mine.id, options: ['opt_a', 'opt_b'], text: reason },
+        { aim_id: limit.id, options: ['opt_a', 'opt_b'], text: reason },
+        { aim_id: 'elsewhere', options: ['unrelated'], text: 'A blocker for another set of routes' },
+      ] },
+    }))
+    const cards = screen.getByTestId('frame-routes')
+    expect(screen.getAllByText(reason, { exact: true })).toEqual([cards.previousElementSibling])
+    expect(screen.queryByText('A blocker for another set of routes')).toBeNull()
+    expect(within(cards).getAllByText('No chance yet', { exact: true })).toEqual([
+      within(screen.getByTestId('frame-route-opt_c')).getByText('No chance yet'),
+    ])
   })
 })

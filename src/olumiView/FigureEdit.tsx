@@ -165,7 +165,8 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const heldHere = useLaneInspector((s) => s.current !== null && s.current.kind === 'editor' && s.current.key === surfaceKey)
   const [openLocal, setOpenLocal] = useState(false)
   const open = onCanvas ? heldHere : openLocal
-  useLocalBoardSheet(lane && !onCanvas && open, () => setOpenLocal(false))
+  // The wait editor opens inside the route's Sheet and shares its surface.
+  useLocalBoardSheet(lane && !onCanvas && open && place !== 'sheet-check', () => setOpenLocal(false))
   const key = `${sid}:edit:${id}`
   const setOpen = (v: boolean): void => {
     if (!onCanvas) setOpenLocal(v)
@@ -327,9 +328,10 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
 
 /**
  * ONE KIND STAYS ON ITS OLD PATH, said plainly: a figure core offers to change that has NO CARD on the board (a line's own figure: "worth checking first" gives some). The details panel
- * is a card's or a link's, so there are no details to open for it; it keeps this editor, in place, as before. Moving it needs a panel for a figure with no card: not built here.
+ * is a card's or a link's, so there are no details to open for it; it keeps this editor in place. The route Sheet also uses the inline editor
+ * for a served wait when its own Value row does not offer that edit.
  */
-export function FigureEdit(props: FigureEditProps): JSX.Element | null {
+export function FigureEdit({ inPlace = false, ...props }: FigureEditProps & { inPlace?: boolean }): JSX.Element | null {
   const hasCard = useViewStore((s) => s.view?.model?.cards.some((c) => c.id === props.id) === true)
-  return isOlumiCoreLane() && hasCard ? <FigureOpener {...props} /> : <FigureEditInPlace {...props} />
+  return isOlumiCoreLane() && hasCard && !inPlace ? <FigureOpener {...props} /> : <FigureEditInPlace {...props} />
 }

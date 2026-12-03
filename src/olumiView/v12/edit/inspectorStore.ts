@@ -17,7 +17,7 @@ export type DetailsTarget = { readonly kind: 'card' | 'link'; readonly id: strin
 export type Point = { readonly x: number; readonly y: number }
 
 export type Surface =
-  | { readonly kind: 'details'; readonly target: DetailsTarget; readonly opener?: HTMLElement | SVGElement; /** Focus the shared field. `try` opens it for a what-if only. `aside` says the pending change was set aside. */ readonly edit?: 'value' | 'try' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details was a mark about one section: it is drawn open. */ readonly section?: 'differ' }
+  | { readonly kind: 'details'; readonly target: DetailsTarget; readonly opener?: HTMLElement | SVGElement; /** Focus the shared field. `try` opens it for a what-if only. `aside` says the pending change was set aside. */ readonly edit?: 'value' | 'try' | 'aside' | 'name'; readonly tab?: OutputTab; /** The press that opened these details points to a section: it is drawn open. */ readonly section?: 'differ' | 'check' }
   | { readonly kind: 'add-menu'; readonly opener: HTMLElement }
   | { readonly kind: 'menu'; readonly target: ContextTarget }
   | { readonly kind: 'form'; readonly spec: EditSpec; readonly anchor?: Point; /** The lane's form stands beside this card or link, or is centred when absent. */ readonly beside?: DetailsTarget; readonly opener?: HTMLElement; readonly busyKey: string }
