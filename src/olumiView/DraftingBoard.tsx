@@ -77,7 +77,7 @@ export function LayingBoard(): JSX.Element | null {
 const WRAP = 'pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock-inset)] z-[5] flex items-center justify-center px-6'
 /** Secondary: beside the viewport controls and above the foot notices. */
 const WRAP_SECONDARY = 'pointer-events-none fixed bottom-[88px] left-[var(--board-prompt-left)] right-[var(--board-dock-inset)] z-[5] flex items-end justify-start'
-const DRAFT_ACTION_CLASS = `${controls.chipText} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed`
+const DRAFT_ACTION_CLASS = `${controls.chipText} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent`
 
 function BuildOffer({ offer, secondary }: { offer: { label: string; title: string }; secondary: boolean }): JSX.Element {
   const busy = useViewChat((s) => s.busy), right = useDockInset(), left = useBesideZoom()
@@ -124,8 +124,8 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
                 {draft.stop.label}
               </HoverButton>
           ))
-          : <HoverButton type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
-              className={DRAFT_ACTION_CLASS}>Try again</HoverButton>}
+          : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
+              className={DRAFT_ACTION_CLASS}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
           <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
             <p className={`${typography.bodySmall} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
