@@ -222,6 +222,7 @@ describe('the Detailed note marker on the core lane', () => {
   })
   // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
   it('CONTRAST: off the lane, and on the lane on a non-View node, the note still floats', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '')
     const off = board([], turn)
     expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull()
     expect(said(off.container)).toBe(1)
