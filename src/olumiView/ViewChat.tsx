@@ -203,8 +203,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
     if (!opening.list && then !== null && then.list) rest.set(o + 1, Math.min(REST_ITEMS, then.lines.length))
   }
   const hides = groups.slice(0, head).some((g, gi) => (rest.get(gi) ?? 0) < g.lines.length)
-  // With `under`, the check is drawn short by its lead, so only the first answer's own length decides whether its later detail folds.
-  const est = linesIn(under === undefined ? groups : groups.slice(0, head))
+  const est = linesIn(groups)
   const foldable = fold && hides && est > 8
   const folded = foldable && !whole
   const textOf = (g: { lines: Piece[][] }) => g.lines.flatMap((l) => l.map((x) => (x.kind === 'text' ? x.s : ''))).join(' ')

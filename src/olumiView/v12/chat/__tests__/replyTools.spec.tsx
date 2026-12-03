@@ -73,7 +73,7 @@ describe('6. reply controls inside Full answer', () => {
     const v = session('after-find-first')
     const c = mount(v)
     const latest = q(c, 'view-chat-latest')!
-    const label = latest.querySelector('[data-view$=".answer.next.label"]')
+    const label = latest.querySelector<HTMLElement>('[data-view$=".answer.next.label"]')
     const move = q(latest, 'view-reply-next-move')!
     expect(move).toContainElement(label)
     expect(move).toHaveAccessibleName(v.chat.at(-1)!.answer!.next.label)
