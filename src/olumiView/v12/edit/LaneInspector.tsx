@@ -21,7 +21,7 @@ import { CommitToThisButton } from '../team/CommitForm'
 import { useCommitted } from '../team/CommittedMark'
 import { FigureInspector, INSPECTOR_WORDS, WhatItMoves } from '../inspect/FigureInspector'
 import { CardValueRow, ValueRow } from '../inspect/ValueRow'
-import { connectionsOf } from '../inspect/connections'
+import { CONNECTION_WORDS, connectionsOf } from '../inspect/connections'
 import { openWhatIf } from '../inspect/whatIfFocus'
 import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
@@ -38,6 +38,8 @@ import { detailsOf, returnDetailsFocus, useLaneInspector, type DetailsTarget } f
 import { optionValuesOf } from './optionValues'
 import { boardNotesOf, disputeNoteLines, restsOnNoteLines, workedNoteLines, worthCheckingNoteLines, type BoardNoteLine } from './boardNoteLines'
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
+import { RouteChecks } from './RouteChecks'
+import { OlumiMark, PersonMark } from '../cards/marks'
 
 const NOOP = () => undefined
 /** The box's own fixed words (chrome). */
@@ -121,7 +123,9 @@ function CardDisputes({ card }: { card: ViewCard }) {
 
 function Connections({ card, model, effects }: { card: ViewCard; model: ViewModel | null; effects?: readonly BoardNoteLine[] }): JSX.Element | null {
   const edges = useCanvasStore((s) => s.edges)
-  const groups = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges, effects)), [model, card, edges, effects])
+  const connected = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges, effects)), [model, card, edges, effects])
+  const sets = card.family === 'option' ? card.sets ?? [] : []
+  const groups = connected.length === 0 && sets.length > 0 ? [{ heading: CONNECTION_WORDS.changes, items: [], more: 0 }] : connected
   if (groups.length === 0) return null
   return (
     <dl className="m-0 space-y-3" data-testid="lane-inspector-connections">
@@ -130,6 +134,19 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
           <dt className={rowLabel}>{g.heading}</dt>
           <dd className="m-0 min-w-0">
             <ul className="m-0 list-none space-y-2 p-0">
+              {g.heading === CONNECTION_WORDS.changes && sets.map((set, i) => {
+                const at = `${card.id}.sets.${i}`
+                return (
+                  <li key={`set:${set.id}`} className="flex flex-wrap items-start gap-x-1.5 text-text-body" data-view={at}>
+                    <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
+                    <Hover className="min-w-0 break-words" words={set.figure?.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure?.text}</Hover>
+                    <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}>
+                      {set.whose === 'theirs' ? null : <OlumiMark words={set.author ?? 'Olumi'} />}
+                      {set.whose === 'olumi' ? null : <PersonMark words={set.author ?? 'Person'} />}
+                    </span>
+                  </li>
+                )
+              })}
               {g.items.map((i) => (
                 <li key={i.id} className="flex items-start gap-1.5 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
                   {i.kind === null ? null : <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" />}
@@ -223,6 +240,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const editingValue = useLaneEditor((s) => s.active?.host.startsWith('sheet:value:') === true)
   const renaming = useLaneEditor((s) => s.active?.host.startsWith('sheet:name:') === true)
   const section = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' ? s.current.section ?? null : null))
+  const checkOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.section === 'check' ? s.current.n : null)
   const plainOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.edit === undefined ? s.current.n : null)
   const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
   const close = useLaneInspector((s) => s.close)
@@ -277,11 +295,11 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const node = useCanvasStore.getState().nodes.find((n) => n.id === c.id)
   const ask = node === undefined ? null : () => ctx.act.ask({ kind: 'node', nodeId: node.id, nodeType: node.type as NodeTarget['nodeType'], node, screenPos: { x: 0, y: 0 } }, 'explain_element')
   const canTry = model !== null && c.figure !== null && triableCards(model).some((x) => x.id === c.id)
-  // What the fold holds: core's own account of the card (its detail, the figure's own explanation) and, for an option, what it changes, rests on and how it is worked out.
+  // The source fold holds Core's account and, for an option, the calculations it feeds.
   // C6 (20 Nov, said once): a sentence core's `detail` already holds is the detail's, drawn once there, never again as its own line.
   const inDetail = (s: string | null | undefined): boolean => s != null && s !== '' && c.detail.includes(s)
   const figureSaid = c.figure !== null && c.figure.title !== '' && c.figure.title !== c.figure.text && !inDetail(c.figure.title) ? c.figure.title : null
-  const explain = option && view !== null && ((c.sets ?? []).length > 0 || (c.premises ?? []).length > 0 || movedBy(view, c).length > 0 || changesNoFigure(view, c))
+  const explain = option && view !== null && (movedBy(view, c).length > 0 || changesNoFigure(view, c))
   // The rest of what the card's old pop-up said, in core's words, each once: an option's own line, the reason, and (lens on) what it drives.
   // (A person's author line carries core's account of it, their own words quoted: drawn here, not left to a browser tip.)
   const also = [c.author != null && c.author.by !== 'olumi' && c.author.title !== c.author.text ? c.author.title : null, option ? c.face?.line?.text ?? null : null, c.figure === null && c.rows.length === 0 ? null : c.reason ?? null, ...(drives ?? []).map((o) => o.driver?.title ?? null)]
@@ -314,6 +332,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   )
   return (
     <LaneSheet target={target} heading={heading} close={closeX} actions={actions} plainOpening={plainOpening}>
+      {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (
         <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${typography.viewPanelMeta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
@@ -350,9 +369,11 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
         {option ? <Committed card={c.id} /> : null}
         <WhereYouDiffer card={c.id} open={section === 'differ'} />
-        <Connections card={c} model={model} effects={notes?.effects.get(c.id)} />
-        <CardNoteSection key={`${c.id}:rests-on`} label={BOX_WORDS.restsOn} lines={restsOnNoteLines(c)} id="lane-inspector-rests-on" />
-        <CardNoteSection key={`${c.id}:to-check`} label={BOX_WORDS.toCheck} lines={worthCheckingNoteLines(c)} id="lane-inspector-to-check" />
+        <Connections card={c} model={model} effects={(option ? notes?.routeEffects : notes?.effects)?.get(c.id)} />
+        {option ? null : <>
+          <CardNoteSection key={`${c.id}:rests-on`} label={BOX_WORDS.restsOn} lines={restsOnNoteLines(c)} id="lane-inspector-rests-on" />
+          <CardNoteSection key={`${c.id}:to-check`} label={BOX_WORDS.toCheck} lines={worthCheckingNoteLines(c)} id="lane-inspector-to-check" />
+        </>}
         <CardNoteSection key={`${c.id}:questions`} label={BOX_WORDS.openQuestions} lines={notes?.questions.get(c.id) ?? []} id="lane-inspector-questions" />
         <CardNoteSection key={`${c.id}:working`} label={BOX_WORDS.working} lines={workedNoteLines(c)} id="lane-inspector-working" />
         <CardDisputes key={c.id} card={c} />
@@ -364,7 +385,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
             {c.detail === '' ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-detail">{c.detail}</p>}
             {figureSaid === null ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-figure-said">{figureSaid}</p>}
             {also.map((x) => <p key={x} className="m-0 break-words text-text-body" data-testid="lane-inspector-also">{x}</p>)}
-            {view === null ? null : <SelectedExplain view={view} id={c.id} testid="lane-inspector-explain" />}
+            {!explain || view === null ? null : <SelectedExplain view={view} id={c.id} testid="lane-inspector-explain" workingsOnly />}
           </PanelSection>
         )}
       </div>

@@ -5,6 +5,7 @@
  * pop-up is never up while one is. Each is bound by the test ids the components render.
  */
 import '@testing-library/jest-dom/vitest'
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ViewCanvas } from '../../../ViewCanvas'
@@ -24,7 +25,7 @@ import { anchorOf, FORM_MIN_SHOWN, freeCanvas, placeBeside } from '../placeBesid
 import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCardPlacement'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import type { View } from '../../../client'
-import { approved, install, uninstall } from './harness'
+import { approved, install, SID, uninstall } from './harness'
 import { restsOn, worthChecking } from './boardNoteFixtures'
 import type { ReactNode } from 'react'
 import { WorkedSteps } from '../../../look/WorkedSteps'
@@ -183,6 +184,63 @@ it.each(['goal', 'limit'] as const)('Frame Details on a %s in words opens its ow
   expect(screen.queryByTestId('frame-stage')).toBeNull()
   expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', aim.id)
   expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(aim.heading)
+})
+
+describe('a Frame route hands off to the pinned Sheet', () => {
+  const fixture: View = JSON.parse(readFileSync('src/olumiView/fixtures/r5/effects.view3.json', 'utf8'))
+  const routeId = 'opt_a'
+  const testText = 'One missing input: an answer to ‘How long does training take?’'
+  const openRoute = async (content: 'premise' | 'next-test') => {
+    const model = fixture.model!
+    const base = model.cards.find((card) => card.family === 'goal')!
+    const route = {
+      ...base, id: routeId, family: 'option', heading: 'Carry on as now', bound: null, author: null, rests_on: [], figure: null,
+      olumi: { glyph: '◆', title: 'Proposed by Olumi' },
+      premises: content === 'premise' ? [{ id: 'p1', text: 'Training takes time' }] : [],
+      rows: content === 'next-test' ? [{ kind: 'none', aim_id: 'aim_mine', text: 'Not calculated', title: 'Not calculated', next_test: testText }] : [],
+    } as typeof base
+    await board(false, { ...fixture, id: SID, model: { ...model, cards: [route] } })
+    act(() => useFrameStage.getState().show())
+    fireEvent.click(screen.getByTestId(`frame-route-${routeId}`))
+    await settle()
+    return screen.getByTestId('lane-inspector')
+  }
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): opening closes the Frame, focuses the Sheet and Escape returns to the board card.
+  it('closes the Frame on handoff and closes the Sheet on Escape', async () => {
+    const sheet = await openRoute('premise')
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+    expect(sheet).toHaveAttribute('data-box-card', routeId)
+    expect(sheet).toContainElement(document.activeElement as HTMLElement)
+    expect(within(sheet).getByRole('button', { name: 'To check' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(sheet).getByText('Training takes time', { exact: true })).toBeVisible()
+    expect(within(sheet).queryByRole('dialog', { name: 'To check' })).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByTestId('lane-inspector')).toBeNull()
+    expect(node(routeId)).toHaveFocus()
+    expect(screen.queryByTestId('frame-stage')).toBeNull()
+  })
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): an inside press preserves the Sheet, and a canvas press dismisses it.
+  it('stays open for an inside press and dismisses on the empty canvas', async () => {
+    const sheet = await openRoute('next-test')
+    fireEvent.pointerDown(within(sheet).getByText(testText, { exact: true }))
+    expect(sheet).toBeInTheDocument()
+    fireEvent.click(pane())
+    expect(sheet).not.toBeInTheDocument()
+  })
+
+  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): scrolling and resizing keep To check with the Sheet.
+  it('keeps the first fold open through Sheet scroll and window resize', async () => {
+    const sheet = await openRoute('next-test')
+    const checks = within(sheet).getByTestId('lane-inspector-to-check')
+    fireEvent.scroll(checks.parentElement!)
+    fireEvent(window, new Event('resize'))
+    await settle()
+    expect(screen.getByTestId('lane-inspector')).toBe(sheet)
+    expect(within(checks).getByRole('button', { name: 'To check' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(checks).getByText(testText, { exact: true })).toBeVisible()
+  })
 })
 
 describe('surfaces step 2: one thing open at a time', () => {

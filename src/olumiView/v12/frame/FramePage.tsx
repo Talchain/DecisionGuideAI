@@ -119,7 +119,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
               </ul>
             </section>
           )}
-          <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} />
+          <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} onClose={onClose} />
         </div>
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">

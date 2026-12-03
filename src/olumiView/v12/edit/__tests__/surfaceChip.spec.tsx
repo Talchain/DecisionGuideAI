@@ -75,9 +75,10 @@ describe('surfaces step 4: the AI panel keeps the chip', () => {
     const panel = q('lane-inspector')!
     expect(panel).not.toBeNull()
     expect(q('lane-inspector-add')!.textContent).toBe(card.add)
-    expect(q('lane-inspector-explain-sets')!.textContent).toContain(card.set)
-    expect(q('lane-inspector-explain-premises')!.textContent).toContain(card.premise)
-    expect(panel.contains(q('lane-inspector-add')) && panel.contains(q('lane-inspector-explain'))).toBe(true)
+    // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): the option’s setting and assumption live in Changes and To check.
+    expect(q('lane-inspector-connections')!.textContent).toContain(card.set)
+    expect(q('lane-inspector-to-check')!.textContent).toContain(card.premise)
+    expect(panel).toContainElement(q('lane-inspector-add'))
     const r = composerRow()
     expect(r.chip).not.toBeNull()
     expect(r.box, 'no selection-detail box at all').toBeNull()

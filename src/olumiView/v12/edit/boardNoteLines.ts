@@ -62,6 +62,15 @@ export function effectNoteLine(link: ViewLink, target: NoteText | undefined, at:
   return mark === undefined ? null : { ...target, marks: [mark], markAt: `${at}.causal.sign` }
 }
 
+function routeEffectNoteLine(link: ViewLink, target: NoteText | undefined, at: string): BoardNoteLine | null {
+  if (target === undefined || !present(target.text)) return null
+  const mark = link.direction === 'raises' || link.direction === 'lowers' ? directions[link.direction] : 'model-link-to'
+  const glyph = { marks: [mark], markAt: `${at}.direction` } as const
+  if (link.causal?.text?.trim()) return { ...glyph, text: link.causal.text, at: `${at}.causal.text`, heading: target }
+  if (present(link.effect?.title)) return { ...glyph, text: link.effect.title, at: `${at}.effect.title`, heading: target }
+  return { ...target, ...glyph }
+}
+
 export function linkNoteLines(link: ViewLink, headings: ReadonlyMap<string, string>, at: string, key: ViewModel['key'] = []): readonly BoardNoteLine[] {
   const ends = [headings.get(link.from), headings.get(link.to)].filter(present).join(' → ')
   const mark = link.causal?.sign == null ? undefined : signs[link.causal.sign]
@@ -85,7 +94,9 @@ export function indexBoardNotes(model: ViewModel) {
     for (const id of card.badge?.records ?? []) if (!targets.has(id)) targets.set(id, targets.get(card.id)!)
   }
   const headings = new Map(Array.from(targets, ([id, target]) => [id, target.text]))
+  const options = new Set(model.cards.filter((card) => card.family === 'option').map((card) => card.id))
   const effects = new Map<string, BoardNoteLine[]>()
+  const routeEffects = new Map<string, BoardNoteLine[]>()
   const questions = new Map<string, BoardNoteLine[]>()
   const add = (index: Map<string, BoardNoteLine[]>, id: string, line: BoardNoteLine) => {
     const rows = index.get(id)
@@ -94,14 +105,18 @@ export function indexBoardNotes(model: ViewModel) {
   }
   model.links.forEach((link, i) => {
     const at = `links.${i}`
-    const effect = effectNoteLine(link, targets.get(link.to), at)
+    const target = targets.get(link.to)
+    const effect = effectNoteLine(link, target, at)
     if (effect !== null) add(effects, link.from, effect)
+    if (!options.has(link.from) || link.role === 'reason') return
+    const connection = link.role === 'effect' ? routeEffectNoteLine(link, target, at) : effect
+    if (connection !== null) add(routeEffects, link.from, connection)
   })
   model.questions?.forEach(({ about, text }, i) => {
     if (about !== null && present(text)) add(questions, about, { text, at: `questions.${i}.text` })
   })
   const cards = new Map(model.cards.map((card) => [card.id, cardNoteLines(card, effects.get(card.id) ?? [], questions.get(card.id) ?? [])]))
-  return { cards, headings, effects, questions }
+  return { cards, headings, effects, routeEffects, questions }
 }
 
 const notes = new WeakMap<ViewModel, ReturnType<typeof indexBoardNotes>>()
