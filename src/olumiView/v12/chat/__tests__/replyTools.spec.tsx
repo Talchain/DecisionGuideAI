@@ -38,12 +38,18 @@ afterEach(() => {
 })
 
 // CHANGED BY DESIGN (17 Nov, the calm panel): the chip now reads "2 cards" (icon, count, hover list) and the version stamp sits in the same row (calmPanel.spec).
-describe('6. reply bookkeeping is one icon row', () => {
+describe('6. reply controls inside Full answer', () => {
   it('the newest reply draws one tools row holding ONE "N on the canvas" chip ; CONTRAST: no per-card chip', () => {
     const c = mount(session('after-find-first'))
     const latest = q(c, 'view-chat-latest')!
     const row = q(latest, 'view-reply-tools')!
-    expect(row).not.toBeNull()
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(row).not.toBeVisible()
+    const detail = q(latest, 'view-reply-full')!
+    fireEvent.click(detail.querySelector('button')!)
+    expect(detail).toContainElement(row)
+    expect(row).toBeVisible()
+    expect(qa(latest, 'view-reply-tools')).toHaveLength(1)
     const chips = qa(row, 'view-about-chip')
     expect(chips).toHaveLength(1)
     const n = (chips[0]!.dataset['cards'] ?? '').split(' ').length
@@ -62,14 +68,48 @@ describe('6. reply bookkeeping is one icon row', () => {
     expect(keep).toBeLessThan(show)
     expect(show).toBeLessThan(version)
   })
-  // CHANGED BY DESIGN (S4): the reply's move label names the composer icon.
-  it('core\'s next step label names the composer icon without adding a label to the reply', () => {
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  it('uses Core’s exact next step label for the one quiet reply action', () => {
     const v = session('after-find-first')
     const c = mount(v)
-    const label = q(c, 'view-chat-latest')!.querySelector('[data-view$=".answer.next.label"]')
-    expect(label).toBeNull()
-    expect(q(c, 'view-composer-next-move')).toHaveAccessibleName(v.chat.at(-1)!.answer!.next.label)
+    const latest = q(c, 'view-chat-latest')!
+    const label = latest.querySelector('[data-view$=".answer.next.label"]')
+    const move = q(latest, 'view-reply-next-move')!
+    expect(move).toContainElement(label)
+    expect(move).toHaveAccessibleName(v.chat.at(-1)!.answer!.next.label)
+    expect(move).toHaveClass('text-text-light', 'no-underline')
+    expect(q(c, 'view-composer-next-move')).toBeNull()
   })
+
+  it('exposes citation, result receipt and not-in-your-model details from Full answer', () => {
+    const v = session('after-find-first')
+    const turn = v.chat.at(-1)!
+    const cite = 'The saved model supplies this chance.'
+    const claim = {
+      cite, analysis: 'a1', result: 'bridge:cash', option: 'bridge', optionName: 'Angel bridge',
+      aim: 'cash', aimName: 'First cash in eight weeks', status: 'saved' as const, version: 1,
+      origin: '2026-11-14', figure: 'about 10%', conditions: 'If investors reply within a week',
+      basis: 'One cheque clears the target', rendered: 'about 10%', superseded: false, assumptions: [],
+    }
+    turn.answer = { ...turn.answer!, claims: [claim], answer: [{ text: 'In this model, the chance is about 10%.' }, { cite }] }
+    turn.not_held = { heading: 'Not in your model', shown: [{ text: 'A second cheque', writer: null }], more: 0 }
+    const latest = q(mount(v), 'view-chat-latest')!
+    const detail = q(latest, 'view-reply-full')!
+    const body = q(detail, 'view-reply-full-body')!
+    const source = body.querySelector('[data-view-cite]')!
+    expect(source).not.toBeVisible()
+    expect(q(body, 'view-not-held')).not.toBeVisible()
+
+    fireEvent.click(detail.querySelector('button')!)
+    expect(source).toBeVisible()
+    expect(source).toHaveAccessibleName(cite)
+    expect(q(body, 'view-not-held')).toHaveTextContent('Not in your model 1')
+    fireEvent.click(q(body, 'view-reply-rests')!)
+    expect(q(body, 'view-reply-rests-body')).toBeVisible()
+    expect(q(body, 'view-reply-rests-body')).toHaveTextContent(claim.conditions)
+    expect(q(body, 'view-not-held-items')).toHaveTextContent('A second cheque')
+  })
+
 })
 
 describe('10. no strip above the thread; the popout sits in the composer row; no fade over the thread', () => {
@@ -93,7 +133,11 @@ describe('11. "Ask this again" copies the words into the composer and sends noth
     const failed = turns.find((t) => t.getAttribute('data-floor-job') === '11')!, answered = turns.find((t) => t.getAttribute('data-floor-job') === '12')
     expect(qa(failed, 'view-ask-again')).toHaveLength(1)
     if (answered !== undefined) expect(qa(answered, 'view-ask-again')).toHaveLength(0)
-    await press(q(failed, 'view-ask-again')!)
+    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
+    const retry = q(failed, 'view-ask-again')!
+    expect(retry).toBeVisible()
+    expect(q(failed, 'view-reply-full')).toBeNull()
+    await press(retry)
     expect((c.querySelector('#view-chat-text') as HTMLTextAreaElement).value).toBe('Could the second workshop share the van?')
     expect(posts).toBe(0)
   })
@@ -104,6 +148,9 @@ describe('11. "Ask this again" copies the words into the composer and sends noth
     const btn = qa(c, 'view-ask-again')
     expect(btn).toHaveLength(1)
     useViewChat.setState({ text: 'My own draft' })
+    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
+    expect(btn[0]).toBeVisible()
+    expect(btn[0]!.closest('[data-testid="view-reply-full"]')).toBeNull()
     await press(btn[0]!)
     expect((c.querySelector('#view-chat-text') as HTMLTextAreaElement).value).toBe('My own draft\n\nWhat if the rent doubles?')
     expect(posts).toBe(0)

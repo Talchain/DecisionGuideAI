@@ -28,6 +28,9 @@ describe('a reply\'s cites are numbered by their place in it, core\'s cite on ho
       const v = read(n)
       useViewStore.setState({ view: v })
       const { container } = render(<ViewConversation chat={v.chat} />)
+      // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+      const history = container.querySelector('[data-testid="view-chat-earlier"] button')
+      if (history !== null) fireEvent.click(history)
       expect(v.chat.some((t) => citesOf(t).length > 0)).toBe(true)
       v.chat.forEach((t, i) => {
         // Each reply by its own turn (`data-view-turn`), never by its place on screen.
@@ -36,6 +39,8 @@ describe('a reply\'s cites are numbered by their place in it, core\'s cite on ho
         // P4 (system spec): the Why lines sit in the reply's ONE facts disclosure, closed at rest; open it, then read the turn's cites in the order drawn
         // (the answer and its next step, then the Why lines).
         const turn = container.querySelector<HTMLElement>(`[data-view-turn="chat.${i}"]`)!
+        // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+        fireEvent.click(turn.querySelector('[data-testid="view-reply-full"] > button')!)
         const rests = turn.querySelector<HTMLElement>('[data-testid="view-reply-rests"]')
         if (rests !== null) fireEvent.click(rests)
         if (t.answer.why.length > 0) expect(rests, `chat.${i}: the Why lines are behind the facts disclosure`).not.toBeNull()

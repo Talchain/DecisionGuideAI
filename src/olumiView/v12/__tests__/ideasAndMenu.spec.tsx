@@ -237,7 +237,7 @@ describe('the ⋯ menu in the composer', () => {
 })
 
 describe('the reply\'s next step (system spec P2: no card at the top)', () => {
-  // CHANGED BY DESIGN (S4): a real move belongs in the composer icon row.
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
   it('a reply with the filler move draws no tap and no step: the goal\'s first question stays in the ⋯ list, where it asks', async () => {
     const v = fixture('goal-understand')
     const t = v.chat.at(-1)!
@@ -246,19 +246,19 @@ describe('the reply\'s next step (system spec P2: no card at the top)', () => {
     show(view)
     const c = render(<><ViewChat /><ViewComposer /></>).baseElement // the ⋯ list lives in the composer
     expect(c.querySelector('[data-testid="view-next-step"]')).toBeNull() // CHANGED BY DESIGN: was the goal's first question as a card at the top
-    expect(c.querySelector('[data-testid="view-composer-next-move"]')).toBeNull() // the filler draws no move tap
+    expect(c.querySelector('[data-testid="view-reply-next-move"]')).toBeNull() // the filler draws no move tap
     await press(c.querySelector('[data-testid="view-actions-button"]')!)
     await press(c.querySelector('[data-testid="view-session-method"][data-method="right_question"]')!)
     expect(posts.map((p) => p.body['method'])).toEqual(['right_question'])
   })
-  it('a real move is one icon in the composer footer', () => {
+  it('a real move is one quiet link in the reply', () => {
     const v = fixture('goal-understand')
     core(() => v)
     show(v)
     const c = render(<><ViewChat /><ViewComposer /></>).container
-    expect(c.querySelectorAll('[data-testid="view-composer-next-move"]')).toHaveLength(1)
+    expect(c.querySelectorAll('[data-testid="view-reply-next-move"]')).toHaveLength(1)
     expect(c.querySelector('[data-testid="view-next-step"]')).toBeNull()
-    expect(c.querySelectorAll('[data-testid="view-composer-footer"] [data-testid="view-composer-next-move"]')).toHaveLength(1)
+    expect(c.querySelectorAll('[data-testid="view-chat-latest"] [data-testid="view-reply-next-move"]')).toHaveLength(1)
   })
 })
 

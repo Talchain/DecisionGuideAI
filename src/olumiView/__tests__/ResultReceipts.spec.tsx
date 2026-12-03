@@ -54,6 +54,10 @@ describe('the basis of an answer', () => {
     useViewStore.setState({ uuid: '00000000-0000-4000-8000-cb215d057b96', sid: fixture.id, view: fixture, error: null, status: 'ready', stale: false, at: null })
     const { container } = render(<ViewChat />)
     const bubble = container.querySelector('[data-view-turn="chat.' + index + '"]')!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const history = container.querySelector('[data-testid="view-chat-earlier"] button')
+    if (history !== null) fireEvent.click(history)
+    fireEvent.click(bubble.querySelector('[data-testid="view-reply-full"] > button')!)
     expect(within(bubble as HTMLElement).getByText(first.rendered)).toBeTruthy()
     // P4 (system spec): closed at rest; the facts row's rests-on icon opens ONE disclosure holding the receipts (and the why lines, where the reply has them).
     expect(within(bubble as HTMLElement).queryByText(first.conditions)).toBeNull()

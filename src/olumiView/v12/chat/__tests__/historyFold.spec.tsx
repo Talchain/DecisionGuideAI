@@ -33,7 +33,12 @@ afterEach(() => {
   useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null })
 })
 
-const showTurn = (view: View) => show(view).querySelector<HTMLElement>('[data-view-turn="chat.1"]')!
+// CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+const showTurn = (view: View) => {
+  const turn = show(view).querySelector<HTMLElement>('[data-view-turn="chat.1"]')!
+  fireEvent.click(turn.querySelector('[data-testid="view-reply-full"] > button')!)
+  return turn
+}
 const withHistory = (lines = ['L one', 'L two']) => withTurn(base, 1, { history: { heading: 'H words', lines } } as Partial<Answer> & { history: { heading: string; lines: string[] } })
 
 describe('proposal history', () => {

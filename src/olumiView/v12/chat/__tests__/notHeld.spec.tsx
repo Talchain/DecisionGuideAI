@@ -22,7 +22,11 @@ const mount = (nh: NotHeld | undefined) => {
   const c = render(<ViewChat />).container
   return { c, view, latest: q(c, 'view-chat-latest')! }
 }
-const open = (latest: HTMLElement) => act(async () => { fireEvent.click(q(latest, 'view-reply-rests')!) })
+// CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+const open = (latest: HTMLElement) => act(async () => {
+  fireEvent.click(q(latest, 'view-reply-full')!.querySelector('button')!)
+  fireEvent.click(q(latest, 'view-reply-rests')!)
+})
 afterEach(() => { cleanup(); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none', error: null, at: null }) })
 
 const HELD = (writers: Array<string | null>, more = 0): NotHeld => ({ heading: 'Not in your model', shown: writers.map((w, i) => ({ text: `figure ${i}`, writer: w })), more })
@@ -31,6 +35,7 @@ describe('not_held', () => {
   it('the line shows core\'s heading and the count (shown + more) ; the items are not drawn at rest', () => {
     const { latest } = mount(HELD([null, null], 3))
     const line = q(latest, 'view-not-held')!
+    expect(line).not.toBeVisible() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     expect(line).toHaveTextContent('Not in your model 5')
     expect(q(line, 'view-not-held-count')).toHaveTextContent('5')
     expect(q(latest, 'view-not-held-items')).toBeNull()

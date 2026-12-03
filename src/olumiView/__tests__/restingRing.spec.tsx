@@ -64,9 +64,9 @@ describe('coaching on its card: the newest reply\'s next step keeps the cards it
     const panel = render(<><ViewChat /><ViewComposer /></>).container
     expect(panel.querySelector('[data-testid="view-next-step"]')).toBeNull()
     const line = panel.querySelector<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-chat-next"]')!
-    // CHANGED BY DESIGN (S4): core's label names the composer icon. The line keeps core's words.
-    const tap = panel.querySelector<HTMLElement>('[data-testid="view-composer-footer"] [data-testid="view-composer-next-move"]')!
-    expect(tap.getAttribute('aria-label')).toBe(next.label)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const tap = panel.querySelector<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-reply-next-move"]')!
+    expect(tap.textContent).toBe(next.label)
     expect(line.textContent).not.toContain(next.label)
     expect(line.textContent).toContain(next.text.map((p) => ('text' in p ? p.text : '')).join('').trim().slice(0, 40))
   })
@@ -75,6 +75,9 @@ describe('coaching on its card: the newest reply\'s next step keeps the cards it
     const { container } = render(<ViewConversation chat={chatWith(null, [OTHER])} />)
     // Re-pinned (UI recovery witness row 11, DL 10 Nov): the chat is a thread again. Was: the earlier reply lived inside view-chat-earlier.
     const earlier = container.querySelector<HTMLElement>('[data-view-turn="chat.0"] [data-testid="view-chat-next"]')!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(container.querySelector('[data-testid="view-chat-earlier"] button')!)
+    fireEvent.click(earlier.closest('[data-testid="view-reply-full"]')!.querySelector('button')!)
     fireEvent.mouseEnter(earlier)
     expect(lit()).toEqual([OTHER])
     fireEvent.mouseLeave(earlier)

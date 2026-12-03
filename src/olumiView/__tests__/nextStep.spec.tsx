@@ -143,10 +143,10 @@ describe('the next step', () => {
     const view = golden('s_ce285b3617bb'), next = view.chat.at(-1)!.answer!.next
     expect([view.proposal, view.collab.alone, next.text.length > 0]).toEqual([null, true, true])
     const c = show(view)
-    // CHANGED BY DESIGN (S4): the step's prose stays in the reply and its move is one composer icon.
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     expect(step(c)).toBeNull()
-    expect(c.querySelector('[data-testid="view-composer-footer"] [data-testid="view-composer-next-move"]')).toHaveAccessibleName(next.label)
-    expect(c.querySelectorAll('[data-testid="view-composer-next-move"]')).toHaveLength(1)
+    expect(c.querySelector('[data-testid="view-chat-latest"] [data-testid="view-reply-next-move"]')).toHaveAccessibleName(next.label)
+    expect(c.querySelectorAll('[data-testid="view-reply-next-move"]')).toHaveLength(1)
     expect(c.querySelectorAll('[data-testid="view-chat-latest"] [data-testid="view-chat-next"]')).toHaveLength(1)
     expect(c.querySelectorAll('[data-testid="view-last-reply-text"]')).toHaveLength(0)
     expect(nextStepOf({ ...view, proposal: golden('proposal').proposal })?.kind).toBe('approve')
@@ -181,25 +181,25 @@ describe('Olumi\'s chronological conversation', () => {
     expect(reply.className).not.toMatch(/line-clamp|truncate/)
     expect(said.textContent).toBe(view.chat[last]!.said)
     expect(c.querySelector('[data-testid="view-chat-in-reply"]')).toBeNull()
-    expect(c.querySelector('[data-testid="view-chat-earlier"]')).toBeNull()
+    fireEvent.click(c.querySelector('[data-testid="view-chat-earlier"] button')!) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     const thread = c.querySelector('[data-testid="view-chat-turns"]')!
     expect(thread.tagName).toBe('OL')
-    expect([...thread.children].map((turn) => turn.getAttribute('data-view-turn'))).toEqual(view.chat.map((_, i) => `chat.${i}`))
+    expect([...thread.querySelectorAll('[data-view-turn]')].map((turn) => turn.getAttribute('data-view-turn'))).toEqual(view.chat.map((_, i) => `chat.${i}`))
     expect(thread.querySelector('[data-view="chat.0.said"]')?.closest('.line-clamp-1')).toBeNull()
     expect(thread.querySelector('[data-view="chat.0.said"]')?.textContent).toBe(view.chat[0]!.said)
   })
 })
 
-// CHANGED BY DESIGN (S4): the reply's action is a composer icon, with ghost tone while a proposal is pinned.
-describe('the composer offers the reply\'s next move once', () => {
-  const moves = (el: Element | null) => (el === null ? [] : [...el.querySelectorAll('[data-testid="view-composer-next-move"]')])
-  it('uses the ghost tone when Approve / Set aside are pinned and keeps core\'s label', () => {
+// CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+describe('the reply offers its next move once', () => {
+  const moves = (el: Element | null) => (el === null ? [] : [...el.querySelectorAll('[data-testid="view-reply-next-move"]')])
+  it('keeps a quiet action alongside the proposal’s own controls', () => {
     const view = golden('proposal'), next = view.chat[view.chat.length - 1]!.answer!.next
     expect(nextStepOf(view)).not.toBeNull()
     const c = show(view)
-    const inFooter = moves(c.querySelector('[data-testid="view-composer-footer"]'))
-    expect(inFooter).toHaveLength(1)
-    expect(inFooter[0]).toHaveAccessibleName(next.label)
+    const inReply = moves(c.querySelector('[data-testid="view-chat-latest"]'))
+    expect(inReply).toHaveLength(1)
+    expect(inReply[0]).toHaveAccessibleName(next.label)
     // Contract 3: Approve / Set aside are pinned inside the one-row review. Open it (the PL-1083 placement binds the OPEN proposal), then both are there.
     const review = c.querySelector<HTMLElement>('[data-testid="view-chat-pinned"] [data-testid="view-proposal-review"]')!
     expect(isOpen(review)).toBe(false)
@@ -207,7 +207,7 @@ describe('the composer offers the reply\'s next move once', () => {
     expect(review.querySelectorAll('[data-testid="view-approve"]')).toHaveLength(1) // Approve is pinned
     expect(review.querySelectorAll('[data-testid="view-set-aside"]')).toHaveLength(1)
     expect(c.querySelectorAll('[data-testid="view-chat-pinned"] [data-testid="view-approve"]')).toHaveLength(1)
-    expect(inFooter[0]).not.toHaveClass('ok-icon-btn-primary')
+    expect(inReply[0]).not.toHaveClass('no-underline', 'text-text-light')
     expect(moves(c.querySelector('[data-testid="view-more-ways"]'))).toHaveLength(0)
     expect(moves(c)).toHaveLength(1)
     // The composer icon carries core's label.
@@ -222,31 +222,31 @@ describe('the composer offers the reply\'s next move once', () => {
       useMe.setState({ me: { id: 'someone-else', name: 'Someone else' }, status: 'ready' } as never)
       const c = show(view)
       expect(step(c)).toBeNull()
-      expect(moves(c.querySelector('[data-testid="view-composer-footer"]'))).toHaveLength(1)
+      expect(moves(c.querySelector('[data-testid="view-chat-latest"]'))).toHaveLength(1)
       cleanup()
       useMe.setState({ me: { id: view.you_id!, name: view.you }, status: 'ready' } as never)
       const own = show(view)
-      expect(moves(own.querySelector('[data-testid="view-composer-footer"]'))).toHaveLength(1)
-      expect(moves(own)[0]).toHaveClass('ok-icon-btn-primary')
+      expect(moves(own.querySelector('[data-testid="view-chat-latest"]'))).toHaveLength(1)
+      expect(moves(own)[0]).toHaveClass('no-underline', 'text-text-light')
       expect(moves(own.querySelector('[data-testid="view-more-ways"]'))).toHaveLength(0)
     } finally { useMe.setState({ me: null } as never) }
   })
-  it('offers one filled move in the composer when no proposal is pinned', () => {
+  it('offers one quiet move in the reply when no proposal is pinned', () => {
     const p = golden('proposal'), view: View = { ...p, proposal: null, collab: { ...p.collab, alone: false }, model: { ...p.model!, run: p.model!.run === null ? null : { ...p.model!.run, waits_on: null } } }
     const c = show(view)
     expect(step(c)).toBeNull()
-    expect(moves(c.querySelector('[data-testid="view-composer-footer"]'))).toHaveLength(1)
+    expect(moves(c.querySelector('[data-testid="view-chat-latest"]'))).toHaveLength(1)
     expect(moves(c)).toHaveLength(1)
-    expect(moves(c)[0]).toHaveClass('ok-icon-btn-primary')
+    expect(moves(c)[0]).toHaveClass('no-underline', 'text-text-light')
     expect(moves(c.querySelector('[data-testid="view-more-ways"]'))).toHaveLength(0)
   })
-  it('an empty or filler move draws no composer icon', () => {
+  it('an empty or filler move draws no reply action link', () => {
     const p = golden('proposal'), view: View = { ...p, proposal: null }
     const filler: View = { ...view, chat: view.chat.map((t, i) => (i === view.chat.length - 1 && t.answer !== null ? { ...t, answer: { ...t.answer, next: { ...t.answer.next, move: 'other_method' } } } : t)) }
-    expect(show(filler).querySelectorAll('[data-testid="view-composer-next-move"]')).toHaveLength(0)
+    expect(show(filler).querySelectorAll('[data-testid="view-reply-next-move"]')).toHaveLength(0)
     cleanup()
     const empty: View = { ...view, chat: view.chat.map((t, i) => (i === view.chat.length - 1 && t.answer !== null ? { ...t, answer: { ...t.answer, next: { ...t.answer.next, move: '' } } } : t)) }
-    expect(show(empty).querySelectorAll('[data-testid="view-composer-next-move"]')).toHaveLength(0)
+    expect(show(empty).querySelectorAll('[data-testid="view-reply-next-move"]')).toHaveLength(0)
   })
 })
 
@@ -346,22 +346,22 @@ describe('a withheld option\'s words are core\'s reason, never the bare "No chan
   })
 })
 
-// CHANGED BY DESIGN (S4): the move label names the icon while the reply keeps its prose.
+// CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
 describe('S4: the move label and the reply\'s words each appear once', () => {
   const sessionView = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/session', `${n}.view3.json`), 'utf8'))
   afterEach(() => useViewChat.setState({ gone: undefined } as never))
 
-  it('SY2 core\'s next.label names the composer icon and returns to the reply when the move goes stale', () => {
+  it('SY2 core\'s next.label names the reply action and returns to the reply when the move goes stale', () => {
     const view = golden('proposal'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([next.newest, next.label === '']).toEqual([true, false])
     const c = show(view)
-    expect(c.querySelectorAll('[data-testid="view-composer-next-move"]')).toHaveLength(1)
-    expect(c.querySelector('[data-testid="view-composer-next-move"]')).toHaveAccessibleName(next.label)
-    expect(c.querySelector(`[data-view="chat.${k}.answer.next.label"]`)).toBeNull()
+    expect(c.querySelectorAll('[data-testid="view-reply-next-move"]')).toHaveLength(1)
+    expect(c.querySelector('[data-testid="view-reply-next-move"]')).toHaveAccessibleName(next.label)
+    expect(c.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent).toBe(next.label) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     cleanup()
     useViewChat.setState({ gone: moveKey(view.id, view.chat[k]!.id, next.move) } as never)
     const d = show(view)
-    expect(d.querySelector('[data-testid="view-composer-next-move"]')).toBeNull()
+    expect(d.querySelector('[data-testid="view-reply-next-move"]')).toBeNull()
     expect(d.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent, 'the label stays where there is no press').toBe(next.label)
   })
 
@@ -370,37 +370,37 @@ describe('S4: the move label and the reply\'s words each appear once', () => {
     const stale = structuredClone(base)
     stale.chat[k]!.answer!.next = { ...stale.chat[k]!.answer!.next, newest: false }
     const c = show(stale)
-    expect(c.querySelectorAll('[data-testid="view-composer-next-move"]'), 'a rejected move offers no tap').toHaveLength(0)
+    expect(c.querySelectorAll('[data-testid="view-reply-next-move"]'), 'a rejected move offers no tap').toHaveLength(0)
     expect(c.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent, 'core\'s label is still said, in words').toBe(base.chat[k]!.answer!.next.label)
     cleanup()
-    expect(show(base).querySelectorAll('[data-testid="view-composer-next-move"]'), 'CONTRAST: the same reply with newest true').toHaveLength(1)
+    expect(show(base).querySelectorAll('[data-testid="view-reply-next-move"]'), 'CONTRAST: the same reply with newest true').toHaveLength(1)
   })
 
-  it('SY3 where core offers a next move with no proposal, the composer offers one filled icon', () => {
+  it('SY3 where core offers a next move with no proposal, the reply offers one quiet action', () => {
     const view = sessionView('after-find-first'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([view.proposal, next.newest]).toEqual([null, true])
     const c = show(view)
     expect(step(c)).toBeNull()
-    const taps = c.querySelectorAll<HTMLElement>('[data-testid="view-composer-footer"] [data-testid="view-composer-next-move"]')
-    expect([taps.length, c.querySelectorAll('[data-testid="view-composer-next-move"]').length]).toEqual([1, 1])
+    const taps = c.querySelectorAll<HTMLElement>('[data-testid="view-chat-latest"] [data-testid="view-reply-next-move"]')
+    expect([taps.length, c.querySelectorAll('[data-testid="view-reply-next-move"]').length]).toEqual([1, 1])
     expect(taps[0]!.closest('[hidden]'), 'nothing hides the press at rest').toBeNull()
-    expect(taps[0]).toHaveClass('ok-icon-btn-primary')
+    expect(taps[0]).toHaveClass('no-underline', 'text-text-light')
     expect(taps[0]).toHaveAccessibleName(next.label)
     // CONTRAST: a View whose reply names no move draws no press, and no step.
     cleanup()
     const none = show(golden('bakery'))
-    expect([step(none), none.querySelector('[data-testid="view-composer-next-move"]')]).toEqual([null, null])
+    expect([step(none), none.querySelector('[data-testid="view-reply-next-move"]')]).toEqual([null, null])
   })
   const filled = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-testid="view-chat"] .ok-icon-btn-primary, [data-testid="view-composer-footer"] .ok-icon-btn-primary')].filter((b) => !b.closest('[hidden]'))
-  it('NS4 never two filled at once: a held proposal is the pinned step (Approve filled), the reply\'s move is secondary; the approved after-find-first state has exactly one, the reply\'s own move', () => {
+  it('NS4 never two filled at once: a held proposal is the pinned step (Approve filled), the reply\'s move is secondary; the approved state uses a quiet reply action', () => {
     const c = show(golden('proposal'))
     expect(step(c)!.getAttribute('data-step')).toBe('approve')
-    expect(step(c)!.querySelector('[data-testid="view-composer-next-move"], [data-testid="view-next-method"], [data-testid="view-next-invite"]')).toBeNull()
+    expect(step(c)!.querySelector('[data-testid="view-reply-next-move"], [data-testid="view-next-method"], [data-testid="view-next-invite"]')).toBeNull()
     expect(filled(c)).toHaveLength(0) // proposal controls wait behind the foot chip
     fireEvent.click(c.querySelector('[data-testid="view-chat-foot-proposal"]')!)
     expect(filled(c).map((b) => b.getAttribute('data-testid'))).toEqual(['view-approve'])
     cleanup()
     const d = show(sessionView('after-find-first'))
-    expect(filled(d).map((b) => b.getAttribute('data-testid'))).toEqual(['view-composer-next-move'])
+    expect(filled(d).map((b) => b.getAttribute('data-testid'))).toEqual([])
   })
 })

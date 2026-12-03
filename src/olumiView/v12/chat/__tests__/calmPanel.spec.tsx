@@ -72,13 +72,19 @@ afterEach(() => {
   useGuidanceStore.setState({ _sendChip: null } as never)
 })
 
-describe('1. one quiet footer row per reply', () => {
-  it('each answered turn has exactly ONE tools row, beside (not inside) the answer, holding the cards icon with a count and the version stamp', async () => {
+describe('1. reply tools inside Full answer', () => {
+  it('each answered turn keeps one set of tools within Full answer', async () => {
     const c = mount(session('after-find-first'))
-    for (const li of qa(c, 'view-chat-turns')[0]!.querySelectorAll<HTMLElement>(':scope > li')) {
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
+    for (const li of c.querySelectorAll<HTMLElement>('[data-view-turn]')) {
       const rows = qa(li, 'view-reply-tools')
       expect(rows).toHaveLength(1)
-      expect(li.contains(q(li, 'view-chat-answer')!) && q(li, 'view-chat-answer')!.contains(rows[0]!)).toBe(false) // the row is not nested in the answer
+      // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+      expect(q(li, 'view-reply-full-body')).toContainElement(rows[0]!)
+      expect(rows[0]).not.toBeVisible()
+      fireEvent.click(q(li, 'view-reply-full')!.querySelector('button')!)
+      expect(rows[0]).toBeVisible()
       expect(rows[0]!.contains(q(li, 'view-chat-version')!)).toBe(true) // the stamp is IN the row, not stacked under it
       expect(qa(li, 'view-chat-version')).toHaveLength(1)
     }
@@ -97,6 +103,8 @@ describe('1. one quiet footer row per reply', () => {
   it('P4: the version stamp is a small icon whose hover and name are core\'s version and status words; no version or status text is drawn beside it', async () => {
     const view = session('after-find-first')
     const c = mount(view)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(q(q(c, 'view-chat-latest')!, 'view-reply-full')!.querySelector('button')!)
     const stamp = q(q(c, 'view-chat-latest')!, 'view-chat-version')!
     const icon = stamp.querySelector<HTMLElement>('[role="img"]')!
     const t = view.chat[view.chat.length - 1]!
@@ -115,7 +123,10 @@ describe('1. one quiet footer row per reply', () => {
     cleanup()
     const STATUS = 'An invented status from core.'
     const withStatus = { ...view, chat: view.chat.map((x, k) => (k === view.chat.length - 1 ? { ...x, status: STATUS } : x)) } as View
-    const s2 = q(q(mount(withStatus), 'view-chat-latest')!, 'view-chat-version')!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const statusTurn = q(mount(withStatus), 'view-chat-latest')!
+    fireEvent.click(q(statusTurn, 'view-reply-full')!.querySelector('button')!)
+    const s2 = q(statusTurn, 'view-chat-version')!
     expect(s2.textContent).toBe('')
     expect(await tipOf(s2.querySelector<HTMLElement>('[role="img"]')!)).toBe(`${t.version} · ${STATUS}`)
   })

@@ -1,9 +1,4 @@
-/**
- * The reply lead's actions (core `lead.actions`, harness slice 3): at most three short lines under the opening, in core's order and words. A line about
- * a record or finding is a press that reaches that card by the chat's one existing mechanism (`pressCard`); a line about the world has Olumi's general
- * suggestion mark and no link; the basis is the one Tip. Absent or empty: nothing is drawn. Draw order: opening, points, actions, "Full answer" (Paul's reply shape; DL ruling after Codex, 20 Nov).
- * Real mounted ViewChat on a golden reply with `lead.actions` added in memory; every word is invented.
- */
+/** The compact reply shows one executable action and preserves the other typed actions in Full answer. */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -66,7 +61,7 @@ describe('a pending reply lead\'s status', () => {
     return { container, turn, at }
   }
 
-  it('draws Core\'s status once as the first line of the closed lead and keeps Review visible, with no status for invalid or absent values', () => {
+  it('draws Core’s status first in the closed lead and keeps Review inside Full answer', () => {
     const { container, turn, at } = pending()
     const lines = statusLines(container)
     expect(lines).toHaveLength(1)
@@ -76,23 +71,23 @@ describe('a pending reply lead\'s status', () => {
     expect(q(turn, 'view-reply-lead')!.firstElementChild).toBe(line)
     expect(line.nextElementSibling).toHaveAttribute('data-reply-opening')
     expect(q(turn, 'view-reply-full')?.querySelector('button[aria-expanded]')).toHaveAttribute('aria-expanded', 'false')
-    expect(q(turn, 'view-chat-reply-review')).toBeVisible()
+    expect(q(turn, 'view-chat-reply-review')).not.toBeVisible() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     cleanup()
 
     for (const status of [undefined, null, '', 7]) {
       const lead = status === undefined ? STATUS_LEAD : { ...STATUS_LEAD, status }
       expect(statusLines(pending(lead).container)).toHaveLength(0)
-      const parsed = leadOf({ lead }, STATUS)
+      const parsed = leadOf({ lead })
       expect(parsed).toMatchObject(STATUS_LEAD)
       expect(parsed).not.toHaveProperty('status')
       cleanup()
     }
   })
 
-  it('removes the promoted status on open, restores it first on close, and keeps Review visible throughout', () => {
+  it('removes the promoted status on open, restores it first on close, and exposes Review while Full answer is open', () => {
     const { container, turn } = pending()
     expect(statusLines(container)).toHaveLength(1)
-    expect(q(turn, 'view-chat-reply-review')).toBeVisible()
+    expect(q(turn, 'view-chat-reply-review')).not.toBeVisible() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     const detail = q(turn, 'view-reply-full')!
     const toggle = detail.querySelector('button[aria-expanded]')!
 
@@ -106,10 +101,10 @@ describe('a pending reply lead\'s status', () => {
     expect(lines).toHaveLength(1)
     expect(lines[0]!.textContent).toBe(STATUS)
     expect(q(turn, 'view-reply-lead')!.firstElementChild).toBe(lines[0])
-    expect(q(turn, 'view-chat-reply-review')).toBeVisible()
+    expect(q(turn, 'view-chat-reply-review')).not.toBeVisible() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
   })
 
-  it('promotes only with a distinct lead, fold content, and explicit opt-in', () => {
+  it('promotes only with fold content and explicit opt-in', () => {
     expect(statusLines(pending().container)).toHaveLength(1)
     cleanup()
 
@@ -118,9 +113,10 @@ describe('a pending reply lead\'s status', () => {
       points: [STATUS],
       status: STATUS,
     })
-    expect(statusLines(container)).toHaveLength(0)
-    expect(q(turn, 'view-reply-lead')).toBeNull()
-    expect(q(turn, 'view-reply-full')).toBeNull()
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(statusLines(container)).toHaveLength(1)
+    expect(q(turn, 'view-reply-lead')).toHaveTextContent('I have changed when the specialist starts and what they add.')
+    expect(q(turn, 'view-reply-full')).not.toBeNull()
     expect(q(turn, 'view-chat-answer')).toHaveTextContent(STATUS)
     cleanup()
 
@@ -138,13 +134,15 @@ describe('a pending reply lead\'s status', () => {
 
 describe('K1 lead.not_held (core c918fe31)', () => {
   const NH = 'Not in your model: 210 pupils, 120 seats.'
-  it('one quiet line in core\'s words, after the actions and before the closed "Full answer", never among the points', () => {
+  it('keeps the original not-held line in Full answer', () => {
     const t = turn([act('Count the walkers.', { record: card })], { ...LEAD, not_held: NH })
     const line = q(t, 'view-lead-not-held')!
     expect([line.textContent, line.classList.contains('text-text-light'), t.querySelectorAll('[data-testid="view-lead-not-held"]').length]).toEqual([NH, true, 1])
-    expect([before(q(t, 'view-reply-lead-actions')!, line), before(line, q(t, 'view-reply-full')!), q(t, 'view-reply-lead-points')?.textContent?.includes(NH) ?? false]).toEqual([true, true, false])
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(q(t, 'view-reply-full-body')).toContainElement(line)
+    expect(q(t, 'view-reply-lead-points')).not.toHaveTextContent(NH)
   })
-  it('a lead that is not drawn (it says the whole answer) still says it, once, under the answer; CONTRAST: absent or empty, nothing', () => {
+  it('a lead that says the whole answer still includes Core’s not-held line once; CONTRAST: absent or empty, nothing', () => {
     const same = show(withTurn(base, 0, { answer: [{ text: LEAD.opening as string }, ...((LEAD.points as string[]).map((p) => ({ text: p })))], lead: { ...LEAD, not_held: NH } } as Partial<Answer>))
     expect([...same.querySelectorAll('[data-testid="view-lead-not-held"]')].map((e) => e.textContent)).toEqual([NH])
     cleanup()
@@ -153,12 +151,15 @@ describe('K1 lead.not_held (core c918fe31)', () => {
 })
 
 describe('a reply lead\'s actions', () => {
-  it('draws the opening, then the points, then the actions, then the closed "Full answer"; each action is one line bound by its data-view path, in core\'s words', () => {
+  it('draws one linked action after Full answer and retains the other action’s Core words inside', () => {
     const t = turn([act('Count the walkers.', { record: card }), act('Ask the staff.', { world: true })])
-    const order = [t.querySelector('[data-reply-opening]')!, t.querySelector('[data-testid="view-reply-lead-points"]')!, q(t, 'view-reply-lead-actions')!, q(t, 'view-reply-full')!]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const order = [t.querySelector('[data-reply-opening]')!, q(t, 'view-reply-lead-points')!, q(t, 'view-reply-full')!, t.querySelector('[data-lead-action-card]')!]
     for (let k = 0; k + 1 < order.length; k++) expect(before(order[k]!, order[k + 1]!), `order ${k}`).toBe(true)
     expect([0, 1].map((i) => t.querySelector(`[data-view="${AT}.${i}.text"]`)?.textContent)).toEqual(['Count the walkers.', 'Ask the staff.'])
-    expect(q(t, 'view-reply-lead-actions')!.closest('details, [data-testid="view-reply-full"]'), 'at rest, outside the fold').toBeNull()
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(q(t, 'view-reply-full-body')).toContainElement(t.querySelector('[data-lead-action="world"]'))
+    expect(q(t, 'view-reply-full-body')).not.toContainElement(t.querySelector('[data-lead-action-card]'))
     expect(t.querySelector('[data-view="chat.0.answer.lead.opening"]')?.textContent).toBe(LEAD.opening)
     expect(t.querySelector('[data-view="chat.0.answer.lead.points.1"]')?.textContent).toBe(LEAD.points[1])
   })
@@ -175,17 +176,19 @@ describe('a reply lead\'s actions', () => {
       act('Good one.', { finding: card }), act('Good two.', { world: true }),
     ])
     expect([0, 1, 2].map((i) => t.querySelector(`[data-view="${AT}.${i}.text"]`)?.textContent ?? null)).toEqual(['Good one.', 'Good two.', null])
-    expect(leadOf({ lead: { ...LEAD, actions: [act('Only.', { world: true })] } }, FULL)?.actions).toEqual([act('Only.', { world: true })])
+    expect(leadOf({ lead: { ...LEAD, actions: [act('Only.', { world: true })] } })?.actions).toEqual([act('Only.', { world: true })])
   })
 
   it('a record action selects its card by the chat\'s one existing mechanism (pressCard); a finding action reaches the card it rests on the same way. CONTRAST: a world action has no link', () => {
     const t = turn([act('Count the walkers.', { record: card }), act('Read the finding.', { finding: card }), act('Ask the staff.', { world: true })])
-    const lines = [...t.querySelectorAll<HTMLElement>('[data-lead-action]')]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const lines = [0, 1, 2].map((i) => t.querySelector<HTMLElement>(`[data-view="${AT}.${i}.text"]`)!.closest<HTMLElement>('[data-lead-action]')!)
     expect(lines.map((l) => l.getAttribute('data-lead-action'))).toEqual(['card', 'card', 'world'])
-    const buttons = [...t.querySelectorAll<HTMLButtonElement>('[data-lead-action-card]')]
+    const buttons = lines.slice(0, 2).map((line) => line.querySelector<HTMLButtonElement>('[data-lead-action-card]')!)
     expect(buttons.map((b) => b.tagName)).toEqual(['BUTTON', 'BUTTON'])
     fireEvent.click(buttons[0]!)
     expect(vi.mocked(pressCard).mock.calls).toEqual([[card]])
+    fireEvent.click(q(t, 'view-reply-full')!.querySelector('button')!) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     fireEvent.click(buttons[1]!)
     expect(vi.mocked(pressCard).mock.calls).toEqual([[card], [card]])
     expect([lines[2]!.querySelector('button, a'), lines[2]!.querySelector('[data-lead-action-card]')]).toEqual([null, null])
@@ -197,6 +200,7 @@ describe('a reply lead\'s actions', () => {
     const t = turn([act('Read the finding.', { finding: 'no-such-card' }, 'It rests on nothing drawn.'), act('Read the other.', { finding: card })])
     const [lost, found] = [...t.querySelectorAll<HTMLElement>('[data-lead-action]')]
     expect([lost!.getAttribute('data-lead-action'), lost!.querySelector('[data-lead-action-card]'), lost!.querySelector('button')]).toEqual(['plain', null, null])
+    fireEvent.click(q(t, 'view-reply-full')!.querySelector('button')!) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     expect(await tipOf(lost!.querySelector<HTMLElement>('[data-view]')!)).toBe('It rests on nothing drawn.')
     expect(found!.getAttribute('data-lead-action')).toBe('card')
     fireEvent.click(lost!.querySelector('[data-view]')!)
@@ -204,32 +208,33 @@ describe('a reply lead\'s actions', () => {
   })
 
   // CHANGED BY DESIGN (DL 20 Nov, slice-3 proof at 1232): the world action's basis is read at rest, a quiet line under its words, so the mark beside it is decorative.
-  it('a world action carries Olumi\'s mark and core\'s basis as a quiet line at rest; a linked one keeps its basis in the Tip', () => {
+  it('a world action keeps Olumi’s mark and Core’s basis in Full answer; a linked one keeps its basis in the Tip', () => {
     // Core's own basis (slice 3 on trial28: "Olumi's general suggestion, not from this model."), never the UI's.
     const BASIS = 'Olumi’s general suggestion, not from this model.'
     const t = turn([act('Count the walkers.', { record: card }), act('Ask the staff.', { world: true }, BASIS)])
-    const [linked, world] = [...t.querySelectorAll<HTMLElement>('[data-lead-action]')]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const linked = t.querySelector<HTMLElement>('[data-lead-action="card"]')!
+    const world = t.querySelector<HTMLElement>('[data-lead-action="world"]')!
     const line = world!.querySelector<HTMLElement>('[data-view$=".basis"]')
     expect([line?.textContent, line?.classList.contains('text-text-light'), world!.querySelector('svg') !== null]).toEqual([BASIS, true, true])
     expect(linked!.querySelector('[data-view$=".basis"]')).toBeNull()
   })
 
-  it('a card action starts with a decorative workspace icon and underlines its button only on hover or keyboard focus', () => {
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  it('uses a grey registry icon and an unadorned focusable action link', () => {
     const t = turn([act('Count the walkers.', { record: card })])
-    const line = t.querySelector('[data-lead-action="card"]')!
-    const mark = line.firstElementChild!
-    expect(mark).toHaveAttribute('aria-hidden', 'true')
-    expect(mark.querySelector('svg.lucide-locate-fixed')).toBeInTheDocument()
-    expect(mark.nextElementSibling).toHaveClass('ok-lead-action-link')
-    const css = readFileSync(path.resolve('src/olumiView/look/olumiLook.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    const resting = css.match(/\.ok-lead-action-link\s*\{([^}]+)\}/)![1]
-    expect(resting).not.toMatch(/text-decoration(?:-line)?\s*:[^;]*\bunderline\b/)
-    expect(css).toMatch(/\.ok-lead-action-link:hover,\s*\.ok-lead-action-link:focus-visible\s*\{[^}]*text-decoration:\s*underline\b/)
+    const button = t.querySelector('[data-lead-action-card]')!
+    expect(button).toHaveClass('text-text-light', 'no-underline', 'focus-visible:outline')
+    const mark = button.querySelector('[aria-hidden="true"]')
+    expect(mark?.querySelector('svg.lucide-locate-fixed')).toBeInTheDocument()
+    expect(button.textContent).toBe('Count the walkers.')
   })
 
-  it('a linked line\'s basis is the one Tip on its words; a world line\'s is said once, at rest; never a native title', async () => {
+  it('a linked line\'s basis is the one Tip on its words; a world line’s is said once; never a native title', async () => {
     const t = turn([act('Count the walkers.', { record: card }, 'It rests on the walker count.'), act('Ask the staff.', { world: true }, 'General practice, not from the model.')])
-    const [linked, world] = [...t.querySelectorAll<HTMLElement>('[data-lead-action]')]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const linked = t.querySelector<HTMLElement>('[data-lead-action="card"]')!
+    const world = t.querySelector<HTMLElement>('[data-lead-action="world"]')!
     expect(await tipOf(linked!.querySelector<HTMLElement>('[data-lead-action-card]')!)).toBe('It rests on the walker count.')
     expect(world!.textContent!.split('General practice, not from the model.').length - 1, 'said once').toBe(1)
     expect(t.querySelectorAll('[data-lead-action] [title], [data-lead-action][title]')).toHaveLength(0)
@@ -240,7 +245,7 @@ describe('a reply lead\'s actions', () => {
       const t = turn(actions)
       expect([q(t, 'view-reply-lead-actions'), t.querySelector('[data-lead-action]'), t.querySelector('[data-view*="lead.actions"]')], String(JSON.stringify(actions))).toEqual([null, null, null])
       expect([q(t, 'view-reply-lead-points') !== null, t.querySelector('[data-reply-opening]')?.textContent, q(t, 'view-reply-full') !== null]).toEqual([true, LEAD.opening, true])
-      expect(leadOf({ lead: { ...LEAD, ...(actions === undefined ? {} : { actions }) } }, FULL)).toEqual(LEAD)
+      expect(leadOf({ lead: { ...LEAD, ...(actions === undefined ? {} : { actions }) } })).toEqual(LEAD)
       cleanup()
     }
   })

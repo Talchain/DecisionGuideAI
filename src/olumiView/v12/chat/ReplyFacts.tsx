@@ -1,9 +1,3 @@
-/**
- * P4 (system spec): a reply's facts, ONE compact grey icon row under the reply (it replaces the separate "What these results rest on" fold, the "Why, and
- * what moves it" fold and the tools row's version words): the cards it is about, what it rests on (the existing receipts and the why lines in ONE
- * disclosure), keep, show in the workspace, and the version as its icon. Every hover is the registry's (OkIconButton / OkIcon, which draw their words
- * through the one Tip). No sentence is written here: the disclosure's two headings are the folds' own existing words.
- */
 import { useId, useState, type ReactNode } from 'react'
 import { OkIconButton } from '../../look/icons'
 import { typography } from '../../../styles/typography'
@@ -13,6 +7,7 @@ import { RESULTS_REST_ON } from '../../ResultReceipts'
 /** The why lines' heading, chrome (it was the fold's summary). */
 export const WHY_AND_WHAT_MOVES_IT = 'Why, and what moves it'
 
+/** Evidence and turn controls, mounted within Full answer. */
 export function ReplyFacts({ at, about, rests, why, held, heldHeading, children, afterRow }: {
   at: string
   about: readonly AboutCard[]

@@ -204,7 +204,14 @@ describe('3. Keep from core\'s typed prose on the floor row (CONTRACT 4; floor[]
   const METHOD = (v: View) => sessionOf(v)!.methods.find((m) => m.id === 'else_do')!
   const ideasRow = (job: number, said: string, prose: string[] | undefined) => ({ ...row(job), said, text: `${HOST}\n- ${IDEA_A}\n- ${IDEA_B}`, ...(prose === undefined ? {} : { prose }) })
   const keptRow = (id: number, job: number, text: string, from?: string) => ({ id, turn: job, text, by: 'olumi', kept_by: { id: '7', name: 'Ada' }, at: AT, concerns: [], ...(from ? { from } : {}) })
-  const keepIn = (c: ParentNode, job: number) => [...floorTurn(c, job)!.querySelectorAll<HTMLElement>('[data-reply-list] li')]
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  const openFloor = (c: ParentNode, job: number) => {
+    const turn = floorTurn(c, job)!
+    const toggle = q(turn, 'view-reply-full')!.querySelector('button')!
+    if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+    return turn
+  }
+  const keepIn = (c: ParentNode, job: number) => [...openFloor(c, job).querySelectorAll<HTMLElement>('[data-reply-list] li')]
 
   it('PAIRED: Generate ideas is visible without a model, posts the native method without changing the message draft, and each idea can be kept on its own', async () => {
     const said = METHOD(inWords()).text
@@ -270,7 +277,7 @@ describe('3. Keep from core\'s typed prose on the floor row (CONTRACT 4; floor[]
     const STATUS = 'The model Olumi is building will take this into account.'
     answer = () => new Response(JSON.stringify({ kept: 61 }), { status: 201 })
     const c = show(inWords({ floor: [{ ...row(9, `${OWN}\n\n${STATUS}`), prose: [LINE_1, LINE_2] }] }))
-    const paras = [...floorTurn(c, 9)!.querySelectorAll<HTMLElement>('[data-reply-para]')]
+    const paras = [...openFloor(c, 9).querySelectorAll<HTMLElement>('[data-reply-para]')]
     expect(paras.map((p) => p.textContent)).toEqual([LINE_1, LINE_2, STATUS])
     expect(paras.map((p) => p.querySelectorAll('[data-testid="view-keep-idea-button"]').length)).toEqual([1, 1, 0])
     await press(paras[1]!.querySelector('[data-testid="view-keep-idea-button"]'))
@@ -284,7 +291,7 @@ describe('3. Keep from core\'s typed prose on the floor row (CONTRACT 4; floor[]
     answer = () => new Response(JSON.stringify({ kept: 70 + posts.length }), { status: 201 })
     const text = `1. ${IDEA_A}\n2) ${IDEA_B}\n\n${LONG}`
     const c = show(inWords({ floor: [{ ...row(31, text), prose: [IDEA_A, IDEA_B, LONG] }] }))
-    const keeps = [...floorTurn(c, 31)!.querySelectorAll<HTMLElement>('[data-testid="view-keep-idea-button"]')]
+    const keeps = [...openFloor(c, 31).querySelectorAll<HTMLElement>('[data-testid="view-keep-idea-button"]')]
     expect(keeps).toHaveLength(3)
     for (const k of keeps) await press(k)
     await waitFor(() => expect(posts).toHaveLength(3))
@@ -420,8 +427,14 @@ describe('5. A saved message whose reply failed stays in the conversation (floor
   const bTurn = { job: 11, status: 'failed', said: B_SAID, ask: 'message', by: 'Ben', by_id: '8', words: FAILED, started: AT, at: AT }
   const bubblesOf = (c: ParentNode, said: string) => [...c.querySelectorAll('.ok-said')].filter((b) => b.textContent?.includes(said))
 
-  it('PAIRED (B fails, C answers, cold read): B\'s words under Ben with core\'s failed sentence and no reply, Keep or Try again; C under Cleo with its reply and Keep; CONTRAST: the same empty row with no `unanswered` is not drawn', () => {
+  it('keeps Ben’s failed message and Core’s words in Earlier turns, with Cleo’s reply and Keep open', async () => {
     const c = show(inWords({ floor: [bFailed, cAnswered] }))
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const history = q(c, 'view-chat-earlier')!
+    expect(history.querySelector('button')?.textContent).toBe('Earlier turns · 1')
+    expect(floorTurn(c, 11)).not.toBeVisible()
+    await press(history.querySelector('button'))
+    expect(floorTurn(c, 11)).toBeVisible()
     expect(qa(c, 'view-floor-turn').map((t) => t.getAttribute('data-floor-job'))).toEqual(['11', '12'])
     const b = floorTurn(c, 11)!, cc = floorTurn(c, 12)!
     expect(b.getAttribute('data-unanswered')).toBe('failed')
@@ -433,7 +446,11 @@ describe('5. A saved message whose reply failed stays in the conversation (floor
     expect(q(c, 'view-chat-turn-again')).toBeNull() // no historical retry
     expect(bubblesOf(c, B_SAID)).toHaveLength(1)
     expect(cc.querySelector('.ok-said-by')?.textContent).toBe('Cleo')
-    expect(cc.querySelector('[data-testid="view-floor-reply-text"]')?.textContent).toContain(C_REPLY)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(q(cc, 'view-floor-reply')).toBeVisible()
+    expect(q(cc, 'view-reply-full-body')).not.toBeVisible()
+    fireEvent.click(q(cc, 'view-reply-full')!.querySelector('button')!)
+    expect(q(cc, 'view-floor-reply-text')?.textContent).toContain(C_REPLY)
     expect(cc.querySelectorAll('[data-testid="view-keep-idea-button"]')).toHaveLength(1)
     expect(cc.getAttribute('data-unanswered')).toBeNull()
     cleanup()

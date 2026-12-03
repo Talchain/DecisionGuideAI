@@ -163,6 +163,8 @@ describe('v10 on the core lane', () => {
     const unlit = () => [...document.querySelectorAll('.react-flow__node')].map((e) => e.outerHTML)
     const before = unlit()
     const { container } = render(<ViewTurns chat={chat} />)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(container.querySelector('[data-testid="view-reply-full"] > button')!)
     const next = container.querySelector<HTMLElement>('[data-testid="view-chat-next"]')!
     fireEvent.mouseEnter(next)
     const lit = () => [...document.querySelectorAll('.react-flow__node.v10-lit')].map((e) => e.getAttribute('data-id'))
@@ -180,6 +182,8 @@ describe('v10 on the core lane', () => {
     document.body.insertAdjacentHTML('beforeend', '<div class="react-flow__node" data-id="card_a"></div>')
     const lit = () => document.querySelectorAll('.react-flow__node.v10-lit').length
     const { container, unmount } = render(<ViewTurns chat={chat} />)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(container.querySelector('[data-testid="view-reply-full"] > button')!)
     const next = container.querySelector<HTMLElement>('[data-testid="view-chat-next"]')!
     act(() => { next.focus() }); fireEvent.mouseEnter(next); fireEvent.mouseLeave(next)
     expect(lit()).toBe(1)

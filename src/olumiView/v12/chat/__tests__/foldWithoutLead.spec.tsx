@@ -1,13 +1,8 @@
-/**
- * W2 (Paul 0950 point 6: "the full answer shouldn't duplicate what's already displayed"): core's lead IS the reply's first paragraph, word for word, and it is drawn
- * above the fold, so "Full answer" leaves out exactly that one paragraph and keeps every other line, cite and check. A paragraph that differs from the lead by one
- * word stays. The setup is replyLead.spec.tsx's: real mounted ViewChat, the real stores; invented words only.
- */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { setPagePerson } from '../../../../olumiCore/team/api'
 import { useMe } from '../../../../olumiCore/me'
@@ -51,12 +46,25 @@ const AFTER = 'Then price a small unit near the station.'
 /** How many times these words are drawn in this element (by exact text of a drawn span). */
 const drawnTimes = (el: ParentNode, words: string) => [...el.querySelectorAll('span, p, li')].filter((n) => n.children.length === 0 && n.textContent === words).length
 
-describe('"Full answer" never repeats the lead it sits under', () => {
-  it('a reply whose first paragraph IS the lead: the fold leaves that paragraph out and keeps the rest, so the lead is drawn once. CONTRAST: one word different, the paragraph stays', () => {
+describe('"Full answer" retains every paragraph Core served', () => {
+  it('draws a matching opening sentence exactly once in the open reply', () => {
+    const view = withTurn(base, base.chat.length - 1, {
+      answer: [{ text: `${OPEN}\n\n${REST}` }],
+      lead: { opening: OPEN, points: [AFTER] },
+    } as Partial<Answer>)
+    const reply = q(q(show(view), 'view-chat-latest')!, 'view-chat-answer')!
+    expect(q(reply, 'view-reply-lead')).toHaveTextContent(OPEN)
+    fireEvent.click(q(reply, 'view-reply-full')!.querySelector('button')!)
+    expect(q(reply, 'view-reply-full-body')).toBeVisible()
+    expect(drawnTimes(reply, OPEN)).toBe(1) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(q(reply, 'view-reply-lead-points')).toBeNull() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  })
+
+  it('keeps Core’s opening in Full answer when the typed lead matches it exactly or differs by one word', () => {
     const turn = (opening: string) => withTurn(base, 0, { answer: [{ text: [OPEN, '', REST, '', AFTER].join('\n') }], lead: { opening, points: [] } } as Partial<Answer>)
     let t0 = show(turn(OPEN)).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
     let full = q(t0, 'view-reply-full-body')!
-    expect([drawnTimes(t0, OPEN), drawnTimes(full, OPEN), drawnTimes(full, REST), drawnTimes(full, AFTER)]).toEqual([1, 0, 1, 1])
+    expect([drawnTimes(t0, OPEN), drawnTimes(full, OPEN), drawnTimes(full, REST), drawnTimes(full, AFTER)]).toEqual([2, 1, 1, 1]) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     cleanup()
     const near = 'Hire before you rent: mechanics decide the second workshop.'
     t0 = show(turn(near)).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
@@ -64,19 +72,22 @@ describe('"Full answer" never repeats the lead it sits under', () => {
     expect([drawnTimes(full, OPEN), drawnTimes(full, REST), drawnTimes(t0, near)]).toEqual([1, 1, 1])
   })
 
-  it('a floor reply with core\'s lead: the fold leaves the lead\'s paragraph out and keeps the rest; with no lead the reply is drawn whole, as before', () => {
+  it('keeps all floor reply paragraphs inside Full answer, including when no lead is served', () => {
     const TEXT = [OPEN, '', REST, '', AFTER].join('\n')
     const floor = { job: 21, at: '2026-11-17T11:00:00.000Z', by: 'Ada', by_id: '7', said: 'What would the second workshop need first?', text: TEXT, prose: TEXT.split('\n\n') }
     const words = (over: Record<string, unknown>) => ({ ...base, you_id: '7', you: 'Ada', start: 'words', draft: null, version: null, proposal: null, model: null, chat: [], turn: null, floor: [{ ...floor, ...over }] } as unknown as View)
     let row = show(words({ lead: { opening: OPEN, points: [] } })).querySelector<HTMLElement>('[data-testid="view-floor-turn"][data-floor-job="21"]')!
     const full = q(row, 'view-reply-full-body')!
-    expect([drawnTimes(row, OPEN), drawnTimes(full, OPEN), drawnTimes(full, REST), drawnTimes(full, AFTER)]).toEqual([1, 0, 1, 1])
+    expect([drawnTimes(row, OPEN), drawnTimes(full, OPEN), drawnTimes(full, REST), drawnTimes(full, AFTER)]).toEqual([2, 1, 1, 1]) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     cleanup()
     row = show(words({})).querySelector<HTMLElement>('[data-testid="view-floor-turn"][data-floor-job="21"]')!
-    expect([q(row, 'view-reply-full'), drawnTimes(row, OPEN), drawnTimes(row, REST)]).toEqual([null, 1, 1])
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const detail = q(row, 'view-reply-full')!
+    fireEvent.click(detail.querySelector('button')!)
+    expect([drawnTimes(detail, OPEN), drawnTimes(detail, REST), drawnTimes(detail, AFTER)]).toEqual([1, 1, 1])
   })
 
-  it('a first draft: only the check (under core\'s heading) is looked at, so a lead that matches the first answer\'s opening leaves the first answer whole, as earlier material', () => {
+  it('keeps the first answer whole when Core’s lead equals its opening', () => {
     const OPENING = 'The tea room can open on Sundays if thirty more covers a day pay for the staff.'
     const t0 = show(withTurn(base, 0, { answer: [{ text: FIRST }], first_answer: { label: LABEL, heading: HEADING }, lead: { opening: OPENING, points: [] } } as Partial<Answer>)).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
     expect([drawnTimes(t0, OPENING), drawnTimes(t0, CHECK), t0.querySelector('[data-reply-label]')?.textContent]).toEqual([2, 1, LABEL])

@@ -66,20 +66,16 @@ const actionsOf = (a: unknown): LeadAction[] => {
   }
   return out
 }
-const squash = (s: string) => s.replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/^\s*#{2,6}\s+/, '').replace(/^\s*[-*•]\s+/, '').replace(/\*\*([^*\n]+)\*\*/g, '$1')).join(' ').replace(/\s+/g, ' ').trim()
-/** A well-formed lead on `holder` (a turn's answer or a floor row), or null: a non-empty opening and points that are each non-empty words. `full`
- *  is the whole answer's text: a lead that says all of it (the same words) folds nothing, so the reply is drawn as before. */
-export const leadOf = (holder: unknown, full: string): ReplyLead | null => {
+/** Read Core’s typed lead independently of the answer’s wording. */
+export const leadOf = (holder: unknown): ReplyLead | null => {
   const l = typeof holder === 'object' && holder !== null ? (holder as { lead?: unknown }).lead : undefined
   if (l === null || typeof l !== 'object') return null
   const { opening, points, actions, not_held: notHeld, status } = l as { opening?: unknown; points?: unknown; actions?: unknown; not_held?: unknown; status?: unknown }
   if (typeof opening !== 'string' || opening.trim() === '' || !Array.isArray(points) || !points.every((p) => typeof p === 'string' && p.trim() !== '')) return null
   const acts = actionsOf(actions)
-  const lead: ReplyLead = { opening, points: points as string[], ...(acts.length === 0 ? {} : { actions: acts }), ...(typeof notHeld === 'string' && notHeld.trim() !== '' ? { not_held: notHeld } : {}), ...(nonEmpty(status) ? { status } : {}) }
-  return squash(full) === squash([opening, ...lead.points].join('\n')) ? null : lead
+  return { opening, points: points as string[], ...(acts.length === 0 ? {} : { actions: acts }), ...(typeof notHeld === 'string' && notHeld.trim() !== '' ? { not_held: notHeld } : {}), ...(nonEmpty(status) ? { status } : {}) }
 }
-/** Core's `lead.not_held` read on its own (K1, c918fe31), for a reply whose lead is not drawn (it repeats the whole answer): the line must still show, since core then
- *  sends no `chat[].not_held`. Null where absent or empty. */
+/** Core can serve a not-held line independently of a well-formed lead. */
 export const leadNotHeldOf = (answer: unknown): string | null => {
   const l = typeof answer === 'object' && answer !== null ? (answer as { lead?: unknown }).lead : undefined
   const n = typeof l === 'object' && l !== null ? (l as { not_held?: unknown }).not_held : undefined
@@ -109,11 +105,11 @@ export const floorOf = (view: unknown, alreadyShown?: { job?: number | null; tex
     if (!row.text.trim()) continue
     if (alreadyShown && row.job === alreadyShown.job && row.text === alreadyShown.text) continue
     const prose = Array.isArray(row.prose) && row.prose.length > 0 && row.prose.every((p: unknown) => typeof p === 'string') ? { prose: row.prose as string[] } : {}
-    const lead = leadOf(row, row.text)
+    const lead = leadOf(row)
     // Honest degradation (core `floor[].degraded`, optional): kept only when well formed, drawn by the reply's own note (ViewChat DegradedLine).
     const d = row.degraded
     const degraded = d !== null && typeof d === 'object' && typeof d.text === 'string' && d.text !== '' ? { degraded: { text: d.text as string, title: typeof d.title === 'string' ? d.title as string : d.text as string } } : {}
-    // K1: a lead not drawn (it repeats the reply) keeps core's not-held line, said under the reply as the chat's turn does (leadNotHeldOf).
+    // Keep the typed not-held line even if the other lead fields are missing.
     const notHeld = lead === null ? leadNotHeldOf(row) : null
     // L47b: a build press rides an answered row too (Core read-view.ts floor site); read by type like the unanswered one.
     const press = pressFieldOf(row)
@@ -170,8 +166,8 @@ type ThreadRow = { seq: number; index: number | null; floor: FloorTurn | null }
 
 /** Edits saved directly on the canvas have a chat row but no turn job. Their own row id orders the edit among accepted contributions. */
 export function threadRows(chat: readonly ViewTurn[], floors: readonly FloorTurn[], entries: readonly Entry[] | null): ThreadRow[] {
-  const saved = chat.map((t, index) => ({ seq: t.id, index, floor: null }))
-  const plain = floors.map(floor => ({ seq: floor.job, index: null, floor }))
+  const saved = [...new Map(chat.map((t, index) => [t.id, { seq: t.id, index, floor: null }] as const)).values()]
+  const plain = [...new Map(floors.map(floor => [floor.job, { seq: floor.job, index: null, floor }] as const)).values()]
   if (entries === null) return [...saved, ...plain]
   const byProposal = new Map(saved.map(row => [row.seq, row]))
   const byJob = new Map(plain.map(row => [row.seq, row]))
@@ -190,10 +186,8 @@ export function threadRows(chat: readonly ViewTurn[], floors: readonly FloorTurn
   return [...rows, ...byProposal.values(), ...byJob.values()].sort((a, b) => a.seq - b.seq)
 }
 
-/** The lead a saved turn DRAWS (core `answer.lead`), or null: the one definition Turn draws by and the finding's place is decided by. `floor` is the
- *  floor reply that rides the same row (its text is part of the whole answer a lead must not merely repeat). */
-export const drawnLeadOf = (t: ViewTurn, floor: FloorTurn | null | undefined): ReplyLead | null =>
-  t.answer === null ? null : leadOf(t.answer, [earlyOf(t) ?? '', floor?.text ?? '', ...t.answer.answer.map((p) => ('text' in p ? p.text : ''))].join('\n'))
+/** The typed lead of a saved turn, shared with the finding surface. */
+export const drawnLeadOf = (t: ViewTurn): ReplyLead | null => leadOf(t.answer)
 
 type ThreadView = { chat: readonly ViewTurn[]; draft?: unknown; turn?: { job?: unknown } | null }
 /** The lead drawn by the newest answered turn in thread order, or null where that reply draws none.
@@ -204,7 +198,7 @@ export const newestLeadDrawn = (view: ThreadView | null, { includeFloor = false 
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i]!
     const t = row.index === null ? undefined : view.chat[row.index]
-    if (t !== undefined && t.answer !== null) return drawnLeadOf(t, row.floor)
+    if (t !== undefined && t.answer !== null) return drawnLeadOf(t)
     if (includeFloor) {
       if (row.floor !== null && row.floor.unanswered === undefined) return t === undefined ? row.floor.lead ?? null : null
       if (t !== undefined && earlyOf(t) !== null) return null

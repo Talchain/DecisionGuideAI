@@ -90,8 +90,8 @@ describe('1. the proposal waits behind one foot-row chip', () => {
     expect(qa(c, 'view-approve')).toHaveLength(1)
   })
 
-  // CHANGED BY DESIGN (S4): the move sits before the method icons, and the reply keeps its step words.
-  it('P2: the newest reply\'s move is one filled composer icon named with core\'s words', () => {
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  it('P2: the newest reply\'s move is one quiet reply link named with core\'s words', () => {
     const view = session('after-find-first'), k = view.chat.length - 1, next = view.chat[k]!.answer!.next
     expect([view.proposal, next.newest, typeof next.move]).toEqual([null, true, 'string']) // the fixture's own state, bound here
     const c = show(view, true)
@@ -99,29 +99,29 @@ describe('1. the proposal waits behind one foot-row chip', () => {
     expect(q(c, 'view-next-step')).toBeNull()
     const latest = q(c, 'view-chat-latest')!
     const footer = q(c, 'view-composer-footer')!
-    const tap = q(footer, 'view-composer-next-move')!
+    const tap = q(latest, 'view-reply-next-move')!
     expect(tap).toHaveAccessibleName(next.label)
-    expect(tap).toHaveClass('ok-icon-btn-primary')
+    expect(tap).toHaveClass('text-text-light', 'no-underline')
     const thread = q(c, 'view-chat-turns')!
     expect(q(thread, 'view-next-move')).toBeNull()
     expect(q(thread, 'view-composer-next-move')).toBeNull()
     expect(q(latest, 'view-chat-next')!.textContent).toBe(words(next.text))
-    expect(qa(c, 'view-composer-next-move')).toHaveLength(1)
+    expect(qa(c, 'view-reply-next-move')).toHaveLength(1)
     expect(c.querySelectorAll(`[data-view="chat.${k}.answer.next.text.0.text"]`)).toHaveLength(1)
-    expect(before(tap, q(footer, 'view-composer-methods')!)).toBe(true)
+    expect(q(footer, 'view-reply-next-move')).toBeNull()
     // An older reply keeps its own next line, under it, with no tap.
     expect(c.querySelector('[data-view-turn="chat.0"] [data-testid="view-chat-next"]')).not.toBeNull()
   })
 
-  // CHANGED BY DESIGN (S4): the composer icon uses the ghost tone while a proposal is pinned.
-  it('with a proposal waiting, the next step stays in the reply and the composer icon uses the ghost tone', () => {
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  it('with a proposal waiting, the next step stays in the reply beside a quiet action', () => {
     const view = golden('proposal'), k = view.chat.length - 1
     const c = show(view, true)
     const latest = q(c, 'view-chat-latest')!
-    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.label"]`)).toBeNull()
-    const tap = q(q(c, 'view-composer-footer')!, 'view-composer-next-move')!
+    expect(latest.querySelector(`[data-view="chat.${k}.answer.next.label"]`)?.textContent).toBe(view.chat[k]!.answer!.next.label)
+    const tap = q(latest, 'view-reply-next-move')!
     expect(tap).toHaveAccessibleName(view.chat[k]!.answer!.next.label)
-    expect(tap).toHaveClass('ok-icon-btn')
+    expect(tap).toHaveClass('text-text-light', 'no-underline')
     expect(tap).not.toHaveClass('ok-icon-btn-primary')
     expect(q(c, 'view-chat-step')).toBeNull()
   })
@@ -171,7 +171,7 @@ describe('the pending proposal’s reply', () => {
   it('removes the original reply’s Review icon when the proposal is replaced or cleared', () => {
     const view = golden('proposal'), p = view.proposal!
     const c = show(view)
-    expect(q(c, 'view-chat-reply-review')).toBeVisible()
+    expect(q(c, 'view-chat-reply-review')).not.toBeVisible() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     act(() => useViewStore.setState({ view: { ...view, proposal: { ...p, id: p.id + 1 } } }))
     expect(q(c, 'view-chat-reply-review')).toBeNull()
     act(() => useViewStore.setState({ view: { ...view, proposal: null } }))
@@ -270,34 +270,43 @@ it('keeps the in-flight turn’s name visible when the viewer has no id yet', ()
   expect(name).not.toHaveClass('sr-only')
 })
 
-describe('2. the opening of every reply shows; a long reply folds its tail', () => {
-  it('CHANGED BY DESIGN (Codex UI P1, 17 Nov): a first answer with no lead is drawn whole: core\'s label, its opening, its middle and its whole check at rest, no fold', () => {
+describe('2. the opening of each reply and its Full answer', () => {
+  it('an older first answer with no lead unfolds Core’s label, opening, middle and full check', () => {
     const base = golden('proposal')
     const view = withAnswer(base, 0, { answer: [{ text: FIRST }], first_answer: { label: LABEL, heading: HEADING } } as Partial<Answer>)
-    const t0 = show(view).querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const c = show(view)
+    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
+    const t0 = c.querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
+    expect(q(t0, 'view-reply-full-body')).not.toBeVisible()
+    fireEvent.click(q(t0, 'view-reply-full')!.querySelector('button')!)
     expect(t0.querySelector('[data-reply-label]')?.textContent).toBe(LABEL)
-    expect(t0.querySelector('[data-reply-opening]')?.textContent).toBe(OPENING) // never folded away
+    expect(t0.querySelector('[data-reply-opening]')?.textContent).toBe(OPENING)
     expect(t0.querySelector('[data-reply-heading]')?.textContent).toBe(HEADING) // the check always shows
     expect(t0).toHaveTextContent('The model holds the staff cost but not the extra covers')
     expect(t0).toHaveTextContent('What each side rests on:') // the middle at rest: no lead, nothing folded
     expect(t0).toHaveTextContent('A trial month would show the real count.')
-    expect([q(t0, 'view-reply-fold'), q(t0, 'view-reply-full')]).toEqual([null, null])
+    expect(q(t0, 'view-reply-fold')).toBeNull() // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
   })
 
-  it('CHANGED BY DESIGN (Codex UI P1, 17 Nov): a later long reply with no lead is drawn whole: every list item and every paragraph at rest, no fold', () => {
+  it('a later reply with no lead shows the opening and unfolds every original list item and paragraph', () => {
     const base = golden('proposal'), k = base.chat.length - 1
     const c = show(withAnswer(base, k, { answer: [{ text: LATER }] }))
     const latest = q(c, 'view-chat-latest')!
     expect(latest.querySelector('[data-reply-opening]')?.textContent).toBe(LATER_OPEN)
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    expect(q(latest, 'view-reply-full-body')).not.toBeVisible()
+    fireEvent.click(q(latest, 'view-reply-full')!.querySelector('button')!)
     const shown = [...latest.querySelectorAll('[data-reply-list] > li')].map((li) => li.textContent)
     expect(shown).toEqual(ITEMS) // every item, in core's order (was the first REST_ITEMS behind a fold)
     expect(ITEMS.length).toBeGreaterThan(REST_ITEMS)
     expect(latest).toHaveTextContent('Bring the tally back and Olumi will put it on the covers card.')
     expect(q(latest, 'view-reply-fold')).toBeNull()
-    // CONTRAST: a short reply has no fold and is drawn whole.
+    // The short fallback uses the same Full answer disclosure.
     cleanup()
     const short = q(show(withAnswer(base, k, { answer: [{ text: 'Count the walkers first.\n\nThen we size the room.' }] })), 'view-chat-latest')!
     expect(q(short, 'view-reply-fold')).toBeNull()
+    expect(q(short, 'view-reply-full-body')).toHaveTextContent('Then we size the room.') // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     // CONTRAST (the lead path): the same long reply WITH core's lead keeps the one "Full answer" disclosure, closed at rest.
     cleanup()
     const led = q(show(withAnswer(base, k, { answer: [{ text: LATER }], lead: { opening: 'Count the walkers first.', points: ['Then size the room.'] } } as Partial<Answer>)), 'view-chat-latest')!

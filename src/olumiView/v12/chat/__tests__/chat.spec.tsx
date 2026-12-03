@@ -64,6 +64,8 @@ describe('composer and reply wording', () => {
     show(fixture('after-find-first'))
     const { container } = render(<ViewChat />)
     const latest = container.querySelector<HTMLElement>('[data-testid="view-chat-latest"]')!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(latest.querySelector('[data-testid="view-reply-full"] > button')!)
     const toggle = latest.querySelector<HTMLElement>('[data-testid="view-reply-rests"]')!
     expect(latest.querySelector('[data-testid="view-reply-rests-body"]'), 'closed at rest').toBeNull()
     expect(toggle.hasAttribute('aria-controls'), 'closed: names no body that is not mounted').toBe(false)
@@ -83,7 +85,10 @@ describe('"About <card> on the canvas"', () => {
     const next = replyOf(v).answer!.next
     const card = v.model!.cards.find((c) => c.id === next.at)!
     const { container } = render(<ViewChat />)
-    const chip = within(container.querySelector<HTMLElement>('[data-testid="view-chat-latest"]')!).getByTestId('view-about-chip')
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const latest = container.querySelector<HTMLElement>('[data-testid="view-chat-latest"]')!
+    fireEvent.click(latest.querySelector('[data-testid="view-reply-full"] > button')!)
+    const chip = within(latest).getByTestId('view-about-chip')
     // CHANGED BY DESIGN (v10 review item 6): one chip "N on the canvas" in the reply's icon row; the card's title is its hover.
     expect(chip).toHaveTextContent(aboutCountWords(1))
     expect(chip).not.toHaveAttribute('title')

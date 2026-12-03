@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { setTeamFetch } from '../../olumiCore/team/api'
-import { NEXT_STEP_WORDS, THINKING_WORDS, ViewChat, ViewComposer, useViewChat } from '../ViewChat'
+import { NEXT_STEP_WORDS, THINKING_WORDS, ViewChat, ViewComposer, ViewConversation, useViewChat } from '../ViewChat'
 import { useUIStore } from '../../stores/uiStore'
 import { bodyOf, isOpen, reviewToggleOf, rowOf, setOpen } from './reviewRow'
 import { tipOf } from './tipHelpers'
@@ -43,7 +43,9 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     const thread = getByTestId('view-chat-turns')
     expect(thread.tagName).toBe('OL')
     expect(container.querySelectorAll('[data-testid="view-chat-turns"]')).toHaveLength(1)
-    const turns = [...thread.children]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(getByTestId('view-chat-earlier').querySelector('button')!)
+    const turns = [...thread.querySelectorAll('[data-view-turn]')]
     expect(turns.map((turn) => turn.getAttribute('data-view-turn'))).toEqual(fixture.chat.map((_, i) => `chat.${i}`))
     turns.forEach((turn, i) => {
       const said = turn.querySelector('[data-testid="view-chat-said-bubble"]')!
@@ -55,17 +57,66 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
       const receipt = turn.querySelector('[data-testid="view-chat-version"]')!
       // P4 (system spec): the version is the icon's hover and name, not text beside it.
       expect(receipt.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain(fixture.chat[i]!.version)
-      follows(answer, receipt)
+      // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+      expect(answer.querySelector('[data-testid="view-reply-full-body"]')?.contains(receipt)).toBe(true)
     })
     expect(getByTestId('view-chat-latest')).toBe(turns.at(-1))
     expect(queryByTestId('view-chat-in-reply')).toBeNull()
     expect(thread.textContent).not.toContain('In reply to:')
   })
 
-  it('CT2 earlier turns stay in the thread with no earlier-turn disclosure', () => {
-    const { getByTestId, queryByTestId } = render(<ViewChat />)
-    expect(queryByTestId('view-chat-earlier')).toBeNull()
-    for (const turn of getByTestId('view-chat-turns').children) expect(turn.closest('details')).toBeNull()
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+  it('CT2 counts distinct assembled history rows and keeps the latest exchange open', () => {
+    const [first, latest] = fixture.chat
+    const floor = { job: 101, at: '2026-11-14T08:00:00Z', by: 'Alex', by_id: '101', said: first!.said, text: 'A distinct reply.' }
+    const entry = (seq: number, by_id: string, proposal: number | null, job: number | null) =>
+      ({ seq, kind: 'turn' as const, by_id, proposal, job, ask: 'message' as const, discussion: null, state: null })
+    const earlier = entry(1, first!.by_id!, first!.id, null)
+    const draft: View['draft'] = { status: 'done', reason: null, at: floor.at, conversation: [
+      earlier, earlier, entry(2, floor.by_id, null, floor.job), entry(3, latest!.by_id!, latest!.id, null),
+    ] }
+    const { getByTestId, container } = render(<ViewConversation chat={[first!, first!, latest!]} floor={[floor, floor]} draft={draft} />)
+    const history = getByTestId('view-chat-earlier')
+    const toggle = history.querySelector('button')!
+    expect(toggle.textContent).toBe('Earlier turns · 2')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    const latestTurn = getByTestId('view-chat-latest')
+    expect(latestTurn.closest('[hidden]')).toBeNull()
+    expect(latestTurn.querySelector('[data-testid="view-reply-full-body"]')?.hasAttribute('hidden')).toBe(true)
+    const earlierRows = toggle.getAttribute('aria-controls')!.split(' ').map((id) => document.getElementById(id))
+    expect(earlierRows.map((row) => row?.hasAttribute('hidden'))).toEqual([true, true])
+    fireEvent.click(toggle)
+    expect(earlierRows.map((row) => row?.hasAttribute('hidden'))).toEqual([false, false])
+    expect(container.querySelectorAll('[data-floor-job="101"]')).toHaveLength(1)
+  })
+
+  it('keeps an active job’s assembled reply open even when another row follows it', () => {
+    const floor = [
+      { job: 101, at: '2026-11-14T08:00:00Z', by: 'Alex', by_id: '101', said: 'An active message', text: 'The initial reply.' },
+      { job: 102, at: '2026-11-14T08:01:00Z', by: 'Alex', by_id: '101', said: 'Another message', text: 'The latest reply.' },
+    ]
+    const { container, getByTestId } = render(<ViewConversation chat={fixture.chat} floor={floor} activeJob={101} />)
+    expect(getByTestId('view-chat-earlier').querySelector('button')?.textContent).toBe('Earlier turns · 2')
+    const now = container.querySelector('[data-floor-job="101"]')!
+    expect(now.closest('[hidden]')).toBeNull()
+    expect(now.textContent).toContain(floor[0]!.text)
+    fireEvent.click(getByTestId('view-chat-earlier').querySelector('button')!)
+    expect([...container.querySelectorAll('[data-floor-job]')].map((row) => row.getAttribute('data-floor-job'))).toEqual(['101', '102'])
+    expect(container.querySelector('[data-floor-job="101"]')).toBe(now)
+  })
+
+  it('posts the latest reply’s typed move and target once through the message write', async () => {
+    const { getByTestId, queryByTestId } = render(<><ViewChat /><ViewComposer /></>)
+    const move = fixture.chat.at(-1)!.answer!.next
+    const button = getByTestId('view-reply-next-move')
+    expect(button.textContent).toBe(move.label)
+    expect(queryByTestId('view-composer-next-move')).toBeNull()
+    await act(async () => { fireEvent.click(button) })
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({
+      url: expect.stringMatching(/\/messages$/),
+      body: { move: move.move, at: move.at, op: expect.any(String) },
+    })
   })
 
   it('CT3 (V12) the ⋯ menu is outside the scrolling thread, in the composer, closed at rest and bounded in height; "More ways" is gone', async () => {
@@ -366,7 +417,7 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     expect(scroll.scrollTop).toBe(888) // 900 - 12; before: the turn's own top, 600 - 12 = 588, with the reply below the clipped thread
   })
 
-  it('CT8s CATCH (Codex 15 Nov, round 2): where the early reply and the answer are both drawn, the thread rests on the ANSWER\'s first line', () => {
+  it('CT8s follows the current answer while its initial reply stays in Full answer', () => {
     let resize: ResizeObserverCallback = () => undefined
     vi.stubGlobal('ResizeObserver', class { constructor(cb: ResizeObserverCallback) { resize = cb } observe = vi.fn(); disconnect = vi.fn() })
     const bare = { ...proposal, model: { ...proposal.model!, coaching_questions: [] } } as View
@@ -376,12 +427,16 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     const scroll = getByTestId('view-chat-scroll')
     Object.defineProperties(scroll, { scrollHeight: { value: 1600, configurable: true }, clientHeight: { value: 200, configurable: true } })
     const latest = () => getByTestId('view-chat-latest')
-    act(() => show(bare))
-    // An early reply drawn above the answer in the newest turn, as ViewChat draws one (the DOM order the old comma query took first).
-    const early = document.createElement('div'); early.dataset.testid = 'view-chat-early'
-    latest().insertBefore(early, latest().querySelector('[data-testid="view-chat-answer"]'))
-    act(() => resize([], {} as ResizeObserver)) // the thread's content grew: the browser reports it, the thread rests again
-    expect(scroll.scrollTop).toBe(988) // 1000 - 12; the comma query took the early reply: 700 - 12 = 688
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const text = 'An initial reply from the brief.'
+    const chat = bare.chat.map((turn, i) => i === bare.chat.length - 1 ? { ...turn, early: { text } } : turn)
+    act(() => show({ ...bare, chat }))
+    const detail = latest().querySelector('[data-testid="view-reply-full-body"]')!
+    expect(detail.hasAttribute('hidden')).toBe(true)
+    expect(detail.querySelector('[data-testid="view-chat-early-text"]')?.textContent).toBe(text)
+    fireEvent.click(latest().querySelector('[data-testid="view-reply-full"] > button')!)
+    act(() => resize([], {} as ResizeObserver))
+    expect(scroll.scrollTop).toBe(988) // The current reply still owns the scroll anchor at 1000 - 12.
   })
   it('CT8g CATCH (contract 3 on the redesign, 15 Nov): a figure the chances wait on, below a long newest reply, does not carry the thread past the reply\'s first line', () => {
     // A View whose next step is a figure the person can type (core's bakery golden) with a conversation in it.
@@ -511,7 +566,9 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     const view = { ...fixture, you_id: 'viewer', chat: [other, { ...other, id: other.id + 1000, by_id: 'viewer' }, { ...other, id: other.id + 2000, by_id: null }] }
     show(view)
     const { getByTestId } = render(<ViewChat />)
-    const turns = [...getByTestId('view-chat-turns').children]
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    fireEvent.click(getByTestId('view-chat-earlier').querySelector('button')!)
+    const turns = [...getByTestId('view-chat-turns').querySelectorAll('[data-view-turn]')]
     for (const turn of turns) expect(turn.firstElementChild).toHaveAttribute('data-testid', 'view-chat-said-bubble')
     const author = (i: number) => turns[i]!.firstElementChild!.querySelector(`[data-view="chat.${i}.by"]`)
     expect(author(0)?.textContent).toBe(other.by)
@@ -647,7 +704,10 @@ describe('DL-538: Olumi\'s reply carries Olumi\'s mark', () => {
   it('CT12 each reply opens with core\'s glyph for Olumi (model.key, by id), named in core\'s words; CONTRAST: a model with no Olumi key item draws none', () => {
     const k = fixture.model!.key.find((x) => x.id === 'olumi')!
     show(fixture)
-    const first = render(<ViewChat />).getByTestId('view-chat-turns').children[0]!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
+    const { getByTestId } = render(<ViewChat />)
+    fireEvent.click(getByTestId('view-chat-earlier').querySelector('button')!)
+    const first = getByTestId('view-chat-turns').querySelector('[data-view-turn="chat.0"]')!
     const mark = first.querySelector('[data-testid="view-chat-answer"] [data-view="chat.0.answer.mark"]')
     expect([mark?.textContent, mark?.getAttribute('aria-label')]).toEqual([k.glyph, k.text])
     cleanup()

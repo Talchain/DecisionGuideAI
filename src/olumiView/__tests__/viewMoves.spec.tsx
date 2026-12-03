@@ -1,5 +1,5 @@
 /**
- * CHANGED BY DESIGN (S4): the newest reply's move is a composer icon named with core's label.
+ * The newest reply’s move is a quiet action using Core’s label.
  * A tap sends a structured choice `{ move, at }` through the chat's own write, never words: Olumi's `next.text` is never sent as the
  * person's. A move core refuses as stale (409) re-reads the View and drops the tap, with no retry. The route is a stand-in for core's R2c.
  * Fixture: core's whatif golden, its newest reply carrying a `move` as core's View does from 228d66d.
@@ -48,11 +48,12 @@ afterEach(() => {
 const posts = () => calls.filter((c) => c.method === 'POST')
 const reads = () => calls.filter((c) => c.method === 'GET' && c.path.startsWith(`/api/scenarios/${SID}/view`)).length
 
+// CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
 describe('the coach\'s next move is one tap', () => {
   it('the newest reply\'s move is one tap with core\'s label; a tap sends the move and where, as a choice, and the View is read again', async () => {
     render(<><ViewChat /><ViewComposer /></>)
-    const tap = screen.getByTestId('view-composer-next-move')
-    expect(tap.getAttribute('aria-label')).toBe(NEXT.label)
+    const tap = screen.getByTestId('view-reply-next-move')
+    expect(tap.textContent).toBe(NEXT.label)
     await act(async () => { fireEvent.click(tap) })
     await waitFor(() => expect(reads()).toBe(1))
     expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'outside_view', at: NEXT.at, op: expect.any(String) } }])
@@ -60,7 +61,7 @@ describe('the coach\'s next move is one tap', () => {
 
   it('NEVER sends next.text as the person\'s words: no text at all, and nothing of Olumi\'s words in the request', async () => {
     render(<><ViewChat /><ViewComposer /></>)
-    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-next-move')) })
+    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
     await waitFor(() => expect(posts()).toHaveLength(1))
     const body = posts()[0]!.body!
     expect('text' in body).toBe(false)
@@ -71,10 +72,10 @@ describe('the coach\'s next move is one tap', () => {
   it('a move core refuses as stale (409): core\'s words, the View read again, the tap dropped, and no retry', async () => {
     refuse = { status: 409, error: 'That suggestion is no longer the newest. Here is where the conversation is now.' }
     render(<><ViewChat /><ViewComposer /></>)
-    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-next-move')) })
+    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
     await waitFor(() => expect(reads()).toBe(1))
     expect(useViewChat.getState().said).toBe('That suggestion is no longer the newest. Here is where the conversation is now.')
-    expect(screen.queryByTestId('view-composer-next-move')).toBeNull()
+    expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
     await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
     expect(posts()).toHaveLength(1)
   })
@@ -84,10 +85,10 @@ describe('the coach\'s next move is one tap', () => {
     refuse = { status: 409, error: BUSY, code: 'turn_busy' }
     readFails = true // even when the View cannot be read after it, the busy refusal is told by its code: the move is kept
     render(<><ViewChat /><ViewComposer /></>)
-    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-next-move')) })
+    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
     await waitFor(() => expect(useViewChat.getState().said).toBe(BUSY))
     expect(useViewChat.getState().gone ?? null).toBeNull()
-    expect(screen.getByTestId('view-composer-next-move')).toBeTruthy()
+    expect(screen.getByTestId('view-reply-next-move')).toBeTruthy()
   })
 
   it('a pre-mortem move refused with 409 opens the entry lens and closes the Frame', async () => {
@@ -99,7 +100,7 @@ describe('the coach\'s next move is one tap', () => {
     useFrameStage.getState().arm(SID)
     render(<><ViewChat /><ViewComposer /></>)
 
-    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-next-move')) })
+    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
 
     await waitFor(() => expect(useViewLens.getState().lens).toBe('premortem'))
     expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'pre_mortem', at: NEXT.at, op: expect.any(String) } }])
@@ -109,25 +110,25 @@ describe('the coach\'s next move is one tap', () => {
   it('any other refusal keeps the tap, in core\'s words, and reads nothing again (a move that may be taken still)', async () => {
     refuse = { status: 429, error: 'You have sent a lot just now. Wait a minute, then try again.' }
     render(<><ViewChat /><ViewComposer /></>)
-    await act(async () => { fireEvent.click(screen.getByTestId('view-composer-next-move')) })
+    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
     await waitFor(() => expect(useViewChat.getState().said).toBe('You have sent a lot just now. Wait a minute, then try again.'))
-    expect(screen.getByTestId('view-composer-next-move')).toBeTruthy()
+    expect(screen.getByTestId('view-reply-next-move')).toBeTruthy()
     expect(reads()).toBe(0)
   })
 
   it('only the newest reply\'s move is a tap; a View from a core before moves (none carried) offers none', () => {
     render(<><ViewChat /><ViewComposer /></>)
-    expect(screen.getAllByTestId('view-composer-next-move')).toHaveLength(1)
+    expect(screen.getAllByTestId('view-reply-next-move')).toHaveLength(1)
     cleanup()
     useViewStore.setState({ view: base })
     render(<><ViewChat /><ViewComposer /></>)
-    expect(screen.queryByTestId('view-composer-next-move')).toBeNull()
+    expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
   })
 
   it('a reply core does not mark as its newest offers no tap, even shown last: the tap follows core\'s word for which move is current', () => {
     const v = withMove('outside_view')
     useViewStore.setState({ view: { ...v, chat: v.chat.map((t) => (t.answer ? { ...t, answer: { ...t.answer, next: { ...t.answer.next, newest: false } } } : t)) } as View })
     render(<><ViewChat /><ViewComposer /></>)
-    expect(screen.queryByTestId('view-composer-next-move')).toBeNull()
+    expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
   })
 })

@@ -52,7 +52,9 @@ import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass
 import './look/olumiLook.css'
 import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
 import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
-import { ReplyLead } from './v12/chat/ReplyLead'
+import { LeadActions, ReplyLead, ReplyMoveLink } from './v12/chat/ReplyLead'
+import { FullAnswer } from './v12/chat/FullAnswer'
+import { ConversationHistory } from './v12/chat/ConversationHistory'
 import { KeepChooser } from './v12/chat/KeepChooser'
 import { EarlyAnswer } from './EarlyAnswer'
 import { ResultReceipts, hasReceipts } from './ResultReceipts'
@@ -140,7 +142,7 @@ export const SHOW_LESS = 'Show less'
 /** A drawn line's plain words (its list marker dropped, whitespace squashed), for `everyLine`; null where it holds a cite (no prose entry does). */
 const lineWords = (l: readonly Piece[]): string | null =>
   l.some((x) => x.kind === 'cite') ? null : l.map((x) => (x.kind === 'text' ? x.s : '')).join('').replace(ITEM_MARK, '').replace(/\s+/g, ' ').trim() || null
-export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = false, lines: coreLines = null, lead: big = false, under, omit }: { parts: Said; at: string; first?: number; /** W2: the reply's lead as drawn above the fold (core's `lead.opening`), left out of these blocks where one whole paragraph is exactly it. */ omit?: string; /** A first draft's reply that has a lead: what is drawn FIRST, in the authority position, given the check's own blocks under core's heading to fold (null where the reply ends at the first answer). The first answer follows it as earlier material: core's label, its opening at rest, its later detail one press away. */ under?: (check: ReactNode | null) => ReactNode; /** `item` is offered on a paragraph's lines too, not only a list's (a floor reply: core offers each line of Olumi's prose, words-start CONTRACT 4). */ everyLine?: boolean; /** Core's own label and check heading for this reply (`answer.first_answer`); null: no such lines. */ lines?: FirstAnswerLines | null; /** V12: drawn under a list line, given that line's words when it is plain words (a method reply's own approaches, each kept on its own). */ item?: (words: string) => ReactNode; /** sx-panel (PANEL-SPEC 2): a long reply shows its opening (core's label, if any, then its first paragraph and the first three items of a list that follows it), then one press for the rest; a first draft's check (core's heading line) and all after it always show. Off unless asked (the conversation asks). */ fold?: boolean; /** The newest reply: its opening paragraph is the panel's one 18 px line when it is {@link LEAD_WORDS} words or fewer. */ lead?: boolean }) {
+export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = false, lines: coreLines = null, lead: big = false, preview = false }: { parts: Said; at: string; first?: number; preview?: boolean; /** `item` is offered on a paragraph's lines too, not only a list's (a floor reply: core offers each line of Olumi's prose, words-start CONTRACT 4). */ everyLine?: boolean; /** Core's own label and check heading for this reply (`answer.first_answer`); null: no such lines. */ lines?: FirstAnswerLines | null; /** V12: drawn under a list line, given that line's words when it is plain words (a method reply's own approaches, each kept on its own). */ item?: (words: string) => ReactNode; /** sx-panel (PANEL-SPEC 2): a long reply shows its opening (core's label, if any, then its first paragraph and the first three items of a list that follows it), then one press for the rest; a first draft's check (core's heading line) and all after it always show. Off unless asked (the conversation asks). */ fold?: boolean; /** The newest reply: its opening paragraph is the panel's one 18 px line when it is {@link LEAD_WORDS} words or fewer. */ lead?: boolean }) {
   const [whole, setWhole] = useState(false)
   const lines: Piece[][] = [[]]
   parts.forEach((p, i) => {
@@ -152,7 +154,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
   parts.forEach((p, i) => { if ('cite' in p) citeNo.set(i, first + citeNo.size) })
   // `strip`: the line's own marker, which is layout, not words: a list line's "- ", or a lead-in's two to six hashes (LEAD_IN).
   const draw = (line: Piece[], strip: RegExp | null) => line.map((x, j) => {
-    if (x.kind === 'cite') return <Hover key={j} as="sup" words={x.cite} className={typography.viewPanelMeta} data-view-cite={`${at}.${x.i}.cite`} aria-label={x.cite}>{citeNo.get(x.i)}</Hover>
+    if (x.kind === 'cite') return preview ? null : <Hover key={j} as="sup" words={x.cite} className={typography.viewPanelMeta} data-view-cite={`${at}.${x.i}.cite`} aria-label={x.cite}>{citeNo.get(x.i)}</Hover>
     const s = strip !== null && j === 0 ? x.s.replace(strip, '') : x.s
     return <span key={j} data-view={x.k === 0 ? `${at}.${x.i}.text` : `${at}.${x.i}.text.${x.k}`}>{richText(s)}</span>
   })
@@ -179,17 +181,6 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
     if (g.list || g.leadIn || g.lines.length !== 1) return null
     const only = g.lines[0]!
     return only.every((x) => x.kind === 'text') ? replyLineOf(only.map((x) => (x.kind === 'text' ? x.s : '')).join(''), coreLines) : null
-  }
-  // W2 (Paul 0950: the full answer repeated what was already shown): core's lead IS the reply's first paragraph, word for word (run/direct-reply.ts leadOf), and it is
-  // drawn above the fold, so the fold leaves out that one paragraph, by exact match of a whole paragraph of plain words, never part of one, a list, a lead-in, a label
-  // or a heading. Under a first draft's check (`under`), only the check's own paragraphs are looked at: the first answer above it is earlier material and stays whole.
-  if (omit !== undefined && omit.trim() !== '') {
-    const heading = groups.findIndex((g) => lineOf(g) === 'heading'), from = under === undefined ? 0 : heading === -1 ? groups.length : heading + 1
-    const said = (g: { list: boolean; leadIn?: boolean; lines: Piece[][] }) => (!g.list && !g.leadIn && g.lines.length === 1 && g.lines[0]!.every((x) => x.kind === 'text') && lineOf(g) === null
-      ? g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('').trim() : null)
-    const at = groups.findIndex((g, gi) => gi >= from && said(g) === omit.trim())
-    // A check that is nothing but the lead keeps its heading and paragraph: the fold then still says it is the check.
-    if (at !== -1 && !(under !== undefined && groups.length - from === 1)) groups.splice(at, 1)
   }
   const lead = groups.length > 0 && lineOf(groups[0]!) === 'label' ? 1 : 0
   // Olumi's check against the model (core's heading line) and everything after it always show: the fold hides only the first answer's later
@@ -224,7 +215,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
   const groupEl = (g: { list: boolean; leadIn?: boolean; lines: Piece[][] }, gi: number) => {
     const shown = folded && gi < head ? rest.get(gi) ?? 0 : g.lines.length
     if (shown === 0) return null
-    const open = gi === o && opening !== null ? { 'data-reply-opening': '' } : {}
+    const open = preview || (gi === o && opening !== null) ? { 'data-reply-opening': '' } : {}
     if (g.leadIn) return <p key={gi} className={`m-0 mt-2 ${typography.viewPanelHeading} text-text-header`} data-reply-lead-in="">{draw(g.lines[0]!, LEAD_IN)}</p>
     return lineOf(g) === 'label'
       ? <p key={gi} className={`m-0 ${typography.viewPanelMeta} text-text-light`} data-reply-label="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
@@ -232,20 +223,23 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
       ? <p key={gi} className={`m-0 mt-2 ${typography.viewPanelHeading} text-text-header`} data-reply-heading="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
       : (g.list
       ? <ul key={gi} data-reply-list="" {...open}>{g.lines.slice(0, shown).map((l, li) => { const w = item === undefined ? null : everyLine ? lineWords(l) : approachOf(l.map((x) => (x.kind === 'cite' ? { cite: x.cite } : { text: x.s }))); return <li key={li} className="group/item relative before:absolute before:-left-3 before:top-[7px] before:h-1 before:w-1 before:rounded-full before:content-['']">{draw(l, ITEM_MARK)}{w === null ? null : item!(w)}</li> })}</ul>
-      : <p key={gi} className={bigLead && gi === o ? `m-0 ${typography.viewPanelHeadline} text-text-header` : 'm-0'} data-reply-para="" {...open}>{g.lines.map((l, li) => { const w = item === undefined || !everyLine ? null : lineWords(l); return <span key={li} className={w === null ? undefined : 'group/item'}>{li > 0 ? <br /> : null}{draw(l, null)}{w === null ? null : item!(w)}</span> })}</p>)
+      : <p key={gi} className={preview || (bigLead && gi === o) ? `m-0 ${typography.viewPanelHeadline} text-text-header` : 'm-0'} data-reply-para="" {...open}>{g.lines.map((l, li) => { const w = item === undefined || !everyLine ? null : lineWords(l); return <span key={li} className={w === null ? undefined : 'group/item'}>{li > 0 ? <br /> : null}{draw(l, null)}{w === null ? null : item!(w)}</span> })}</p>)
+  }
+  if (preview) {
+    const hasCheck = coreLines !== null && head < groups.length - 1
+    const index = hasCheck ? head + 1 : o
+    const group = groups[index]
+    const caption = hasCheck ? groups[head] : lead === 1 ? groups[0] : undefined
+    return group === undefined ? null : <>{caption === undefined ? null : groupEl(caption, hasCheck ? head : 0)}{groupEl(group, index)}</>
   }
   return (
     <>
-      {/* The CURRENT answer has the authority position (Codex 19:46:53Z, after replay 012: a first answer later found wrong stood large above its
-          own correction). With `under`, the caller's lead and the check it folds are drawn FIRST; the first answer follows as earlier material
-          under core's own label. Core's check heading opens the folded check; nothing is said twice. */}
-      {under === undefined ? null : under(head === groups.length ? null : <>{groups.slice(head).map((g, gi) => groupEl(g, head + gi))}</>)}
       {groups.slice(0, head).map((g, gi) => groupEl(g, gi))}
       {foldable
         ? <button type="button" aria-expanded={!folded} data-testid="view-reply-fold" onClick={() => setWhole(!whole)}
             className={`${controls.chipText} inline-flex items-center gap-1 self-start text-text-light hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{folded ? (coreLines === null ? SHOW_WHOLE_REPLY : SHOW_WHOLE_FIRST) : SHOW_LESS}<FoldChevron open={!folded} /></button>
         : null}
-      {under === undefined ? groups.slice(head).map((g, gi) => groupEl(g, head + gi)) : null}
+      {groups.slice(head).map((g, gi) => groupEl(g, head + gi))}
     </>
   )
 }
@@ -324,14 +318,20 @@ export function useAlone(): boolean {
   })
 }
 
-function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null }) {
+function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
+  t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null; id?: string; hidden?: boolean;
+}) {
   const alone = useAlone()
   // The cards this turn's next step lit are cleared if the turn leaves the page while they are lit (Codex review dgai-v10 00002 ledger).
   const about = t.answer === null ? NO_CARDS : nextCardsOf(t.answer.next)
-  const gone = useViewChat((st) => st.gone ?? null)
-  // The composer icon carries core's label when the move is drawn.
+  const next = t.answer?.next
   const sidNow = useViewStore((st) => st.sid)
-  const tapDrawn = t.answer !== null && moves && t.answer.next.newest && moveTapDrawn(sidNow, t.answer.next, gone === null ? false : sidNow !== null && gone === moveKey(sidNow, t.id, t.answer.next.move))
+  const gone = useViewChat((st) => next !== undefined && sidNow !== null && st.gone === moveKey(sidNow, t.id, next.move))
+  const moveOffered = moves && next?.newest === true && moveTapDrawn(sidNow, next, gone)
+  const busy = useViewChat((st) => moveOffered && st.busy)
+  const move = moveOffered && next !== undefined
+    ? <ReplyMoveLink next={next} at={at} busy={busy} onPress={() => void takeMove(t.id, next)} />
+    : null
   const lit = useRef(false)
   useEffect(() => () => { if (lit.current) endRing() }, [])
   const ring = (on: boolean) => { lit.current = on; if (on) pointRing(about); else endRing() }
@@ -351,9 +351,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn
   const other = me !== undefined && t.by_id !== null && t.by_id !== me
   const by = t.by_id === null || t.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && !other ? ' sr-only' : ''}`} data-view={`${at}.by`} data-testid="view-said-by">{t.by}</p>
   const early = earlyOf(t)
-  // The reply's short lead (core `answer.lead`, Paul 11:02Z): drawn first, and the whole answer as today (on a first draft, the kept first answer,
-  // Olumi's initial reply and the check) folded under ONE "Full answer". No lead, or one that says all of it: drawn exactly as before.
-  const lead = drawnLeadOf(t, floor)
+  const lead = drawnLeadOf(t)
   const history = t.answer?.history ?? null
   const hasHistory = history !== null && history.lines.length > 0
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -384,8 +382,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn
     ? <p className={`${typography.viewPanelBody} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={pressed}><OkIcon id="method-mark" size={14} decorative />{pressed === 'method' && asked === 'method' ? <MethodPress said={t.said} about={t.about} at={at} /> : PRESSED_WORDS}</p>
     : <p className={typography.viewPanelBody} data-view={`${at}.said`}>{method === null ? null : <MethodMark id={method.id} />}{t.said}</p>}</div>
   // Olumi's reply carries Olumi's own mark (core's key item for Olumi, by its id: layout.ts olumiKey), in the margin beside its words.
-  const model = useViewStore((st) => st.view?.model ?? null)
-  const olumi = model === null ? null : olumiKey(model)
+  const olumi = whole?.model == null ? null : olumiKey(whole.model)
   // UI-BRIEF-20261115 step 2, answer first (Paul, 15 Nov: "so much text"): a reply leads with its answer, whole, as core wrote it
   // (paragraphs, lists, cites and conditions kept); its next step follows; the reasons (Why lines) sit behind the product's own "Why".
   // A reply with no Why line has no fold. Each cite is numbered by its place in the order the reply DRAWS it (answer, next step, Why lines).
@@ -397,45 +394,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn
     let k = nextFirst + citesIn(t.answer.next.text)
     for (let j = 0; j < t.answer.why.length; j++) { whyFirst[j] = k; k += citesIn(t.answer.why[j]!) }
   }
-  const answer = t.answer === null ? (reply === null ? null : (
-    <p role="status" aria-live="polite" className={`${typography.viewPanelMeta} ${reply.status === 'running' ? 'text-text-light' : 'text-text-body'}`} data-testid="view-chat-reply" data-reply={reply.status}><span data-view="reply.words">{reply.words}</span></p>
-  )) : (
-    <div className={`${typography.viewPanelBody} ok-reply space-y-3`} data-testid="view-chat-answer">
-      {olumi === null ? null : <Hover words={olumi.text} className="ok-reply-mark" role="img" aria-label={olumi.text} data-view={`${at}.answer.mark`}>{olumi.glyph}</Hover>}
-      <DegradedLine of={t} at={at} />
-      {lead !== null && firstAnswerOf(t.answer) !== null
-        // A first draft's reply with a lead. The CURRENT answer leads (Codex 19:46:53Z): core's lead first, as on any reply (the newest one's short
-        // opening is the panel's large line), with the check folded under "Full answer". The first answer is kept beneath as earlier material under
-        // core's own label ("written before the model. Not checked…"): its opening at rest, the rest one press away, never the large line, and
-        // never folded out of reach (Codex 011: the practical answer had been hidden under the lead) and its own later detail one press away (progressive disclosure; merging with "Full answer" is a later restructure). No flag and no reading of its words.
-        // Paul, 19 Nov ("buried behind repeated disclosures"; Codex: one expansion): the first answer is drawn whole under core's label, so its
-        // finding and next steps read at rest; "Full answer" (the check) is the reply's one fold. No second "Show the whole first answer".
-        ? <Blocks parts={t.answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={firstAnswerOf(t.answer)} omit={lead.opening}
-            under={(checkBody) => {
-              const folded = early === null && floor == null && checkBody === null ? null : <>
-                {early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />}
-                {floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>}
-                {checkBody}
-              </>
-              return <ReplyLead lead={lead} at={`${at}.answer`} big={latest && lead.opening.trim().split(/\s+/).length <= LEAD_WORDS}>{folded}</ReplyLead>
-            }} />
-        : lead !== null
-        ? <ReplyLead lead={lead} at={`${at}.answer`} big={latest && lead.opening.trim().split(/\s+/).length <= LEAD_WORDS} promote>
-            {early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />}
-            {floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>}
-            <Blocks parts={t.answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={firstAnswerOf(t.answer)} omit={lead.opening} />
-          </ReplyLead>
-        : leads
-        // Codex UI reviewer P1 (shared note 15:35:01Z, DL): a reply with no lead is drawn whole, never folded; only a valid lead's "Full answer" folds.
-        ? <div className="space-y-3" data-reply-lead={at}><Blocks parts={t.answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={firstAnswerOf(t.answer)} lead={latest} /></div>
-        : <Blocks parts={t.answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={firstAnswerOf(t.answer)} lead={latest} />}
-      {/* v10: the cards this next step is about (core's `next.about`) are lit while it is pointed at; nothing else changes. */}
-      {/* P2 (system spec): the reply's own next step is drawn ONCE, here, at the end of the reply; there is no second copy at the top of the panel. */}
-      <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
-        onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>{tapDrawn ? null : <><span className={`${typography.viewPanelHeading} text-text-header${about.length > 0 && !(moves && t.answer.next.newest) ? ' sr-only' : ''}`} data-view={`${at}.answer.next.label`}>{t.answer.next.label}</span>{' '}</>}<Words parts={t.answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} /></p>
-      <Stories answer={t.answer} at={at} />
-    </div>
-  )
   const waiting = whole?.proposal != null
   // P4 (system spec): the reply's facts are ONE compact grey icon row (ReplyFacts): the cards it is about, what it rests on and why (one disclosure), keep,
   // show in the workspace, and the version as its icon. Core's version and status words are the icon's hover and name (Tip), never drawn beside it.
@@ -468,21 +426,55 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: { t: ViewTurn
       {stamp}
     </ReplyFacts>
   )
+  const leadNotHeld = leadNotHeldOf(t.answer)
+  const failure = <>
+    {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
+    {t.problem === null ? null : <p role="alert" data-view={`${at}.problem`}>{t.problem}</p>}
+  </>
+  const retry = t.answer === null && t.problem !== null && t.said !== '' ? <AskAgain words={t.said} /> : null
+  const earlyAnswer = early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />
+  const floorAnswer = floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>
+  const answer = t.answer
+  const lines = answer === null ? null : firstAnswerOf(answer)
+  const full = (actions: ReactNode) => answer === null ? null : <>
+    {earlyAnswer}
+    {floorAnswer}
+    <Blocks parts={answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={lines} />
+    <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
+      onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>
+      {move === null ? <><span className={`${typography.viewPanelHeading} text-text-header`} data-view={`${at}.answer.next.label`}>{answer.next.label}</span>{' '}</> : null}
+      <Words parts={answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} />
+    </p>
+    {actions}
+    <Stories answer={answer} at={at} />
+    {leadNotHeld === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeld}</p>}
+    {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
+    {tools}
+  </>
   return (
-    <li data-view-turn={at} data-testid={latest ? 'view-chat-latest' : undefined} className="space-y-4">
+    <li id={id} hidden={hidden} data-view-turn={at} data-testid={latest ? 'view-chat-latest' : undefined} className="space-y-4">
       {said}
       {/* K1/K6 (core d903f2af, `chat[].receipt`): why code filled nothing in from this person's answer, served on their own turn only; one quiet line under their words, core's words verbatim. */}
       {t.receipt === undefined ? null : <p className={`${typography.viewPanelMeta} text-text-light m-0`} data-testid="view-receipt" data-receipt={t.receipt.why} data-view={`${at}.receipt`}>{t.receipt.words}</p>}
-      {lead !== null || early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />}
-      {lead !== null || floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>}
-      {answer}
-      {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
-      {/* K1: a lead that is not drawn (it repeats the answer) still says core's `lead.not_held`, under the whole answer, as the lead would have. */}
-      {lead !== null || t.answer === null || leadNotHeldOf(t.answer) === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeldOf(t.answer)}</p>}
-      {tools}
-      {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
-      {t.problem === null ? null : <p role="alert" data-view={`${at}.problem`}>{t.problem}</p>}
-      {t.answer === null && t.problem !== null && t.said !== '' ? <AskAgain words={t.said} /> : null}
+      {answer === null ? <>
+        {earlyAnswer}
+        {floorAnswer}
+        {reply === null ? null : <p role="status" aria-live="polite" className={`${typography.viewPanelMeta} ${reply.status === 'running' ? 'text-text-light' : 'text-text-body'}`} data-testid="view-chat-reply" data-reply={reply.status}><span data-view="reply.words">{reply.words}</span></p>}
+        {failure}
+        {retry}
+        <FullAnswer>{tools}</FullAnswer>
+      </> : <>
+        <div className={`${typography.viewPanelBody} ok-reply space-y-2 pl-6`} data-testid="view-chat-answer">
+          {olumi === null ? null : <Hover words={olumi.text} className="ok-reply-mark" role="img" aria-label={olumi.text} data-view={`${at}.answer.mark`}>{olumi.glyph}</Hover>}
+          <DegradedLine of={t} at={at} />
+          <LeadActions lead={lead} at={`${at}.answer`} move={move}>
+            {(actions) => lead === null
+              ? <FullAnswer preview={<Blocks parts={answer.answer} at={`${at}.answer.answer`} lines={lines} preview />}>{full(actions)}</FullAnswer>
+              : <ReplyLead lead={lead} at={`${at}.answer`} promote={lines === null}>{full(actions)}</ReplyLead>}
+          </LeadActions>
+        </div>
+        {failure}
+      </>}
       {t.marks.map((m, j) => <Hover key={j} as="p" words={m.title}><span data-view={`${at}.marks.${j}.what`}>{m.what}</span>: <span data-view={`${at}.marks.${j}.status`}>{m.status}</span></Hover>)}
     </li>
   )
@@ -549,7 +541,9 @@ function DegradedLine({ of, at }: { of: unknown; at: string }): JSX.Element | nu
 }
 /** One exchange of the model-less floor (`view.floor[i]`, 14 Nov): the person's words and Olumi's plain reply, drawn as an ordinary turn (no label,
  *  no model-grounded parts: there is no model). The words are core's, verbatim. */
-function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest: boolean }) {
+function FloorLine({ f, me, latest, id, hidden }: {
+  f: FloorTurn; me?: string | null; latest: boolean; id?: string; hidden?: boolean;
+}) {
   const alone = useAlone()
   const other = me !== undefined && me !== null && f.by_id !== '' && f.by_id !== me
   // Words-start CONTRACT 4 (Codex 04:16:02Z, root 04:22:35Z and 04:41:16Z): core offers what can be kept on this row (`prose`: each line of Olumi's
@@ -562,12 +556,20 @@ function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest
     // With a lead, the chooser beside it offers every entry (one control each); the fold's lines stay plain. Without one, each line offers its own.
     return entry === null || f.lead !== undefined ? null : <KeepIdea sid={sid} turn={f.job} text={entry} inline floor />
   }
-  // A saved message whose reply failed or was lost (core `floor[].unanswered`): their words, then core's own sentence for that job as a quiet
-  // line. No reply, no Keep and no Try again here: only the newest turn (`turn`) retries, and it is never also in the floor.
+  // An unanswered floor message shows core's failure sentence and offers to copy the message into the draft.
   const un = f.unanswered
-  const text = <section className="space-y-3 text-left text-text-body" data-testid="view-floor-reply-text"><Blocks parts={[{ text: f.text }]} at={`floor.${f.job}.text`} item={keepEach} everyLine omit={f.lead?.opening} /></section>
+  const lead = f.lead
+  const at = `floor.${f.job}`
+  const parts = [{ text: f.text }]
+  const text = <section className="space-y-3 text-left text-text-body" data-testid="view-floor-reply-text">
+    <Blocks parts={parts} at={`${at}.text`} item={keepEach} everyLine />
+  </section>
+  const notHeld = lead?.not_held ?? f.lead_not_held
+  const detail = <>{text}{notHeld === undefined ? null : (
+    <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.lead.not_held`}>{notHeld}</p>
+  )}</>
   return (
-    <li data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
+    <li id={id} hidden={hidden} data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
       {f.press?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={f.press} at={`floor.${f.job}`} /></div> : (
       <div className="ok-said" data-testid="view-floor-said-bubble" data-latest-floor={latest && un !== undefined && un.words === null ? '' : undefined}>
         {/* The bubble names its author. The viewer's own name is kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
@@ -582,29 +584,57 @@ function FloorLine({ f, me, latest }: { f: FloorTurn; me?: string | null; latest
             {un.words === null ? null : <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="view-floor-unanswered" data-view={`floor.${f.job}.unanswered.words`} data-latest-floor={latest ? '' : undefined}>{un.words}</p>}
             {f.said === '' ? null : <AskAgain words={f.said} />}
           </>
-        : <div className={`${typography.viewPanelBody} ok-reply space-y-3`} data-testid="view-floor-reply" data-latest-floor={latest ? '' : undefined}><DegradedLine of={f} at={`floor.${f.job}`} />{f.lead === undefined ? <>{text}{f.lead_not_held === undefined ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`floor.${f.job}.lead.not_held`}>{f.lead_not_held}</p>}</>
-          // The reply's short lead (core `floor[].lead`): drawn first, the reply as today folded under "Full answer"; Keep is one chooser beside it.
-          : <ReplyLead lead={f.lead} at={`floor.${f.job}`} keep={sid === null ? null : <KeepChooser sid={sid} turn={f.job} entries={entries} />}>{text}</ReplyLead>}</div>}
+        : <div className={`${typography.viewPanelBody} ok-reply space-y-2 pl-6`} data-testid="view-floor-reply" data-latest-floor={latest ? '' : undefined}>
+            <OkIcon id="olumi-mark" size={14} className="absolute left-0 top-0" />
+            <DegradedLine of={f} at={at} />
+            {lead === undefined
+              ? <FullAnswer preview={<Blocks parts={parts} at={`${at}.text`} preview />}>{detail}</FullAnswer>
+              : <LeadActions lead={lead} at={at}>{(actions) =>
+                  <ReplyLead lead={lead} at={at} keep={sid === null ? null : <KeepChooser sid={sid} turn={f.job} entries={entries} />}>
+                    {detail}{actions}
+                  </ReplyLead>
+                }</LeadActions>}
+          </div>}
     </li>
   )
 }
 /** One row per accepted contribution, with its immediate and model-grounded replies together. */
-export function ViewConversation({ chat, floor = [], draft, moves = false, me }: { chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null }) {
+export function ViewConversation({ chat, floor = [], draft, moves = false, me, activeJob, activeReply, onEarlierOpen }: {
+  chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null; activeJob?: number; activeReply?: number; onEarlierOpen?: () => void;
+}) {
   const entries = entriesOf(draft)
   const rows = shownRows(chat, threadRows(chat, floor, entries))
   if (!rows.length) return null
-  // The final row can be an independent floor exchange. Find the last saved row in the actual display order.
-  let newestSaved: number | null = null
-  for (let i = rows.length - 1; i >= 0 && newestSaved === null; i--) newestSaved = rows[i]!.index
+  const newest = rows.at(-1)
+  const activeEntry = activeJob === undefined ? undefined : entries?.find(entry => entry.job === activeJob && entry.proposal !== null)
+  let newestSaved: (typeof rows)[number] | undefined
+  let newestAnswered: (typeof rows)[number] | undefined
+  for (const row of rows) {
+    if (row.index === null) continue
+    newestSaved = row
+    if (chat[row.index]?.answer != null) newestAnswered = row
+  }
+  const exchanges = rows.map((row) => {
+    const turn = row.index === null ? undefined : chat[row.index]
+    const matchesJob = activeJob !== undefined && (row.floor?.job === activeJob ||
+      (turn !== undefined && activeEntry !== undefined && activeEntry.proposal === turn.id && activeEntry.by_id === turn.by_id))
+    const staysOpen = row === newest || matchesJob || (activeReply !== undefined && turn?.id === activeReply)
+    const key = turn === undefined ? `floor-${row.floor!.job}` : `chat-${turn.id}`
+    return { row, turn, key, staysOpen }
+  })
+  const earlier = exchanges.filter(({ staysOpen }) => !staysOpen).map(({ key }) => key)
   return (
     <ol className={`${typography.viewPanelBody} space-y-4`} data-testid="view-chat-turns">
-      {rows.map((row, position) => {
-        const latest = position === rows.length - 1
-        if (row.index === null) return <FloorLine key={`floor:${row.floor!.job}`} f={row.floor!} me={me} latest={latest} />
-        const t = chat[row.index]!
-        const latestAnswer = row.index === newestSaved
-        return <Turn key={t.id} t={t} at={`chat.${row.index}`} floor={row.floor} latest={latestAnswer} moves={moves} me={me} />
-      })}
+      <ConversationHistory earlier={earlier} onOpen={onEarlierOpen}>
+        {(open, rowId) => exchanges.map(({ row, turn, key, staysOpen }) => {
+          const id = staysOpen ? undefined : rowId(key)
+          const hidden = !open && !staysOpen
+          return turn === undefined
+            ? <FloorLine key={key} id={id} hidden={hidden} f={row.floor!} me={me} latest={row === newest} />
+            : <Turn key={key} id={id} hidden={hidden} t={turn} at={`chat.${row.index}`} floor={row.floor}
+                latest={row === newestSaved} moves={moves && row === newestAnswered} me={me} />
+        })}
+      </ConversationHistory>
     </ol>
   )
 }
@@ -2215,7 +2245,9 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
               {briefName === null ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
               <p className={`${typography.viewPanelBody} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </div>}
-            {view === null ? null : <ViewConversation chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
+            {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id}
+              activeJob={view.turn?.job} activeReply={view.reply?.proposal}
+              onEarlierOpen={() => { follows.current = false; setAway(true) }} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it
@@ -2302,7 +2334,7 @@ export function ViewComposer({ analysisAction }: { analysisAction?: AIInputBarPr
 // The same composer in either surface (A2 stop/float, DL 10 Nov).
 function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps['analysisAction'] }): ReactNode {
   const sid = useViewStore((s) => s.sid), view = useViewStore((s) => s.view), error = useViewStore((s) => s.error), past = useViewStore((s) => s.at)
-  const { text, busy, gone, said, prefilled, briefSend, asked } = useViewChat()
+  const { text, busy, said, prefilled, briefSend, asked } = useViewChat()
   const askedAbout = asked === undefined ? undefined : boundAbout(asked, text)
   const askedCard = askedAbout == null ? undefined : view?.model?.cards.find((card) => card.id === askedAbout)
   const popped = useChatFloat((st) => st.floating)
@@ -2370,12 +2402,6 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   // The four methods as icon buttons under the typing line (Paul, 15 Nov: "I don't want to lose the functions and the icons"): same rule as
   // "More ways" (they need a model; none for a brief, a model-less conversation or while a write holds the composer). What a press does: `pressChallenge`.
   const methods = view !== null && !held && !takesBrief(sid, view) && !onFloor(view)
-  const chat = view?.chat ?? []
-  let lastAnswered = chat.length - 1
-  while (lastAnswered >= 0 && chat[lastAnswered]!.answer === null) lastAnswered--
-  const turn = chat[lastAnswered]
-  const next = turn?.answer?.next
-  const pinned = pinsProposal(view)
   const session = view === null || brief ? null : sessionOf(view), menu = view === null || brief ? null : menuOf(view), build = buildOfferOf(view)
   // V12 boards: one sentence in the box once there is a model to ask about (it replaces the stage-by-stage lines); the first brief keeps its example.
   const briefLabel = brief || waitingBrief !== null
@@ -2415,10 +2441,6 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
         {waitingBrief !== null ? null : <div className="flex items-center gap-1 px-2 pb-1.5" data-testid="view-composer-footer">
           {held ? null : <span className="flex items-center" data-testid="view-composer-attach">{attach.trigger}</span>}
-          {turn !== undefined && next?.newest && moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, turn.id, next.move)) ? (
-            <OkIconButton id="move-tap" tone={pinned ? 'ghost' : 'primary'} words={next.label} testid="view-composer-next-move"
-              disabled={busy} onClick={() => void takeMove(turn.id, next)} />
-          ) : null}
           {!methods ? null : (
             <span role="group" aria-label="Ways to test the model" className="flex items-center gap-0.5" data-testid="view-composer-methods">
               {/* The four methods are the registry's method icons, neutral (Paul, 17 Nov: icons carry no hue); the method's own label is the hover. */}
