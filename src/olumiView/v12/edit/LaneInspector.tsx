@@ -1,6 +1,6 @@
 import { PanelSection } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { ICONS, OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
@@ -10,6 +10,9 @@ import { cardEditRows, linkEditRows } from '../../../canvas/contextMenu/laneMenu
 import { useLaneCtx } from '../../../canvas/contextMenu/useLaneMenu'
 import { useShowToast } from '../../../canvas/ToastContext'
 import { useCanvasStore } from '../../../canvas/store'
+import { AttentionNoteBody, ATTENTION_CARD_COPY } from '../../../canvas/components/AttentionNoteBody'
+import { clearOlumiAttention, type OlumiAttention } from '../../../canvas/utils/olumiAttention'
+import { useIsViewer } from '../../../lib/viewerMode'
 import { CANVAS_LAYER_CLASS } from '../../../canvas/layers'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import type { NodeTarget } from '../../../canvas/contextMenu/types'
@@ -234,12 +237,51 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
 
 const proposalIcon = { added: 'proposal-added', changed: 'proposal-changed' } as const
 
+function CardSheetNote({ cardId, opening }: { cardId: string; opening: number | null }) {
+  const attention = useCanvasStore((s) => {
+    const hold = s.olumiAttention
+    return hold?.nodeIds[0] === cardId && (hold.note || hold.caveat) && s.nodes.some((n) => n.id === cardId) ? hold : null
+  })
+  const [held, setHeld] = useState({ attention, key: 0 })
+  // A replacement hold can reuse both the card and turn ID. Key the draft and fold to the hold itself.
+  if (held.attention !== attention) setHeld({ attention, key: held.key + 1 })
+  return attention === null ? null : <SheetNote key={held.key} attention={attention} cardId={cardId} opening={opening} />
+}
+
+function SheetNote({ attention, cardId, opening }: { attention: OlumiAttention; cardId: string; opening: number | null }) {
+  const id = useId()
+  const nodes = useCanvasStore((s) => s.nodes)
+  const savedModel = useCanvasStore((s) => s.lastServerGraphHash)
+  const viewer = useIsViewer()
+  const [answer, setAnswer] = useState('')
+  const [whyOpen, setWhyOpen] = useState(false)
+
+  useLayoutEffect(() => {
+    if (opening !== null) document.getElementById(id)?.focus()
+  }, [id, opening])
+
+  const focusDetails = () => document.getElementById(id)?.parentElement?.closest<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+  const dismiss = () => {
+    focusDetails()
+    clearOlumiAttention()
+  }
+  return (
+    <PanelSection id={id} tabIndex={-1} heading={attention.note?.title || ATTENTION_CARD_COPY.note}
+      marker={<OkIcon id="olumi-mark" size={14} decorative />} aria-label={ATTENTION_CARD_COPY.note} data-testid="lane-inspector-note">
+      <AttentionNoteBody attention={attention} anchorId={cardId} nodes={nodes} savedModel={savedModel}
+        lane live sheet viewer={viewer} answer={answer} setAnswer={setAnswer} whyOpen={whyOpen} setWhyOpen={setWhyOpen}
+        dismiss={dismiss} onDetails={focusDetails} />
+    </PanelSection>
+  )
+}
+
 function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const target = useLaneInspector(detailsOf)
   // The shared editor holds an unfinished draft when the sheet closes or hands the field back to the board.
   const editingValue = useLaneEditor((s) => s.active?.host.startsWith('sheet:value:') === true)
   const renaming = useLaneEditor((s) => s.active?.host.startsWith('sheet:name:') === true)
   const section = useLaneInspector((s) => (s.current !== null && s.current.kind === 'details' ? s.current.section ?? null : null))
+  const noteOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.section === 'note' ? s.current.n : null)
   const checkOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.section === 'check' ? s.current.n : null)
   const plainOpening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.edit === undefined ? s.current.n : null)
   const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
@@ -332,6 +374,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   )
   return (
     <LaneSheet target={target} heading={heading} close={closeX} actions={actions} plainOpening={plainOpening}>
+      <CardSheetNote cardId={c.id} opening={noteOpening} />
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (

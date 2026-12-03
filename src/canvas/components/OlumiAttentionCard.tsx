@@ -36,77 +36,31 @@
  * the note as current.
  */
 
-import { controls } from '../../styles/controls'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { useEscapeLayer } from '../../olumiView/v12/edit/escapeLayers'
 import { VIEW_NOTE_SLOT, VIEW_NOTE_TURN } from '../../olumiView/note'
 import { useStore } from '@xyflow/react'
-import { ArrowUp, HelpCircle, History, Info, Lightbulb, MessageCircleQuestion, RefreshCw, Scale, X, type LucideIcon } from 'lucide-react'
 import { useCanvasStore } from '../store'
-import { clearOlumiAttention, nodeLabel, type OlumiAttention } from '../utils/olumiAttention'
-import { openAskOlumi } from '../../components/results/coaching/askOlumiStore'
-import { openNodeInspector } from '../nodes/shared/openNodeInspector'
+import { clearOlumiAttention, type OlumiAttention } from '../utils/olumiAttention'
 import { measureDockInset } from './FloatingOlumiPanel'
-import { typography } from '../../styles/typography'
 import { COACHING_ICON_GLYPH } from '../nodes/shared/NodeCoachingIcon'
-import { askAi } from '../conversation/askAi'
 import { revealOlumiSurface } from '../conversation/revealOlumi'
 import { useIsViewer } from '../../lib/viewerMode'
-import { useAnsweredQuestionsStore } from '../stores/answeredQuestionsStore'
-import { useCurrentGoalWaitsOn, WaitsOnList } from '../../components/results/analysisNew/ViewOnlyRunChances'
+import { useCurrentGoalWaitsOn } from '../../components/results/analysisNew/ViewOnlyRunChances'
 import { goalTargetLine } from '../domain/goalTargetLine'
 import type { GoalTargetSource } from '../domain/goalTarget'
+import { useViewStore } from '../../olumiView/store'
+import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
+import { AttentionNoteBody, ATTENTION_CARD_COPY, OLUMI_ATTENTION_CARD_TESTID } from './AttentionNoteBody'
 
-/** The closed grammar. Every intervention is one of these four moves. */
-const MOVE_LABEL: Record<string, string> = {
-  expand: 'Consider',
-  challenge: 'Challenge',
-  calibrate: 'Check',
-  reframe: 'Reframe',
-}
-
-/**
- * The note's header is the Olumi mark and the move's icon, never a word (vision spec §2c, 23 Oct): the move's word is the
- * icon's name and tooltip. `HelpCircle` is DS v5 §9.7's Challenge icon (the rail's Challenge wears it too).
- */
-const MOVE_ICON: Record<string, LucideIcon> = {
-  expand: Lightbulb,
-  challenge: HelpCircle,
-  calibrate: Scale,
-  reframe: RefreshCw,
-}
-/** A note with no move that asks the person something: the Question chip (its answer box is right below). */
-const QUESTION_LABEL = 'Question'
-
-/**
- * The label a caveat-only card wears. Deliberately NOT one of the four moves:
- * this is the UI disclosing something about its own mark, not Olumi making a
- * reasoning intervention, and the two must not share a word.
- */
-const CAVEAT_LABEL = 'About this highlight'
-
-/** A note whose producer named no move is labelled as Olumi's, never given a move nobody chose. */
-/** Short words the card keeps; the rest is said by the Olumi mark and icons, with the words on hover (Paul, 22 Oct). */
-export const ATTENTION_CARD_COPY = {
-  olumi: 'Olumi',
-  stale: 'The model has changed since Olumi said this.',
-  answer: 'Your answer',
-  send: 'Send your answer to Olumi',
-  /** The disclosure's word, as the chat's ("Why", ViewChat.tsx). */
-  why: 'Why',
-} as const
-
-/** A note that asks the person something is answered where it is asked. */
-export const isQuestion = (text: string | undefined): boolean => typeof text === 'string' && text.trim().endsWith('?')
+export { ATTENTION_CARD_COPY, OLUMI_ATTENTION_CARD_TESTID, isQuestion } from './AttentionNoteBody'
 
 const CARD_WIDTH = 268
 /** The folded note's icon, square (`h-6 w-6`). */
 const ICON = 24
 const CARD_GAP = 14
-
-export const OLUMI_ATTENTION_CARD_TESTID = 'olumi-attention-card'
 
 type Box = { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 /**
@@ -235,6 +189,9 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   const nodes = useCanvasStore((s) => s.nodes)
   const edges = useCanvasStore((s) => s.edges)
   const savedModel = useCanvasStore((s) => s.lastServerGraphHash)
+  const lane = isOlumiCoreLane()
+  const anchorNodeId = attention?.nodeIds[0]
+  const viewCard = useViewStore((s) => lane && s.view?.model?.cards.some((c) => c.id === anchorNodeId) === true)
   // Re-render on camera moves so the card stays with its element.
   const transform = useStore((s) => s.transform)
 
@@ -340,7 +297,6 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
    */
   // A `held` note owns its own dismissal; Escape releases the assistant's slot only.
   const isHeld = held === undefined && attention != null
-  const lane = isOlumiCoreLane()
   useEscapeLayer(lane && isHeld, clearOlumiAttention, attention)
   useEffect(() => {
     if (lane || !isHeld) return
@@ -374,6 +330,30 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   const roomRight = typeof window === 'undefined' ? Infinity : window.innerWidth - measureDockInset() - CARD_GAP
   const screenBox = (n: { position: { x: number; y: number }; measured?: { width?: number; height?: number } }): Box => ({
     x: n.position.x * zoom + tx, y: n.position.y * zoom + ty, w: (n.measured?.width ?? 240) * zoom, h: (n.measured?.height ?? 80) * zoom })
+  const anchorBox: Box = anchor
+    ? { ...screenBox(anchor as never), w: w * zoom }
+    : { x: point!.x * zoom + tx, y: point!.y * zoom + ty, w: 0, h: 0 }
+  const opensNote = anchor !== undefined && viewCard
+  const folded = lane && attention.turnId?.startsWith(VIEW_NOTE_TURN) === true && openedKey !== attention.turnId
+  if (opensNote || folded) {
+    inPanelNow.current = false
+    const label = attention.note?.title ?? ATTENTION_CARD_COPY.olumi
+    // On the card's top-right corner, straddling its edge, so it reads as the card's own note (Paul's A11 board, 12 Nov: 2 px off the edge
+    // it floated like a stray mark); where that has no room (under the dock: the real capacity board, R3), on its top-left corner.
+    const right = anchorBox.x + anchorBox.w - ICON / 2
+    iconLeft.current = right + ICON <= roomRight ? right : Math.max(0, anchorBox.x - ICON / 2)
+    return (
+      <button ref={iconRef} type="button" data-testid={`${OLUMI_ATTENTION_CARD_TESTID}-icon`} data-anchor-id={anchorId} title={label} aria-label={label}
+        onClick={(e) => {
+          if (opensNote) useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: anchorId }, section: 'note', opener: e.currentTarget })
+          else setOpenedKey(attention.turnId ?? null)
+        }}
+        className="pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-full border border-panel-border bg-panel shadow-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-info"
+        style={{ position: 'absolute', left: iconLeft.current, top: Math.max(anchorBox.y - ICON / 2, iconFloor), zIndex: 95 }}>
+        <OlumiMark size={14} aria-hidden="true" />
+      </button>
+    )
+  }
   // The cards as drawn (their real rects, in this note's frame); the store's sizes only where the DOM has none (tests).
   anchorRef.current = anchorId
   const drawn = cardHeight > 0 && drawnNow.key !== '' ? drawnNow.cards : []
@@ -384,27 +364,6 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   // The frame the note lives in bounds it on every side: never clipped at an edge, never under the controls.
   const frameRect = cardRef.current?.offsetParent?.getBoundingClientRect()
   const roomBottom = frameRect ? frameRect.height - CARD_GAP : Infinity
-  const anchorBox: Box = anchor
-    ? { ...screenBox(anchor as never), w: w * zoom }
-    : { x: point!.x * zoom + tx, y: point!.y * zoom + ty, w: 0, h: 0 }
-  const metaType = lane ? typography.viewPanelMeta : typography.panelMeta
-  const folded = lane && attention.turnId?.startsWith(VIEW_NOTE_TURN) === true && openedKey !== attention.turnId
-  if (folded) {
-    inPanelNow.current = false
-    const label = attention.note?.title ?? ATTENTION_CARD_COPY.olumi
-    // On the card's top-right corner, straddling its edge, so it reads as the card's own note (Paul's A11 board, 12 Nov: 2 px off the edge
-    // it floated like a stray mark); where that has no room (under the dock: the real capacity board, R3), on its top-left corner.
-    const right = anchorBox.x + anchorBox.w - ICON / 2
-    iconLeft.current = right + ICON <= roomRight ? right : Math.max(0, anchorBox.x - ICON / 2)
-    return (
-      <button ref={iconRef} type="button" data-testid={`${OLUMI_ATTENTION_CARD_TESTID}-icon`} data-anchor-id={anchorId} title={label} aria-label={label}
-        onClick={() => setOpenedKey(attention.turnId ?? null)}
-        className="pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-full border border-panel-border bg-panel shadow-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-info"
-        style={{ position: 'absolute', left: iconLeft.current, top: Math.max(anchorBox.y - ICON / 2, iconFloor), zIndex: 95 }}>
-        <OlumiMark size={14} aria-hidden="true" />
-      </button>
-    )
-  }
   const { left, top } = attentionCardSpot(anchorBox, { w: CARD_WIDTH, h: cardHeight }, others, CARD_GAP, roomRight, CARD_GAP, roomBottom, occupiedControlBoxes)
   // ⛔ NEVER OVER A CARD ON THE CORE LANE (DL 4 Nov, the real capacity model's witness): where even the whole canvas has no free spot,
   // the note goes into the Olumi tab, under Next step (`VIEW_NOTE_SLOT`), which is opened for it; never over a card.
@@ -413,207 +372,16 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   const slot = inPanel && typeof document !== 'undefined' ? document.querySelector<HTMLElement>(`[${VIEW_NOTE_SLOT}]`) : null
 
   const note = attention.note
-  const caveat = attention.caveat
   // ⭐ A NOTE ON A GOAL WHOSE CHANCE WAITS says the target as the goal card says it and what CEE says the result waits on,
   // each answerable label opening its card's answer box (Paul, 24 Oct: the threshold and notes go "In Olumi's note").
   // Read, never composed: the card's own target line and CEE's `goal_chance.waits_on`, in its order and words.
   const goalWaits = Boolean(note) && anchor?.type === 'goal' && waitsOn.length > 0
   const goalTarget = goalWaits ? goalTargetLine(anchor?.data as GoalTargetSource) : null
-  // Stale only when the SAVED model has moved since (a new server hash: a value set, an accepted change, a structural
-  // edit) or an item the note is about was renamed (the hash leaves labels out), never when the canvas merely laid
-  // itself out again.
-  const renamed = attention.nodeIds.some((id) => {
-    const then = attention.labels?.[id]
-    return then !== undefined && then !== nodeLabel(nodes.find((n) => n.id === id))
-  })
-  const isStale = renamed || (
-    attention.modelVersion !== null &&
-    savedModel !== null &&
-    savedModel !== attention.modelVersion)
-  // The header's chip: the producer's move, a caveat's disclosure, or a move-less question; else the mark alone.
-  const chip: { Icon: LucideIcon; label: string } | null = !note
-    ? { Icon: Info, label: CAVEAT_LABEL }
-    : note.move
-      ? { Icon: MOVE_ICON[note.move] ?? Info, label: MOVE_LABEL[note.move] ?? note.move }
-      : !viewer && !link && isQuestion(note.body ?? note.title)
-        ? { Icon: MessageCircleQuestion, label: QUESTION_LABEL }
-        : null
-
-  // The note's words, `live` for the note a person meets; the copy only measured (in the panel case) carries no test id and nothing a
-  // person or a screen reader can reach (DL 4 Nov, R2: two "Why" on a dense board).
   const body = (live: boolean) => (
-    <>
-        <div className="flex items-start gap-2">
-          <span title={ATTENTION_CARD_COPY.olumi} className="mt-0.5 flex-none">
-            <OlumiMark size={16} aria-hidden="true" />
-            <span className="sr-only">{ATTENTION_CARD_COPY.olumi}</span>
-          </span>
-          {/* The move's chip; stale, it becomes the clock (the stale sentence is its name). */}
-          {isStale ? (
-            <span
-              data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-stale` : undefined}
-              title={ATTENTION_CARD_COPY.stale}
-              className="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-panel-hover text-warning"
-            >
-              <History className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only">{ATTENTION_CARD_COPY.stale}</span>
-            </span>
-          ) : chip ? (
-            <span
-              data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-move` : undefined}
-              title={chip.label}
-              role="img"
-              aria-label={chip.label}
-              className="mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-info/10 text-info"
-            >
-              <chip.Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          ) : null}
-          <span className="min-w-0 flex-1">
-            {note?.title ? (
-              <span className={`${typography.panelHeader} ${isStale ? 'text-text-light' : 'text-text-header'} block mt-0.5`}>
-                {note.title}
-              </span>
-            ) : null}
-          </span>
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label="Dismiss"
-            className={`${lane ? controls.chipIcon : 'rounded p-0.5'} shrink-0 text-text-light hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {goalWaits ? (
-          <div data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits` : undefined} className="mt-1.5 space-y-0.5">
-            {goalTarget ? <p className={`${typography.panelBody} text-text-body mb-0`}>{goalTarget}</p> : null}
-            <p className={`${typography.panelBody} text-text-body mb-0`}>{'Waits on: '}<WaitsOnList items={waitsOn} testIdPrefix={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits-on` : ''} /></p>
-          </div>
-        ) : null}
-
-        {note?.body ? (
-          <p className={`${typography.panelBody} ${isStale ? 'text-text-light' : 'text-text-body'} mt-1.5 mb-0`}>{note.body}</p>
-        ) : null}
-
-        {note && !viewer && !link && isQuestion(note.body ?? note.title) ? (
-          <form
-            data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-answer` : undefined}
-            className="mt-2 flex items-center gap-1.5 rounded-full border border-panel-border bg-panel px-3 py-1 focus-within:ring-2 focus-within:ring-primary"
-            onSubmit={(e) => {
-              e.preventDefault()
-              // The person's own words, about this item: CEE reads them as theirs and answers in the conversation.
-              if (askAi({ userWords: answer, nodeIds: [anchorId] }) !== 'sent') return
-              // The item keeps a tick with this question and answer (`AnsweredMark`).
-              const scenarioId = useCanvasStore.getState().currentScenarioId
-              const question = note.body ?? note.title ?? ''
-              if (scenarioId) useAnsweredQuestionsStore.getState().record(scenarioId, anchorId, { question, answer: answer.trim(), at: new Date().toISOString() })
-              setAnswer('')
-              clearOlumiAttention()
-              revealOlumiSurface()
-            }}
-          >
-            <input
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}
-              placeholder={ATTENTION_CARD_COPY.answer}
-              aria-label={ATTENTION_CARD_COPY.answer}
-              className={`${typography.panelBody} min-w-0 flex-1 bg-transparent text-text-body placeholder:text-text-light focus:outline-none`}
-            />
-            <button
-              type="submit"
-              disabled={answer.trim() === ''}
-              aria-label={ATTENTION_CARD_COPY.send}
-              title={ATTENTION_CARD_COPY.send}
-              className={`inline-flex flex-none items-center justify-center ${lane ? controls.chipIcon : 'h-6 w-6 rounded-full'} bg-primary text-text-on-color hover:bg-primary-hover disabled:bg-panel-hover disabled:text-text-light`}
-            >
-              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </form>
-        ) : null}
-
-        {caveat ? (
-          <>
-            <p
-              className={`${typography.panelBody} text-warning mt-1.5 mb-0`}
-              data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-caveat` : undefined}
-            >
-              {caveat.text}
-            </p>
-            {caveat.sourceLine ? (
-              <p
-                className={`${metaType} text-text-light mt-1 mb-0`}
-                data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-caveat-reason` : undefined}
-              >
-                {caveat.sourceLine}
-              </p>
-            ) : null}
-          </>
-        ) : null}
-
-
-        {note && note.actions && note.actions.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {note.actions.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-action` : undefined}
-                data-action-id={a.id}
-                onClick={() => {
-                  // A held note's own press and dismissal (the canvas's suggested move: its press, its "Not now").
-                  if (a.kind === 'press') { onPress?.(a.id); return }
-                  if (a.kind === 'dismiss') { dismiss(); return }
-                  // "Open details": the inspector, where the item is edited. The note steps aside for it.
-                  if (a.kind === 'details') {
-                    clearOlumiAttention()
-                    openNodeInspector(anchorId)
-                    return
-                  }
-                  /*
-                   * ⭐ THE CARD IS A DOOR, NOT A NOTICE (30 Aug 2026, per the
-                   * alignment principle: Olumi should point into the model,
-                   * explain why something deserves thought, and then let the user
-                   * EXPLORE it conversationally — one reasoning partner rather
-                   * than a graph plus a chatbot).
-                   *
-                   * The ask carries the element it is about, so the conversation
-                   * opens already knowing what is being discussed instead of
-                   * asking the user to re-describe it. The draft is a QUESTION,
-                   * because the product test is whether this improves the user's
-                   * reasoning — a prefilled answer would fail it.
-                   */
-                  openAskOlumi({
-                    context: note.body,
-                    draft: a.prompt ?? '',
-                    label: a.label,
-                    targetId: anchorId,
-                    source: 'canvas_attention',
-                  })
-                }}
-                className={`${lane ? controls.chipText : `${typography.panelBody} rounded-md px-2 py-1`} bg-info/10 text-info hover:bg-info/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {note && note.sourceLine ? (
-          <p className={`${metaType} text-text-light mt-1.5 mb-0`}>{note.sourceLine}</p>
-        ) : null}
-        {note && note.why && note.why.length > 0 ? (
-          // The producer's reasons, one press away, verbatim (W1 "Why ▸" on a finding): the chat's own disclosure, on the note.
-          <details className={`${metaType} mt-1.5 text-text-body`} data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-why` : undefined}
-            open={whyOpenFor === whyKey}
-            onToggle={(e) => { const o = e.currentTarget.open; if (live && o !== (whyOpenFor === whyKey)) setWhyOpenFor(o ? whyKey : null) }}>
-            <summary className="cursor-pointer text-text-light">{ATTENTION_CARD_COPY.why}</summary>
-            <ul className="mt-1 list-disc space-y-1 pl-4">{note.why.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          </details>
-        ) : null}
-    </>
+    <AttentionNoteBody attention={attention} anchorId={anchorId} nodes={nodes} savedModel={savedModel}
+      lane={lane} link={link !== undefined} live={live} viewer={viewer} waitsOn={goalWaits ? waitsOn : undefined} goalTarget={goalTarget}
+      answer={answer} setAnswer={setAnswer} whyOpen={whyOpenFor === whyKey}
+      setWhyOpen={(open) => setWhyOpenFor(open ? whyKey : null)} dismiss={dismiss} onPress={onPress} />
   )
   const content = body(true)
   const shellClass = lane ? 'ok-float flex flex-col [&>*]:mt-0' : 'rounded-lg border border-panel-border bg-panel shadow-panel p-3'

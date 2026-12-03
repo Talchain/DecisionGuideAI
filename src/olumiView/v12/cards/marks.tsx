@@ -5,9 +5,10 @@
  */
 import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
+import { ATTENTION_CARD_COPY } from '../../../canvas/components/AttentionNoteBody'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { ViewCard } from '../../client'
-import { Hover } from '../../look/Hover'
+import { Hover, HoverButton } from '../../look/Hover'
 import { ICONS, LabelledIcon, OkIcon, type IconId } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
 import { cardAttributionText } from '../edit/boardNoteLines'
@@ -104,7 +105,16 @@ export const LimitTag = ({ id, model }: { id: string; model: KeyModel }): JSX.El
 /** Fixed UI chrome: the name of Olumi's question mark where core sends no label for its next step. */
 export const OLUMI_ASKS = 'Olumi has a question about this: see the chat'
 /** "Olumi has a question about this": the question bubble, named by Core's label for the step where it sends one. */
-export const OlumiAsksMark = ({ id, words }: { id: string; words?: string | null }): JSX.Element => {
+export const OlumiAsksMark = ({ id, words, onOpen }: { id: string; words?: string | null; onOpen?: (opener: HTMLButtonElement) => void }): JSX.Element => {
+  if (onOpen) {
+    const name = words || ATTENTION_CARD_COPY.note
+    return (
+      <HoverButton type="button" words={name} className="ok-asks nodrag nopan focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header"
+        data-olumi-asks={id} data-simple-note={id} aria-label={name} onClick={(e) => { e.stopPropagation(); onOpen(e.currentTarget) }}>
+        <OkIcon id="ask-about-this" size={MARK_SIZE} decorative inherit />
+      </HoverButton>
+    )
+  }
   const name = words != null && words !== '' ? words : OLUMI_ASKS
   return <Named words={name} className="ok-asks" attrs={{ 'data-olumi-asks': id, 'data-simple-note': id }}><OkIcon id="ask-about-this" size={MARK_SIZE} decorative inherit /></Named>
 }

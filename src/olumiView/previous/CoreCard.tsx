@@ -20,6 +20,8 @@ import { isForThisPage, useMe } from '../../olumiCore/me'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import type { NodeProps } from '@xyflow/react'
 import { BaseNode } from '../../canvas/nodes/BaseNode'
+import { useCanvasStore } from '../../canvas/store'
+import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { NODE_REGISTRY, type NodeType } from '../../canvas/domain/nodes'
 import { typography } from '../../styles/typography'
 import type { ViewCard, ViewModel } from '../client'
@@ -247,6 +249,14 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     const next = nextNoteOf(s.view)
     return next !== null && next.at === id ? next.note.title ?? '' : null
   })
+  const liveNote = useCanvasStore((s) => {
+    const hold = s.olumiAttention
+    return simple && isOlumiCoreLane() && hold?.nodeIds[0] === id && (hold.note || hold.caveat)
+      && s.nodes.some((node) => node.id === id) ? hold : null
+  })
+  const openNote = liveNote !== null && model?.cards.some((c) => c.id === id)
+    ? (opener: HTMLButtonElement) => useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id }, section: 'note', opener })
+    : undefined
   // The card is the one the node carries (canvas.ts drawViewCanvas: core's own card, never a copy), else the View's: one snapshot with the node.
   const carried = (props.data as { card?: ViewCard }).card
   const card = id === QUESTION ? null : carried ?? model?.cards.find((c) => c.id === id) ?? null
@@ -550,7 +560,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
           {restsOn === null ? null : <Hover focusable={false} words={restsOn.olumi && card.olumi ? card.olumi.title : lensWords?.hint.rests_on || undefined} className={`inline-flex h-[18px] min-w-[18px] items-center justify-center self-start whitespace-nowrap rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset' : 'px-1'} tabular-nums ${typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-view-words={lensWords === null ? undefined : 'lens_words.label.rests_on'}>{lensWords === null ? restsOn.n : `${lensWords.label.rests_on} ${restsOn.n}`}</Hover>}
           {/* What would change's label: the face's first line, as Rests on's number is (the lenses are exclusive), read whole (lead's 1232 look at 38ebeed7). */}
           {driverMark}
-          {simple ? <SimpleFace card={card} model={model} olumiLook={olumiLook} noted={notedLabel !== null} notedWords={notedLabel} kind={shape ?? undefined} extra={simpleFootExtra} below={notesOpenOn(model) || people.length > 1 ? <>{notesOpenOn(model) ? <RestsOn card={card} open /> : null}<CardSplit card={card} people={people} /></> : null}
+          {simple ? <SimpleFace card={card} model={model} olumiLook={olumiLook} noted={openNote !== undefined || notedLabel !== null} notedWords={openNote ? liveNote?.note?.title : notedLabel} onOpenNote={openNote} kind={shape ?? undefined} extra={simpleFootExtra} below={notesOpenOn(model) || people.length > 1 ? <>{notesOpenOn(model) ? <RestsOn card={card} open /> : null}<CardSplit card={card} people={people} /></> : null}
             trying={tryOn?.kind !== 'tried' ? undefined : (
               // What if, in Simple: the figure tried, as typed, and the saved figure named beside it (Codex 006); nothing is saved.
               <div className={`nodrag grid min-w-0 flex-1 ${stack}`} data-card-try={id} data-simple-try={id}>

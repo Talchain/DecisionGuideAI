@@ -89,6 +89,7 @@ export type SimpleFaceProps = {
   readonly noted: boolean
   /** Core's own label for that step (`next.label`), the mark's name; the fixed name where core sends none. */
   readonly notedWords?: string | null
+  readonly onOpenNote?: (opener: HTMLButtonElement) => void
   /** The card's kind, where the caller has worked it out with the whole View (cards/kind.ts); else read from the model here. */
   readonly kind?: CardKind
   /** The card's count and disagreement marks, plus the edit control in the older look. */
@@ -123,7 +124,7 @@ export function sharedResultWords(headline: NonNullable<ViewCard['headline']>): 
 
 type StateLine = { readonly text?: string; readonly title: string; readonly marks: Readonly<Record<string, string>>; readonly shape?: FaceMarkKind; readonly isValue?: true }
 
-export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, kind = cardKindOf(card, model), extra, trying, below }: SimpleFaceProps): JSX.Element {
+export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLook = false, kind = cardKindOf(card, model), extra, trying, below }: SimpleFaceProps): JSX.Element {
   const id = card.id
   const words = chanceWordsOf(card), h = card.family === 'option' ? card.headline ?? null : null
   const limit = card.family === 'option' ? limitLeadOf(card) : null
@@ -368,7 +369,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
           <CardMarks card={card} taken={card.driver != null ? 1 : 0} />
           {changeMeta}
         </>}
-        {noted ? <OlumiAsksMark id={id} words={notedWords} /> : null}
+        {noted ? <OlumiAsksMark id={id} words={notedWords} onOpen={onOpenNote} /> : null}
         {extra}
         {foldedTargetCue}
         <CardAuthorMark facts={authorFacts} />
