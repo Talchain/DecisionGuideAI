@@ -143,7 +143,7 @@ describe('the private review check', () => {
     expect(screen.getByTestId('view-check-note')).toHaveTextContent(note.text)
   })
 
-  it('shows no saved receipt if the write succeeds and the View refresh fails', async () => {
+  it('shows the acknowledged note when the View refresh fails and the receipt when the View confirms it', async () => {
     const older = { id: note.id - 1, text: 'I would revisit this after the next quarter.' }
     surfaces({ ...drafting(), review_check: { copy, note: older } })
     const answer = holdWrite()
@@ -154,9 +154,18 @@ describe('the private review check', () => {
     await waitFor(() => expect(writes).toHaveLength(1))
     await answer({ review_check: note })
     expect(reads).toHaveLength(1)
-    expect(useReviewCheck.getState().drafts[key]).toMatchObject({ savedId: note.id, saving: false })
-    expect(screen.getByTestId('view-check-note')).toHaveTextContent(older.text)
+    // CHANGED BY DESIGN (PL 3 Dec: the acknowledged note stays until the View carries it): draw Core's acknowledged text.
+    expect(useReviewCheck.getState().drafts[key]).toMatchObject({ savedId: note.id, saving: false, acked: note })
+    expect(screen.getByTestId('view-check-note').textContent).toBe(note.text)
     expect(receipt()).toBeNull()
+    expect(writes).toHaveLength(1)
+
+    served = withNote(drafting())
+    await act(async () => { await useViewStore.getState().refresh() })
+    expect(screen.getByTestId('view-check-note').textContent).toBe(note.text)
+    expect(useReviewCheck.getState().drafts[key]?.acked).toBeNull()
+    expect(receipt()).toHaveTextContent(copy.saved)
+    expect(writes).toHaveLength(1)
   })
 
   it('hides the saved receipt when a poll brings a different note id with the same text', async () => {

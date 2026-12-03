@@ -6,6 +6,7 @@ import { boardDraftOf } from './boardDraft'
 import { useViewStore } from './store'
 
 type Body = Parameters<typeof writes.check>[1]
+type CheckNote = NonNullable<View['review_check']>['note']
 interface Attempt { body: Body; op: string }
 interface Draft {
   text: string
@@ -13,12 +14,13 @@ interface Draft {
   saving: boolean
   receipt: 'saved' | 'failed' | null
   savedId: number | null
+  acked: CheckNote
   retry: Attempt | null
   revision: number
 }
 interface Handoff { key: string; n: number }
 
-const empty: Draft = { text: '', editing: false, saving: false, receipt: null, savedId: null, retry: null, revision: 0 }
+const empty: Draft = { text: '', editing: false, saving: false, receipt: null, savedId: null, acked: null, retry: null, revision: 0 }
 export const useReviewCheck = create<{ drafts: Partial<Record<string, Draft>>; handoff: Handoff | null }>()(() => ({ drafts: {}, handoff: null }))
 export const reviewCheckKey = (view: Pick<View, 'you_id' | 'id'>): string => JSON.stringify([view.you_id, view.id])
 export const reviewDraftOf = (key: string): Draft => useReviewCheck.getState().drafts[key] ?? empty
@@ -26,7 +28,8 @@ export const reviewDraftOf = (key: string): Draft => useReviewCheck.getState().d
 export function placeOf(view: View | null): 'board' | 'foot' | null {
   if (view?.review_check == null || view.you_id == null) return null
   if (boardDraftOf(view) !== null) return 'board'
-  return view.review_check.note !== null || reviewDraftOf(reviewCheckKey(view)).editing ? 'foot' : null
+  const { acked, editing } = reviewDraftOf(reviewCheckKey(view))
+  return view.review_check.note !== null || acked !== null || editing ? 'foot' : null
 }
 
 function update(key: string, patch: Partial<Draft>): void {
@@ -42,12 +45,17 @@ let handoffNumber = 0
 type ViewState = ReturnType<typeof useViewStore.getState>
 
 function trackViewChange(now: ViewState, before: ViewState): void {
+  const view = now.view
+  const note = view?.review_check?.note
+  if (view !== null && view !== before.view && now.sid === view.id && now.at === null && note != null) {
+    const key = reviewCheckKey(view)
+    if (reviewDraftOf(key).acked?.id === note.id) update(key, { acked: null })
+  }
   if (now.sid !== before.sid || now.uuid !== before.uuid || now.at !== before.at || now.view?.you_id !== before.view?.you_id) {
     visit += 1
     if (useReviewCheck.getState().handoff !== null) useReviewCheck.setState({ handoff: null })
     return
   }
-  const view = now.view
   if (now.at !== null || view === null || view === before.view || view.id !== before.view?.id) return
   if (placeOf(view) !== 'foot') {
     if (useReviewCheck.getState().handoff !== null) useReviewCheck.setState({ handoff: null })
@@ -118,9 +126,14 @@ async function write(key: string, body: Body): Promise<void> {
       && latest.sid === view.id && reviewCheckKey(latest.view) === key) await latest.refresh()
     if (!sameDraft()) return
     if ('text' in body && note?.text === body.text.trim()) {
-      if (pressVisit === visit) update(key, { text: '', editing: false, receipt: 'saved', savedId: note.id })
+      if (pressVisit === visit) {
+        const confirmed = useViewStore.getState().view?.review_check?.note?.id === note.id
+        update(key, { text: '', editing: false, receipt: 'saved', savedId: note.id, acked: confirmed ? null : note })
+      }
     } else if ('text' in body || note !== null) {
       failed()
+    } else if (reviewDraftOf(key).acked !== null) {
+      update(key, { acked: null })
     }
   } catch {
     failed()

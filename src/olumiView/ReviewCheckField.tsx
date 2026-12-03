@@ -10,7 +10,7 @@ export function ReviewCheck({ draftKey, check, footOpen }: {
   check: NonNullable<View['review_check']>
   footOpen?: boolean
 }): JSX.Element {
-  const { text, editing, saving, receipt, savedId } = useReviewCheck(() => reviewDraftOf(draftKey))
+  const { text, editing, saving, receipt, savedId, acked } = useReviewCheck(() => reviewDraftOf(draftKey))
   const handoff = useReviewCheck((s) => s.handoff?.key === draftKey ? s.handoff : null)
   const fieldId = useId()
   const hintId = useId()
@@ -18,7 +18,8 @@ export function ReviewCheck({ draftKey, check, footOpen }: {
   const editButton = useRef<HTMLButtonElement>(null)
   const focusEditor = useRef(false)
   const returnFromSave = useRef(false)
-  const { copy, note } = check
+  const { copy, note: servedNote } = check
+  const note = acked !== null && servedNote?.id !== acked.id ? acked : servedNote
   const showingNote = note !== null && !editing
 
   useLayoutEffect(() => {
@@ -80,7 +81,7 @@ export function ReviewCheck({ draftKey, check, footOpen }: {
           }} data-testid="view-check-save" data-view="review_check.copy.save">{copy.save}</Button>
       </>}
       <p role="status" className={`${typography.viewPanelMeta} text-text-body`}>
-        {showingNote && receipt === 'saved' && note.id === savedId
+        {showingNote && receipt === 'saved' && servedNote?.id === savedId
           ? <span data-testid="view-check-receipt" data-view="review_check.copy.saved">{copy.saved}</span> : null}
         {receipt === 'failed'
           ? <span data-testid="view-check-failed" data-view="review_check.copy.save_failed">{copy.save_failed}</span> : null}
