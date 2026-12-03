@@ -359,15 +359,29 @@ describe('2. the opening of each reply and its Full answer', () => {
     expect(latest.querySelector(`[data-view-cite="chat.${k}.answer.why.0.1.cite"]`)?.textContent).toBe('3')
   })
 
-  it('the newest reply\'s opening is the one 18 px line when it is 20 words or fewer; a longer opening, and an older reply, stay body size', () => {
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-1-later-turn.dc.html:22 “Starting four weeks earlier…” in 14 px medium)
+  it('uses the headline style only for each reply’s lead opening, regardless of length or turn order', () => {
     const base = golden('proposal'), k = base.chat.length - 1
-    const big = q(show(withAnswer(base, k, { answer: [{ text: LATER }] })), 'view-chat-latest')!.querySelector<HTMLElement>('[data-reply-opening]')!
-    expect(big.className).toContain(typography.viewPanelHeadline)
+    const withLead = (view: View, i: number, opening: string) => withAnswer(view, i, {
+      answer: [{ text: LATER }], lead: { opening, points: ['Then size the room.'] },
+    })
+    const expectOnlyHeadline = (reply: HTMLElement, words: string) => {
+      const opening = reply.querySelector('[data-testid="view-reply-lead"] [data-reply-opening]')
+      expect(opening?.textContent).toBe(words)
+      expect(opening).toHaveClass(typography.viewPanelHeadline)
+      const headlines = [...reply.querySelectorAll('[class]')].filter((line) =>
+        typography.viewPanelHeadline.split(' ').every((token) => line.classList.contains(token)))
+      expect(headlines).toEqual([opening])
+    }
+    const earlier = withLead(base, 0, LATER_OPEN)
+    const short = show(withLead(earlier, k, LATER_OPEN))
+    expectOnlyHeadline(q(q(short, 'view-chat-latest')!, 'view-chat-answer')!, LATER_OPEN)
     cleanup()
-    const long = `${OPENING} It also depends on the weather.` // 32 words
-    const c = show(withAnswer(withAnswer(base, k, { answer: [{ text: long }] }), 0, { answer: [{ text: LATER_OPEN }] }))
-    expect(q(c, 'view-chat-latest')!.querySelector<HTMLElement>('[data-reply-opening]')!.className).not.toContain(typography.viewPanelHeadline)
-    expect(c.querySelector<HTMLElement>('[data-view-turn="chat.0"] [data-reply-opening]')!.className).not.toContain(typography.viewPanelHeadline)
+    const long = `${OPENING} It also depends on the weather.`
+    const c = show(withLead(earlier, k, long))
+    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
+    expectOnlyHeadline(q(q(c, 'view-chat-latest')!, 'view-chat-answer')!, long)
+    expectOnlyHeadline(q(c.querySelector('[data-view-turn="chat.0"]')!, 'view-chat-answer')!, LATER_OPEN)
   })
 })
 

@@ -8,7 +8,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import type { View } from '../client'
 import { useViewStore } from '../store'
@@ -60,10 +60,16 @@ describe('the early answer on a chat turn', () => {
     const c = show(withEarly, <ViewChat />)
     const turns = [...c.querySelectorAll('[data-view-turn]')]
     const mine = turns.find((t) => t.getAttribute('data-view-turn') === `chat.${i}`)!
+    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-1-later-turn.dc.html:22 “Full answer”)
+    fireEvent.click(c.querySelector('[data-testid="view-chat-earlier"] button')!)
+    fireEvent.click(mine.querySelector('[data-testid="view-reply-full"] > button')!)
+    const full = mine.querySelector('[data-testid="view-reply-full-body"]')!
     expect(turns.filter((t) => t.querySelector('[data-testid="view-chat-early"]') !== null)).toEqual([mine])
-    expect(mine.querySelector('[data-testid="view-chat-early-label"]')?.textContent).toBe(EARLY_LABEL)
-    expect([...mine.querySelectorAll('[data-testid="view-chat-early-text"] [data-reply-list] li')].map((l) => l.textContent)).toEqual(['two years of accounts', 'a clear use of funds'])
-    const early = mine.querySelector('[data-testid="view-chat-early"]')!, answer = mine.querySelector('[data-testid="view-chat-answer"]')!
+    expect(full.querySelector('[data-testid="view-chat-early-label"]')?.textContent).toBe(EARLY_LABEL)
+    expect([...full.querySelectorAll('[data-testid="view-chat-early-text"] [data-reply-list] li')].map((l) => l.textContent)).toEqual(['two years of accounts', 'a clear use of funds'])
+    const early = full.querySelector('[data-testid="view-chat-early"]')!
+    const answer = full.querySelector(`[data-view^="chat.${i}.answer.answer."]`)!
+    expect(early).toBeVisible()
     expect(early.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     cleanup()
     const plain = show(base, <ViewChat />)

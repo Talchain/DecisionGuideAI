@@ -193,6 +193,7 @@ describe('Olumi\'s chronological conversation', () => {
 // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
 describe('the reply offers its next move once', () => {
   const moves = (el: Element | null) => (el === null ? [] : [...el.querySelectorAll('[data-testid="view-reply-next-move"]')])
+  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-1-later-turn.dc.html:22 “Try two developers starting in four weeks”)
   it('keeps a quiet action alongside the proposal’s own controls', () => {
     const view = golden('proposal'), next = view.chat[view.chat.length - 1]!.answer!.next
     expect(nextStepOf(view)).not.toBeNull()
@@ -200,6 +201,7 @@ describe('the reply offers its next move once', () => {
     const inReply = moves(c.querySelector('[data-testid="view-chat-latest"]'))
     expect(inReply).toHaveLength(1)
     expect(inReply[0]).toHaveAccessibleName(next.label)
+    expect(inReply[0]).toHaveAttribute('data-move', next.move)
     // Contract 3: Approve / Set aside are pinned inside the one-row review. Open it (the PL-1083 placement binds the OPEN proposal), then both are there.
     const review = c.querySelector<HTMLElement>('[data-testid="view-chat-pinned"] [data-testid="view-proposal-review"]')!
     expect(isOpen(review)).toBe(false)
@@ -207,7 +209,6 @@ describe('the reply offers its next move once', () => {
     expect(review.querySelectorAll('[data-testid="view-approve"]')).toHaveLength(1) // Approve is pinned
     expect(review.querySelectorAll('[data-testid="view-set-aside"]')).toHaveLength(1)
     expect(c.querySelectorAll('[data-testid="view-chat-pinned"] [data-testid="view-approve"]')).toHaveLength(1)
-    expect(inReply[0]).not.toHaveClass('no-underline', 'text-text-light')
     expect(moves(c.querySelector('[data-testid="view-more-ways"]'))).toHaveLength(0)
     expect(moves(c)).toHaveLength(1)
     // The composer icon carries core's label.

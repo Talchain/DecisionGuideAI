@@ -461,7 +461,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
         {reply === null ? null : <p role="status" aria-live="polite" className={`${typography.viewPanelMeta} ${reply.status === 'running' ? 'text-text-light' : 'text-text-body'}`} data-testid="view-chat-reply" data-reply={reply.status}><span data-view="reply.words">{reply.words}</span></p>}
         {failure}
         {retry}
-        <FullAnswer>{tools}</FullAnswer>
       </> : <>
         <div className={`${typography.viewPanelBody} ok-reply space-y-2 pl-6`} data-testid="view-chat-answer">
           {olumi === null ? null : <Hover words={olumi.text} className="ok-reply-mark" role="img" aria-label={olumi.text} data-view={`${at}.answer.mark`}>{olumi.glyph}</Hover>}
