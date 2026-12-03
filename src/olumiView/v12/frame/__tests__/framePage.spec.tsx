@@ -5,6 +5,7 @@ import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
+import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View, ViewCard, ViewModel, ViewTurn } from '../../../client'
 import { useViewStore } from '../../../store'
@@ -64,6 +65,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setTeamFetch(null)
   useFrameStage.setState({ open: false, armedFor: null })
   vi.unstubAllEnvs()
   vi.resetAllMocks()
@@ -147,6 +149,8 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent('0 cards')
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Add a route' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
@@ -365,31 +369,76 @@ describe('Framing v3', () => {
     useCanvasStore.setState({ hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results })
   })
 
-  it('keeps the route headline on a held view and omits the old controls and finding', () => {
+  it('keeps the route headline and shows disabled Frame actions on a held view', async () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
+    const heldReason = 'Review the wording Olumi proposed before editing this model.'
     const finding = { text: 'The model finding', title: 'Current finding', figure: null, needs: null }
     const turn = answered({ lead: { opening: 'Opening reserved for the panel.', points: [] } })
     const v = viewOf([mine, { ...route, headline: { text: forecast, state: 'chance' } } as ViewCard], {
       edit_base: null, questions: [question], run: { ...fx.model!.run, lead, finding },
     })
     useFrameStage.getState().show()
-    const { container } = page({ ...v, chat: [turn] })
-    for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'frame-edit-question', 'view-model-question']) {
+    const onClose = vi.fn()
+    const { container } = page({
+      ...v, chat: [turn], model_words: { ...v.model_words, withdrawnHeld: heldReason },
+      proposal: { id: 7, base: 6, heading: 'A held change', on: 'the model', removed: null, problem: null, marks: [], changes: [], groups: null, from: null },
+    }, onClose)
+    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): add controls and the decision pencil stay visible while held.
+    for (const id of ['frame-read', 'frame-finding', 'frame-path', 'frame-more', 'view-model-question']) {
       expect(screen.queryByTestId(id)).toBeNull()
     }
     const frame = within(screen.getByTestId('frame-page'))
     for (const words of [
       turn.said, turn.answer!.lead!.opening, turn.answer!.next.label, 'Ask the team about timing.', question.text,
       lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
-      'Model context', 'Full graph', 'Add an aim', 'Add aim', 'Add a route', 'Add route', 'Use this wording',
+      'Model context', 'Full graph', 'Add aim', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
+    expect(frame.getByTestId('frame-edit-question')).toHaveAttribute('aria-disabled', 'true')
+    expect(frame.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    const addRoute = frame.getByRole('button', { name: 'Add a route' })
+    expect(addRoute).toHaveAttribute('aria-disabled', 'true')
+    const user = userEvent.setup()
+    await user.hover(addRoute)
+    expect((await screen.findByRole('tooltip')).textContent).toBe(heldReason)
+    await user.click(addRoute)
+    expect(useLaneInspector.getState().current).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
     // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): a held route still draws Core's headline.
     expect(within(frame.getByTestId('frame-route-opt_a')).getByText(forecast, { exact: true })).toBeVisible()
     // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
-    expect(frame.queryByRole('button', { name: /edit|change/i })).toBeNull()
+    expect(within(frame.getByTestId('frame-aims')).queryByRole('button', { name: /^(Edit|Details):/ })).toBeNull()
+  })
+
+  it('shows the Core-pending actions with a Tip and takes no action on press', async () => {
+    const request = vi.fn(async () => new Response(null, { status: 500 }))
+    setTeamFetch(request)
+    const onClose = vi.fn()
+    page(viewOf([mine, limit, route]), onClose)
+    const user = userEvent.setup()
+    const row = within(screen.getByTestId(`frame-card-${mine.id}`))
+    const buttons = [
+      screen.getByRole('button', { name: 'Edit the decision' }),
+      screen.getByRole('button', { name: 'Add an aim' }),
+      row.getByRole('button', { name: `Set a target: ${mine.heading}` }),
+    ]
+    expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText('Set a target')).toBeNull()
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(button).not.toHaveAttribute('disabled')
+      expect(button).not.toHaveAttribute('title')
+      await user.hover(button)
+      expect((await screen.findByRole('tooltip')).textContent).toBe('Not available yet: Olumi is adding this.')
+      await user.click(button)
+      expect(button).toHaveFocus()
+      await user.keyboard('{Enter} ')
+      await user.unhover(button)
+    }
+    expect(useLaneInspector.getState().current).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('opens the editable bar for a figure aim and details for a words aim only on an edit base', () => {
@@ -404,6 +453,7 @@ describe('Framing v3', () => {
     const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
+    expect(within(screen.getByTestId(`frame-card-${mine.id}`)).queryByText('Set a target')).toBeNull()
     const edit = screen.getByRole('button', { name: `Edit: ${mine.heading}` })
     expect(edit).toHaveTextContent(/^Edit$/)
     expect(edit).toHaveAttribute('data-view', `${bar.id}.figure.edit`)

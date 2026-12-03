@@ -139,7 +139,8 @@ describe('the finding is drawn in at most one surface', () => {
     expect(drawnAt(noResult(base()), { fronted: false, frame: false })).toEqual(['question'])
     cleanup()
     expect(drawnAt(noResult(base()), { fronted: false, frame: true })).toEqual(['frame'])
-    const finding = screen.getByTestId('frame-question').nextElementSibling
+    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): the finding follows the decision and pencil row.
+    const finding = screen.getByTestId('frame-question').parentElement?.nextElementSibling
     expect(finding).toHaveAttribute('data-finding', 'frame')
     expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
   })
@@ -156,7 +157,8 @@ describe('the finding is drawn in at most one surface', () => {
     expect(document.querySelector('[data-finding="question"] [data-view="run.finding.needs"]')).toBeInTheDocument()
     cleanup()
     expect(drawnAt(noResult(withFigure(base())), { fronted: true, frame: true })).toEqual(['frame'])
-    const finding = screen.getByTestId('frame-question').nextElementSibling
+    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): the finding follows the decision and pencil row.
+    const finding = screen.getByTestId('frame-question').parentElement?.nextElementSibling
     expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
     expect(finding?.querySelector('[data-finding-figure]')).toBeInTheDocument()
     expect(finding?.querySelector('[data-view="run.finding.needs"]')?.textContent).toBe(FINDING.needs)

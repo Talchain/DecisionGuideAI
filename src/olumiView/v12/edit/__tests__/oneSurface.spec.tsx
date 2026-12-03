@@ -186,6 +186,24 @@ it.each(['goal', 'limit'] as const)('Frame Details on a %s in words opens its ow
   expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(aim.heading)
 })
 
+it('Frame Add a route closes the stage and opens the lane option form', async () => {
+  const view = approved()
+  const core = await board(false, view)
+  act(() => useFrameStage.getState().show())
+  const addRoute = within(screen.getByTestId('frame-stage')).getByRole('button', { name: 'Add a route' })
+  expect(addRoute).not.toHaveAttribute('aria-disabled')
+  fireEvent.click(addRoute)
+  expect(screen.queryByTestId('frame-stage')).toBeNull()
+  expect(useLaneInspector.getState().current).toMatchObject({
+    kind: 'form',
+    spec: { kind: 'item', sid: SID, base: view.model!.edit_base, item: 'choice', concerns: [], about: null, pickFigure: null },
+  })
+  const form = screen.getByRole('dialog', { name: 'Add an option' })
+  expect(form).toHaveAttribute('data-kind', 'item')
+  expect(within(form).getByRole('textbox', { name: 'Option' })).toHaveFocus()
+  expect(core.posts()).toEqual([])
+})
+
 describe('a Frame route hands off to the pinned Sheet', () => {
   const fixture: View = JSON.parse(readFileSync('src/olumiView/fixtures/r5/effects.view3.json', 'utf8'))
   const routeId = 'opt_a'
