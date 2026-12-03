@@ -64,7 +64,7 @@ import { frameTop, useCardClearOfRegions, viewportColumn } from './regions'
 import { DraftingBoard, LayingBoard } from './DraftingBoard'
 import { useReviewCheckSubscription } from './reviewCheck'
 import { ViewWelcome } from './ViewWelcome'
-import { useOpenInView, useRevealInView, useTryInView } from './revealCamera'
+import { freePane, useOpenInView, useRevealInView, useTryInView } from './revealCamera'
 import { registerRevealReturnCamera } from './revealReturn'
 import { registerShowCameraPort, showHolds } from './v12/showInWorkspace/cameraPort'
 import { makeShowCameraPort } from './v12/showInWorkspace/canvasSide'
@@ -459,10 +459,10 @@ function ViewFlow() {
   useTryInView(movedAt)
   // The z-order rule (./regions.ts): an opened card, its editor included, is moved clear of the head band, the foot controls and the dock.
   useCardClearOfRegions()
-  // A Model tab row puts its card in front (`focusNodeById`): selected, and the camera centred on it at the zoom the person has. Only the
+  // A Model tab row puts its card in front (`focusNodeById`): selected, with the board kept across the pane when focusing an option. Only the
   // node focus is registered: the legacy fit and pan seams stay unregistered on this lane, so the applied-edit pulse never moves the
   // camera off the question and options (fit-real-model, bakery).
-  const { setCenter, getZoom, getInternalNode, getViewport, setViewport } = useReactFlow()
+  const { setCenter, getNodes, getZoom, getInternalNode, getViewport, setViewport } = useReactFlow()
   useEffect(() => registerRevealReturnCamera(() => {
     const before = getViewport()
     return () => { userMoved.current = true; hand(); void setViewport(before, { duration: 0 }) }
@@ -513,10 +513,26 @@ function ViewFlow() {
       useCanvasStore.getState().selectNodeWithoutHistory(id)
       const at = n!.internals.positionAbsolute, w = n!.measured.width ?? 0, h = n!.measured.height ?? 0
       userMoved.current = true; hand()
-      void setCenter(at.x + w / 2, at.y + h / 2, { zoom: getZoom(), duration: 300 })
+      const zoom = getZoom(), pane = flowStore.getState().domNode
+      if ((n!.data.card as ViewCard | undefined)?.family === 'option' && pane != null) {
+        const { size, inset } = freePane(pane)
+        const width = size.w - inset.left - inset.right
+        if (width > 0) {
+          const bounds = getNodesBounds(viewNodes(getNodes()))
+          const fittedZoom = Math.max(MIN_ZOOM, Math.min(zoom, width / Math.max(1, bounds.width)))
+          const top = frameTop(inset.top)
+          const frame = topAlignedFrame(bounds, { left: inset.left, top }, width, fittedZoom)
+          // If the board extends below the pane, move down only far enough to show the option.
+          const y = Math.max(top - at.y * fittedZoom, Math.min(frame.y, size.h - inset.bottom - (at.y + h) * fittedZoom))
+          const x = bounds.width * fittedZoom <= width + EPS ? frame.x : inset.left + width / 2 - (at.x + w / 2) * fittedZoom
+          void setViewport({ x, y, zoom: fittedZoom }, { duration: 300 })
+          return
+        }
+      }
+      void setCenter(at.x + w / 2, at.y + h / 2, { zoom, duration: 300 })
     }
     go(120)
-  }, () => undefined), [setCenter, getZoom, getInternalNode])
+  }, () => undefined), [flowStore, setCenter, setViewport, getNodes, getZoom, getInternalNode])
   const { zoomIn, zoomOut, zoomTo } = useReactFlow()
   const hasModel = useViewStore((s) => (s.view?.model?.cards.length ?? 0) > 0)
   const showGrid = useSettingsStore((s) => s.showGrid), gridSize = useSettingsStore((s) => s.gridSize), snapToGrid = useSettingsStore((s) => s.snapToGrid)

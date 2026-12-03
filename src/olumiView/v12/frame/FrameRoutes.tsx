@@ -22,8 +22,8 @@ function RouteCard({ card, onClose }: { card: ViewCard; onClose: () => void }): 
         data-testid={`frame-route-${card.id}`} onClick={openRoute}
         className={`${typography.viewPanelHeadline} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
         <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.option}`} data-view={`${card.id}.family`} />
-        <span className="min-w-0 flex-1 truncate" data-view={`${card.id}.heading`}>{card.heading}</span>
-        {headline?.text ? <span className={`${typography.viewPanelMeta} min-w-0 max-w-[55%] truncate text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
+        <span className="line-clamp-2 min-w-0 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
+        {headline?.text ? <span className={`${typography.viewPanelMeta} ml-auto min-w-0 max-w-[55%] grow basis-0 truncate text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
         {card.olumi == null ? null : (
           <span className="shrink-0" data-view={`${card.id}.olumi.title`}>
             {headline?.title ? (

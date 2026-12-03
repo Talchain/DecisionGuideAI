@@ -332,6 +332,10 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const sourceBesideValue = value?.source != null && value.source !== c.author?.text
   const said = new Set([sourceBesideValue ? value?.source : null, c.author?.text])
   const option = c.family === 'option'
+  const headline = c.headline
+  // The uncalculated result's title carries the missing-path next step. A typed wait can still supply a separate next step.
+  const showsMissingPath = headline?.state === 'none' && !!headline.title && !headline.shared && !c.needs?.length
+    && c.rows.some((row) => row.kind === 'none' && !row.computed && row.aim_id === headline.aim_id)
   const r = c.figure === null ? null : figureRange(c)
   // The card's own ask action (the right-click menu's "Explain"), pointed at this card's canvas node.
   const node = useCanvasStore.getState().nodes.find((n) => n.id === c.id)
@@ -404,7 +408,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         </div>
       )}
       <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
-      {option && c.headline?.add != null && c.headline.add !== '' ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{c.headline.add}</p> : null}
+      {option && !showsMissingPath && headline?.add ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{headline.add}</p> : null}
       {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(c, r)}</div>}
       {c.figure === null || renaming ? null : <CardValueRow key={c.id} card={c} />}
       <div className="space-y-4 empty:hidden">

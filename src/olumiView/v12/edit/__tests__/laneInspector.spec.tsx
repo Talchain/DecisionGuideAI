@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
+import { setPagePerson } from '../../../../olumiCore/team/api'
 import { useCanvasStore } from '../../../../canvas/store'
 import type { OlumiAttention } from '../../../../canvas/utils/olumiAttention'
 import { useAnswersAsks, useViewChat } from '../../../ViewChat'
@@ -21,7 +22,7 @@ import { causal, disputed, link, questions, restsOn, source, target, worked, wor
 let stub: Stub
 // Surfaces step 5: the lane's panel (a figure, a risk's size and a link's strength are changed in its Value row); the older look's panel keeps its buttons (oneFigureEditor.spec.tsx S5-C2).
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install() })
-afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
+afterEach(() => { cleanup(); uninstall(); setPagePerson(null); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
 // The layer draws the details panel and the one small form its buttons open (in the panel's place: one thing open at a time).
 const mount = () => render(<ToastProvider><LaneEditingLayer /></ToastProvider>)
 
@@ -428,6 +429,14 @@ describe('a route’s Sheet', () => {
   const checks = () => screen.getByTestId('lane-inspector-to-check')
   const changes = () => screen.getByTestId('lane-inspector-connections')
 
+  it('shows the missing-path sentence once in the Sheet for Buy route software', () => {
+    const breakEven: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/break-even/break-even-approved.view3.json'), 'utf8'))
+    const option = breakEven.model!.cards.find((c) => c.heading === 'Buy route software')!
+    const sheet = pin(breakEven, option.id)
+    expect(within(sheet).getByTestId('lane-inspector-basis')).toHaveTextContent(option.headline!.title)
+    expect(sheet.textContent?.match(/Nothing in the model yet says how/g)).toHaveLength(1)
+  })
+
   describe('the served wait editor', () => {
     const wait = {
       id: 'wait_training_hours', text: '‘Effect of X’', title: 'Not sized yet.',
@@ -483,6 +492,7 @@ describe('a route’s Sheet', () => {
 
     // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): the same wait editor posts by Core’s record id from the Sheet.
     it('posts typed 10 to the record id from Core’s run.waits_on.items[].id', async () => {
+      setPagePerson(view.you_id)
       pin(view)
       fireEvent.click(within(checks()).getByRole('button', { name: editLabel }))
       fireEvent.change(within(checks()).getByRole('textbox', { name: wait.edit.prompt }), { target: { value: '10' } })
