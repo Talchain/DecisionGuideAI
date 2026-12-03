@@ -1,4 +1,4 @@
-/** Core’s break-even words in the Simple hover and Detailed row. */
+/** Core’s break-even words on the Simple and Detailed faces. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -7,7 +7,6 @@ import type { View, ViewCard, ViewModel } from '../../client'
 import { tipOf } from '../../__tests__/tipHelpers'
 import { SimpleFace } from '../SimpleFace'
 import { RowBelow } from '../detailed/marks'
-import { noChanceLineOf } from '../cards/words'
 
 vi.mock('../../../olumiCore/lane', async (real) => ({ ...(await real<object>()), isOlumiCoreLane: () => true }))
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
@@ -18,7 +17,6 @@ vi.mock('../../../canvas/nodes/shared/savedGraph', () => ({ useSavedGraphRead: (
 const load = (file: string): View => JSON.parse(readFileSync(path.resolve(`src/olumiView/fixtures/${file}`), 'utf8'))
 const fixtures = ['pending', 'approved'].flatMap((state) => [false, true].map((conditional) => ({
   name: `${conditional ? 'conditional ' : ''}${state}`,
-  conditional,
   model: load(`break-even/break-even-${conditional ? 'cond-' : ''}${state}.view3.json`).model!,
 })))
 type TipRow = Extract<ViewCard['rows'][number], { kind: 'none' }>
@@ -28,20 +26,14 @@ const draw = (card: ViewCard, model: ViewModel) => render(<SimpleFace card={card
 const markOf = (el: Element) => el.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
 afterEach(cleanup)
 
-describe.each(fixtures)('$name', ({ conditional, model }) => {
-  it('anchors the full tipping sentence to the empty outline and keeps the row hooks', async () => {
+describe.each(fixtures)('$name', ({ model }) => {
+  it('draws the Simple foot when only a tipping sentence is available', () => {
     const card = option(model), row = tipRow(card)
-    const container = draw(card, model), mark = markOf(container)
-    expect(mark.getAttribute('data-view')).toBe(`${card.id}.rows.${card.rows.indexOf(row)}.tips_face`)
-    expect(mark.getAttribute('data-simple-tips-whatif')).toBe(row.tips_label == null ? null : card.id)
-    expect(mark.getAttribute('data-simple-tips-conditional')).toBe(conditional ? card.id : null)
-    expect(mark.textContent).toBe('')
-    expect(mark.querySelector('[data-face-mark="chance"]')).not.toBeNull()
-    expect(mark.querySelector('button, [data-olumi-mark]')).toBeNull()
+    const container = draw(card, model)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(container.querySelector('[data-simple-state], [data-face-mark="chance"], [data-simple-tips-whatif], [data-simple-tips-conditional], [data-view$=".tips_face"]')).toBeNull()
     expect(container.querySelector('[data-simple-foot]')).not.toBeNull()
     expect(container.textContent).not.toContain(row.tips_face)
-    const { line, hover } = noChanceLineOf(card.headline!)
-    expect(await tipOf(mark)).toContain([line, hover, row.tips].join('\n'))
   })
 
   it('keeps Detailed RowBelow’s full tipping sentence on its own row', () => {
@@ -55,21 +47,19 @@ describe.each(fixtures)('$name', ({ conditional, model }) => {
 })
 
 const model = fixtures[0]!.model
-it.each([undefined, ''])('keeps the full tipping sentence when tips_face is %s', async (empty) => {
+it.each([undefined, ''])('omits the result row when tips_face is %s', (empty) => {
   const card = option(model), row = tipRow(card)
   row.tips_face = empty
-  const mark = markOf(draw(card, model))
-  expect(mark.hasAttribute('data-view')).toBe(false)
-  expect(await tipOf(mark)).toContain(row.tips)
+  // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+  expect(draw(card, model).querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
 })
 
-it('does not attach another aim’s tipping sentence to the headline mark', async () => {
+it('omits the result row when a tipping sentence belongs to another aim', () => {
   const card = option(model), row = tipRow(card)
   row.aim_id = 'aim_storage'
   row.tips = 'Core’s separate tipping sentence for the storage aim.'
-  const mark = markOf(draw(card, model))
-  expect(mark.hasAttribute('data-view')).toBe(false)
-  expect(await tipOf(mark)).not.toContain(row.tips)
+  // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+  expect(draw(card, model).querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
 })
 
 it('keeps the chance gauge and its qualifier hover when a tipping row is also present', async () => {

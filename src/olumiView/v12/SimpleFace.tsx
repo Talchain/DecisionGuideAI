@@ -170,21 +170,24 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     } else if (h?.state === 'fixed') {
       state = { text: h.text, title: h.title || h.text, marks: { 'data-simple-face': 'fixed' } }
     } else if (h?.state === 'none' && sharedNoChanceOf(model, h.aim_id, 'typed') === null) {
-      const tip = tipsLineOf(card, h)
       withheldRows = [card.rows[headlineWithheldRowIndex(card)]]
-      state = {
-        ...(limit === null ? { shape: 'chance' } : { text: limit.value, isValue: true }),
-        title: limit === null ? noResultWords(card) : hoverLines(nameOf(limit.aim_id), limit.value, limit.title, noResultWords(card)),
-        marks: {
-          'data-simple-face': 'no-chance',
-          'data-simple-state': id,
-          ...(limit === null ? {} : { 'data-simple-limit': id }),
-          ...(tip === null ? {} : {
-            'data-view': `${id}.rows.${tip.i}.tips_face`,
-            ...(tip.label === null ? {} : { 'data-simple-tips-whatif': id }),
-            ...(tip.conditional ? { 'data-simple-tips-conditional': id } : {}),
-          }),
-        },
+      // On the lane, the Sheet carries the withheld headline and the card has no result row.
+      if (!lane || limit !== null) {
+        const tip = tipsLineOf(card, h)
+        state = {
+          ...(limit === null ? { shape: 'chance' } : { text: limit.value, isValue: true }),
+          title: limit === null ? noResultWords(card) : hoverLines(nameOf(limit.aim_id), limit.value, limit.title, noResultWords(card)),
+          marks: {
+            'data-simple-face': 'no-chance',
+            'data-simple-state': id,
+            ...(limit === null ? {} : { 'data-simple-limit': id }),
+            ...(tip === null ? {} : {
+              'data-view': `${id}.rows.${tip.i}.tips_face`,
+              ...(tip.label === null ? {} : { 'data-simple-tips-whatif': id }),
+              ...(tip.conditional ? { 'data-simple-tips-conditional': id } : {}),
+            }),
+          },
+        }
       }
     }
   } else if (bands.length > 0 || held.length > 0) {
@@ -336,10 +339,15 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     ...(olumiLook ? [...meta.slice(1).map((m) => m.words), badgeWords] : []))
   const authorFacts = useMemo(() => authorFactsOf(card, model), [card, model])
   const moreTip = useAnchoredTip(cardWords || undefined)
-  const blockerIds = isOlumiCoreLane() ? withheldCardIds(model, withheldRows) : []
+  const blockerIds = lane ? withheldCardIds(model, withheldRows) : []
   const ring = useWithheldRing(blockerIds)
+  const ringOnCard = state === null && blockerIds.length > 0
   const moreHandlers = {
     ...moreTip.handlers,
+    ...(ringOnCard ? {
+      onPointerEnter: (e: Parameters<typeof moreTip.handlers.onPointerEnter>[0]) => { moreTip.handlers.onPointerEnter(e); ring.pointer.onPointerEnter() },
+      onPointerLeave: () => { moreTip.handlers.onPointerLeave(); ring.pointer.onPointerLeave() },
+    } : {}),
     onFocus: (e: Parameters<typeof ring.focus.onFocus>[0]) => { if (e.target === e.currentTarget) moreTip.handlers.onFocus(e); ring.focus.onFocus(e) },
     onBlur: (e: Parameters<typeof ring.focus.onBlur>[0]) => { moreTip.handlers.onBlur(); ring.focus.onBlur(e) },
   }
@@ -350,7 +358,8 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     <>
     <div className={`flex flex-wrap items-center ${olumiLook ? stack : 'gap-x-2 gap-y-2'}`} data-simple-card={id} data-simple-set-aside={card.status != null && card.status !== '' ? '' : undefined} data-simple-more={more.length === 0 ? undefined : more.length}
       data-simple-description={state === null && !hasQualifier && description !== null ? id : undefined}
-      {...(cardWords === '' ? {} : { tabIndex: 0, 'aria-describedby': moreTip.describedBy, ...moreHandlers })}>
+      onClick={ringOnCard ? (e) => { if (e.target === e.currentTarget) ring.pointer.onClick() } : undefined}
+      {...(cardWords === '' && !ringOnCard ? {} : { tabIndex: 0, 'aria-describedby': moreTip.describedBy, ...moreHandlers })}>
       {visual}
       {state === null ? null : (
         <Hover as="p" focusable={state.text === undefined || state.isValue === true}
