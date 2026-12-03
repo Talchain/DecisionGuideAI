@@ -120,6 +120,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             </section>
           )}
           <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} />
+          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
         </div>
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">
@@ -127,7 +128,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
           <span className={`${typography.viewPanelMeta} whitespace-nowrap text-text-light`} data-testid="frame-card-count" data-view="model.cards">
             {model.cards.length} {model.cards.length === 1 ? 'card' : 'cards'}
           </span>
-          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
           <button type="button" className={`${typography.viewPanelHeadline} ${controls.actColours} ml-auto inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
             data-testid="frame-full-graph" onClick={onClose}>
             {FRAME_WORDS.explore}<OkIcon id="model-link-to" size={14} decorative inherit />
