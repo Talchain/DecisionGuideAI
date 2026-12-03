@@ -146,12 +146,16 @@ export async function setFigure(sid: string, base: number, id: string, typed: st
 /** Said in an open editor once the model has a newer version than the one it opened on, and the press that moves the edit onto it. */
 export const MOVED_ON = 'The model has changed since you opened this.', USE_LATEST = 'Use the latest version'
 
-function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab = 'results', primary = 'set', opener, solid = false }: { solid?: boolean; id: string; edit: CoreEdit; label?: string; place?: string; quiet?: boolean; glyph?: boolean; words?: boolean; lead?: string; leadAt?: string; tab?: OutputTab; primary?: 'set' | 'try'; opener?: JSX.Element }): JSX.Element | null {
+function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab = 'results', primary = 'set', opener, solid = false, inlineAnswer = false, disabled = false, onAnswerSaved }: { solid?: boolean; inlineAnswer?: boolean; disabled?: boolean; onAnswerSaved?: () => void; id: string; edit: CoreEdit; label?: string; place?: string; quiet?: boolean; glyph?: boolean; words?: boolean; lead?: string; leadAt?: string; tab?: OutputTab; primary?: 'set' | 'try'; opener?: JSX.Element }): JSX.Element | null {
   const lane = isOlumiCoreLane()
   const actionInk = lane ? 'text-text-header' : 'text-info'
-  const primaryClass = lane ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS
+  const primaryClass = lane || inlineAnswer ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS
   const sid = useViewStore((s) => s.sid)
-  const view = useViewStore((s) => s.view)
+  const hasView = useViewStore((s) => s.view !== null)
+  const viewer = useViewStore((s) => s.view?.you_id)
+  const live = useViewStore((s) => s.view?.model?.edit_base ?? null)
+  const withdrawnHeld = useViewStore((s) => s.view?.model_words?.withdrawnHeld ?? null)
+  const anotherEditor = useLaneInspector((s) => inlineAnswer && (s.current !== null || s.localSheets.size > 0))
   const me = useMe((s) => s.me)
   // The pencil's and the opener's hover is core's own ask, through the one Tip (never a native title).
   const tip = useAnchoredTip(edit?.ask)
@@ -164,9 +168,9 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const surfaceKey = `${place}:${id}`
   const heldHere = useLaneInspector((s) => s.current !== null && s.current.kind === 'editor' && s.current.key === surfaceKey)
   const [openLocal, setOpenLocal] = useState(false)
-  const open = onCanvas ? heldHere : openLocal
+  const open = inlineAnswer || (onCanvas ? heldHere : openLocal)
   // The wait editor opens inside the route's Sheet and shares its surface.
-  useLocalBoardSheet(lane && !onCanvas && open && place !== 'sheet-check', () => setOpenLocal(false))
+  useLocalBoardSheet(lane && !inlineAnswer && !onCanvas && open && place !== 'sheet-check', () => setOpenLocal(false))
   const key = `${sid}:edit:${id}`
   const setOpen = (v: boolean): void => {
     if (!onCanvas) setOpenLocal(v)
@@ -178,7 +182,6 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   useEffect(() => () => { if (onCanvas) useLaneInspector.getState().close('editor', surfaceKey) }, [onCanvas, surfaceKey])
   // The base the editor opened on (PL 7 Nov): a background re-read while the person types never moves their draft onto a newer version;
   // core refuses an edit on any base but the latest in its own words ("this figure was edited on a different version").
-  const live = view?.model?.edit_base ?? null
   const [opened, setOpened] = useState<number | null>(() => (asideFor ? live : null))
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -189,24 +192,31 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   useEffect(() => { if (place !== 'view-figure') return; keepOpen(id, open && edit ? edit : null); return () => { if (!open) keepOpen(id, null) } }, [place, id, open, edit])
   // DL 09:50Z (1): another card's words that open this editor (`opener`, the aim's question) are that card's own words: where no editor is
   // offered here (not this person's page, no version, no edit), they are drawn as plain words, never dropped.
-  if (!edit || sid === null || view === null || !isForThisPage(view, me)) return opener ?? null
+  if (!edit || sid === null || !hasView || !isForThisPage({ you_id: viewer ?? null }, me)) return opener ?? null
   // A RISK's chance and size, or a link's strength, is core's `…/size` route, never `…/edit` (which refuses it: a risk is not a figure). Core
   // says so with `route: 'size'`; the lane's own size form takes it, in core's field words. A plain figure edit keeps this editor.
   // The pencil uses the card action hook. The contents wrapper takes no box.
   if (primary === 'try' && isSizeEdit(edit)) return opener ?? null
   if (isSizeEdit(edit)) return <span className="contents" {...(glyph !== undefined ? { 'data-card-action': '' } : {})}><SizeEditButton edit={edit} subject={label} label={label} glyph={glyph} className={glyph === undefined ? (lane ? `${controls.chipText} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`) : (lane ? `${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>{opener}</SizeEditButton></span>
   // No version to edit (a proposal is held): nothing is offered, but an editor already open stays, with its typing (row 6).
-  if (live === null && !open) return opener ?? null
-  const heldNote = live === null ? view.model_words?.withdrawnHeld ?? null : null
+  if (live === null && (!open || (inlineAnswer && opened === null))) return opener ?? null
+  if (anotherEditor) return null
+  const heldNote = live === null ? withdrawnHeld : null
   const base = (open && opened !== null ? opened : live) ?? 0
   const openNow = () => { setOpened(live); setOpen(true) }
 
   const save = async () => {
-    if (primary === 'try' || typed.trim() === '' || sending || live === null) return
+    if (disabled || primary === 'try' || typed.trim() === '' || sending || live === null) return
     setError(null)
     try {
-      if (await setFigure(sid, base, id, typed)) { setOpen(false); setTyped('') }
-      else setError(SAVED_NOT_SHOWN)
+      if (await setFigure(sid, base, id, typed)) {
+        setOpen(false)
+        setTyped('')
+        if (inlineAnswer) {
+          setOpened(null)
+          onAnswerSaved?.()
+        }
+      } else setError(SAVED_NOT_SHOWN)
     } catch (e) {
       setError(e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.')
     }
@@ -249,11 +259,24 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
         flow, so opening it never changes the card's height and never re-lays out the board; elsewhere it stays in place. */}
     <form className={`nodrag nopan grid gap-2 ${panel ? 'absolute left-0 top-full z-30 mt-1 w-[280px] rounded-md border border-panel-border bg-panel p-3 shadow-2' : ''}`} data-figure-edit-panel={panel ? id : undefined} data-testid={`${place}-form-${id}`}
       onSubmit={(e) => { e.preventDefault(); void (primary === 'try' ? tryIt() : save()) }}
-      onKeyDown={(e) => { if (onCanvas && e.key === 'Escape') return; e.stopPropagation(); if (e.key === 'Escape' && !sending) { setOpen(false); setError(null) } }}>
+      onKeyDown={(e) => {
+        if (onCanvas && e.key === 'Escape') return
+        e.stopPropagation()
+        if (e.key !== 'Escape' || sending) return
+        if (inlineAnswer) e.currentTarget.closest('section')?.focus()
+        else {
+          setOpen(false)
+          setError(null)
+        }
+      }}>
       {asideFor ? <p className={`${typography.viewLabel} text-text-light`} data-testid={`${place}-aside-done-${id}`}>{ASIDE_WORDS.done}</p> : null}
       <label htmlFor={`${place}-${id}`} className={typography.viewLabel}>{edit.prompt}</label>
-      <input id={`${place}-${id}`} data-testid={`${place}-typed-${id}`} autoFocus autoComplete="off" spellCheck={false}
-        value={typed} disabled={sending} onChange={(e) => { setTyped(e.target.value); if (error) setError(null) }}
+      <input id={`${place}-${id}`} data-testid={`${place}-typed-${id}`} autoFocus={!inlineAnswer} autoComplete="off" spellCheck={false}
+        value={typed} disabled={disabled || sending} onChange={(e) => {
+          if (inlineAnswer && opened === null) setOpened(live)
+          setTyped(e.target.value)
+          if (error) setError(null)
+        }}
         className={`${typography.viewLabel} w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 ${lane ? 'focus-visible:ring-text-header' : 'focus-visible:ring-info/50'}`} />
       {error && <p role="alert" data-testid={`${place}-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
       {/* Pre-screen row 7 (DL 10 Nov): the model moved on while this editor was open, so core refuses its base every time and only Cancel
@@ -268,12 +291,14 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
       {/* Try is the person's act, in ink, never Olumi's blue (blue audit, 10 Nov). */}
       {/* D2: each button on one line (they wrapped to three in a card); the row wraps between buttons, never inside one. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {primary === 'set' ? <button type="submit" data-testid={`${place}-set-${id}`} disabled={sending || typed.trim() === '' || live === null}
-          className={`${primaryClass} whitespace-nowrap`}>Set figure</button> : null}
-        <button type={primary === 'try' ? 'submit' : 'button'} data-testid={`${place}-try-${id}`} disabled={sending || trying || typed.trim() === '' || live === null} onClick={primary === 'try' ? undefined : () => void tryIt()}
-          className={primary === 'try' ? `order-first ${primaryClass} whitespace-nowrap` : (lane ? `${controls.chipText} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header`)}>Try without saving</button>
-        <button type="button" disabled={sending} onClick={() => { setOpen(false); setError(null) }}
-          className={(lane ? `${controls.chipText} whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
+        {primary === 'set' ? <button type="submit" data-testid={`${place}-set-${id}`} disabled={disabled || sending || typed.trim() === '' || live === null}
+          className={`${primaryClass} whitespace-nowrap`}>{inlineAnswer ? 'Answer' : 'Set figure'}</button> : null}
+        {inlineAnswer ? null : <>
+          <button type={primary === 'try' ? 'submit' : 'button'} data-testid={`${place}-try-${id}`} disabled={sending || trying || typed.trim() === '' || live === null} onClick={primary === 'try' ? undefined : () => void tryIt()}
+            className={primary === 'try' ? `order-first ${primaryClass} whitespace-nowrap` : (lane ? `${controls.chipText} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header`)}>Try without saving</button>
+          <button type="button" disabled={sending} onClick={() => { setOpen(false); setError(null) }}
+            className={(lane ? `${controls.chipText} whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
+        </>}
       </div>
     </form>
     </>
@@ -333,5 +358,5 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
  */
 export function FigureEdit({ inPlace = false, ...props }: FigureEditProps & { inPlace?: boolean }): JSX.Element | null {
   const hasCard = useViewStore((s) => s.view?.model?.cards.some((c) => c.id === props.id) === true)
-  return isOlumiCoreLane() && hasCard && !inPlace ? <FigureOpener {...props} /> : <FigureEditInPlace {...props} />
+  return isOlumiCoreLane() && hasCard && !inPlace && (!props.inlineAnswer || isSizeEdit(props.edit)) ? <FigureOpener {...props} /> : <FigureEditInPlace {...props} />
 }

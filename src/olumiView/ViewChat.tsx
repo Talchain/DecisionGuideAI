@@ -21,9 +21,9 @@ import { toReadOf } from './toRead'
 import { useViewStore } from './store'
 import { usePreMortemGate, useViewLens } from './lens'
 import { useFrameStage } from './v12/frame/useFrameStage'
-import { chatQuestionsAllOf, isFirstLook, readingHeadingOf, figureFirstOf, nextCardsOf, olumiKey, optionInFocusOf, restingRingOf, sessionOf, type Session } from './layout'
+import { isFirstLook, readingHeadingOf, figureFirstOf, nextCardsOf, olumiKey, optionInFocusOf, restingRingOf, sessionOf, type Session } from './layout'
 import { derivedUuidOf } from '../olumiCore/team/sid'
-import { isForThisPage, useMe } from '../olumiCore/me'
+import { useMe } from '../olumiCore/me'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { useCanvasStore } from '../canvas/store'
 import { setCurrentScenarioId } from '../canvas/store/scenarios'
@@ -41,7 +41,6 @@ import type { AIInputBarProps } from '../canvas/components/AIInputBar'
 import { useBriefDocumentUpload } from '../canvas/components/BriefDocumentUpload'
 import { useUIStore } from '../stores/uiStore'
 import { revealOlumiSurface } from '../canvas/conversation/revealOlumi'
-import { FigureEdit } from './FigureEdit'
 import { readingsRest, restTop } from './readingsRest'
 import { V10_METHODS, withMethodPrefix } from '../presentation/V10MethodChips'
 import { endRing, pointRing, restRing } from './ring'
@@ -71,7 +70,8 @@ import { ReplyFacts } from './v12/chat/ReplyFacts'
 import { NotHeldItems, NotHeldLine, notHeldOf } from './v12/chat/NotHeld'
 import { Hover, HoverButton } from './look/Hover'
 import { MenuItem, MenuLabel } from './look/Menu.tsx'
-import { OlumiAsks } from './v12/chat/OlumiAsks'
+import type { AskHandlers } from './v12/chat/OlumiAsks'
+import { OlumiAsksBlock } from './v12/chat/OlumiAsksBlock'
 import { boardKindsOf } from './boardKindsOf'
 import { IntakeSheet, intakeOf } from './v12/chat/IntakeSheet'
 import { ShowInWorkspace } from './v12/showInWorkspace/ShowInWorkspace'
@@ -82,7 +82,7 @@ import { selectedKindMark, selectedRename, useDetailsOpenFor } from './SelectedR
 import { methodOfSaid, MethodMark } from './v12/chat/MethodChip'
 import { KeptIdeas } from './v12/chat/KeptIdeas'
 import { ChatFootRow } from './v12/chat/ChatFootRow'
-import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearQuestionAsk, clearVersionAsk, useProposalAsk, useQuestionAsk, useVersionAsk } from './v12/chat/proposalAsk'
+import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearQuestionAsk, clearVersionAsk, useProposalAsk, useVersionAsk } from './v12/chat/proposalAsk'
 import { versionReviewOf } from './v12/chat/versionReview'
 import { ChangeList, type ChangeSelection } from './v12/changes/ChangeList'
 import { changeKey as keyOf, changeRowOf, reviewBrief } from './v12/changes/changeRows'
@@ -735,18 +735,6 @@ export const READINGS_CHANGED = 'Your choices changed after an approval that did
  * proposal's own lines (every line for Approve, the ticked lines for Approve ticked): core reads a missing `only` / `only_top` as empty once
  * readings are named. With no reading answered the approval is exactly as before.
  */
-/**
- * One of Olumi's questions in the question block (ORDER-UI-5 (2)): where core gives the figure it asks about (`id`) and that figure's editor
- * (`edit`), and this person may edit it now (their page; a version to edit on), the question opens that editor (FigureEdit, the card's own);
- * otherwise core's words alone, never dropped.
- */
-export function QuestionLine({ text, id, edit }: { text: string; id: string | null; edit: { prompt: string; ask: string } | null }): JSX.Element {
-  const view = useViewStore((s) => s.view)
-  const me = useMe((s) => s.me)
-  const can = id !== null && edit !== null && view !== null && isForThisPage(view, me) && view.model?.edit_base != null
-  return can ? <FigureEdit id={id} edit={edit} label={text} place="view-question" /> : <>{text}</>
-}
-
 /** The filled button of a closed review where Approve cannot be pressed blind (Olumi's readings wait for a choice, or core does not support the change). */
 export { REVIEW_CHANGES }
 /** The fold of core's noted points (`proposal.to_read.noted`): chrome words only; the sentence it folds is core's. */
@@ -1402,7 +1390,7 @@ async function write(kind: string, text: string, f: (op: string) => Promise<unkn
   return sent
 }
 
-export function askHandlersOf(editBase: number | null | undefined): Pick<Parameters<typeof OlumiAsks>[0], 'onAnswer' | 'onChoose'> {
+export function askHandlersOf(editBase: number | null | undefined): AskHandlers {
   return {
     // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
     // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
@@ -2050,7 +2038,7 @@ export { FIRST_FOR_YOUR_GOAL as FIRST_FOR_GOAL } from './v12/actionsMenu'
  */
 const THREAD_INSET = 12
 
-/** The thread and the Next step. The ways in to Olumi's questions are the composer's ⋯ menu (V12: one action system). */
+/** The conversation, its inline coaching question and the foot controls. */
 export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {}) {
   const alone = useAlone()
   useAnswersAsks()
@@ -2064,7 +2052,6 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   const checkVisible = floating || dockVisible
   const { id: askedProposal, n: askNumber } = useProposalAsk()
   const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
-  const { key: askedQuestion, n: questionAskNumber } = useQuestionAsk()
   const busy = useViewChat((s) => s.busy), past = useViewStore((s) => s.at), sid = useViewStore((s) => s.sid)
   const savedExpectationCount = useSavedExpectationCount()
   const surface = useFindingSurface()
@@ -2212,17 +2199,14 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   useEffect(() => {
     if (askedVersion !== null && askedVersion !== reviewVersion) clearVersionAsk()
   }, [askedVersion, reviewVersion])
-  const questions = chatQuestionsAllOf(view?.model)
   const footAsk = checkVisible && past === null && checkPlace === 'foot' && checkHandoff !== null ? { source: 'check', n: checkHandoff.n }
     : pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
-    : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber }
-    : questions.some((q) => q.key === askedQuestion) ? { source: 'asks', n: questionAskNumber } : null
+    : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber } : null
   const onFootAskOpened = footAsk?.source === 'check' ? () => {
     clearProposalAsk()
     clearVersionAsk()
     clearQuestionAsk()
-  } : footAsk?.source === 'version' ? clearVersionAsk
-    : footAsk?.source === 'asks' ? clearQuestionAsk : clearProposalAsk
+  } : footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk
   const editBase = view?.model?.edit_base
   const chat = (
     <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
@@ -2232,7 +2216,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
       {/* Above the conversation only where the model has a calculated result: with none, the finding is a status the reply's lead already says, and
           it is said once here (it stays on the question card and on Analysis). */}
       {surface !== 'panel' ? null : <div className="shrink-0 border-b border-panel-border bg-panel p-3" data-testid="view-chat-finding"><FindingLine model={view?.model} at="panel" /></div>}
-      {/* Only conversation turns live in the thread; supporting panels open at its foot. */}
+      {/* The coaching entry follows the turns. Other panels open at the foot. */}
       <div className="relative flex flex-1 min-h-0 flex-col overflow-clip" data-thread-wrap="">
         <div ref={scroll} onScroll={readScroll} data-testid="view-chat-scroll" className="relative flex-1 min-h-0 overflow-y-auto">
           <div ref={content} className="space-y-4 p-3">
@@ -2251,6 +2235,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it
                 lands, below), so the person sees it where they are reading. */}
             <ModelNoticeLine />
+            <OlumiAsksBlock key={view?.id ?? ''} scope={view?.id ?? ''} held={held}
+              visible={checkVisible} {...askHandlersOf(editBase)} />
           </div>
         </div>
       </div>
@@ -2273,15 +2259,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
           id: 'check', label: check.copy.heading, labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1,
           content: (open: boolean) => <ReviewCheck key={checkKey} draftKey={checkKey} check={check} footOpen={open && checkVisible} />,
         }] : []),
-        { id: 'asks', label: 'Olumi asks', icon: 'ask-about-this', count: questions.length + (pinned || view === null ? 0 : checkFirstCount(view, 'asks')),
-          content: <>{pinned || view === null ? null : <CheckFirst view={view} place="asks" />}<OlumiAsks
-              key={view?.id ?? ''}
-              scope={view?.id ?? ''}
-              questions={questions}
-              startKey={footAsk?.source === 'asks' ? askedQuestion : null}
-              body={(q) => <QuestionLine text={q.text} id={q.id} edit={q.edit as { prompt: string; ask: string } | null} />}
-              held={held}
-              {...askHandlersOf(editBase)} /></> },
+        { id: 'check-first', label: 'Check first', icon: 'ask-about-this', count: pinned || view === null ? 0 : checkFirstCount(view, 'asks'),
+          content: pinned || view === null ? null : <CheckFirst view={view} place="asks" /> },
         { id: 'kept', label: 'Kept ideas', icon: 'idea-keep', count: keptIdeasOf(view).length, content: <KeptIdeas /> },
         { id: 'intake', label: 'What you said', icon: 'file-read', count: intakeOf(view).length, content: <IntakeSheet /> },
         { id: 'expectation', label: EXPECTATION_WORDS.expect, icon: 'committed', count: savedExpectationCount, content: <CommitFormSlot /> },

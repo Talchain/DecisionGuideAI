@@ -22,6 +22,7 @@ import { useUIStore } from '../../../../stores/uiStore'
 import { REST_ITEMS, REVIEW_CHANGES, REVIEW_LABEL, ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
 import { VIEW_NOTE_SLOT } from '../../../note'
 import { typography } from '../../../../styles/typography'
+import { resetRemovedQuestions } from '../OlumiAsksBlock'
 import { askProposalReview, useProposalAsk, useQuestionAsk } from '../proposalAsk'
 
 const golden = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden', `${n}.view.json`), 'utf8'))
@@ -40,6 +41,7 @@ const withAnswer = (v: View, i: number, a: Partial<Answer>): View => ({ ...v, ch
 beforeEach(() => useUIStore.setState({ activeOutputTab: 'olumi' } as never))
 afterEach(() => {
   cleanup()
+  resetRemovedQuestions()
   useProposalAsk.setState(useProposalAsk.getInitialState())
   useQuestionAsk.setState(useQuestionAsk.getInitialState())
   useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none', error: null, at: null })
@@ -386,22 +388,24 @@ describe('2. the opening of each reply and its Full answer', () => {
 })
 
 describe('3 and 4. nothing said twice; one input for one thing', () => {
-  it('P2: the figure core asks for is not a step of the panel\'s own: its question is drawn once, in Olumi\'s questions, with at most one box; another figure\'s question is drawn once too', () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 24)
+  it('draws the first figure question once with one editor and keeps later questions out of the panel', () => {
     const view = golden('bakery'), item = view.model!.run!.waits_on!.items.find((i) => i.edit !== null)!
     const trial = [{ id: item.id, title: 'What does the new oven cost?', edit: item.edit }, { id: 'flour_price', title: 'What does a sack of flour cost?', edit: null }]
     const c = show({ ...view, model: { ...view.model!, trial_questions: trial } } as unknown as View)
     expect(q(c, 'view-next-step'), 'the UI chooses no figure step of its own (system spec P2)').toBeNull()
     expect(q(c, 'next-figure-edit-' + item.id)).toBeNull()
-    expect(c.querySelectorAll(`[data-question-id="${item.id}"]`)).toHaveLength(1) // said once, in the question list
-    expect(c.querySelectorAll(`[data-testid$="-edit-${item.id}"]`).length).toBeLessThanOrEqual(1) // ONE box for the figure
-    expect(c.querySelectorAll('[data-question-id="flour_price"]')).toHaveLength(1) // CONTRAST: another figure's question
+    expect(c.querySelectorAll(`[data-question-id="${item.id}"]`)).toHaveLength(1)
+    expect(q(c, 'view-model-question-text')).toHaveTextContent(trial[0]!.title)
+    expect(c.querySelectorAll('[data-question-id="flour_price"]')).toHaveLength(0)
   })
 })
 
 describe('5 and 6. no form unless asked; the composer keeps its tools', () => {
-  it('at rest the panel holds no form field; the commitment form opens only on its own press', async () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 153)
+  it('the commitment form opens only on its own press', async () => {
     const c = show(session('after-find-first'))
-    expect(c.querySelectorAll('textarea, input[type="text"]')).toHaveLength(0)
+    expect(q(c, 'commit-form-action')).toBeNull()
     expect(q(c, 'commit-form-open'), 'no foot text button').toBeNull()
     const open = q(render(<ViewComposer />).container, 'view-next-record')
     expect(open).not.toBeNull()
@@ -420,7 +424,8 @@ describe('5 and 6. no form unless asked; the composer keeps its tools', () => {
 
 
 describe('the conversation ends at its newest turn', () => {
-  it('D3b opens the asks foot sheet with the requested question in view', () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7: one block)
+  it('D3b focuses the requested question in the single inline block, including after removal', () => {
     const view = golden('proposal')
     const firstQuestion = { id: 'training', text: 'How long does training take?', about: null, role: null, unit: null }
     const requested = { id: 'deadline', text: 'Is 31 March your deadline?' }
@@ -437,28 +442,40 @@ describe('the conversation ends at its newest turn', () => {
         }],
       },
     })
-    const chip = q(c, 'view-chat-foot-asks')!
-    expect(chip).toHaveAttribute('aria-expanded', 'false')
+    const block = q(c, 'view-model-question')!
+    expect(block).toBeVisible()
+    expect(q(c, 'view-chat-foot-asks')).toBeNull()
+    expect(q(block, 'view-model-question-text')).toHaveTextContent(firstQuestion.text)
 
     act(() => useQuestionAsk.setState(({ n }) => ({ key: `q:${requested.id}`, n: n + 1 })))
 
-    expect(chip).toHaveAttribute('aria-expanded', 'true')
-    const sheet = q(c, 'view-model-question')!
-    expect(sheet).toBeVisible()
-    expect(sheet).toHaveAttribute('data-asked', '2')
-    const shown = q(sheet, 'view-model-question-text-1')
-    expect(shown).toBeVisible()
-    expect(shown).toHaveTextContent(requested.text)
-    // CHANGED BY DESIGN (chip opens expanded): open shows every question, numbered; the requested one is the current step.
-    expect(shown!.closest('li')).toHaveAttribute('aria-current', 'step')
-    expect([...sheet.querySelectorAll('button')].find((button) => button.textContent === '31 March')).toBeVisible()
+    expect(qa(c, 'view-model-question')).toEqual([block])
+    expect(q(block, 'view-model-question-text')).toHaveTextContent(requested.text)
+    expect(c).not.toHaveTextContent(firstQuestion.text)
+    const answer = block.querySelector('[data-choice="c1"]')
+    expect(answer).toHaveTextContent('31 March')
+    expect(answer).toHaveFocus()
+
+    fireEvent.click(q(block, 'view-question-remove')!)
+    expect(q(c, 'view-model-question')).toBeNull()
+
+    act(() => useQuestionAsk.setState(({ n }) => ({ key: `q:${requested.id}`, n: n + 1 })))
+
+    const restored = q(c, 'view-model-question')!
+    expect(qa(c, 'view-model-question')).toEqual([restored])
+    expect(q(restored, 'view-model-question-text')).toHaveTextContent(requested.text)
+    expect(restored.querySelector('[data-choice="c1"]')).toHaveFocus()
   })
 
-  it('the newest reply is the thread’s last child; asks/proposal/note are foot-row chips, closed at rest', async () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+  it('the newest reply ends the turns, followed by Olumi asks, with proposal and note closed at the foot', async () => {
     const view = golden('proposal')
-    const c = show({ ...view, turn: null, model: { ...view.model!, coaching_questions: ['What evidence is missing?'] } })
+    const c = show({ ...view, turn: null, model: { ...view.model!, trial_questions: [], questions: [], coaching_questions: ['What evidence is missing?'] } })
     const scroll = q(c, 'view-chat-scroll')!, turns = q(c, 'view-chat-turns')!, latest = q(c, 'view-chat-latest')!
-    expect(scroll.firstElementChild!.lastElementChild).toBe(turns)
+    const block = q(c, 'view-model-question')!
+    expect(scroll.contains(block)).toBe(true)
+    expect(before(turns, block)).toBe(true)
+    expect(scroll.firstElementChild!.lastElementChild).toBe(block)
     expect(turns.lastElementChild).toBe(latest)
     expect(latest.querySelector('[data-testid="view-chat-answer"]')).not.toBeNull()
     expect(q(c, 'view-chat-foot-note')).toBeNull()
@@ -469,22 +486,19 @@ describe('the conversation ends at its newest turn', () => {
     act(() => { slot.append(note) })
     await waitFor(() => expect(q(c, 'view-chat-foot-note')).not.toBeNull())
     const row = q(c, 'view-chat-foot-row')!
-    for (const id of ['proposal', 'asks', 'note']) {
+    for (const id of ['proposal', 'note']) {
       const chip = q(c, `view-chat-foot-${id}`)!
       expect(row.contains(chip)).toBe(true)
       expect(chip).toHaveAttribute('aria-expanded', 'false')
     }
     expect(q(c, 'view-chat-pinned')).toHaveAttribute('hidden')
-    for (const id of ['view-next-step', 'view-model-question']) {
-      expect(scroll.contains(q(c, id)!)).toBe(false)
-      expect(q(c, id)).not.toBeVisible()
-    }
+    expect(q(c, 'view-next-step')).not.toBeVisible()
+    expect(q(c, 'view-chat-foot-asks')).toBeNull()
     expect(scroll.contains(slot)).toBe(false)
-    expect(scroll.firstElementChild!.lastElementChild).toBe(turns)
     // A later saved reply still goes last, even while supporting material is present.
     const last = view.chat[view.chat.length - 1]!
     act(() => useViewStore.setState({ view: { ...view, turn: null, chat: [...view.chat, { ...last, id: last.id + 1000, said: 'A later message' }] } }))
     expect(turns.lastElementChild).toBe(q(c, 'view-chat-latest'))
-    expect(scroll.firstElementChild!.lastElementChild).toBe(turns)
+    expect(scroll.firstElementChild!.lastElementChild).toBe(block)
   })
 })

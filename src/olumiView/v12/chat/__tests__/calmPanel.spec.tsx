@@ -23,7 +23,8 @@ import { useViewStore } from '../../../store'
 import { ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
 import { SELECTION_DETAIL_WORDS } from '../../../../canvas/components/SelectionPill'
 import { aboutCountWords } from '../AboutChip'
-import { draftKeyOf, resetRemovedQuestions } from '../OlumiAsks'
+import { draftKeyOf } from '../OlumiAsks'
+import { REMOVE_QUESTIONS, resetRemovedQuestions } from '../OlumiAsksBlock'
 import { chatQuestionsAllOf, chatQuestionsOf } from '../../../layout'
 import { typography } from '../../../../styles/typography'
 import { setOpen } from '../../../__tests__/reviewRow'
@@ -322,97 +323,52 @@ describe('6. one type scale: 12/18 reading, 12/16 meta, 12px medium heading, 14p
   })
 })
 
-describe('7. Olumi\'s question: ONE at a time, the rest behind it', () => {
+describe('7. Olumi asks', () => {
   const asked = () => golden('s_ce285b3617bb')
-  const visible = (c: ParentNode) => [...c.querySelectorAll<HTMLElement>('[data-view^="model.coaching_questions"]')].filter((e) => !e.hidden && e.closest('[hidden]') === null)
-  const open = (card: HTMLElement) => {
-    const chip = card.closest('[data-testid="view-chat"]')!.querySelector<HTMLElement>('[data-testid="view-chat-foot-asks"]')!
-    if (chip.getAttribute('aria-expanded') === 'false') fireEvent.click(chip)
-    fireEvent.click(q(card, 'view-question-toggle')!); return card
-  }
-  it('REMOVE (Paul, 19 Nov: "not just collapse, but remove"): the card has a remove press; pressed, the card is gone, not folded; CONTRAST: the chevron only folds it', () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7: one block)
+  it('removes the block for the exact question set, and shows it for a new or reworded question', () => {
     try {
-    const c = mount(asked())
-    const card = q(c, 'view-model-question')!
-    open(card); open(card)
-    expect(q(c, 'view-model-question'), 'the chevron folds, the card stays').not.toBeNull()
-    fireEvent.click(q(card, 'view-question-remove')!)
-    expect(q(c, 'view-model-question'), 'removed, not folded').toBeNull()
-    // CONTRAST (Codex 11:15:52Z): the same question id in new words is a new question, so it shows again.
-    cleanup()
-    // Codex 11:52Z: reword EXACTLY the first question the chat shows (chatQuestionsOf, by its own data path), keeping its id and the viewer.
-    const before = asked(), first = chatQuestionsOf(before.model)[0]!
-    const v = JSON.parse(JSON.stringify(before)) as Record<string, unknown>
-    const path = first.view.split('.'), last = path.pop()!
-    const owner = path.reduce<Record<string, unknown>>((o, k) => o[k] as Record<string, unknown>, v)
-    owner[last] = `${first.text} (reworded)`
-    const after = chatQuestionsOf((v as unknown as View).model)[0]!
-    expect([after.key, after.text, (v as unknown as View).you_id]).toEqual([first.key, `${first.text} (reworded)`, before.you_id])
-    const c2 = mount(v as unknown as View)
-    expect(q(c2, 'view-model-question'), 'same id, same viewer, new words: shown again').not.toBeNull()
+      const view = asked()
+      const c = mount(view)
+      const block = q(c, 'view-model-question')!
+      const controls = qa(block, 'view-question-remove')
+      expect(controls).toHaveLength(1)
+      const remove = controls[0]!
+      expect(remove).toHaveAccessibleName(REMOVE_QUESTIONS)
+      expect(remove.querySelector('svg.lucide-x')).not.toBeNull()
+      expect(hued(block)).toEqual([])
+      expect(tipWords(remove)).toBe(REMOVE_QUESTIONS)
+      fireEvent.click(remove)
+      expect(q(c, 'view-model-question')).toBeNull()
+
+      cleanup()
+      const c2 = mount(asked())
+      expect(q(c2, 'view-model-question')).toBeNull()
+      const questions = view.model!.coaching_questions!
+      act(() => useViewStore.setState({ view: { ...view, model: { ...view.model!, coaching_questions: [...questions, 'What evidence could change this?'] } } }))
+      expect(q(c2, 'view-model-question')).toBeVisible()
+      const first = chatQuestionsOf(view.model)[0]!
+      const reworded = { ...view, model: { ...view.model!, coaching_questions: [`${first.text} (reworded)`, ...questions.slice(1)] } }
+      expect(chatQuestionsOf(reworded.model)[0]?.key).toBe(first.key)
+      act(() => useViewStore.setState({ view: reworded }))
+      expect(q(c2, 'view-model-question-text')).toHaveTextContent(`${first.text} (reworded)`)
     } finally { resetRemovedQuestions() }
   })
-  it('REST (audit chat-2, chat-3): ONE quiet row (Olumi\'s mark, the question, a chevron): no answer box, no Use this, no icons; a panel with the info border, not the info fill', () => {
-    const c = mount(asked())
-    const card = q(c, 'view-model-question')!
-    expect(card.getAttribute('data-open')).toBeNull()
-    expect(q(card, 'view-question-toggle')!.getAttribute('aria-expanded')).toBe('false')
-    for (const id of ['view-question-answer', 'view-question-use', 'view-question-more', 'view-question-dashes', 'view-question-skip']) expect(q(card, id), id).toBeNull()
-    expect(card.className).toContain('bg-panel')
-    expect(card.className).toContain('border-info/30')
-    expect(card.className).not.toContain('bg-info/10')
-  })
-  it('E. a card\'s pop-over opening folds the question card\'s answer box (one surface at a time); what was typed is kept for when it is opened again', async () => {
-    const { useLaneInspector } = await import('../../edit/inspectorStore')
-    const c = mount(asked())
-    const card = open(q(c, 'view-model-question')!)
-    fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'By the end of June' } })
-    act(() => { useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: 'c1' } }) })
-    expect([card.getAttribute('data-open'), q(card, 'view-question-answer')]).toEqual([null, null])
-    act(() => { useLaneInspector.getState().close() })
-    open(card)
-    expect((q(card, 'view-question-answer') as HTMLTextAreaElement).value).toBe('By the end of June')
-  })
-  it('OPEN (audit chat-2): the answer box has a visible placeholder and "Use this" is not drawn until words are typed (never seen disabled); the draft survives closing and opening', () => {
-    const card = open(q(mount(asked()), 'view-model-question')!)
-    const box = q(card, 'view-question-answer') as HTMLTextAreaElement
-    expect(box.placeholder).toBe('Your answer')
-    expect(q(card, 'view-question-use'), 'no button before words').toBeNull()
-    fireEvent.change(box, { target: { value: '   ' } })
-    expect(q(card, 'view-question-use'), 'blank is not words').toBeNull()
-    fireEvent.change(box, { target: { value: 'By the end of June' } })
-    const use = q(card, 'view-question-use') as HTMLButtonElement
-    // Shown only with words, so never seen disabled at rest; its look is the one shared green action (controls.act), not a local copy.
-    expect([use.disabled, use.className.includes(controls.act)]).toEqual([false, true])
-    fireEvent.click(q(card, 'view-question-toggle')!)
-    expect(q(card, 'view-question-answer')).toBeNull()
-    open(card)
-    expect((q(card, 'view-question-answer') as HTMLTextAreaElement).value).toBe('By the end of June')
-  })
-  // CHANGED BY DESIGN (W3, 24 Nov, DL/PL 476ea6a2): was ONE question with "1 of 3" and three progress dashes. Now the card stays ONE quiet row at
-  // rest with "N left to check", and opened it lists EVERY served question, numbered, in core's order; nothing is ever counted as answered.
-  // RE-PINNED for the join (DL 24 Nov): with A2-A3's ViewChat swap (4ccb8291) the panel gets EVERY served question (chatQuestionsAllOf), so N is
-  // the whole served list (the fixture serves 6), not three. On this branch alone, before the swap, these two rows are red by design.
-  it('W3: at rest ONE question and "N left to check" for EVERY served question; opened, all listed, numbered 1..N in core\'s order, the first chosen; no dashes and no "answered" count', () => {
-    const view = asked(), qs = view.model!.coaching_questions!, n = chatQuestionsAllOf(view.model).length
-    expect(n, 'the fixture serves more than three').toBeGreaterThan(3)
+
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+  it('renders one question at rest with no list or foot disclosure', () => {
+    const view = asked()
     const c = mount(view)
     const card = q(c, 'view-model-question')!
-    const chip = card.closest('[data-testid="view-chat"]')!.querySelector<HTMLElement>('[data-testid="view-chat-foot-asks"]')!
-    if (chip.getAttribute('aria-expanded') === 'false') fireEvent.click(chip) // the asks section shown, the question card itself still at rest
-    expect(card.getAttribute('data-open')).toBeNull()
-    expect(visible(card).map((e) => e.textContent)).toEqual([qs[0]])
-    expect(q(card, 'view-question-count')!.textContent).toBe(`${n} left to check`)
-    expect(card.querySelector('[data-testid^="view-question-pick-"]'), 'no numbers at rest').toBeNull()
-    fireEvent.click(q(card, 'view-question-toggle')!)
-    expect(visible(card).map((e) => e.textContent)).toEqual(qs.slice(0, n))
-    expect([...card.querySelectorAll('[data-testid^="view-question-pick-"]')].map((b) => b.textContent)).toEqual(qs.slice(0, n).map((_, k) => String(k + 1)))
-    expect([...card.querySelectorAll('[data-testid="view-question-list"] > li')].map((li) => li.getAttribute('aria-current'))).toEqual(qs.slice(0, n).map((_, k) => (k === 0 ? 'step' : null)))
-    expect(card.querySelector('[data-testid="view-question-dashes"], [data-testid^="view-question-dash-"]')).toBeNull()
-    expect(card.textContent).not.toMatch(/answered|\d+ of \d+/)
-    expect(card.className).toContain('border-info/30') // Olumi\'s card: a token at opacity, no new colour (CHANGED 18 Nov: was border-info/40 on a bg-info/10 fill)
+    expect(card.querySelectorAll('[data-view^="model.coaching_questions"]')).toHaveLength(1)
+    expect(q(card, 'view-model-question-text')?.textContent).toBe(chatQuestionsOf(view.model)[0]!.text)
+    expect(q(card, 'view-question-answer')).not.toBeNull()
+    for (const id of ['view-question-toggle', 'view-question-list', 'view-question-skip', 'view-chat-foot-asks']) {
+      expect(q(c, id)).toBeNull()
+    }
+    expect(card.className).toContain('border-info/30')
   })
-  it('W3: the panel list is every served question; the cards keep the first three with the same numbers (chatQuestionsOf = chatQuestionsAllOf, first three)', () => {
+  it('the reader keeps Core’s ordering and the cards retain the first three (chatQuestionsOf = chatQuestionsAllOf, first three)', () => {
     const view = asked()
     view.model!.coaching_questions = ['First?', 'Second?', 'Third?', 'Fourth?', 'Fifth?']
     const all = chatQuestionsAllOf(view.model), three = chatQuestionsOf(view.model)
@@ -420,39 +376,17 @@ describe('7. Olumi\'s question: ONE at a time, the rest behind it', () => {
     expect(three).toEqual(all.slice(0, 3))
     expect(chatQuestionsAllOf(null)).toEqual([]) // CONTRAST: no model, no questions
   })
-  it('Skip (a neutral icon) and a number each choose a question; neither earns anything: the count stays "N left to check"; the last has no Skip (CONTRAST: a single question draws "1 left to check" and no numbers)', () => {
-    const view = asked(), n = chatQuestionsAllOf(view.model).length, left = `${n} left to check`
-    const c = mount(view)
-    const card = open(q(c, 'view-model-question')!)
-    const current = () => [...card.querySelectorAll('[data-testid="view-question-list"] > li')].findIndex((li) => li.getAttribute('aria-current') === 'step')
-    const skip = q(card, 'view-question-skip')!
-    expect(skip.textContent).toBe('')
-    expect(tipWords(skip)).toBe('Skip')
-    expect(skip.className.split(/\s+/)).toContain('text-text-light')
-    fireEvent.click(skip)
-    expect([current(), q(card, 'view-question-count')!.textContent]).toEqual([1, left])
-    fireEvent.click(q(card, `view-question-pick-${n - 1}`)!)
-    expect([current(), q(card, 'view-question-count')!.textContent]).toEqual([n - 1, left])
-    expect(q(card, 'view-question-skip')).toBeNull()
-    fireEvent.click(q(card, 'view-question-pick-0')!)
-    expect(current()).toBe(0)
-    cleanup()
-    const one = asked(); one.model!.coaching_questions = [one.model!.coaching_questions![0]!]
-    const c1 = mount(one)
-    open(q(c1, 'view-model-question')!)
-    // CHANGED (buddy, 24 Nov): a single question says its count too; still no numbers and no Skip.
-    expect([q(c1, 'view-question-count')!.textContent, q(c1, 'view-question-skip'), c1.querySelector('[data-testid^="view-question-pick-"]')]).toEqual(['1 left to check', null, null])
-  })
-  it('"Use this" is green and drawn only once words are typed; it sends the person\'s answer ALONE (never core\'s question as theirs) through the conversation\'s own message write, then moves on; the method icons are neutral and send nothing', async () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 154)
+  it('Answer sends the person’s words alone through the existing message write', async () => {
     const bodies: string[] = []
     setTeamFetch((async (_u: unknown, init?: RequestInit) => { bodies.push(String(init?.body ?? '')); return new Response('{}', { status: 201 }) }) as never)
     const view = asked(), qs = view.model!.coaching_questions!
     const c = mount(view)
-    const card = open(q(c, 'view-model-question')!)
-    expect(q(card, 'view-question-use')).toBeNull() // CHANGED 18 Nov (audit chat-2): was drawn disabled; now absent until words are typed
+    const card = q(c, 'view-model-question')!
+    expect((q(card, 'view-question-use') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'By the end of June' } })
     const use = q(card, 'view-question-use') as HTMLButtonElement
-    expect(use.textContent).toBe('Use this')
+    expect(use.textContent).toBe('Answer')
     expect(use.disabled).toBe(false)
     expect(use.className).toContain('bg-success')
     expect(use.className).toContain('text-text-header')
@@ -468,48 +402,55 @@ describe('7. Olumi\'s question: ONE at a time, the rest behind it', () => {
     expect(sent[0]).not.toContain(qs[0]!.slice(0, 20))
     expect((JSON.parse(sent[0]!) as { text?: string }).text).toBe('By the end of June')
   })
-  it('ONE ANSWER PATH (CONTRACT §3, Paul 00:10Z): a question core sent typed at that place carries its id, and "Use this" posts …/answer bound to it, once; CONTRAST: without the typed question it is today\'s message', async () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 154)
+  it('ONE ANSWER PATH (CONTRACT §3, Paul 00:10Z): a question core sent typed at that place carries its id, and "Answer" posts …/answer bound to it, once; CONTRAST: without the typed question it is today\'s message', async () => {
     const calls: { url: string; body: string }[] = []
     setTeamFetch((async (u: unknown, init?: RequestInit) => { calls.push({ url: String(u), body: String(init?.body ?? '') }); return new Response('{}', { status: 201 }) }) as never)
     const view = asked(), qs = view.model!.coaching_questions!
     ;(view.model as unknown as { questions: unknown[] }).questions = qs.map((text, i) => ({ id: `qid${i}`, text, target: null, role: null, unit: null }))
-    let card = open(q(mount(view), 'view-model-question')!)
+    let card = q(mount(view), 'view-model-question')!
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'Twelve weeks' } })
-    await act(async () => { fireEvent.click(q(card, 'view-question-use')!) })
+    let op: string | undefined
+    await act(async () => {
+      fireEvent.click(q(card, 'view-question-use')!)
+      op = useViewChat.getState().ops.get(`${useViewStore.getState().uuid}\u0000answer:qid0\u0000Twelve weeks`)
+    })
     await vi.waitFor(() => expect(calls.some((c) => c.body.includes('Twelve weeks'))).toBe(true))
     const mine = calls.filter((c) => c.body.includes('Twelve weeks'))
+    expect(op).toEqual(expect.any(String))
+    expect(mine.map((c) => JSON.parse(c.body).op)).toEqual([op])
     expect(mine.map((c) => [c.url.endsWith('/answer'), (JSON.parse(c.body) as { question_id?: string }).question_id])).toEqual([[true, 'qid0']])
     cleanup(); calls.length = 0; useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null, armed: null }); resetDrafts()
-    card = open(q(mount(asked()), 'view-model-question')!)
+    card = q(mount(asked()), 'view-model-question')!
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'Twelve weeks' } })
     await act(async () => { fireEvent.click(q(card, 'view-question-use')!) })
     await vi.waitFor(() => expect(calls.some((c) => c.body.includes('Twelve weeks'))).toBe(true))
     expect(calls.filter((c) => c.body.includes('Twelve weeks')).map((c) => [c.url.endsWith('/messages'), (JSON.parse(c.body) as { question_id?: string }).question_id ?? null])).toEqual([[true, null]])
   })
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 154)
   it('ONE ANSWER PATH, bound at the draft (Codex ROOT 01:20Z): a draft typed for core\'s question X never goes out under a new question Y at the same place with the same words; Y\'s box starts empty and its answer carries Y\'s id', async () => {
     const calls: { url: string; body: string }[] = []
     setTeamFetch((async (u: unknown, init?: RequestInit) => { calls.push({ url: String(u), body: String(init?.body ?? '') }); return new Response('{}', { status: 201 }) }) as never)
     const view = asked(), qs = view.model!.coaching_questions!
     ;(view.model as unknown as { questions: unknown[] }).questions = qs.map((text, i) => ({ id: `qX${i}`, text, target: null, role: null, unit: null }))
     const c = mount(view)
-    let card = open(q(c, 'view-model-question')!)
+    let card = q(c, 'view-model-question')!
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: '12' } })
     // Core re-mints the question at the same place with the same words (e.g. its target's unit changed): a new typed id.
     const next = structuredClone(view)
     ;(next.model as unknown as { questions: unknown[] }).questions = qs.map((text, i) => ({ id: `qY${i}`, text, target: null, role: null, unit: null }))
     act(() => { useViewStore.setState({ view: next } as never) })
     card = q(c, 'view-model-question')!
-    if (q(card, 'view-question-answer') === null) open(card)
     expect((q(card, 'view-question-answer') as HTMLTextAreaElement).value).toBe('')
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: '14' } })
     await act(async () => { fireEvent.click(q(card, 'view-question-use')!) })
     await vi.waitFor(() => expect(calls.some((x) => x.url.endsWith('/answer'))).toBe(true))
     expect(calls.filter((x) => x.url.endsWith('/answer')).map((x) => [(JSON.parse(x.body) as { question_id: string; text: string }).question_id, (JSON.parse(x.body) as { text: string }).text])).toEqual([['qY0', '14']])
   })
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 153)
   it('a draft belongs to one question of one scenario: core rewriting the question, or another scenario at the same place, shows an empty box (CONTRAST: the same question keeps its draft)', () => {
     const view = asked(), qs = view.model!.coaching_questions!
     const c = mount(view)
-    open(q(c, 'view-model-question')!)
     const box = () => q(q(c, 'view-model-question')!, 'view-question-answer') as HTMLTextAreaElement
     fireEvent.change(box(), { target: { value: 'By the end of June' } })
     act(() => useViewStore.setState({ view: { ...view, chat: [...view.chat] } }))
@@ -519,7 +460,6 @@ describe('7. Olumi\'s question: ONE at a time, the rest behind it', () => {
     act(() => useViewStore.setState({ view }))
     expect(box().value).toBe('By the end of June') // the first question again: its own draft
     act(() => useViewStore.setState({ view: { ...view, id: 's_another0000' } }))
-    open(q(c, 'view-model-question')!) // a new scenario is a new card, closed at rest
     expect(box().value).toBe('') // another scenario: nothing carried over
     expect(draftKeyOf('s_a', { key: 'c:0', text: 'x' })).not.toBe(draftKeyOf('s_b', { key: 'c:0', text: 'x' }))
   })

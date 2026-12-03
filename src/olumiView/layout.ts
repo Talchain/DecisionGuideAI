@@ -1336,8 +1336,8 @@ export function readingHeadingOf(marks: NonNullable<View['proposal']>['marks'], 
 }
 
 /** Every question the View serves, in core's order (trial questions, then core's check-first-ordered `model.questions`, else the coaching
- *  texts), each keeping its exact path even when another question is blank. The chat panel lists all of them (W3, 24 Nov). */
-export function chatQuestionsAllOf(model: ViewModel | null | undefined) {
+ *  texts), each keeping its exact path even when another question is blank. */
+export function chatQuestionsAllOf(model: Pick<ViewModel, 'trial_questions' | 'questions' | 'coaching_questions'> | null | undefined) {
   const trial = (model?.trial_questions ?? []).flatMap((t, at) => t.title === '' ? [] : [{
     key: 't:' + t.id, view: 'model.trial_questions.' + at + '.title', text: t.title, id: t.id, edit: t.edit, answers: null as string | null, choices: null,
   }])

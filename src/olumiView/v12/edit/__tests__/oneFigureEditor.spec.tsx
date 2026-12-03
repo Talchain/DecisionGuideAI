@@ -14,6 +14,7 @@ import { linkIdOf } from '../../../layout'
 import type { ContextTarget } from '../../../../canvas/contextMenu/types'
 import { ViewCard } from '../../../../canvas/nodes/ViewCardNode'
 import { ViewModelTab } from '../../../ViewModelTab'
+import { OlumiAsksBlock } from '../../chat/OlumiAsksBlock'
 import { ViewChances } from '../../../ViewChances'
 import { ASIDE_WORDS, FigureEdit, useAsideEdit } from '../../../FigureEdit'
 import { resetModelTab } from '../../../model/state'
@@ -64,7 +65,7 @@ const FIELDS: Record<'plain' | 'risk' | 'link', string[]> = { plain: ['typed'], 
 type Kind = keyof typeof FIELDS
 const IDS: Record<Kind, string> = { plain: PLAIN, risk: RISK, link: LINK_ID }
 /** Every figure field the page could draw: the Value row's, the pop-over's, the small form's, the Model tab's. */
-const ANY_FIGURE_INPUT = 'input[data-testid^="inspector-figure-"], input[data-testid^="view-figure-typed"], input[data-testid^="lane-edit-"], input[data-model-editor-input]'
+const ANY_FIGURE_INPUT = 'input[data-testid^="inspector-figure-"], input[data-testid^="view-figure-typed"], input[data-testid^="view-question-typed"], input[data-testid^="lane-edit-"], input[data-model-editor-input]'
 const ANY_OTHER_EDITOR = '[data-figure-edit-panel], [data-testid="lane-edit-form"], [data-model-editor]'
 
 /** The one editor is the one Value row of that item, inside the details panel, its first field focused. */
@@ -282,6 +283,32 @@ describe('surfaces step 5: the other controls that open a figure editor ask for 
     render(<FigureEdit id={PLAIN} edit={null} place="view-aim" opener={<span data-testid="words">What target would you set?</span>} />)
     expect(screen.getByTestId('words')).toBeInTheDocument()
     expect(screen.queryByTestId(`view-aim-edit-${PLAIN}`)).toBeNull()
+  })
+
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 29)
+  it('answers a trial question with one inline editor and the existing figure write', async () => {
+    const current = useViewStore.getState().view!
+    const edit = cardOf(PLAIN).figure!.edit!
+    const question = 'How many customers do you start with?'
+    install({ ...current, model: { ...current.model!, trial_questions: [{ id: PLAIN, title: question, edit, text: '', answer: true, unknown: null }] } })
+    render(<><OlumiAsksBlock scope={current.id} held={false} visible onAnswer={async () => { throw new Error('expected the figure write') }} /><Layer /></>)
+    const panel = screen.getByRole('region', { name: 'Olumi asks' })
+    const field = screen.getByTestId(`view-question-typed-${PLAIN}`)
+    expect(panel).toContainElement(field)
+    expect(screen.getAllByText(question, { exact: true })).toHaveLength(1)
+    expect(document.querySelectorAll(ANY_FIGURE_INPUT)).toHaveLength(1)
+    fireEvent.change(field, { target: { value: '150 to 400' } })
+
+    act(() => { useLaneInspector.getState().openFigure({ kind: 'card', id: PLAIN }) })
+    expectOne('plain')
+    act(() => { useLaneInspector.getState().dismiss(true) })
+    expect(screen.getByTestId(`view-question-typed-${PLAIN}`)).toHaveValue('150 to 400')
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0]).toMatchObject({
+      path: `/api/scenarios/${SID}/edit`,
+      body: { base: current.model!.edit_base, quantity: PLAIN, typed: '150 to 400', op: expect.any(String) },
+    })
   })
 
   it('S5-12 set aside and edit: Olumi\'s pending change is set aside first, then the Value row opens with that said, and Set posts on the base core returned', async () => {
