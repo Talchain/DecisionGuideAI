@@ -205,25 +205,22 @@ describe('V12 Simple faces', () => {
     expect(container.querySelector('[data-chance-dots]')).toBeNull()
   })
 
-  it('S2c (R6) an option with no chance is ONE quiet line in core\'s own words, its long reason the hover: no "?", no "Why not", no empty track, no zero', async () => {
+  it('S2c an option with no chance has no result row, with or without a next step', () => {
     const base = card('broader_entry')
     const why = 'The chance is not worked out: in 170 samples a figure went outside what it can be, such as below zero.'
     const add = 'Give a value for the first cheque'
     const withheld = { ...base, headline: { ...base.headline!, state: 'none' as const, text: 'No chance yet', why, title: why, range: null, add } }
     const { container } = render(<SimpleFace card={withheld} model={model} noted={false} />)
-    const face = container.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-    expect(face.textContent).toBe('')
-    expect(face.querySelector('[data-face-mark="chance"]')).not.toBeNull()
-    expect((await tipOf(face)).split('\n').slice(0, 3)).toEqual([add, why, add])
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(container.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     expect(container.querySelector('summary'), 'no "Why not"').toBeNull()
     expect(container.querySelector('.ok-empty, [data-testid$="-empty-bar"]'), 'no dashed empty track at rest').toBeNull()
     expect(container.textContent, 'no "?" and no figure drawn for what is unknown').not.toMatch(/\?|0%/)
-    expect(face.className).not.toContain('line-clamp')
     // CONTRAST: core sends no next step: its headline\'s own text.
     const bare = { ...withheld, headline: { ...withheld.headline, add: null } }
     const b = render(<SimpleFace card={bare} model={model} noted={false} />).container
-    expect(b.querySelector('[data-simple-face="no-chance"]')!.textContent).toBe('')
-    expect((await tipOf(b.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!)).split('\n').slice(0, 2)).toEqual(['No chance yet', why])
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(b.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
   })
 
   it('S4 a figure with a modelled band is one range bar per option on one axis, inside 0 to 100', () => {
@@ -270,13 +267,12 @@ describe('V12 Simple faces', () => {
     expect(empty.querySelector('[data-simple-face="figure"]')).toBeNull()
   })
 
-  it('S6 a withheld chance puts its reason in hover and uses an empty outline', async () => {
+  it('S6 a withheld chance without rows draws no result mark', () => {
     const opt = card('broader_entry')
     const built = { ...opt, headline: { ...opt.headline!, state: 'none' as const, why: 'A figure is missing' }, rows: [] }
     const { container } = render(<SimpleFace card={built as never} model={model} noted={false} />)
-    const f = container.querySelector('[data-simple-face="no-chance"]')!
-    expect(await tipOf(f as HTMLElement)).toContain('A figure is missing')
-    expect(f.querySelector('[data-face-mark="chance"]')).not.toBeNull()
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(container.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     expect(container.querySelector('[data-chance-dots], .ok-track')).toBeNull()
   })
 

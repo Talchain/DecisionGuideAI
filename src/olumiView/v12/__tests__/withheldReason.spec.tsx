@@ -316,7 +316,7 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     expectRing()
   })
 
-  it('(d) preserves the Simple mark and hover while the existing status and stop control the ring', async () => {
+  it('(d) the Simple card controls the ring and keeps other results on its existing stop', async () => {
     const { view, card, row } = headlineFixture()
     const untouched = structuredClone(card)
     row.blocked_by = []
@@ -327,15 +327,14 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     rerender(simple(view, card))
     expect(container.textContent).toBe(text)
     expect(classes(container)).toEqual(beforeClasses)
-    const status = container.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
     const stop = container.querySelector<HTMLElement>('[data-simple-card]')!
-    expect(status.tabIndex).toBe(0)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(stop.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     expect(stop.tabIndex).toBe(0)
-    fireEvent.pointerEnter(status)
+    fireEvent.pointerEnter(stop)
     expectRing('sales_target')
-    fireEvent.pointerLeave(status)
+    fireEvent.pointerLeave(stop)
     expectRing()
-    expect(await tipOf(status)).toContain(card.headline!.why)
     act(() => stop.focus())
     expectRing('sales_target')
     act(() => stop.blur())
@@ -344,15 +343,19 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     expectRing()
   })
 
-  it('(d) keeps the mark keyboard-accessible without a second card stop', () => {
+  it('(d) keeps the ring keyboard-accessible on the card when there are no other results', () => {
     const { view, card } = headlineFixture()
     card.rows = [card.rows[0]!]
     const { container } = render(simple(view, card))
     const stop = container.querySelector<HTMLElement>('[data-simple-card]')!
-    const status = container.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-    expect(stop.hasAttribute('tabindex')).toBe(false)
-    expect(status.tabIndex).toBe(0)
-    fireEvent.click(status)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(stop.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
+    expect(stop.tabIndex).toBe(0)
+    act(() => stop.focus())
+    expectRing('sales_target')
+    act(() => stop.blur())
+    expectRing()
+    fireEvent.click(stop)
     expectRing('sales_target')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expectRing()
@@ -384,13 +387,15 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     expect(detailed.textContent).toBe(baseline)
     expect(simpleWithRefs.textContent).toBe(simpleBase)
     fireEvent.pointerEnter(at(detailed, `${card.id}.headline.text`))
-    fireEvent.pointerEnter(simpleWithRefs.querySelector('[data-simple-face="no-chance"]')!)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    fireEvent.pointerEnter(simpleWithRefs.querySelector('[data-simple-card]')!)
     expect(ring).not.toHaveBeenCalled()
     // Positive contrast makes this case fail on the base as well.
     row.blocked_by = [figure('sales_target'), ...row.blocked_by]
     cleanup()
     const positive = render(simple(view, card)).container
-    fireEvent.pointerEnter(positive.querySelector('[data-simple-face="no-chance"]')!)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    fireEvent.pointerEnter(positive.querySelector('[data-simple-card]')!)
     expectRing('sales_target')
   })
 

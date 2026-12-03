@@ -101,14 +101,16 @@ describe('Core’s value words on the Simple card face', () => {
     expect(occurrences(authorMark(face)?.getAttribute('aria-label'), option.author!.text)).toBe(1)
   })
 
-  it('H4b (face): Core’s withheld sentence appears once on the no-chance mark', () => {
+  it('H4b: Core’s withheld sentence appears once in the Sheet', () => {
     const why = 'No chance yet: the goal has no target to meet.'
     const card = { ...option, headline: { ...option.headline!, state: 'none' as const, text: 'No chance yet', title: why, why: null } }
     const face = faceOf(card)
-    const state = face.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-    const tip = faceTip(state)
-    expect(tip).toHaveTextContent(why)
-    expect(occurrences(`${face.textContent} ${tip?.textContent ?? ''}`, why)).toBe(1)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(face.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
+    expect(face).not.toHaveTextContent(why)
+    const sheet = pin(card)
+    expect(part(sheet, 'lane-inspector-basis')).toHaveTextContent(why)
+    expect(occurrences(sheet?.textContent, why)).toBe(1)
     expect(face.querySelector('[data-simple-chance]')).toBeNull()
   })
 

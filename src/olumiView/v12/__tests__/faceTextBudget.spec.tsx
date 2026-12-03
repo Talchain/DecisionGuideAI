@@ -177,6 +177,10 @@ function measureCard(sample: CardCase, witness?: string): Measurement {
     const title = rendered.getByTestId('node-title')
     expect(root).toHaveAttribute('data-simple-compact')
     if (witness !== undefined) expect(root.querySelector(witness)).not.toBeNull()
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    if (sample.fixture === 'studio withheld') {
+      expect(root.querySelector('[data-simple-card] :is([data-simple-state], [data-face-mark="chance"])')).toBeNull()
+    }
     if (sample.row === 'notcounted') expect(root.querySelector('.ok-face-mark-track, [data-face-mark="bound"], .ok-pill.ok-bound')).toBeNull()
     // The option letter is drawn by CSS, outside the DOM text.
     const optionLetter = sample.family === 'option' ? root.querySelector('[data-option-letter]')?.getAttribute('data-option-letter') ?? '' : ''
@@ -214,7 +218,8 @@ function assertWithinBudget(card: Measurement): void {
 const witnesses: Record<Exclude<Face['row'], 'notcounted'>, string> = {
   chance: '[data-simple-chance]',
   fixed: '[data-simple-face="fixed"]',
-  noresult: '[data-simple-state] [data-face-mark="chance"]',
+  // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+  noresult: '[data-simple-card] [data-simple-foot]',
   shared: '[data-simple-no-chance-once] [data-face-mark="chance"]',
   value: '[data-simple-face="figure"]',
   range: '[data-testid="range-bar"] [data-testid="range-point"]',

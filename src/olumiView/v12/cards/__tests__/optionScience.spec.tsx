@@ -1,4 +1,3 @@
-import { tipOf } from '../../../__tests__/tipHelpers'
 import { readFileSync } from 'node:fs'
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import { cleanup, render } from '@testing-library/react'
@@ -66,6 +65,7 @@ function draw(view: View, level: Level): HTMLElement {
 beforeEach(() => { window.localStorage.clear(); useSimpleLevel.setState({ levels: {} }) })
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
   setDefaultLevel('simple')
   useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' })
   useMe.setState({ me: null, status: 'none' })
@@ -80,14 +80,16 @@ describe.each(['simple', 'working'] as const)('%s option face', (level) => {
     expect(face.textContent).not.toContain(crossing.line)
   })
 
-  it('leaves the Run’s withheld explanation out of the face and keeps the row’s own words', async () => {
+  it('leaves the Run’s withheld explanation out of the face and keeps the Detailed row’s words', () => {
+    if (level === 'simple') vi.stubEnv('VITE_OLUMI_CORE', '1')
     const { view, run, card } = pricing()
     withhold(card)
     setSilences(run, silence({ option: OPTION }))
     const face = draw(view, level)
     if (level === 'simple') {
       expect(face.textContent).not.toContain(WITHHELD)
-      expect(await tipOf(face.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!)).toContain(WITHHELD)
+      // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+      expect(face.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     } else {
       expect(face.textContent).toContain(WITHHELD)
     }
@@ -95,13 +97,15 @@ describe.each(['simple', 'working'] as const)('%s option face', (level) => {
     expect(face.querySelector(SCIENCE)).toBeNull()
   })
 
-  it('keeps the withheld row’s own break-even detail', async () => {
+  it('keeps the withheld row’s own break-even detail on Detailed', () => {
+    if (level === 'simple') vi.stubEnv('VITE_OLUMI_CORE', '1')
     const { view, card, crossing } = pricing()
     withhold(card, { tips_face: TIPS_FACE, tips: TIPS })
     const face = draw(view, level)
     if (level === 'simple') {
       expect(face.textContent).not.toContain(TIPS_FACE)
-      expect(await tipOf(face.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!)).toContain(TIPS)
+      // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+      expect(face.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     } else {
       expect(face.querySelector('[data-row-below="tips"][data-view="' + OPTION + '.rows.0.tips"]')?.textContent).toContain(TIPS)
     }

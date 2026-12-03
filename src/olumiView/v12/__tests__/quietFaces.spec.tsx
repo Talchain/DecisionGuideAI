@@ -53,7 +53,8 @@ const sharedModel: ViewModel = {
 }
 
 const cardModel = (card: ViewCard, current: ViewModel) => ({ ...current, cards: current.cards.map((c) => c.id === card.id ? card : c) })
-const drawSimple = (card: ViewCard, current: ViewModel) => render(<SimpleFace card={card} model={cardModel(card, current)} noted={false} />).container
+const drawSimple = (card: ViewCard, current: ViewModel, olumiLook = false) =>
+  render(<SimpleFace card={card} model={cardModel(card, current)} noted={false} olumiLook={olumiLook} />).container
 const drawFar = (card: ViewCard, current: ViewModel) => {
   useCanvasStore.setState({ lodRung: 'line' })
   useViewStore.setState({ view: { ...studio, model: cardModel(card, current) } })
@@ -64,6 +65,7 @@ const drawFar = (card: ViewCard, current: ViewModel) => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
   useCanvasStore.setState({ lodRung: 'full' })
   useViewStore.setState({ view: null })
 })
@@ -94,8 +96,17 @@ const cases = [
 ]
 
 describe.each(cases)('$name', ({ card, model, shape, words, hidden }) => {
-  it('shows a decorative mark and moves the words to its Simple hover', () => {
-    const face = drawSimple(card, model)
+  it('draws the appropriate Simple face for this state', () => {
+    if (card === withheld) vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const face = drawSimple(card, model, card === withheld)
+    if (card === withheld) {
+      const body = face.querySelector('[data-simple-card]')!
+      // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+      expect(Array.from(body.children)).toEqual([body.querySelector('[data-simple-foot]')])
+      expect(body.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
+      for (const sentence of hidden) expect(body.textContent).not.toContain(sentence)
+      return
+    }
     const mark = face.querySelector<HTMLElement>(`[data-face-mark="${shape}"]`)!
     expect(mark).toHaveAttribute('aria-hidden', 'true')
     expect(mark.textContent).toBe('')

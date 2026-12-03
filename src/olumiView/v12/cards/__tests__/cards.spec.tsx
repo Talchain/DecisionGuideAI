@@ -73,7 +73,7 @@ const imgOf = (mark: HTMLElement): HTMLElement => (mark.getAttribute('role') ===
 const faceOf = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-core-card="${id}"]`)!
 
 beforeEach(() => { window.localStorage.clear(); useSimpleLevel.setState({ levels: {} }) })
-afterEach(() => { cleanup(); setDefaultLevel('simple'); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useMe.setState({ me: null, status: 'none' }) })
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); setDefaultLevel('simple'); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useMe.setState({ me: null, status: 'none' }) })
 
 describe.each(['SimpleFace', 'Detailed ViewCard'] as const)('%s goal measure line', (face) => {
   const goal = cardOf(ASKED, 'sell_360')
@@ -341,19 +341,21 @@ describe('an option with no chance says what is missing in one quiet line (R6, 1
     expect(face.textContent, 'unknown is never drawn as zero').not.toMatch(/\?|0%/)
   })
 
-  it('W2 Simple: an empty outline with the reason and next step in hover', () => {
-    const face = draw(ASKED, o.id, 'simple').querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-    expect(face.textContent).toBe('')
-    expect(face.querySelector('[data-face-mark="chance"]')).not.toBeNull()
-    expect(hover(face)).toContain(`${h.why}\n${h.add}`)
+  it('W2 Simple: the card with a reason and next step has no result row', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const face = faceOf(draw(ASKED, o.id, 'simple'), o.id)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(face.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
     expect(face.querySelector(gone)).toBeNull()
     expect(face.textContent).not.toContain(h.text)
   })
 
-  it('W3 without a next step, the hover keeps Core’s headline words', () => {
+  it('W3 without a next step, Simple still omits the result row', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const bare = { ...o, headline: { ...h, why: null, title: '', add: null } } as ViewCard
     const face = render(<SimpleFace card={bare} model={ASKED.model} noted={false} />).container
-    expect([face.querySelector(`[data-simple-state="${o.id}"]`)?.textContent, hover(face.querySelector<HTMLElement>(`[data-simple-state="${o.id}"]`)!)]).toEqual(['', [h.text, h.text].join('\n')])
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(face.querySelector('[data-simple-state], [data-face-mark="chance"]')).toBeNull()
     cleanup()
     const chance = cardOf(FACE, 'second_oven')
     expect(chance.headline!.state).toBe('chance')
@@ -701,12 +703,12 @@ describe('where every option waits for one shared reason, it is said once, on th
     expect(hover(aim as HTMLElement)).toContain(shared.text)
     for (const id of OPTIONS) { cleanup(); expect(draw(APP, id, 'simple').querySelector(`[data-simple-state="${id}"]`), `${id} does not repeat it`).toBeNull() }
   })
-  it('N2 CONTRAST: an option with a step of its own, an aim that is not the headline\'s, and a model where not every option waits keep each option\'s own line', () => {
+  it('N2 an option’s own step prevents a shared aim mark and Simple omits the option result row', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const own = withCard(APP, { ...cardOf(APP, OPTIONS[1]!), headline: { ...cardOf(APP, OPTIONS[1]!).headline!, add: 'Add a figure for the delay' } })
     expect(sharedNoChanceOf(own.model!, AIM)).toBeNull()
-    const mark = draw(own, OPTIONS[0]!, 'simple').querySelector<HTMLElement>('[data-simple-state]')!
-    expect(mark.textContent).toBe('')
-    expect(hover(mark)).toContain(cardOf(APP, OPTIONS[0]!).headline!.text)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(draw(own, OPTIONS[0]!, 'simple').querySelector('[data-simple-state], [data-simple-card] [data-face-mark="chance"]')).toBeNull()
     cleanup()
     expect(draw(own, AIM, 'simple').querySelector('[data-simple-no-chance-once]')).toBeNull()
     expect(sharedNoChanceOf(APP.model!, 'protect_user_trust')).toBeNull()

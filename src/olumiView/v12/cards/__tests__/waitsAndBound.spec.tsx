@@ -21,26 +21,26 @@ const modelWith = (per: (c: ViewCard, i: number) => ViewCard): ViewModel => {
 }
 const CORE_ONCE = modelWith((c) => waiting(c, ['gain'], ''))
 const options = (m: ViewModel) => m.cards.filter((c) => c.family === 'option')
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllEnvs() })
 
 describe('a waits item every option shares: core says it once (core 0f85bc3d), the options draw what core sent', () => {
-  it('W1 core sends the shared item on no option: each option has its own headline hover', async () => {
+  it('W1 options waiting on the same item omit the result row', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     for (const o of options(CORE_ONCE)) {
       const { container } = render(<SimpleFace card={o} model={CORE_ONCE} noted={false} />)
-      const line = container.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-      expect(line.textContent).toBe('')
-      expect(await tipOf(line)).toContain(o.headline!.text)
+      // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+      expect(container.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
       expect(container.textContent).not.toContain('Still unresolved')
       cleanup()
     }
   })
-  it('W2 CONTRAST: an option that still carries its own `add` line keeps it whole in hover', async () => {
+  it('W2 an option with its own next step also omits the result row', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const own = modelWith((c, i) => (i === 1 ? waiting(c, ['gain'], ADD) : waiting(c, ['gain'], '')))
     const o = options(own)[1]!
     const { container } = render(<SimpleFace card={o} model={own} noted={false} />)
-    const line = container.querySelector<HTMLElement>('[data-simple-face="no-chance"]')!
-    expect(line.textContent).toBe('')
-    expect(await tipOf(line)).toContain(ADD)
+    // CHANGED BY DESIGN (no empty bar on an option with no result, Paul 3 Dec)
+    expect(container.querySelector('[data-simple-face="no-chance"], [data-face-mark="chance"]')).toBeNull()
   })
 })
 
