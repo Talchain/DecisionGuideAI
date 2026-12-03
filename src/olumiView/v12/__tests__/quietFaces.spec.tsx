@@ -98,6 +98,16 @@ const cases = [
 describe.each(cases)('$name', ({ card, model, shape, words, hidden }) => {
   it('draws the appropriate Simple face for this state', () => {
     if (card === withheld) vi.stubEnv('VITE_OLUMI_CORE', '1')
+    if (shape === 'track') {
+      vi.stubEnv('VITE_OLUMI_CORE', '1')
+      const body = drawSimple(card, model, true).querySelector('[data-simple-card]')!
+      // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+      expect(body.querySelector('[data-simple-face="pending"], [data-simple-face="no-figure"], [data-face-mark]')).toBeNull()
+      expect(Array.from(body.children)).toEqual(Array.from(body.querySelectorAll('[data-simple-foot]')))
+      for (const sentence of hidden) expect(body.textContent).not.toContain(sentence)
+      cleanup()
+      vi.stubEnv('VITE_OLUMI_CORE', '0')
+    }
     const face = drawSimple(card, model, card === withheld)
     if (card === withheld) {
       const body = face.querySelector('[data-simple-card]')!

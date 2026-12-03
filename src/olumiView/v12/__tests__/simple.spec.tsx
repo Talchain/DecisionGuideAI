@@ -253,17 +253,18 @@ describe('V12 Simple faces', () => {
     expect(bandAxisOf(near, model)!.min).toBe('0')
   })
 
-  it('S4c an unsized figure uses an empty track', () => {
-    const q = face('profitability').container.querySelector<HTMLElement>('[data-simple-face="no-figure"]')!
-    expect(q.querySelector('[data-face-mark="track"]')).not.toBeNull()
-    expect(q.textContent).toBe('')
+  it('S4c an unsized figure has no track row', () => {
+    const q = face('profitability').container
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(q.querySelector('[data-simple-face="no-figure"], [data-face-mark]')).toBeNull()
   })
 
-  it('S5 a stated figure shows core\'s words on one line; a figure with no value is a dashed empty bar', () => {
+  it('S5 a stated figure shows Core’s words on one line and an unsized figure has no value row', () => {
     const { container } = face('starting_customers')
     expect(container.querySelector('[data-simple-face="figure"]')!.textContent).toBe(card('starting_customers').figure!.text)
     const empty = face('profitability').container
-    expect(empty.querySelector('[data-simple-face="no-figure"]')).not.toBeNull()
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(empty.querySelector('[data-simple-face="no-figure"]')).toBeNull()
     expect(empty.querySelector('[data-simple-face="figure"]')).toBeNull()
   })
 

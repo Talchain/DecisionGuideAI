@@ -270,7 +270,10 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
       )
     }
   } else if (card.figure?.state === 'waits') {
-    state = { shape: 'track', title: waitingFigureWords(card), marks: { 'data-simple-face': 'pending', 'data-simple-pending': id } }
+    // The lane Sheet carries the wait and gap words. A shared aim mark still uses its existing wording.
+    if (!lane || shared !== null) {
+      state = { shape: 'track', title: waitingFigureWords(card), marks: { 'data-simple-face': 'pending', 'data-simple-pending': id } }
+    }
   } else if (figureRange(card) !== null) {
     // A figure with a range: core's own words for the figure first, at rest (UI reviewer #27, 17 Nov: testers read the axis end "50,000 GBP" as a £30,000
     // limit), coloured by whose it is as the plain figure line is; the range bar under it, its end labels the axis only. Nothing is worked out here.
@@ -286,7 +289,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
   } else if (hasFigure) {
     const estimate = card.olumi !== null && card.author?.by !== 'olumi'
     visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
-  } else if (card.figure != null) {
+  } else if (card.figure != null && (!lane || shared !== null)) {
     const gap = unsizedWords(card)
     if (gap !== null) state = { shape: 'track', title: gap, marks: { 'data-simple-face': 'no-figure', 'data-unsized': id, 'data-unsized-words': id } }
   }

@@ -365,10 +365,16 @@ describe('an option with no chance says what is missing in one quiet line (R6, 1
 })
 
 describe('a figure with no value yet, and one that waits', () => {
-  it('U1 the unsized input uses a track on Simple and keeps the gap in hover', () => {
+  it('U1 the lane omits the unsized row and the older look keeps Core’s gap words', () => {
     const GAP = [[ASKED, 'oven_price', 'not given yet · What would the second oven cost?'], [EU, 'profitability', 'not sized yet · Revenue per customer, margins, operating costs and the accounting treatment of expansion investment were not supplied.']] as const
     for (const [view, id, words] of GAP) {
       expect([cardOf(view, id).figure!.text, cardOf(view, id).figure!.title], 'precondition: no value, and core\'s own words for the gap').toEqual(['', words])
+      vi.stubEnv('VITE_OLUMI_CORE', '1')
+      const laneFace = draw(view, id, 'simple').querySelector('[data-simple-card]')!
+      // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+      expect(laneFace.querySelector('[data-simple-face="no-figure"], [data-unsized], [data-face-mark]')).toBeNull()
+      cleanup()
+      vi.stubEnv('VITE_OLUMI_CORE', '0')
       for (const level of ['working', 'simple'] as const) {
         const el = draw(view, id, level), quiet = el.querySelector<HTMLElement>(`[data-unsized="${id}"]`)!
         expect(el.querySelectorAll('[data-unsized]').length).toBe(1)
@@ -392,7 +398,8 @@ describe('a figure with no value yet, and one that waits', () => {
     expect(unsizedWords(cardOf(ASKED, 'base_sales'))).toBeNull()
   })
 
-  it('U3 pending: a calculated figure that waits on an input is core\'s own "waits on" words, never a headline figure and never over an empty track: Detailed as its status line, Simple as an empty track, its working closed', () => {
+  it('U3 a waiting figure has no row on the lane and keeps its status words in the older look', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
     const spend = cardOf(ASKED, 'spend')
     expect([spend.figure!.state, spend.figure!.text], 'precondition: core says it waits, in these words').toEqual(['waits', 'waits on: oven price'])
     const card = draw(ASKED, 'spend'), detailed = card.querySelector<HTMLElement>('[data-core-lead="spend"]')!
@@ -405,11 +412,24 @@ describe('a figure with no value yet, and one that waits', () => {
     expect(hover(simple)).toContain([spend.figure!.text, spend.figure!.title, ...needsOf(spend).needs.map((n) => n.label)].join('\n'))
     expect(el.querySelector('details.ok-steps-inline, [data-simple-below="spend"]'), 'the working is closed at rest').toBeNull()
     cleanup()
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const lane = draw(ASKED, 'spend', 'simple')
+    const laneFace = lane.querySelector('[data-simple-card]')!
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(laneFace.querySelector('[data-simple-face="pending"], [data-face-mark]')).toBeNull()
+    expect(lane.querySelector('details.ok-steps-inline, [data-simple-below="spend"]'), 'the working is closed at rest').toBeNull()
+    cleanup()
     expect(draw(ASKED, 'base_sales', 'simple').querySelector('[data-simple-face="pending"]'), 'CONTRAST: a stated figure').toBeNull()
   })
 
-  it('U3b a figure that waits without working still has the empty track and its hover', () => {
+  it('U3b a figure that waits without working also has no row on the lane', () => {
     const spend = cardOf(ASKED, 'spend'), view = withCard(ASKED, { ...spend, worked: null } as unknown as ViewCard)
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const laneFace = draw(view, 'spend', 'simple').querySelector('[data-simple-card]')!
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(laneFace.querySelector('[data-simple-face="pending"], [data-face-mark]')).toBeNull()
+    cleanup()
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
     const line = draw(view, 'spend', 'simple').querySelector<HTMLElement>('[data-simple-face="pending"]')!
     expect(line.querySelector('[data-face-mark="track"]')).not.toBeNull()
     expect(line.textContent).toBe('')
@@ -721,8 +741,18 @@ describe('descriptions in the Simple hover', () => {
   const DESC = 'A short description from core'
   const described = (v: View, id: string): View => withCard(v, { ...cardOf(v, id), description: DESC } as ViewCard)
 
-  it('adds the description after the waiting explanation', () => {
-    const el = draw(described(ASKED, 'spend'), 'spend', 'simple')
+  it('keeps the description on the card stop when the waiting row is omitted', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    const view = described(ASKED, 'spend')
+    const lane = draw(view, 'spend', 'simple')
+    const stop = lane.querySelector<HTMLElement>('[data-simple-card][data-simple-description="spend"]')!
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(stop.querySelector('[data-simple-pending], [data-face-mark]')).toBeNull()
+    expect(lane.textContent).not.toContain(DESC)
+    expect((await tipOnFocus(stop)).split('\n')[0]).toBe(DESC)
+    cleanup()
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
+    const el = draw(view, 'spend', 'simple')
     const mark = el.querySelector<HTMLElement>('[data-simple-pending]')!
     expect(mark.textContent).toBe('')
     expect(el.textContent).not.toContain(DESC)

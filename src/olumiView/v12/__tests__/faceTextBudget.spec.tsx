@@ -181,6 +181,10 @@ function measureCard(sample: CardCase, witness?: string): Measurement {
     if (sample.fixture === 'studio withheld') {
       expect(root.querySelector('[data-simple-card] :is([data-simple-state], [data-face-mark="chance"])')).toBeNull()
     }
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    if (sample.row === 'unsized' || sample.row === 'waits') {
+      expect(root.querySelector('[data-simple-card] :is([data-simple-face="no-figure"], [data-simple-face="pending"], [data-face-mark="track"])')).toBeNull()
+    }
     if (sample.row === 'notcounted') expect(root.querySelector('.ok-face-mark-track, [data-face-mark="bound"], .ok-pill.ok-bound')).toBeNull()
     // The option letter is drawn by CSS, outside the DOM text.
     const optionLetter = sample.family === 'option' ? root.querySelector('[data-option-letter]')?.getAttribute('data-option-letter') ?? '' : ''
@@ -224,8 +228,9 @@ const witnesses: Record<Exclude<Face['row'], 'notcounted'>, string> = {
   value: '[data-simple-face="figure"]',
   range: '[data-testid="range-bar"] [data-testid="range-point"]',
   bands: '[data-simple-band]',
-  unsized: '[data-unsized] [data-face-mark="track"]',
-  waits: '[data-simple-pending] [data-face-mark="track"]',
+  // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+  unsized: '[data-simple-card]',
+  waits: '[data-simple-card]',
   bound: '.ok-bound',
   question: '[data-ok-family="question"]',
 }
