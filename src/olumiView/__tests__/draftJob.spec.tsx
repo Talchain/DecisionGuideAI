@@ -18,7 +18,8 @@ import { useViewStore } from '../store'
 import { DRAFT_POLL_MS, POLL_MS, useViewPoll } from '../poll'
 import { useCanvasStore } from '../../canvas/store'
 import { ViewComposer, isDrafting, pendingBrief, useViewChat } from '../ViewChat'
-import { DraftingBoard, boardDraftOf } from '../DraftingBoard'
+import { boardDraftOf } from '../boardDraft'
+import { DraftingBoard } from '../DraftingBoard'
 import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { typography } from '../../styles/typography'
 
@@ -28,7 +29,7 @@ const SID_A = 's_00000000000a', UUID_A = '00000000-0000-4000-8000-00000000000a'
 const SID_B = 's_00000000000b', UUID_B = '00000000-0000-4000-8000-00000000000b'
 const STARTED = '2026-11-08T15:00:00.000Z'
 type Stage = 'reading' | 'building' | 'analysing'
-const WORDS: Record<Stage, string> = { reading: 'Reading the brief', building: 'Building the model', analysing: 'Running the analysis and guidance' }
+const WORDS: Record<Stage, string> = { reading: 'Brief saved', building: 'Building the model', analysing: 'Running the analysis and guidance' }
 /** The View of a scenario whose first draft (job 7) is running at `stage`; `done` is its View once the proposal landed. */
 const drafting = (sid: string, stage: Stage): View => ({ ...golden('pricing'), id: sid, you_id: '7', version: null, proposal: null, model: null, chat: [],
   draft: { status: 'drafting', reason: null, at: STARTED, job: 7, stage, words: WORDS[stage], started: STARTED } } as unknown as View)

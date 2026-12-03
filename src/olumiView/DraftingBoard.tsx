@@ -1,7 +1,7 @@
 /**
  * WHILE A BRIEF IS DRAFTING, THE BOARD SAYS SO, IN CORE'S WORDS (plan v3: the drafting state checked in a real browser; AI jobs, core API
  * v1.26, 8 Nov). Core accepts a brief at once and drafts it in the server; the View's `draft` carries the job's state. The empty board shows
- * `draft.words` verbatim (the stage while it runs, "Reading the brief" → "Building the model" → "Running the analysis and guidance"; the
+ * `draft.words` verbatim (the stage while it runs, "Brief saved" → "Building the model" → "Running the analysis and guidance"; the
  * plain reason when it failed or was lost), announced as a status. The board shows Core's stage words and Stop with no clock or stepping
  * shape (LP-1, reversing PL 4 Nov's seconds count). Nothing streams, nothing is
  * estimated, and no word here is the page's own but the Try again control. A failed or lost draft offers Try again: a new attempt on the
@@ -30,15 +30,9 @@ import { retryFirstDraw, useFirstDraw } from './canvas'
 import type { View } from './client'
 import { EARLY_FAILED, earlyOf } from './early'
 import { EarlyAnswer } from './EarlyAnswer'
-
-type Draft = NonNullable<View['draft']>
-
-/** The board shows a first draft that is running, or one that failed, was lost or was stopped before any model or proposal exists. */
-export const boardDraftOf = (view: View | null): Draft | null => {
-  const d = view?.draft ?? null
-  if (d === null || view === null || view.version !== null || view.proposal !== null || typeof d.words !== 'string') return null
-  return d.status === 'drafting' || d.status === 'failed' || d.status === 'lost' || d.status === 'stopped' ? d : null
-}
+import { ReviewCheck } from './ReviewCheckField'
+import { placeOf, reviewCheckKey } from './reviewCheck'
+import { boardDraftOf, type BoardDraft } from './boardDraft'
 
 /** Core's offer to build a model, where the board has nothing else to say: no model, no proposal and no draft, on the latest (never a past version). */
 export const boardOfferOf = (view: View | null): { label: string; title: string } | null =>
@@ -97,22 +91,32 @@ function BuildOffer({ offer, secondary }: { offer: { label: string; title: strin
   )
 }
 
-function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): JSX.Element {
+function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean }): JSX.Element {
   const view = useViewStore((s) => s.view)
   const brief = view?.brief ?? null
+  const check = placeOf(view) === 'board' ? view?.review_check : undefined
+  const checkKey = check != null && view !== null ? reviewCheckKey(view) : null
+  const review = check != null && checkKey !== null ? <ReviewCheck key={checkKey} draftKey={checkKey} check={check} /> : null
   const running = draft.status === 'drafting'
   const busy = useViewChat((s) => s.busy)
   const right = useDockInset(), left = useBesideZoom()
   const early = earlyOf(draft)
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
-      <div role="status" aria-live="polite" className={`pointer-events-auto space-y-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px] overflow-y-auto' : early === null ? 'max-w-[420px]' : 'max-h-[80vh] max-w-[560px] overflow-y-auto'}`}>
-        <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
-          {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
-          <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
-        </p>
-        {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
-        {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+      <div className={`pointer-events-auto space-y-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
+        <div role="status" aria-live="polite" className="space-y-2">
+          <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
+            {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
+            <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
+          </p>
+          {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
+          {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+        </div>
+        {secondary && check != null ? (
+          <PanelSection key={checkKey} variant="quiet" fold="closed" fitToggle heading={check.copy.heading} toggle={{ 'data-view': 'review_check.copy.heading' }}>
+            {review}
+          </PanelSection>
+        ) : review}
         {running
           ? (draft.stop == null ? null : (
               <div className="flex items-center justify-center gap-1">

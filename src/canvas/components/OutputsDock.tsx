@@ -4486,7 +4486,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
                 aria-hidden={effectiveActiveTab !== 'olumi'}
               >
                 {/* The olumi-core lane talks to core itself (src/olumiView/ViewChat), the brief included; never through /bff. */}
-                {isOlumiCoreLane() ? <ViewChat /> : <OlumiTabBody onFloatOut={floatOutToWindow} />}
+                {isOlumiCoreLane() ? <ViewChat dockVisible={effectiveActiveTab === 'olumi'} /> : <OlumiTabBody onFloatOut={floatOutToWindow} />}
               </div>
             )}
           </div>

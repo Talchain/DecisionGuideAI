@@ -31,7 +31,7 @@ const DIR = path.resolve('src/olumiView')
 const golden = (n: string): View => JSON.parse(readFileSync(path.join(DIR, 'golden', `${n}.view.json`), 'utf8'))
 /** Core's answer to an accepted brief (API v1.26): the job, running at its first stage. */
 const accepted = (sid: string) => ({ scenario: sid, proposal: null, status_url: `/api/scenarios/${sid}/jobs/2`,
-  job: { id: 2, kind: 'draft', scenario: sid, status: 'running', stage: 'reading', words: 'Reading the brief', reason: null, proposal: null, started: '2026-11-08T15:00:00.000Z', at: '2026-11-08T15:00:00.000Z' } })
+  job: { id: 2, kind: 'draft', scenario: sid, status: 'running', stage: 'reading', words: 'Brief saved', reason: null, proposal: null, started: '2026-11-08T15:00:00.000Z', at: '2026-11-08T15:00:00.000Z' } })
 const at = (v: unknown, p: string): unknown => p.split('.').reduce<unknown>((x, k) => (x === null || x === undefined ? undefined : (x as Record<string, unknown>)[k]), v)
 
 function expectBriefOnBoardAndInDock(container: HTMLElement, brief: string): void {

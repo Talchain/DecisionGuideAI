@@ -62,6 +62,7 @@ import { useLaneInspector } from './v12/edit/inspectorStore'
 import { useSettingsStore } from '../canvas/settingsStore'
 import { frameTop, useCardClearOfRegions, viewportColumn } from './regions'
 import { DraftingBoard, LayingBoard } from './DraftingBoard'
+import { useReviewCheckSubscription } from './reviewCheck'
 import { ViewWelcome } from './ViewWelcome'
 import { useOpenInView, useRevealInView, useTryInView } from './revealCamera'
 import { registerRevealReturnCamera } from './revealReturn'
@@ -628,6 +629,7 @@ function ViewFlow() {
 /** The lane's canvas with the providers its dock and note read (the same ones the legacy canvas gives them). */
 export function ViewCanvas(): JSX.Element {
   useEffect(installCanvasFocus, [])
+  useReviewCheckSubscription()
   useV10Lane()
   useDockFullHeight()
   return (

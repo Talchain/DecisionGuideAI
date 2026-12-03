@@ -13,7 +13,7 @@ import { useViewStore } from './store'
 import { typography } from '../styles/typography'
 import { useCanvasStore } from '../canvas/store'
 import type { View } from './client'
-import { boardDraftOf } from './DraftingBoard'
+import { boardDraftOf } from './boardDraft'
 import { takesBrief, ViewComposer } from './ViewChat'
 
 /** Whether the scenario on screen is waiting for its brief: core holds no scenario for it (a new one, not yet named or named), or holds

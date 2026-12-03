@@ -85,6 +85,8 @@ export const writes = {
   redraft: (sid: string, op: string) => call<DraftAccepted>('POST', `${scenarioPath(sid)}/draft`, { op }),
   /** Stop (core API v1.34 `POST …/jobs/:id/stop`, body {}): the first draft's author stops it; answered as it stands if already ended. No AI call. */
   stopDraft: (sid: string, job: number) => call<DraftJob>('POST', `${scenarioPath(sid)}/jobs/${job}/stop`, {}),
+  check: (sid: string, body: { text: string } | { remove: true }, op: string) =>
+    call<{ review_check: NonNullable<View['review_check']>['note'] }>('POST', `${scenarioPath(sid)}/check`, { ...body, op }),
   /** `about`: the one model card the person has selected (core candidate 8, `{text, about?, op?}`): the turn is about that card; the words stay theirs. */
   /** `press` (typed fields 13b): the kind of canvas press these words came from, sent only together with `about` (core refuses it alone). */
   message: (sid: string, text: string, op: string, about: string | null = null, press: 'explain' | 'ask_about' | null = null) => call<TurnAccepted>('POST', `${scenarioPath(sid)}/messages`, about === null ? { text, op } : press === null ? { text, about, op } : { text, about, press, op }),

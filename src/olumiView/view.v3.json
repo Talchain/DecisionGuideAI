@@ -11817,6 +11817,87 @@
     }
    ]
   },
+  "review_check": {
+   "type": "object",
+   "properties": {
+    "copy": {
+     "type": "object",
+     "properties": {
+      "heading": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      },
+      "hint": {
+       "type": "string"
+      },
+      "privacy": {
+       "type": "string"
+      },
+      "save": {
+       "type": "string"
+      },
+      "saved": {
+       "type": "string"
+      },
+      "edit": {
+       "type": "string"
+      },
+      "remove": {
+       "type": "string"
+      },
+      "save_failed": {
+       "type": "string"
+      },
+      "max_chars": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "heading",
+      "question",
+      "hint",
+      "privacy",
+      "save",
+      "saved",
+      "edit",
+      "remove",
+      "save_failed",
+      "max_chars"
+     ],
+     "additionalProperties": false
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "number"
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "copy",
+    "note"
+   ],
+   "additionalProperties": false
+  },
   "floor": {
    "type": "array",
    "items": {

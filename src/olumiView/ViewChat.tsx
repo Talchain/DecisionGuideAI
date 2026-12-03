@@ -90,7 +90,9 @@ import { CatchUp } from './v12/journey/CatchUp'
 import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
 import { firstAnswerOf, replyLineOf, type FirstAnswerLines, type ReplyLine } from './v12/chat/replyLabels'
 import { useBriefPanelOpen } from './BriefPanel'
-import { boardDraftOf } from './DraftingBoard'
+import { boardDraftOf } from './boardDraft'
+import { ReviewCheck } from './ReviewCheckField'
+import { placeOf, reviewCheckKey, useReviewCheck, useReviewCheckSubscription } from './reviewCheck'
 import { CHAT_POPOUT_LABEL, CHAT_POPOUT_TITLE, ChatDockBack, ChatFloatHost, popOutChat, useChatFloat } from './port/ChatFloat'
 import { CheckFirst, checkFirstCount } from './port/CheckFirst'
 
@@ -2014,11 +2016,17 @@ export { FIRST_FOR_YOUR_GOAL as FIRST_FOR_GOAL } from './v12/actionsMenu'
 const THREAD_INSET = 12
 
 /** The thread and the Next step. The ways in to Olumi's questions are the composer's ⋯ menu (V12: one action system). */
-export function ViewChat() {
+export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {}) {
   const alone = useAlone()
   useAnswersAsks()
+  useReviewCheckSubscription()
   const floating = useChatFloat((s) => s.floating)
   const view = useViewStore((s) => s.view), error = useViewStore((s) => s.error)
+  const check = view?.review_check
+  const checkKey = view === null ? null : reviewCheckKey(view)
+  const checkPlace = useReviewCheck(() => placeOf(view))
+  const checkHandoff = useReviewCheck((s) => s.handoff?.key === checkKey ? s.handoff : null)
+  const checkVisible = floating || dockVisible
   const { id: askedProposal, n: askNumber } = useProposalAsk()
   const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
   const { key: askedQuestion, n: questionAskNumber } = useQuestionAsk()
@@ -2170,9 +2178,16 @@ export function ViewChat() {
     if (askedVersion !== null && askedVersion !== reviewVersion) clearVersionAsk()
   }, [askedVersion, reviewVersion])
   const questions = chatQuestionsAllOf(view?.model)
-  const footAsk = pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
+  const footAsk = checkVisible && past === null && checkPlace === 'foot' && checkHandoff !== null ? { source: 'check', n: checkHandoff.n }
+    : pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
     : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber }
     : questions.some((q) => q.key === askedQuestion) ? { source: 'asks', n: questionAskNumber } : null
+  const onFootAskOpened = footAsk?.source === 'check' ? () => {
+    clearProposalAsk()
+    clearVersionAsk()
+    clearQuestionAsk()
+  } : footAsk?.source === 'version' ? clearVersionAsk
+    : footAsk?.source === 'asks' ? clearQuestionAsk : clearProposalAsk
   const editBase = view?.model?.edit_base
   const chat = (
     <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
@@ -2212,11 +2227,15 @@ export function ViewChat() {
       {/* CatchUp only opens the history panel, with no inline open area. Use the permitted foot-row fallback
           for kept ideas and intake rather than rewriting CatchUp and its history-panel contract. */}
       <ChatFootRow key={view?.id ?? ''} ask={footAsk}
-        onAskOpened={footAsk?.source === 'version' ? clearVersionAsk : footAsk?.source === 'asks' ? clearQuestionAsk : clearProposalAsk} sources={[
+        onAskOpened={onFootAskOpened} sources={[
         { id: 'proposal', label: 'Olumi’s proposal', icon: 'olumi-mark', count: pinned ? 1 : 0,
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
         ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1,
           content: <VersionReview key={savedReview.version.id} review={savedReview} /> }]),
+        ...(past === null && check != null && checkKey !== null && checkPlace === 'foot' ? [{
+          id: 'check', label: check.copy.heading, labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1,
+          content: (open: boolean) => <ReviewCheck key={checkKey} draftKey={checkKey} check={check} footOpen={open && checkVisible} />,
+        }] : []),
         { id: 'asks', label: 'Olumi asks', icon: 'ask-about-this', count: questions.length + (pinned || view === null ? 0 : checkFirstCount(view, 'asks')),
           content: <>{pinned || view === null ? null : <CheckFirst view={view} place="asks" />}<OlumiAsks
               key={view?.id ?? ''}
