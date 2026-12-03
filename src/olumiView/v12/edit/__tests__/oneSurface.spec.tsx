@@ -216,7 +216,7 @@ describe('a Frame route hands off to the pinned Sheet', () => {
       olumi: { glyph: '◆', title: 'Proposed by Olumi' },
       premises: content === 'premise' ? [{ id: 'p1', text: 'Training takes time' }] : [],
       rows: content === 'next-test' ? [{ kind: 'none', aim_id: 'aim_mine', text: 'Not calculated', title: 'Not calculated', next_test: testText }] : [],
-    } as typeof base
+    } as unknown as typeof base
     await board(false, { ...fixture, id: SID, model: { ...model, cards: [route] } })
     act(() => useFrameStage.getState().show())
     fireEvent.click(screen.getByTestId(`frame-route-${routeId}`))
