@@ -297,7 +297,7 @@ describe('surfaces step 2: one thing open at a time', () => {
     expect(open(), `empty-canvas press with ${k} open`).toEqual([])
   })
 
-  it('ONE-4 the card\'s preview (step A: the one box, previewing) is not up while any of the five is open, and the old pop-up is never drawn for a card on the lane. CONTRAST: the same hover with none open shows the preview', async () => {
+  it('ONE-4 lane card hover opens neither note nor old pop-up, with or without another surface open', async () => {
     const view = approved()
     view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
     await board(false, view)
@@ -312,12 +312,14 @@ describe('surfaces step 2: one thing open at a time', () => {
       return seen
     }
     expect(open()).toEqual([])
-    expect(hover(FIG2), 'contrast: nothing open, the preview shows this card').toEqual({ peek: FIG2, old: false })
-    expect(document.querySelector('[data-testid="board-note"]'), 'left, the preview is gone').toBeNull()
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): entry and leave keep the board note absent, even with no competing surface.
+    expect(hover(FIG2), 'no surface open and no pointer note').toEqual({ peek: null, old: false })
+    expect(document.querySelector('[data-testid="board-note"]'), 'no note after pointer leave').toBeNull()
     for (const k of ['details', 'menu', 'add'] as Name[]) {
       await OPENERS[k]()
       expect(open()).toEqual([k])
-      expect(hover(FIG2), `preview while ${k} is open`).toEqual({ peek: null, old: false })
+      // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): the pointer note stays absent while each surface is open.
+      expect(hover(FIG2), `no pointer note while ${k} is open`).toEqual({ peek: null, old: false })
       expect(open(), `the hover changed nothing while ${k} is open`).toEqual([k])
     }
   })
@@ -952,7 +954,7 @@ describe('Graph editing step A', () => {
     expect(details.getByTestId('lane-inspector-from').querySelector('button')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('shows a read-only note while Olumi’s attention note is on the board, and a single click pins the sheet', async () => {
+  it('shows a read-only card note on keyboard focus while Olumi’s attention note is on the board, and a single click pins the Sheet', async () => {
     attention.visible = true
     const view = approved()
     view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
@@ -961,17 +963,20 @@ describe('Graph editing step A', () => {
     vi.useFakeTimers()
     fireEvent.mouseEnter(node(FIG2).querySelector('[role="group"]')!)
     act(() => { vi.advanceTimersByTime(399) })
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): the pointer note stays absent at 399 ms, at 400 ms and on leave.
     expect(screen.queryByTestId('board-note')).toBeNull()
     act(() => { vi.advanceTimersByTime(1) })
-    const note = screen.getByTestId('board-note')
-    expect(note).toHaveTextContent('Current demand')
-    expect(note).not.toHaveTextContent(view.model!.cards.find((c) => c.id === FIG2)!.heading)
-    expect(note.querySelector('button, input, [tabindex]')).toBeNull()
+    expect(screen.queryByTestId('board-note')).toBeNull()
     expect(box()).toBeNull()
     fireEvent.mouseLeave(node(FIG2).querySelector('[role="group"]')!)
     expect(screen.queryByTestId('board-note')).toBeNull()
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): keyboard focus opens the same read-only content immediately.
     act(() => node(FIG2).focus())
-    expect(screen.getByTestId('board-note')).toHaveAttribute('data-note-for', FIG2)
+    const note = screen.getByTestId('board-note')
+    expect(note).toHaveAttribute('data-note-for', FIG2)
+    expect(note).toHaveTextContent('Current demand')
+    expect(within(note).queryByText(view.model!.cards.find((c) => c.id === FIG2)!.heading, { exact: true })).toBeNull()
+    expect(note.querySelector('button, input, [tabindex]')).toBeNull()
     vi.useRealTimers()
     fireEvent.click(node(FIG2))
     expect(box()).toHaveAttribute('data-box-card', FIG2)
@@ -991,6 +996,7 @@ describe('Graph editing step A', () => {
     expect(input).toHaveFocus()
     vi.useFakeTimers()
     rest(FIG2)
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): mouse entry on another card opens no note while the figure editor is active.
     expect(screen.queryByTestId('board-note')).toBeNull()
     vi.useRealTimers()
     fireEvent.change(input, { target: { value: '450' } })

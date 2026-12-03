@@ -6,6 +6,8 @@ import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import { useCanvasStore } from '../../../../canvas/store'
+import type { OlumiAttention } from '../../../../canvas/utils/olumiAttention'
+import { useAnswersAsks, useViewChat } from '../../../ViewChat'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { DETAILS_H } from '../placeBeside'
@@ -22,6 +24,103 @@ beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1'); stub = install() })
 afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.setState({ current: null }) })
 // The layer draws the details panel and the one small form its buttons open (in the panel's place: one thing open at a time).
 const mount = () => render(<ToastProvider><LaneEditingLayer /></ToastProvider>)
+
+describe('Olumi’s note in a card Sheet', () => {
+  const view = approved()
+  const a = view.model!.cards.find((card) => card.family === 'option')!
+  const b = view.model!.cards.find((card) => card.id !== a.id)!
+  const hold: OlumiAttention = {
+    nodeIds: [a.id], edgeIds: [], turnId: 'note-turn', modelVersion: null, caveat: null,
+    note: { title: 'Check the timing', body: 'How long will training take?', why: ['Training changes the time available for delivery.'] },
+  }
+  const targetA = { kind: 'card', id: a.id } as const
+  const section = () => screen.getByTestId('lane-inspector-note')
+  const answer = () => within(section()).getByRole('textbox', { name: 'Your answer' })
+  const why = () => within(section()).getByText('Why').closest('details')!
+
+  let canvas: ReturnType<typeof useCanvasStore.getState>
+  let chat: ReturnType<typeof useViewChat.getState>
+  beforeEach(() => {
+    canvas = useCanvasStore.getState()
+    chat = useViewChat.getState()
+    useViewChat.setState({ busy: false })
+    useViewStore.setState({ view: { ...view, model: { ...view.model!, cards: view.model!.cards.map((c) => c.id === a.id
+      ? { ...c, worth_checking: worthChecking }
+      : c) } } })
+    useCanvasStore.setState({
+      nodes: [a, b].map((card) => ({ id: card.id, position: { x: 0, y: 0 }, data: { label: card.heading } })),
+      olumiAttention: hold,
+    })
+  })
+  afterEach(() => {
+    cleanup()
+    useCanvasStore.setState({ nodes: canvas.nodes, selection: canvas.selection, olumiAttention: canvas.olumiAttention })
+    useViewChat.setState(chat)
+  })
+
+  it('puts the live note first in A’s Sheet, immediately before To check', () => {
+    useLaneInspector.getState().open(targetA)
+    mount()
+    expect(section().parentElement?.firstElementChild).toBe(section())
+    expect(section().nextElementSibling).toBe(screen.getByTestId('lane-inspector-to-check'))
+    expect(within(section()).getByText(hold.note!.title!)).toBeVisible()
+    expect(within(section()).getByText(hold.note!.body)).toBeVisible()
+  })
+
+  it('shows no note in B’s Sheet while A is held', () => {
+    useLaneInspector.getState().open({ kind: 'card', id: b.id })
+    mount()
+    expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', b.id)
+    expect(screen.queryByTestId('lane-inspector-note')).toBeNull()
+    expect(useCanvasStore.getState().olumiAttention).toBe(hold)
+  })
+
+  // Independent sends through the same writer must use different words to avoid the duplicate-send window.
+  it.each([
+    ['B selected', 'Three weeks'],
+    ['no selection', 'Four weeks'],
+  ] as const)('sends the answer about A with %s', async (selection, words) => {
+    function AnswerAsks() { useAnswersAsks(); return null }
+    const selected = selection === 'B selected' ? [b.id] : []
+    useCanvasStore.getState().selectNodes(selected)
+    useLaneInspector.getState().show({ kind: 'details', target: targetA, section: 'note' })
+    render(<ToastProvider><AnswerAsks /><LaneEditingLayer /></ToastProvider>)
+    expect(section()).toHaveFocus()
+    expect([...useCanvasStore.getState().selection.nodeIds]).toEqual(selected)
+    fireEvent.change(answer(), { target: { value: words } })
+    fireEvent.click(within(section()).getByRole('button', { name: 'Send your answer to Olumi' }))
+    await waitFor(() => expect(stub.posts()).toEqual([{
+      method: 'POST', path: `/api/scenarios/${SID}/messages`,
+      body: { about: a.id, text: words, op: expect.any(String) },
+    }]))
+    await waitFor(() => expect(useViewChat.getState().busy).toBe(false))
+  })
+
+  it('dismisses the hold and note section while leaving the Sheet open', () => {
+    useLaneInspector.getState().open(targetA)
+    mount()
+    fireEvent.click(within(section()).getByRole('button', { name: 'Dismiss note' }))
+    expect(useCanvasStore.getState().olumiAttention).toBeNull()
+    expect(screen.queryByTestId('lane-inspector-note')).toBeNull()
+    expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', a.id)
+  })
+
+  it('resets the answer and Why for a replacement hold on the same card', () => {
+    useLaneInspector.getState().open(targetA)
+    mount()
+    fireEvent.change(answer(), { target: { value: 'My unfinished answer' } })
+    const openedWhy = why()
+    openedWhy.open = true
+    fireEvent(openedWhy, new Event('toggle'))
+    expect(answer()).toHaveValue('My unfinished answer')
+    expect(why()).toHaveAttribute('open')
+
+    act(() => useCanvasStore.getState().setOlumiAttention({ ...hold, note: { ...hold.note!, body: 'How long did the pilot take?' } }))
+    expect(within(section()).getByText('How long did the pilot take?')).toBeVisible()
+    expect(answer()).toHaveValue('')
+    expect(why()).not.toHaveAttribute('open')
+  })
+})
 
 describe('details panel', () => {
   describe('card note rows in the pinned Sheet', () => {

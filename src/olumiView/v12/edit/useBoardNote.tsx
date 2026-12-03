@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { ICONS, OkIcon } from '../../look/icons'
 import { isMenuOpen, subscribeMenuOpen } from '../../look/menuArbiter'
 import { focusRing, useAnchoredTip } from '../../look/Tip'
@@ -7,7 +8,9 @@ import { useLaneEditor } from './editorStore'
 import { anySurfaceOpen, useLaneInspector } from './inspectorStore'
 import { useEscapeLayer } from './escapeLayers'
 
-export function useBoardNote(id: string | undefined, lines: readonly BoardNoteLine[] | undefined, legacy?: string, attribution = '') {
+export function useBoardNote(id: string | undefined, lines: readonly BoardNoteLine[] | undefined, legacy?: string, cardAttribution?: string) {
+  const attribution = cardAttribution ?? ''
+  const suppressCardPointer = isOlumiCoreLane() && id !== undefined && cardAttribution !== undefined
   const editing = useLaneEditor((s) => s.active !== null)
   const sheet = useLaneInspector(anySurfaceOpen)
   const menu = useSyncExternalStore(subscribeMenuOpen, isMenuOpen, isMenuOpen)
@@ -25,7 +28,11 @@ export function useBoardNote(id: string | undefined, lines: readonly BoardNoteLi
   const dismiss = () => { setFocused(false); tip.dismiss() }
   const shown = id !== undefined && tip.describedBy !== undefined
   useEscapeLayer(shown, dismiss)
-  if (attribution === '') return tip
+  if (attribution === '') {
+    return suppressCardPointer
+      ? { ...tip, handlers: { ...tip.handlers, onPointerEnter: () => {} } }
+      : tip
+  }
   return {
     ...tip,
     dismiss,
@@ -37,6 +44,7 @@ export function useBoardNote(id: string | undefined, lines: readonly BoardNoteLi
       },
       onBlur: () => { setFocused(false); tip.handlers.onBlur() },
       onPointerEnter: (e: Parameters<typeof tip.handlers.onPointerEnter>[0]) => {
+        if (suppressCardPointer) return
         if (!shown) setFocused(false)
         if (rows?.length) tip.handlers.onPointerEnter(e)
       },

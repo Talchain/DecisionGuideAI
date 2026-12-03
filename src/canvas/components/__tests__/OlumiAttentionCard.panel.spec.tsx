@@ -3,12 +3,16 @@
  * graph). Where the whole canvas has no free spot for the note, it goes into the Olumi tab under Next step, which is opened for it; it
  * is never drawn over a card. Off the lane, and wherever a free spot exists, it stays on the canvas as before.
  */
+/** Live View card notes open in the Sheet. Shared floats still use the board placement rules. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { OlumiAttentionCard, OLUMI_ATTENTION_CARD_TESTID, spotCovers } from '../OlumiAttentionCard'
+import { ATTENTION_CARD_COPY, OlumiAttentionCard, OLUMI_ATTENTION_CARD_TESTID, spotCovers } from '../OlumiAttentionCard'
 import { useCanvasStore } from '../../store'
 import { VIEW_NOTE_SLOT, VIEW_NOTE_TURN } from '../../../olumiView/note'
-import { ATTENTION_CARD_COPY } from '../OlumiAttentionCard'
+import { readFileSync } from 'node:fs'
+import type { View } from '../../../olumiView/client'
+import { useViewStore } from '../../../olumiView/store'
+import { useLaneInspector } from '../../../olumiView/v12/edit/inspectorStore'
 
 vi.mock('@xyflow/react', () => ({ useStore: (selector: (s: { transform: [number, number, number] }) => unknown) => selector({ transform: [0, 0, 1] }) }))
 vi.mock('../../../components/results/coaching/askOlumiStore', () => ({ openAskOlumi: vi.fn() }))
@@ -48,13 +52,79 @@ beforeEach(() => {
     return rect(r ? JSON.parse(r) as R : this === document.body ? { left: 0, top: 0, width: W, height: H } : { left: 0, top: 0, width: 0, height: 0 })
   })
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); useCanvasStore.setState({ olumiAttention: null }) })
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  useCanvasStore.setState({ olumiAttention: null })
+  useViewStore.setState({ view: null })
+  useLaneInspector.setState({ current: null })
+})
+
+const view: View = JSON.parse(readFileSync('src/olumiView/fixtures/r5/effects.view3.json', 'utf8'))
+const setViewAnchor = () => useViewStore.setState({
+  view: { ...view, model: { ...view.model!, cards: [{ ...view.model!.cards[0]!, id: 'a' }] } },
+})
+const marker = () => screen.getByRole('button', { name: 'What would change your mind?' })
+const openedNote = () => useLaneInspector.getState().current
+const measure = () => document.querySelector('[data-note-measure]')
 
 describe('the note on the core lane never covers a card', () => {
   // Cards everywhere around the anchor: no spot in the canvas is free.
   const full = [{ left: 0, top: 0, width: W, height: 290 }, { left: 0, top: 290, width: 490, height: H - 290 }, { left: 710, top: 290, width: W - 710, height: H - 290 }, { left: 490, top: 390, width: 220, height: H - 390 }]
 
-  it('no free spot anywhere: the note is in the Olumi tab under Next step, which is opened for it, and the canvas shows none', async () => {
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('a crowded board opens the note in the card’s Sheet and leaves the Olumi tab alone', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
+    board(full)
+    const opener = marker()
+    fireEvent.click(opener)
+    expect(openedNote()).toMatchObject({ kind: 'details', target: { kind: 'card', id: 'a' }, section: 'note', opener })
+    expect(screen.getByTestId('slot').childElementCount).toBe(0)
+    expect(measure()).toBeNull()
+    expect(screen.queryByTestId(OLUMI_ATTENTION_CARD_TESTID)).toBeNull()
+    expect(revealed.n).toBe(0)
+  })
+
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('the marker has no hidden or visible copy of the note’s Why on the board', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
+    board(full)
+    act(() => useCanvasStore.setState((s) => ({ olumiAttention: { ...s.olumiAttention!, note: { ...s.olumiAttention!.note!, why: ['Because the figure is Olumi’s estimate.'] } } })))
+    fireEvent.click(marker())
+    expect(openedNote()).toMatchObject({ section: 'note' })
+    expect(document.querySelectorAll(`[data-testid^="${OLUMI_ATTENTION_CARD_TESTID}"]`)).toHaveLength(1)
+    expect(screen.queryByText('Why')).toBeNull()
+    expect(measure()).toBeNull()
+  })
+
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('has no floating or measuring copy on the first render or after the marker is pressed', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
+    board(full)
+    const float = () => document.querySelector(`[data-testid="${OLUMI_ATTENTION_CARD_TESTID}"], [data-note-measure]`)
+    expect(float()).toBeNull()
+    fireEvent.click(marker())
+    expect(openedNote()).toMatchObject({ section: 'note' })
+    expect(float()).toBeNull()
+    expect(screen.getByTestId('slot').childElementCount).toBe(0)
+  })
+
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('with room on the board, the marker still opens the Sheet without a float or portal', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
+    board([{ left: 0, top: 0, width: W, height: 290 }])
+    fireEvent.click(marker())
+    expect(openedNote()).toMatchObject({ section: 'note' })
+    expect(screen.queryByTestId(OLUMI_ATTENTION_CARD_TESTID)).toBeNull()
+    expect(screen.getByTestId('slot').childElementCount).toBe(0)
+  })
+
+  it('a lane hold on a non-View card: no free spot anywhere: the note is in the Olumi tab under Next step, which is opened for it, and the canvas shows none', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     board(full)
     await vi.waitFor(() => expect(screen.getByTestId('slot').querySelector(`[data-testid="${OLUMI_ATTENTION_CARD_TESTID}"]`)).not.toBeNull())
@@ -65,7 +135,7 @@ describe('the note on the core lane never covers a card', () => {
     await vi.waitFor(() => expect(revealed.n).toBe(1))
   })
 
-  it('⛔ in the panel, the canvas copy that is only measured is not a second note (R2 witness, 4 Nov: two "Why" on a dense board, Playwright strict mode)', async () => {
+  it('a lane hold on a non-View card: ⛔ in the panel, the canvas copy that is only measured is not a second note (R2 witness, 4 Nov: two "Why" on a dense board, Playwright strict mode)', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     useCanvasStore.setState({ nodes: [], edges: [] })
     board(full)
@@ -82,7 +152,7 @@ describe('the note on the core lane never covers a card', () => {
     expect([measure.getAttribute('aria-hidden'), measure.hasAttribute('inert'), measure.querySelectorAll('[data-testid]').length]).toEqual(['true', true, 0])
   })
 
-  it('⛔ the note never paints on the canvas before its spot is known (integrator, 900×560: on the canvas for one frame, then in the tab): on the first render it is not visible anywhere on the canvas', async () => {
+  it('a lane hold on a non-View card: ⛔ the note never paints on the canvas before its spot is known (integrator, 900×560: on the canvas for one frame, then in the tab): on the first render it is not visible anywhere on the canvas', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     board(full)
     // Before the cards are measured (the next frame), the canvas copy is drawn invisible, so nothing can flash over a card.
@@ -92,7 +162,7 @@ describe('the note on the core lane never covers a card', () => {
     // …and it then ends in the tab, as before.
     await vi.waitFor(() => expect(screen.getByTestId('slot').querySelector(`[data-testid="${OLUMI_ATTENTION_CARD_TESTID}"]`)).not.toBeNull())
   })
-  it('CONTRAST: with a free spot, once measured the note is visible on the canvas', async () => {
+  it('a lane hold on a non-View card: CONTRAST: with a free spot, once measured the note is visible on the canvas', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     board([{ left: 0, top: 0, width: W, height: 290 }])
     await vi.waitFor(() => expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID).style.visibility).toBe(''))
@@ -118,25 +188,41 @@ describe('the note on the core lane never covers a card', () => {
   })
 })
 
-describe('R1.1 (Paul\'s screen): on the core lane Olumi\'s next step is an icon at its card until pressed; its words are in the Olumi tab', () => {
+describe('the Detailed note marker on the core lane', () => {
   const turn = `${VIEW_NOTE_TURN}s_1:t1`
   const said = (c: HTMLElement) => (c.textContent ?? '').split('What evidence would settle it?').length - 1
-  it('on load: the icon at its card, the words nowhere on the canvas or in the slot, and the Olumi tab is not opened for it', async () => {
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('on load: the named marker sits at its card with no float, portal or reveal', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
     const { container } = board([], turn)
-    expect(screen.getByTestId(`${OLUMI_ATTENTION_CARD_TESTID}-icon`).getAttribute('aria-label')).toBe('What would change your mind?')
+    expect(marker().getAttribute('data-anchor-id')).toBe('a')
     expect(said(container)).toBe(0)
     expect(screen.queryByTestId(OLUMI_ATTENTION_CARD_TESTID)).toBeNull()
+    expect(measure()).toBeNull()
+    expect(screen.getByTestId('slot').childElementCount).toBe(0)
     expect(revealed.n).toBe(0)
   })
-  it('pressed: the note opens beside its card, its words once', async () => {
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('pressed: opens the note in its card’s Sheet and keeps the marker after close', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
+    setViewAnchor()
     const { container } = board([], turn)
-    fireEvent.click(screen.getByTestId(`${OLUMI_ATTENTION_CARD_TESTID}-icon`))
-    await vi.waitFor(() => expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull())
-    expect(said(container)).toBe(1)
+    const opener = marker()
+    fireEvent.click(opener)
+    expect(openedNote()).toMatchObject({ kind: 'details', target: { kind: 'card', id: 'a' }, section: 'note', opener })
+    expect(said(container)).toBe(0)
+    expect(screen.queryByTestId(OLUMI_ATTENTION_CARD_TESTID)).toBeNull()
+    expect(measure()).toBeNull()
+    expect(screen.getByTestId('slot').childElementCount).toBe(0)
+    expect(revealed.n).toBe(0)
+    act(() => useLaneInspector.getState().close())
+    expect(marker()).toBe(opener)
+    expect(useCanvasStore.getState().olumiAttention?.nodeIds).toEqual(['a'])
   })
-  it('CONTRAST: off the lane, and on the lane a note another surface asked for, opens as before', () => {
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('CONTRAST: off the lane, and on the lane on a non-View node, the note still floats', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '')
     const off = board([], turn)
     expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull()
     expect(said(off.container)).toBe(1)
@@ -144,6 +230,7 @@ describe('R1.1 (Paul\'s screen): on the core lane Olumi\'s next step is an icon 
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     board([], 'some-other-turn')
     expect(screen.queryByTestId(`${OLUMI_ATTENTION_CARD_TESTID}-icon`)).toBeNull()
+    expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull()
   })
   it('⛔ the icon never sits under the dock (real capacity board on the R3 layout, 4 Nov: its card at the right edge, the icon unclickable): at the card\'s left edge when its right edge has no room', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')

@@ -1708,7 +1708,14 @@ export function askOnPress(opts: Press): Promise<boolean> {
 
 /** The canvas's asks, answered by this writer: one set for the page, so every holder registers the same functions. */
 const ASKS = {
-  _sendMessage: withOlumiReveal((text: string) => { if (!keptWhileBusy(text)) void say(text).then(keptIfNotSent(text)) }),
+  _sendMessage: withOlumiReveal((text: string) => {
+    const binding = isOlumiCoreLane() ? takeAskTargetBinding(text) : null
+    if (keptWhileBusy(text)) return
+    const [id] = binding?.nodeIds ?? []
+    const about = id !== undefined && binding?.nodeIds.size === 1 && binding.edgeIds.size === 0
+      && useViewStore.getState().view?.model?.cards.some((c) => c.id === id) ? id : null
+    void say(text, false, binding === null ? undefined : about).then(keptIfNotSent(text))
+  }),
   // A prefill from a card (v10's Olumi corner: "About <card>:") is put after whatever the person has typed, never over it (Codex review
   // dgai-v10 00002 #1: the corner on every card must not delete a draft).
   _prefillChat: withOlumiReveal((text: string) => { keep(text) }),
