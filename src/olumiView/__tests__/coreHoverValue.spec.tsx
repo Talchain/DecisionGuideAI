@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import path from 'node:path'
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import type { View, ViewCard } from '../client'
 import { useViewStore } from '../store'
@@ -14,7 +14,7 @@ import { LaneInspector } from '../v12/edit/LaneInspector'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { useSimpleLevel } from '../v12/simpleStore'
 import { HOVER_CARD_OPEN_DELAY_MS } from '../../canvas/components/hoverCard/hoverCardPlacement'
-import { TIP_DELAY } from '../look/Tip'
+import { BOARD_NOTE_DELAY, TIP_DELAY } from '../look/Tip'
 
 const read = (f: string) => JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures', f), 'utf8')) as ViewCard[]
 const EU = JSON.parse(readFileSync(path.resolve('src/olumiView/reasoning/__tests__/fixtures/european-loop9.view3.json'), 'utf8')) as View
@@ -25,13 +25,14 @@ const Node = CoreCard as unknown as (p: NodeProps) => JSX.Element
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); useSimpleLevel.setState({ levels: {} }); useLaneInspector.setState({ current: null }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useCanvasStore.setState({ nodes: [], edges: [] } as never) })
 
-const mountCard = (card: ViewCard, cards: ViewCard[]) => {
+const mountCard = (card: ViewCard, cards: ViewCard[], focusable = false) => {
   const view = { ...EU, model: { ...EU.model!, cards: [...EU.model!.cards, ...cards] } } as View
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
   // The lane's canvas puts each card in the canvas store as canvas.ts drawViewCanvas does ({ card, label }).
   useCanvasStore.setState({ nodes: cards.map((c) => ({ id: c.id, type: 'viewCard', data: { card: c, label: c.heading }, position: { x: 0, y: 0 } })), edges: [] } as never)
-  return render(<ToastProvider><ReactFlowProvider><Node {...({ id: card.id, type: 'viewCard', data: { card, label: card.heading }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
-    positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as unknown as NodeProps)} /></ReactFlowProvider><LaneInspector /></ToastProvider>).container
+  const node = <Node {...({ id: card.id, type: 'viewCard', data: { card, label: card.heading }, selected: false, dragging: false, zIndex: 0, isConnectable: false,
+    positionAbsoluteX: 0, positionAbsoluteY: 0, selectable: true, deletable: false, draggable: false } as unknown as NodeProps)} />
+  return render(<ToastProvider><ReactFlowProvider>{focusable ? <div className="react-flow__node" tabIndex={0}>{node}</div> : node}</ReactFlowProvider><LaneInspector /></ToastProvider>).container
 }
 
 const hover = (card: ViewCard, cards: ViewCard[] = LIVE, sel = '[data-testid="board-note"]'): HTMLElement | null => {
@@ -123,18 +124,27 @@ describe('Core’s value words on the Simple card face', () => {
 })
 
 describe('Board notes and pinned authorship', () => {
-  it('reads only served context and leaves the title and figure on the face', () => {
+  it('shows served context immediately on keyboard focus and keeps the heading on the face', () => {
     const card = { ...LIVE[0]!, rests_on: [{ id: 'input', whose: 'mixed', label: 'The staffing assumption' }] } satisfies ViewCard
-    const note = hover(card, [card])
+    vi.useFakeTimers()
+    const root = mountCard(card, [card], true)
+    const host = root.querySelector<HTMLElement>('.react-flow__node')!
+    fireEvent.mouseEnter(host.querySelector('[role="group"]')!)
+    act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): mouse entry opens no note at 400 ms. Keyboard focus opens the context immediately.
+    expect(document.querySelector('[data-testid="board-note"]')).toBeNull()
+    act(() => host.focus())
+    const note = document.querySelector<HTMLElement>('[data-testid="board-note"]')!
     expect(note).toHaveTextContent('The staffing assumption')
-    expect(note).not.toHaveTextContent(card.heading)
+    expect(within(note).queryByText(card.heading, { exact: true })).toBeNull()
     expect(note?.querySelector('[data-tip-title]')).toBeNull()
     expect(note?.querySelectorAll('[role="img"]')).toHaveLength(2)
     expect(document.querySelector('[data-testid="node-title"]')).not.toHaveAttribute('title')
   })
 
-  it('omits the note where the card has no served lines', () => {
+  it('opens no pointer note for a card with no served lines', () => {
     const card = { ...LIVE[0]!, id: 'quiet-test-card', rests_on: [], disputed: [], worth_checking: [], worked: null as never }
+    // CHANGED BY DESIGN (hover = the lit path only, Paul 3 Dec; the rows are in the Sheet, S1a): mouse entry opens no note, including on cards with no served rows.
     expect(hover(card, [card])).toBeNull()
   })
 
