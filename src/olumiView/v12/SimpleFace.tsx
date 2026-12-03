@@ -156,7 +156,7 @@ export function SimpleFace({ card, model, noted, notedWords, olumiLook = false, 
       const row = headlineChanceRow(card)
       const qualifier = chance.qualifier !== null && !h.title.includes(chance.qualifier) ? chance.qualifier : null
       visual = (
-        <Hover as="div" focusable={hasQualifier} className={`flex min-w-0 flex-wrap items-center ${olumiLook ? 'ok-card-gap-chance flex-1' : 'basis-full gap-x-2 gap-y-1'}`}
+        <Hover as="div" focusable={hasQualifier} className={`flex flex-wrap items-center ${olumiLook ? 'min-w-min ok-card-gap-chance flex-1' : 'min-w-0 basis-full gap-x-2 gap-y-1'}`}
           data-simple-face="chance" data-simple-qual={hasQualifier ? id : undefined}
           words={hasQualifier ? hoverLines(chance.head, qualifier, h.title, description) : h.title || h.text}>
           <p className={`${typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>

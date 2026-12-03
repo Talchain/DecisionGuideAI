@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { View } from '../../client'
+import { Badge } from '../../Badge'
 import { useCanvasStore } from '../../../canvas/store'
 import { useViewStore } from '../../store'
 import { useSimpleBudgetKey, useViewCanvas, VIEW_CARD, VIEW_LINK } from '../../canvas'
@@ -162,6 +163,18 @@ describe('V12 Simple faces', () => {
     expect(container.querySelectorAll('[data-chance-dot]')).toHaveLength(10)
     expect(container.querySelector('.ok-track')).toBeNull()
     expect(container.querySelector('[data-simple-face="no-chance"]')).toBeNull()
+  })
+
+  it('keeps the Olumi-look chance block at min-content width beside a badge', () => {
+    const option = card('broader_entry')
+    const { container } = render(
+      <SimpleFace card={option} model={model} olumiLook noted={false}
+        extra={<Badge cardId={option.id} badge={option.badge!} at={option.id} />} />,
+    )
+    const chance = container.querySelector('[data-simple-face="chance"]')
+    // A4 checks for geometric overlap in its render at 1232, 1440 and 2000.
+    expect(chance).toHaveClass('min-w-min')
+    expect(chance).not.toHaveClass('min-w-0')
   })
 
   it('S2b keeps the chance lead on the face and moves the whole qualifier to hover', async () => {
