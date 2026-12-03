@@ -20,7 +20,8 @@ import { useCanvasStore } from '../../canvas/store'
 import { ViewComposer, isDrafting, pendingBrief, useViewChat } from '../ViewChat'
 import { boardDraftOf } from '../boardDraft'
 import { DraftingBoard } from '../DraftingBoard'
-import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
+import { controls } from '../../styles/controls'
+import { HIT_44_TALL } from '../../styles/hitArea'
 import { typography } from '../../styles/typography'
 
 const DIR = path.resolve('src/olumiView')
@@ -69,7 +70,9 @@ describe('the drafting board', () => {
   it('lets the person open Your brief while drafting with the dock closed', () => {
     const brief = 'Should we raise the price of our pastries?'
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
-    const { getByTestId, getByText } = render(<DraftingBoard />)
+    const { getByRole, getByTestId, getByText } = render(<DraftingBoard />)
+    expect(getByRole('status').parentElement).toHaveClass('grid', 'grid-cols-1', 'w-full', 'max-w-[420px]', 'px-6', 'text-left') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
+    expect(getByTestId('view-drafting-words').parentElement).toHaveClass('justify-start') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
     const details = getByTestId('view-draft-brief')
     const toggle = details.querySelector('button[aria-expanded]')!
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -87,6 +90,7 @@ describe('the drafting board', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief: 'Should we raise the price of our pastries?' })
     const { getByTestId } = render(<DraftingBoard />)
     expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta, 'justify-self-start')
+    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass('-mx-2', 'px-2') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
   })
 
   it('U1 draws core\'s words verbatim as an accessible status without a seconds counter, including after reload', async () => {
@@ -142,7 +146,8 @@ describe('the drafting board', () => {
     expect(marks).toHaveLength(1)
     expect(marks[0]).toHaveAttribute('aria-hidden', 'true')
     expect(marks[0]?.className).not.toContain('animate-')
-    expect(getByTestId('view-drafting-stop')).toBeVisible()
+    const stop = getByTestId('view-drafting-stop')
+    expect(stop).toBeVisible()
     expect(board.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
     expect(board.querySelector('[data-testid="thinking-indicator"]')).toBeNull()
     const before = board.innerHTML
@@ -151,6 +156,7 @@ describe('the drafting board', () => {
     act(() => on(SID_A, UUID_A, { ...view, draft: { ...draft, status: 'failed' } }))
     expect(board).toHaveAttribute('data-draft', 'failed')
     expect(board.querySelector('[data-testid="view-drafting-mark"]')).toBeNull()
+    expect(getByTestId('view-drafting-again').className).toBe(stop.className) // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
   })
 
   it('U1c its author sees core\'s Stop while it drafts; pressing it posts …/jobs/7/stop with {} and reads the View again; anyone else sees none', async () => {
@@ -165,7 +171,7 @@ describe('the drafting board', () => {
     expect(stop.querySelector('.sr-only')).toBeNull()
     act(() => { useViewChat.setState({ busy: true }) })
     expect(stop.getAttribute('aria-disabled')).toBe('true')
-    expect(stop.className).toBe(VIEW_CHIP_CLASS)
+    expect(stop).toHaveClass(controls.chipText, HIT_44_TALL, 'justify-self-start', 'border', 'border-panel-border') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
     expect(stop.classList.contains('aria-disabled:text-text-light')).toBe(true)
     expect(stop.className).not.toMatch(/opacity-/)
     act(() => { useViewChat.setState({ busy: false }) })

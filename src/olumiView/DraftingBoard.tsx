@@ -22,7 +22,6 @@ import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { typography } from '../styles/typography'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { Button } from '../components/ui/Button'
-import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { useBesideZoom } from './BelowCue'
 import { buildModel, buildOfferOf, stopDraft, tryAgain, useViewChat } from './ViewChat'
 import { useViewStore } from './store'
@@ -78,6 +77,7 @@ export function LayingBoard(): JSX.Element | null {
 const WRAP = 'pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock-inset)] z-[5] flex items-center justify-center px-6'
 /** Secondary: beside the viewport controls and above the foot notices. */
 const WRAP_SECONDARY = 'pointer-events-none fixed bottom-[88px] left-[var(--board-prompt-left)] right-[var(--board-dock-inset)] z-[5] flex items-end justify-start'
+const DRAFT_ACTION_CLASS = `${controls.chipText} ${HIT_44_TALL} justify-self-start border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed aria-disabled:text-text-light aria-disabled:cursor-not-allowed`
 
 function BuildOffer({ offer, secondary }: { offer: { label: string; title: string }; secondary: boolean }): JSX.Element {
   const busy = useViewChat((s) => s.busy), right = useDockInset(), left = useBesideZoom()
@@ -103,9 +103,9 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
   const early = earlyOf(draft)
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
-      <div className={`pointer-events-auto space-y-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-center shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
+      <div className={`pointer-events-auto grid w-full min-w-0 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-left shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
         <div role="status" aria-live="polite" className="space-y-2">
-          <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
+          <p className={`${typography.panelHeader} flex items-center justify-start gap-2 text-text-header`}>
             {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
             <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
           </p>
@@ -119,15 +119,13 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
         ) : review}
         {running
           ? (draft.stop == null ? null : (
-              <div className="flex items-center justify-center gap-1">
-                <HoverButton type="button" disabled={busy} words={draft.stop.title} aria-label={draft.stop.label} data-view="draft.stop.label" data-testid="view-drafting-stop" onClick={() => void stopDraft()}
-                  className={VIEW_CHIP_CLASS}>
-                  {draft.stop.label}
-                </HoverButton>
-              </div>
+              <HoverButton type="button" disabled={busy} words={draft.stop.title} aria-label={draft.stop.label} data-view="draft.stop.label" data-testid="view-drafting-stop" onClick={() => void stopDraft()}
+                className={DRAFT_ACTION_CLASS}>
+                {draft.stop.label}
+              </HoverButton>
           ))
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
-              className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
+              className={DRAFT_ACTION_CLASS}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
           <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
             <p className={`${typography.bodySmall} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
