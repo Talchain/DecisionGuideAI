@@ -28,7 +28,6 @@ import { REMOVE_QUESTIONS, resetRemovedQuestions } from '../OlumiAsksBlock'
 import { chatQuestionsAllOf, chatQuestionsOf } from '../../../layout'
 import { typography } from '../../../../styles/typography'
 import { setOpen } from '../../../__tests__/reviewRow'
-import { controls } from '../../../../styles/controls'
 import { TIP_DELAY } from '../../../look/Tip'
 import { tipOnFocus } from '../../../__tests__/tipHelpers'
 
