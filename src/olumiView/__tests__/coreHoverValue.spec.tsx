@@ -18,6 +18,7 @@ import { BOARD_NOTE_DELAY, TIP_DELAY } from '../look/Tip'
 
 const read = (f: string) => JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures', f), 'utf8')) as ViewCard[]
 const EU = JSON.parse(readFileSync(path.resolve('src/olumiView/reasoning/__tests__/fixtures/european-loop9.view3.json'), 'utf8')) as View
+const BAKERY_ASKED = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/core-38eebca9/bakery-asked.view3.json'), 'utf8')) as View
 const TARGET = read('live-target-cards.json')
 const V4 = read('live-v4-cards.json')
 const LIVE = [...TARGET, ...V4]
@@ -25,8 +26,8 @@ const Node = CoreCard as unknown as (p: NodeProps) => JSX.Element
 beforeEach(() => { vi.stubEnv('VITE_OLUMI_CORE', '1') })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); useSimpleLevel.setState({ levels: {} }); useLaneInspector.setState({ current: null }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useCanvasStore.setState({ nodes: [], edges: [] } as never) })
 
-const mountCard = (card: ViewCard, cards: ViewCard[], focusable = false) => {
-  const view = { ...EU, model: { ...EU.model!, cards: [...EU.model!.cards, ...cards] } } as View
+const mountCard = (card: ViewCard, cards: ViewCard[], focusable = false,
+  view: View = { ...EU, model: { ...EU.model!, cards: [...EU.model!.cards, ...cards] } }) => {
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null } as never)
   // The lane's canvas puts each card in the canvas store as canvas.ts drawViewCanvas does ({ card, label }).
   useCanvasStore.setState({ nodes: cards.map((c) => ({ id: c.id, type: 'viewCard', data: { card: c, label: c.heading }, position: { x: 0, y: 0 } })), edges: [] } as never)
@@ -42,9 +43,9 @@ const hover = (card: ViewCard, cards: ViewCard[] = LIVE, sel = '[data-testid="bo
   act(() => { vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS + 50) })
   return document.querySelector<HTMLElement>(sel)
 }
-const faceOf = (card: ViewCard) => {
-  useSimpleLevel.setState({ levels: { [EU.id]: 'simple' } })
-  return mountCard(card, [card]).querySelector<HTMLElement>('[data-simple-card]')!
+const faceOf = (card: ViewCard, view?: View) => {
+  useSimpleLevel.setState({ levels: { [view?.id ?? EU.id]: 'simple' } })
+  return mountCard(card, [card], false, view).querySelector<HTMLElement>('[data-simple-card]')!
 }
 const faceTip = (anchor: HTMLElement) => {
   vi.useFakeTimers()
@@ -58,6 +59,12 @@ const part = (box: HTMLElement | null, id: string) => box?.querySelector<HTMLEle
 function pin(card: ViewCard) {
   act(() => useLaneInspector.getState().open({ kind: 'card', id: card.id }))
   return document.querySelector<HTMLElement>('[data-testid="lane-inspector"]')
+}
+
+function openSource(sheet: HTMLElement | null) {
+  const from = part(sheet, 'lane-inspector-from')!
+  fireEvent.click(within(from).getByRole('button', { name: 'Where this comes from' }))
+  return from
 }
 
 describe('Core’s value words on the Simple card face', () => {
@@ -77,14 +84,28 @@ describe('Core’s value words on the Simple card face', () => {
     }
   })
 
-  it('H3 (face): Core’s unsized state and attribution each appear once, with no figure', () => {
+  it('H3: Core’s gap wording appears once in the Sheet and attribution stays on the card', () => {
     const card = LIVE.find((c) => c.id === 'monthly_spending_cut_monthly_spending_to_stretch_the_cash_that_i')!
     expect(card.figure?.text).toBe('')
     const face = faceOf(card)
-    const state = face.querySelector<HTMLElement>('[data-simple-face="no-figure"]')!
-    expect(occurrences(faceTip(state)?.textContent, card.figure!.title)).toBe(1)
+    // CHANGED BY DESIGN (no empty track on a figure card, Paul 3 Dec)
+    expect(face.querySelector('[data-simple-face="no-figure"], [data-face-mark]')).toBeNull()
+    const sheet = pin(card)
+    expect(within(openSource(sheet)).getByText(card.figure!.title, { exact: false })).toBeVisible()
+    expect(occurrences(sheet?.textContent, card.figure!.title)).toBe(1)
     expect(occurrences(authorMark(face)?.getAttribute('aria-label'), card.author!.text)).toBe(1)
     expect(face.querySelector('[data-simple-figure-text], [data-simple-face="figure"], [data-simple-face="range"]')).toBeNull()
+  })
+
+  it('omits the bakery spend face mark and shows its wait once in the Sheet', () => {
+    const spend = BAKERY_ASKED.model!.cards.find((card) => card.id === 'spend')!
+    expect(spend.figure?.state).toBe('waits')
+    const face = faceOf(spend, BAKERY_ASKED)
+    expect(face.querySelector('[data-simple-face="pending"], [data-face-mark]')).toBeNull()
+    const sheet = pin(spend)
+    const wait = 'it waits on oven price'
+    expect(within(openSource(sheet)).getByText(wait, { exact: false })).toBeVisible()
+    expect(occurrences(sheet?.textContent, wait)).toBe(1)
   })
 
   it('H4 (face): Core’s chance headline appears once and the option’s author stays in the foot', () => {
