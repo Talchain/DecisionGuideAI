@@ -65,24 +65,27 @@ const tick = async (ms: number) => { await act(async () => { await vi.advanceTim
 const on = (sid: string, uuid: string, view: View) => useViewStore.setState({ uuid, sid, view, status: 'ready', error: null, stale: false, at: null })
 
 describe('the drafting board', () => {
-  it('shows Your brief open by default while drafting with the dock closed', () => {
+  it('lets the person open Your brief while drafting with the dock closed', () => {
     const brief = 'Should we raise the price of our pastries?'
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
     const { getByTestId, getByText } = render(<DraftingBoard />)
     const details = getByTestId('view-draft-brief')
-    const toggle = details.querySelector('button[aria-expanded]')
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle?.textContent).toBe('Your brief')
+    const toggle = details.querySelector('button[aria-expanded]')!
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('Your brief')
     expect(toggle).toBeVisible()
     const words = getByText(brief)
     expect(details).toContainElement(words)
+    expect(words).not.toBeVisible()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(words).toBeVisible()
   })
 
-  it('uses the panel meta type for the Your brief toggle', () => {
+  it('uses the panel meta type and fits the focus ring to the Your brief toggle', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief: 'Should we raise the price of our pastries?' })
     const { getByTestId } = render(<DraftingBoard />)
-    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta)
+    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta, 'justify-self-start')
   })
 
   it('U1 draws core\'s words verbatim as an accessible status without a seconds counter, including after reload', async () => {
@@ -117,6 +120,16 @@ describe('the drafting board', () => {
   // Stop (core c94d6bd5, API v1.34; DL 9 Nov): core's words, verbatim (src/words/draft.ts STOP_CONTROL and stoppedWords).
   const STOP = { label: 'Stop', title: 'Stop drafting this first model. Your brief is kept.' }
   const STOPPED = 'You stopped this draft, so Olumi will not finish it. Your brief is kept: Try again drafts it afresh.'
+
+  it('draws the Stop chip with Core’s label and no icon', () => {
+    const view = drafting(SID_A, 'building')
+    const stopCopy = { ...STOP, label: 'Halt drafting' }
+    on(SID_A, UUID_A, { ...view, draft: { ...view.draft!, stop: stopCopy } })
+    const { getByTestId } = render(<DraftingBoard />)
+    const stop = getByTestId('view-drafting-stop')
+    expect(stop).toHaveTextContent(stopCopy.label)
+    expect(stop.querySelector('svg')).toBeNull()
+  })
 
   it("a running draft shows Core's words with one static mark and Stop, and nothing on the board changes with time", async () => {
     const view = drafting(SID_A, 'building')

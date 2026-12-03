@@ -25,7 +25,6 @@ import { Button } from '../components/ui/Button'
 import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { useBesideZoom } from './BelowCue'
 import { buildModel, buildOfferOf, stopDraft, tryAgain, useViewChat } from './ViewChat'
-import { OkIcon } from './look/icons'
 import { useViewStore } from './store'
 import { retryFirstDraw, useFirstDraw } from './canvas'
 import type { View } from './client'
@@ -119,15 +118,15 @@ function Drafting({ draft, secondary }: { draft: Draft; secondary: boolean }): J
               <div className="flex items-center justify-center gap-1">
                 <HoverButton type="button" disabled={busy} words={draft.stop.title} aria-label={draft.stop.label} data-view="draft.stop.label" data-testid="view-drafting-stop" onClick={() => void stopDraft()}
                   className={VIEW_CHIP_CLASS}>
-                  <OkIcon id="stop" size={14} decorative />{draft.stop.label}
+                  {draft.stop.label}
                 </HoverButton>
               </div>
           ))
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
               className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
-          <PanelSection key={running ? 'running' : 'ended'} variant="quiet" fold={running ? 'open' : 'closed'} heading="Your brief" data-testid="view-draft-brief">
-            <p className="max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left text-sm leading-relaxed">{brief}</p>
+          <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
+            <p className={`${typography.bodySmall} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
           </PanelSection>
         )}
       </div>
