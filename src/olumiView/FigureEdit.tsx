@@ -165,7 +165,8 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   const heldHere = useLaneInspector((s) => s.current !== null && s.current.kind === 'editor' && s.current.key === surfaceKey)
   const [openLocal, setOpenLocal] = useState(false)
   const open = onCanvas ? heldHere : openLocal
-  useLocalBoardSheet(lane && !onCanvas && open, () => setOpenLocal(false))
+  // The wait editor opens inside the route's Sheet and shares its surface.
+  useLocalBoardSheet(lane && !onCanvas && open && place !== 'sheet-check', () => setOpenLocal(false))
   const key = `${sid}:edit:${id}`
   const setOpen = (v: boolean): void => {
     if (!onCanvas) setOpenLocal(v)

@@ -23,7 +23,7 @@ const REQUIRE = new Set([
   'v12/chat/ChatFootRow.tsx',
   'v12/edit/LaneEditingLayer.tsx',
   'v12/edit/useBoardNote.tsx',
-  'v12/frame/FrameRoutes.tsx',
+  // F1a moved To check into the route's Sheet, so FrameRoutes no longer owns a popup.
   'v12/frame/FrameStage.tsx',
   'v12/lenses/LensesMenu.tsx',
   'v12/team/CommitForm.tsx',

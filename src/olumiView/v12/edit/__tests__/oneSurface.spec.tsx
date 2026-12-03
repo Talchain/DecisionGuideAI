@@ -186,11 +186,12 @@ it.each(['goal', 'limit'] as const)('Frame Details on a %s in words opens its ow
   expect(screen.getByTestId('lane-inspector-title')).toHaveTextContent(aim.heading)
 })
 
-it('Frame Add a route closes the stage and opens the lane option form', async () => {
+// CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+it('Frame Add an option closes the stage and opens the lane option form', async () => {
   const view = approved()
   const core = await board(false, view)
   act(() => useFrameStage.getState().show())
-  const addRoute = within(screen.getByTestId('frame-stage')).getByRole('button', { name: 'Add a route' })
+  const addRoute = within(screen.getByTestId('frame-stage')).getByRole('button', { name: 'Add an option' })
   expect(addRoute).not.toHaveAttribute('aria-disabled')
   fireEvent.click(addRoute)
   expect(screen.queryByTestId('frame-stage')).toBeNull()

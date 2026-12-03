@@ -2,6 +2,8 @@ import type { ViewCard, ViewModel } from '../../client'
 import { PanelSection } from '../../ds/panel'
 import { FigureEdit, giveFigureLabel } from '../../FigureEdit'
 import { Hover } from '../../look/Hover'
+import { ICONS } from '../../look/icons'
+import { useAnchoredTip } from '../../look/Tip'
 import { OlumiMark, PersonMark } from '../cards/marks'
 import { worthCheckingNoteLines } from './boardNoteLines'
 
@@ -45,6 +47,7 @@ export function RouteChecks({ card, model, label, open }: {
   label: string
   open: boolean
 }): JSX.Element | null {
+  const tip = useAnchoredTip(ICONS['method-have_true'].hover)
   const seen = new Set<string>()
   const observations = (card.rows ?? []).flatMap((row, i): Check[] => {
     const text = row.kind === 'none' ? row.next_test : undefined
@@ -61,7 +64,9 @@ export function RouteChecks({ card, model, label, open }: {
   })
   if (lines.length === 0 && waits.length === 0) return null
   return (
-    <PanelSection variant="quiet" fold={open ? 'open' : 'closed'} heading={label} data-testid="lane-inspector-to-check">
+    <PanelSection variant="quiet" fold={open ? 'open' : 'closed'} heading={label} data-testid="lane-inspector-to-check"
+      toggle={{ ...tip.handlers, 'aria-describedby': tip.describedBy }}>
+      {tip.tip}
       {lines.length === 0 ? null : (
         <ul className="m-0 grid list-none gap-2 p-0 text-text-body" data-testid="lane-inspector-check-lines">
           {lines.map(({ at, text, words, wordsAt, whose, author, authorAt }) => (

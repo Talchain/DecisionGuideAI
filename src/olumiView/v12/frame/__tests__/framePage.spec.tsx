@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ToastProvider } from '../../../../canvas/ToastContext'
 import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { useUIStore } from '../../../../stores/uiStore'
@@ -14,6 +15,7 @@ import { writes } from '../../../client'
 import { useViewChat } from '../../../ViewChat'
 import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
+import { LaneInspector } from '../../edit/LaneInspector'
 import { FramePage } from '../FramePage'
 import { FrameOpener, FrameStage } from '../FrameStage'
 import { useFrameStage } from '../useFrameStage'
@@ -103,6 +105,8 @@ describe('the Frame page', () => {
     expect(aimsHeading.querySelector(':scope > span')).toHaveTextContent(/^3$/)
 
     const routesHeading = screen.getByTestId('frame-routes').closest('section')!.querySelector('h3')!
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    expect(routesHeading).toHaveTextContent(/^Options 1$/)
     expect(routesHeading.querySelector(':scope > span')).toHaveTextContent(/^1$/)
   })
 
@@ -152,7 +156,8 @@ describe('the Frame page', () => {
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Add a route' })).not.toHaveAttribute('aria-disabled')
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    expect(screen.getByRole('button', { name: 'Add an option' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
@@ -398,7 +403,8 @@ describe('Framing v3', () => {
     ]) expect(frame.queryByText(words)).toBeNull()
     expect(frame.getByTestId('frame-edit-question')).toHaveAttribute('aria-disabled', 'true')
     expect(frame.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
-    const addRoute = frame.getByRole('button', { name: 'Add a route' })
+    // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+    const addRoute = frame.getByRole('button', { name: 'Add an option' })
     expect(addRoute).toHaveAttribute('aria-disabled', 'true')
     const user = userEvent.setup()
     await user.hover(addRoute)
@@ -481,11 +487,12 @@ describe('Framing v3', () => {
     ...view, session: { ...view.session, goal: null, set_by: null, goals: [], methods },
   })
 
-  it('places the Sharpen box directly under Routes and counts the served framing steps', () => {
+  // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
+  it('places the Sharpen box directly under Options and counts the served framing steps', () => {
     page(withMethods({ ...viewOf([mine, route]), chat: [answered()] }, elseDo, differ, preMortem, haveTrue, rightQuestion, success))
     const explore = screen.getByTestId('frame-full-graph')
     const pass = screen.getByTestId('frame-pass')
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the box follows Routes in flow and Explore stays in the footer.
+    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the box follows Options in flow and Explore stays in the footer.
     expect(screen.getByTestId('frame-routes').closest('section')?.nextElementSibling).toBe(pass)
     expect(pass).not.toHaveClass('ok-float')
     expect(explore.closest('footer')).not.toContainElement(pass)
@@ -596,14 +603,27 @@ describe('Framing v3', () => {
   it('uses the registry tip for have_true and never shows the word Premise in the Frame', async () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
     page(withMethods(viewOf([mine, option]), haveTrue))
+    render(<ToastProvider><LaneInspector /></ToastProvider>)
     const frame = screen.getByTestId('frame-page')
+    const user = userEvent.setup()
     // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the have_true tab tips the registry words.
     const tab = within(frame).getByRole('button', { name: 'What needs to be true' })
-    await userEvent.setup().hover(tab)
+    await user.hover(tab)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/^What needs to be true$/)
-    fireEvent.click(within(frame).getByRole('button', { name: 'To check 1' }))
-    expect(within(screen.getByRole('dialog', { name: 'To check' })).getByText('Training takes time')).toBeInTheDocument()
+    // CHANGED BY DESIGN (Frame To check = the route's Sheet, Paul 3 Dec)
+    await user.click(within(frame).getByTestId('frame-route-opt_a'))
+    const sheet = screen.getByTestId('lane-inspector')
+    expect(sheet).toHaveAttribute('data-box-card', option.id)
+    const checks = within(sheet).getByTestId('lane-inspector-to-check')
+    const toggle = within(checks).getByRole('button', { name: 'To check' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(checks).getByText('Training takes time')).toBeVisible()
+    await user.hover(toggle)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveTextContent(/^What needs to be true$/)
+    expect(toggle).toHaveAttribute('aria-describedby', tip.id)
     expect(frame).not.toHaveTextContent(/\bPremise\b/i)
+    expect(sheet).not.toHaveTextContent(/\bPremise\b/i)
   })
 })
 
@@ -626,7 +646,7 @@ describe('Frame route cards', () => {
     page(viewOf([option, emptyRoute, mine]), onClose)
     const drawn = screen.getByTestId('frame-route-opt_a')
     expect(drawn.tagName).toBe('BUTTON')
-    expect(drawn).toHaveClass('flex', 'h-9')
+    expect(drawn).toHaveClass('flex', 'py-2')
     expect(Array.from(drawn.children).map((child) => child.getAttribute('data-view')))
       .toEqual(['opt_a.family', 'opt_a.heading', 'opt_a.headline.text', 'opt_a.olumi.title'])
     expect(within(drawn).getByText(route.heading, { exact: true })).toBeVisible()

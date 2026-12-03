@@ -88,14 +88,14 @@ function Committed({ card }: { card: string }): JSX.Element | null {
   if (k === null) return null
   return (
     <p className="m-0 flex items-start gap-1.5 text-text-body" data-testid="lane-inspector-committed" data-commitment={k.id}>
-      <OkIcon id="committed" size={14} decorative className="mt-0.5" /><span className="min-w-0 break-words">{k.lines.join(' · ')}</span>
+      <OkIcon id="committed" size={14} decorative className="mt-1" /><span className="min-w-0 break-words">{k.lines.join(' · ')}</span>
     </p>
   )
 }
 
 function NoteMarks({ line }: { line: BoardNoteLine }) {
   return <>{line.marks?.map((mark) => (
-    <span key={mark} data-view={line.markAt} role="img" aria-label={ICONS[mark].hover} className="mt-0.5 inline-flex flex-none"><OkIcon id={mark} size={14} decorative /></span>
+    <span key={mark} data-view={line.markAt} role="img" aria-label={ICONS[mark].hover} className="mt-1 inline-flex flex-none"><OkIcon id={mark} size={14} decorative /></span>
   ))}</>
 }
 
