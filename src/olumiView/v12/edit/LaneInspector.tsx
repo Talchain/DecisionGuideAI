@@ -2,7 +2,7 @@ import { PanelSection } from '../../ds/panel'
 import { controls } from '../../../styles/controls'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
-import { OkIcon, OkIconButton } from '../../look/icons'
+import { ICONS, OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import { typography } from '../../../styles/typography'
 import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
@@ -16,7 +16,7 @@ import type { NodeTarget } from '../../../canvas/contextMenu/types'
 import type { ViewCard, ViewLink, ViewModel } from '../../client'
 import type { FigureRange } from '../contract'
 import { figureRange } from '../contract'
-import { WhereYouDiffer } from '../../../olumiCore/team/CardDispute'
+import { useFigureDiffers, WhereYouDiffer } from '../../../olumiCore/team/CardDispute'
 import { CommitToThisButton } from '../team/CommitForm'
 import { useCommitted } from '../team/CommittedMark'
 import { FigureInspector, INSPECTOR_WORDS, WhatItMoves } from '../inspect/FigureInspector'
@@ -36,11 +36,15 @@ import { changesNoFigure, movedBy, SelectedExplain } from '../../look/SelectedEx
 import { useLaneEditor } from './editorStore'
 import { detailsOf, returnDetailsFocus, useLaneInspector, type DetailsTarget } from './inspectorStore'
 import { optionValuesOf } from './optionValues'
+import { boardNotesOf, disputeNoteLines, restsOnNoteLines, workedNoteLines, worthCheckingNoteLines, type BoardNoteLine } from './boardNoteLines'
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 
 const NOOP = () => undefined
-/** The box's own fixed words (chrome): its row labels and its one fold. */
-export const BOX_WORDS = { value: 'Value', from: 'Where this comes from', more: 'More options', actions: 'Actions', edit: 'Edit' } as const
+/** The box's own fixed words (chrome). */
+export const BOX_WORDS = {
+  value: 'Value', from: 'Where this comes from', more: 'More options', actions: 'Actions', edit: 'Edit',
+  restsOn: 'Rests on', toCheck: 'To check', openQuestions: 'Open questions', working: 'Working', disputes: 'Disputes',
+} as const
 
 function SharedLinkDetails({ model, link }: { model: ViewModel; link: ViewLink }) {
   return (
@@ -87,10 +91,37 @@ function Committed({ card }: { card: string }): JSX.Element | null {
   )
 }
 
-function Connections({ card }: { card: ViewCard }): JSX.Element | null {
-  const model = useViewStore((s) => s.view?.model ?? null)
+function NoteMarks({ line }: { line: BoardNoteLine }) {
+  return <>{line.marks?.map((mark) => (
+    <span key={mark} data-view={line.markAt} role="img" aria-label={ICONS[mark].hover} className="mt-0.5 inline-flex flex-none"><OkIcon id={mark} size={14} decorative /></span>
+  ))}</>
+}
+
+function CardNoteSection({ label, lines, id }: { label: string; lines: readonly BoardNoteLine[]; id: string }) {
+  if (lines.length === 0) return null
+  return (
+    <PanelSection variant="quiet" fold="closed" heading={label} data-testid={id}>
+      <ul className="m-0 list-none space-y-2 p-0 text-text-body">
+        {lines.map((line) => (
+          <li key={line.at} className="flex items-start gap-1.5">
+            <NoteMarks line={line} /><span data-view={line.at} className="min-w-0 whitespace-pre-wrap break-words">{line.text}</span>
+          </li>
+        ))}
+      </ul>
+    </PanelSection>
+  )
+}
+
+function CardDisputes({ card }: { card: ViewCard }) {
+  const differences = useFigureDiffers(card.id)
+  // These two Core surfaces have no shared dispute identifier for matching a line to a revealed difference.
+  if (differences.length > 0) return null
+  return <CardNoteSection label={BOX_WORDS.disputes} lines={disputeNoteLines(card)} id="lane-inspector-disputes" />
+}
+
+function Connections({ card, model, effects }: { card: ViewCard; model: ViewModel | null; effects?: readonly BoardNoteLine[] }): JSX.Element | null {
   const edges = useCanvasStore((s) => s.edges)
-  const groups = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges)), [model, card, edges])
+  const groups = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges, effects)), [model, card, edges, effects])
   if (groups.length === 0) return null
   return (
     <dl className="m-0 space-y-3" data-testid="lane-inspector-connections">
@@ -100,8 +131,17 @@ function Connections({ card }: { card: ViewCard }): JSX.Element | null {
           <dd className="m-0 min-w-0">
             <ul className="m-0 list-none space-y-2 p-0">
               {g.items.map((i) => (
-                <li key={i.id} className="flex items-start gap-1.5 text-text-body" data-connected={i.id} data-connected-kind={i.kind}>
-                  <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" /><span className="min-w-0 break-words">{i.name}</span>
+                <li key={i.id} className="flex items-start gap-1.5 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
+                  {i.kind === null ? null : <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" />}
+                  <div className="min-w-0 break-words">
+                    <div className="flex items-start gap-1.5">
+                      {i.effects?.filter((line) => line.marks !== undefined).map((line) => <NoteMarks key={line.markAt ?? line.at} line={line} />)}
+                      <span data-connected-name="" className="min-w-0">{i.name}</span>
+                    </div>
+                    {i.effects?.map((line) => line.heading === undefined ? null : (
+                      <div key={line.at} data-view={line.at} className="whitespace-pre-wrap break-words">{line.text}</div>
+                    ))}
+                  </div>
                 </li>
               ))}
               {g.more > 0 ? <li className={`${typography.viewPanelMeta} text-text-light`} data-connections-more={g.more}>{`+${g.more}`}</li> : null}
@@ -226,6 +266,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   )
 
   const c = card!
+  const notes = model === null ? null : boardNotesOf(model)
   const value = coreHoverValueOf(c)
   const perOption = optionValuesOf(c, model)
   const sourceBesideValue = value?.source != null && value.source !== c.author?.text
@@ -309,7 +350,12 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
         {option ? <Committed card={c.id} /> : null}
         <WhereYouDiffer card={c.id} open={section === 'differ'} />
-        <Connections card={c} />
+        <Connections card={c} model={model} effects={notes?.effects.get(c.id)} />
+        <CardNoteSection key={`${c.id}:rests-on`} label={BOX_WORDS.restsOn} lines={restsOnNoteLines(c)} id="lane-inspector-rests-on" />
+        <CardNoteSection key={`${c.id}:to-check`} label={BOX_WORDS.toCheck} lines={worthCheckingNoteLines(c)} id="lane-inspector-to-check" />
+        <CardNoteSection key={`${c.id}:questions`} label={BOX_WORDS.openQuestions} lines={notes?.questions.get(c.id) ?? []} id="lane-inspector-questions" />
+        <CardNoteSection key={`${c.id}:working`} label={BOX_WORDS.working} lines={workedNoteLines(c)} id="lane-inspector-working" />
+        <CardDisputes key={c.id} card={c} />
         {/* 6. Where it comes from: core's own account, folded. */}
         {!hasFrom ? null : (
           <PanelSection variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">

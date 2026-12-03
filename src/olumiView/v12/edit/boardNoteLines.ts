@@ -21,19 +21,37 @@ export function cardAttributionText(facts: readonly AuthorFact[]): string {
   }).join('\n')
 }
 
+function cardLine(card: ViewCard, text: string | undefined, path: string, marks?: readonly IconId[]): BoardNoteLine[] {
+  return present(text) ? [{ text, at: `${card.id}.${path}`, marks }] : []
+}
+
+export function restsOnNoteLines(card: ViewCard): BoardNoteLine[] {
+  return (card.rests_on ?? []).flatMap((r, i) => cardLine(card, r.label, `rests_on.${i}.label`, authors[r.whose]))
+}
+
+export function disputeNoteLines(card: ViewCard): BoardNoteLine[] {
+  return (card.disputed ?? []).flatMap((d, i) => cardLine(card, d.line, `disputed.${i}.line`))
+}
+
+export function worthCheckingNoteLines(card: ViewCard): BoardNoteLine[] {
+  return (card.worth_checking ?? []).flatMap((w, i) => cardLine(card, w.text, `worth_checking.${i}.text`))
+}
+
+export function workedNoteLines(card: ViewCard): BoardNoteLine[] {
+  return (card.worked?.steps ?? []).flatMap((step, i) => [
+    ...cardLine(card, step.label, `worked.steps.${i}.label`),
+    ...cardLine(card, step.coefficient?.label, `worked.steps.${i}.coefficient.label`),
+  ])
+}
+
 export function cardNoteLines(card: ViewCard, effects: readonly BoardNoteLine[], questions: readonly BoardNoteLine[]): readonly BoardNoteLine[] {
-  const line = (text: string | undefined, path: string, marks?: readonly IconId[]): BoardNoteLine[] =>
-    present(text) ? [{ text, at: `${card.id}.${path}`, marks }] : []
   return [
     ...effects,
-    ...(card.rests_on ?? []).flatMap((r, i) => line(r.label, `rests_on.${i}.label`, authors[r.whose])),
-    ...(card.disputed ?? []).flatMap((d, i) => line(d.line, `disputed.${i}.line`)),
-    ...(card.worth_checking ?? []).flatMap((w, i) => line(w.text, `worth_checking.${i}.text`)),
+    ...restsOnNoteLines(card),
+    ...disputeNoteLines(card),
+    ...worthCheckingNoteLines(card),
     ...questions,
-    ...(card.worked?.steps ?? []).flatMap((step, i) => [
-      ...line(step.label, `worked.steps.${i}.label`),
-      ...line(step.coefficient?.label, `worked.steps.${i}.coefficient.label`),
-    ]),
+    ...workedNoteLines(card),
   ]
 }
 
@@ -83,7 +101,7 @@ export function indexBoardNotes(model: ViewModel) {
     if (about !== null && present(text)) add(questions, about, { text, at: `questions.${i}.text` })
   })
   const cards = new Map(model.cards.map((card) => [card.id, cardNoteLines(card, effects.get(card.id) ?? [], questions.get(card.id) ?? [])]))
-  return { cards, headings }
+  return { cards, headings, effects, questions }
 }
 
 const notes = new WeakMap<ViewModel, ReturnType<typeof indexBoardNotes>>()

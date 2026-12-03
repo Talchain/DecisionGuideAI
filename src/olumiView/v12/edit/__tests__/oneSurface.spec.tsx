@@ -25,6 +25,7 @@ import { HOVER_CARD_GAP } from '../../../../canvas/components/hoverCard/hoverCar
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import type { View } from '../../../client'
 import { approved, install, uninstall } from './harness'
+import { restsOn, worthChecking } from './boardNoteFixtures'
 import type { ReactNode } from 'react'
 import { WorkedSteps } from '../../../look/WorkedSteps'
 import { HoverButton } from '../../../look/Hover'
@@ -840,6 +841,8 @@ describe('Graph editing step A', () => {
         olumi: { glyph: '◆', title: 'Olumi’s estimate' },
         status: 'Unconfirmed',
         change: { kind: 'changed', glyph: '↻', title: 'Held change' },
+        rests_on: restsOn('mixed'),
+        worth_checking: worthChecking,
         values: [{ option: OPT, text: '440 customers', p10: 420, p50: 440, p90: 460, if_absent: [], olumi: true,
           if_approved: { glyph: '↻', title: 'If approved' } }],
       }
@@ -855,10 +858,12 @@ describe('Graph editing step A', () => {
       'lane-inspector-title', 'lane-inspector-authorship', 'lane-inspector-olumi', 'lane-inspector-author',
       'lane-inspector-value-source', 'lane-inspector-status', 'lane-inspector-change', 'lane-inspector-value',
       'inspector-your-figure', 'inspector-moves', 'lane-inspector-connections',
+      'lane-inspector-rests-on', 'lane-inspector-to-check',
       'lane-inspector-from', 'lane-inspector-actions',
     ]
     const orderedIds = [...expected, 'lane-inspector-add', 'lane-inspector-committed', 'lane-differ']
     const selectors = orderedIds.map((id) => `[data-testid="${id}"]`).join(', ')
+    // CHANGED BY DESIGN (one box per card, S1a): the note's assumptions and checks belong after connections and before provenance.
     expect([...sheet.querySelectorAll(selectors)].map((part) => part.getAttribute('data-testid'))).toEqual(expected)
 
     const body = sheet.querySelector('.overflow-y-auto')
@@ -961,8 +966,11 @@ describe('Graph editing step A', () => {
   })
 
   it('A-4 what a card is connected to comes from the links the board draws, by core\'s names and each card\'s own drawn shape: an option "Changes" what its links lead to; a factor "Affects" and is "Driven by" non-option cards only; a reason link lists nothing; three names, then the count', async () => {
-    await board()
-    const model = currentModel({ view: approved(), error: null, stale: false })!
+    // CHANGED BY DESIGN (one box per card, S1a): verify the drawn-link cap and filters with no note effects to extend the groups.
+    const view = approved()
+    view.model!.links = view.model!.links.map((link) => ({ ...link, causal: null }))
+    await board(false, view)
+    const model = currentModel({ view, error: null, stale: false })!
     const bears = useCanvasStore.getState().edges.filter((e) => (e.data as { link?: { kind?: string } } | undefined)?.link?.kind !== 'reason')
     const card = (id: string) => model.cards.find((c) => c.id === id)
     const name = (id: string) => card(id)!.heading
@@ -970,7 +978,8 @@ describe('Graph editing step A', () => {
     // (A card that feeds itself, drawn as a loop, is not listed as its own driver or effect.)
     const out = (id: string) => [...new Set(bears.filter((e) => e.source === id).map((e) => e.target))].filter((t) => t !== id && notOption(t))
     const into = (id: string) => [...new Set(bears.filter((e) => e.target === id).map((e) => e.source))].filter((t) => t !== id && notOption(t))
-    const groups = () => [...box()!.querySelectorAll('[data-connections]')].map((g) => ({ heading: g.getAttribute('data-connections'), names: [...g.querySelectorAll('[data-connected]')].map((e) => e.textContent), kinds: [...g.querySelectorAll('[data-connected]')].map((e) => e.getAttribute('data-connected-kind')), more: Number(g.querySelector('[data-connections-more]')?.getAttribute('data-connections-more') ?? 0) }))
+    // CHANGED BY DESIGN (one box per card, S1a): query the name within a connection row, which can also contain causal wording.
+    const groups = () => [...box()!.querySelectorAll('[data-connections]')].map((g) => ({ heading: g.getAttribute('data-connections'), names: [...g.querySelectorAll('[data-connected-name]')].map((e) => e.textContent), kinds: [...g.querySelectorAll('[data-connected]')].map((e) => e.getAttribute('data-connected-kind')), more: Number(g.querySelector('[data-connections-more]')?.getAttribute('data-connections-more') ?? 0) }))
     const want = (heading: string, ids: string[]) => ({ heading, names: ids.slice(0, 3).map(name), kinds: ids.slice(0, 3).map((id) => drawKindOf(card(id)!, model)), more: Math.max(0, ids.length - 3) })
     expect(out(OPT).length, 'precondition: the option has drawn links').toBeGreaterThan(0)
     fireEvent.click(node(OPT)); await settle()

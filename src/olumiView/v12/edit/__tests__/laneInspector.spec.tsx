@@ -3,14 +3,16 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../../../../canvas/ToastContext'
+import { useCanvasStore } from '../../../../canvas/store'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { DETAILS_H } from '../placeBeside'
-import { linkIdOf } from '../../../layout'
-import type { ViewCard } from '../../../client'
+import { linkIdOf, QUESTION } from '../../../layout'
+import type { ViewCard, ViewLink } from '../../../client'
 import { useViewStore } from '../../../store'
 import { SimpleFace } from '../../SimpleFace'
 import { SID, approved, install, uninstall, type Stub } from './harness'
+import { causal, disputed, link, questions, restsOn, source, target, worked, worthChecking } from './boardNoteFixtures'
 
 let stub: Stub
 // Surfaces step 5: the lane's panel (a figure, a risk's size and a link's strength are changed in its Value row); the older look's panel keeps its buttons (oneFigureEditor.spec.tsx S5-C2).
@@ -20,6 +22,70 @@ afterEach(() => { cleanup(); uninstall(); vi.unstubAllEnvs(); useLaneInspector.s
 const mount = () => render(<ToastProvider><LaneEditingLayer /></ToastProvider>)
 
 describe('details panel', () => {
+  describe('card note rows in the pinned Sheet', () => {
+    const pin = (patch: Partial<ViewCard> = {}, links: ViewLink[] = []) => {
+      const view = approved(), model = view.model!
+      const base = model.cards.find((card) => card.family === 'quantity')!
+      const from = { ...base, ...source, detail: '', figure: null, worked: undefined, worth_checking: [], disputed: [], ...patch }
+      const to = { ...base, id: link.to, heading: target.text, badge: { ...base.badge!, records: ['target-record'] } }
+      useViewStore.setState({ view: { ...view, model: { ...model, cards: [from, to], links, question: { ...model.question, text: 'Scenario question' }, questions } } })
+      useLaneInspector.getState().open({ kind: 'card', id: from.id })
+      mount()
+      return within(screen.getByTestId('lane-inspector'))
+    }
+
+    const openFold = (sheet: ReturnType<typeof within>, label: string) => {
+      const toggle = sheet.getByRole('button', { name: label })
+      fireEvent.click(toggle)
+      return within(document.getElementById(toggle.getAttribute('aria-controls')!)!)
+    }
+
+    it('adds both outgoing effect variants to the connection without repeating its name', () => {
+      const edges = useCanvasStore.getState().edges
+      useCanvasStore.setState({ edges: [{ id: 'drawn-effect', source: link.from, target: link.to }] })
+      try {
+        const sheet = pin({}, [
+          { ...link, causal },
+          { ...link, to: 'target-record', causal: { ...causal, text: '' } },
+          { ...link, to: QUESTION, causal: { ...causal, text: 'Core’s effect on the question' } },
+        ])
+        const connections = within(sheet.getByTestId('lane-inspector-connections'))
+        const name = connections.getByText('Target heading', { exact: true })
+        const row = within(name.closest('li')!)
+        expect(row.getByText('Core’s causal words', { exact: true })).toBeVisible()
+        expect(row.getByRole('img', { name: 'Increases' })).toBeVisible()
+        expect(connections.getAllByText('Target heading', { exact: true })).toHaveLength(1)
+        expect(connections.getByText('Scenario question', { exact: true }).closest('li')).toContainElement(connections.getByText('Core’s effect on the question', { exact: true }))
+      } finally {
+        cleanup()
+        useCanvasStore.setState({ edges })
+      }
+    })
+
+    it.each([
+      ['theirs', ['A person’s figure']],
+      ['olumi', ['Olumi']],
+      ['mixed', ['A person’s figure', 'Olumi']],
+    ] as const)('shows the exact rests-on label with %s attribution', (whose, marks) => {
+      const fold = openFold(pin({ rests_on: restsOn(whose) }), 'Rests on')
+      expect(fold.getByText('Original label', { exact: true })).toBeVisible()
+      expect(fold.getAllByRole('listitem')).toHaveLength(1)
+      expect(fold.getAllByRole('img').map((mark) => mark.getAttribute('aria-label'))).toEqual(marks)
+    })
+
+    it('shows the exact check, scoped question, and working labels in order', () => {
+      const sheet = pin({ worth_checking: worthChecking, worked, disputed })
+      const check = openFold(sheet, 'To check')
+      expect(check.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Check the source'])
+      const openQuestions = openFold(sheet, 'Open questions')
+      expect(openQuestions.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Who checked this?'])
+      const working = openFold(sheet, 'Working')
+      expect(working.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Units per month', 'Contract length', 'Volume'])
+      const disputes = openFold(sheet, 'Disputes')
+      expect(disputes.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Open dispute'])
+    })
+  })
+
   // Surfaces step 5: the risk's and the link's size is changed in the panel's Value row (the one place), not by a button that opens the small form.
   it('a risk card: its Value row posts /size, no second Set button, and nothing offers to take it out of comparison', async () => {
     useLaneInspector.getState().open({ kind: 'card', id: 'slow_ramp' })

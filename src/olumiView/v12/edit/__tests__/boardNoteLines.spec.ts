@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ViewCard, ViewLink, ViewModel } from '../../../client'
 import { cardNoteLines, effectNoteLine, indexBoardNotes, linkNoteLines } from '../boardNoteLines'
+import { causal, disputed, link, questions, restsOn, source as card, target, worked, worthChecking } from './boardNoteFixtures'
 
-const card = { id: 'from', heading: 'Source heading', rests_on: [] } as unknown as ViewCard
-const link = { from: 'from', to: 'to', title: '', causal: null } as ViewLink
-const target = { text: 'Target heading', at: 'to.heading' }
 const headings = new Map([['from', 'Source heading'], ['to', 'Target heading']])
-const causal = { text: 'Core’s causal words', sign: 'increases' } as NonNullable<ViewLink['causal']>
 const read = (patch: Partial<ViewCard>) => cardNoteLines({ ...card, ...patch }, [], [])
 
 describe('Board note fields', () => {
@@ -28,28 +25,23 @@ describe('Board note fields', () => {
     ['olumi', ['olumi-mark']],
     ['mixed', ['person-mark', 'olumi-mark']],
   ] as const)('shows the rests-on label and %s mark and omits an absent label', (whose, marks) => {
-    expect(read({ rests_on: [{ id: 'a', whose, label: 'Original label' }, { id: 'b', whose }] })).toMatchObject([{ text: 'Original label', marks }])
+    expect(read({ rests_on: restsOn(whose) })).toMatchObject([{ text: 'Original label', marks }])
   })
 
   it('reads dispute lines and omits absent dispute lines', () => {
-    const disputed = [{ line: 'Open dispute' }, {}] as ViewCard['disputed']
     expect(read({ disputed })).toMatchObject([{ text: 'Open dispute' }])
   })
 
   it('reads worth-checking text and omits absent text', () => {
-    const worth_checking = [{ text: 'Check the source' }, {}] as ViewCard['worth_checking']
-    expect(read({ worth_checking })).toMatchObject([{ text: 'Check the source' }])
+    expect(read({ worth_checking: worthChecking })).toMatchObject([{ text: 'Check the source' }])
   })
 
   it('uses only questions about the card and omits an absent question', () => {
-    const model = { cards: [card], links: [], question: { text: 'Scenario question' }, questions: [
-      { about: 'from', text: 'Who checked this?' }, { about: 'to', text: 'Other question' }, { about: null, text: 'General question' }, { about: 'from' },
-    ] } as unknown as ViewModel
+    const model = { cards: [card], links: [], question: { text: 'Scenario question' }, questions } as unknown as ViewModel
     expect(indexBoardNotes(model).cards.get('from')).toMatchObject([{ text: 'Who checked this?' }])
   })
 
   it('reads worked step and coefficient labels, omitting either when absent', () => {
-    const worked = { steps: [{ label: 'Units per month', coefficient: { label: 'Contract length' } }, { label: 'Volume' }, { coefficient: {} }] } as ViewCard['worked']
     expect(read({ worked }).map((line) => line.text)).toEqual(['Units per month', 'Contract length', 'Volume'])
     expect(read({})).toEqual([])
   })
