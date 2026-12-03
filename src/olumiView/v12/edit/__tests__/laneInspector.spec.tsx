@@ -75,7 +75,11 @@ describe('Olumi’s note in a card Sheet', () => {
     expect(useCanvasStore.getState().olumiAttention).toBe(hold)
   })
 
-  it.each(['B selected', 'no selection'])('sends the answer about A with %s', async (selection) => {
+  // Independent sends through the same writer must use different words to avoid the duplicate-send window.
+  it.each([
+    ['B selected', 'Three weeks'],
+    ['no selection', 'Four weeks'],
+  ] as const)('sends the answer about A with %s', async (selection, words) => {
     function AnswerAsks() { useAnswersAsks(); return null }
     const selected = selection === 'B selected' ? [b.id] : []
     useCanvasStore.getState().selectNodes(selected)
@@ -83,11 +87,11 @@ describe('Olumi’s note in a card Sheet', () => {
     render(<ToastProvider><AnswerAsks /><LaneEditingLayer /></ToastProvider>)
     expect(section()).toHaveFocus()
     expect([...useCanvasStore.getState().selection.nodeIds]).toEqual(selected)
-    fireEvent.change(answer(), { target: { value: 'Three weeks' } })
+    fireEvent.change(answer(), { target: { value: words } })
     fireEvent.click(within(section()).getByRole('button', { name: 'Send your answer to Olumi' }))
     await waitFor(() => expect(stub.posts()).toEqual([{
       method: 'POST', path: `/api/scenarios/${SID}/messages`,
-      body: { about: a.id, text: 'Three weeks', op: expect.any(String) },
+      body: { about: a.id, text: words, op: expect.any(String) },
     }]))
     await waitFor(() => expect(useViewChat.getState().busy).toBe(false))
   })

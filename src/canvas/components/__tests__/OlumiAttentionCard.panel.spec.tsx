@@ -220,7 +220,8 @@ describe('the Detailed note marker on the core lane', () => {
     expect(marker()).toBe(opener)
     expect(useCanvasStore.getState().olumiAttention?.nodeIds).toEqual(['a'])
   })
-  it('CONTRAST: off the lane, and on the lane a note another surface asked for, opens as before', () => {
+  // CHANGED BY DESIGN (Olumi's note = top of the card's Sheet, Paul 3 Dec)
+  it('CONTRAST: off the lane, and on the lane on a non-View node, the note still floats', () => {
     const off = board([], turn)
     expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull()
     expect(said(off.container)).toBe(1)
@@ -228,6 +229,7 @@ describe('the Detailed note marker on the core lane', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     board([], 'some-other-turn')
     expect(screen.queryByTestId(`${OLUMI_ATTENTION_CARD_TESTID}-icon`)).toBeNull()
+    expect(screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)).not.toBeNull()
   })
   it('⛔ the icon never sits under the dock (real capacity board on the R3 layout, 4 Nov: its card at the right edge, the icon unclickable): at the card\'s left edge when its right edge has no room', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
