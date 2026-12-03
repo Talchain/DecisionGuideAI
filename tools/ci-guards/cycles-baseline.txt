@@ -1,26 +1,15 @@
 # Tracked src/olumiView files in runtime import cycles
 src/olumiView/AddFigure.tsx
 src/olumiView/BriefPanel.tsx
-src/olumiView/DraftingBoard.tsx
 src/olumiView/FigureEdit.tsx
-src/olumiView/ViewChances.tsx
 src/olumiView/ViewChat.tsx
-src/olumiView/ViewModelTab.tsx
-src/olumiView/ViewReasoning.tsx
 src/olumiView/ViewWelcome.tsx
 src/olumiView/canvas.ts
-src/olumiView/check/CheckList.tsx
 src/olumiView/ds/panel/PanelTile.tsx
 src/olumiView/ds/panel/index.ts
 src/olumiView/layout.ts
 src/olumiView/look/WorkedSteps.tsx
-src/olumiView/model/LinkRow.tsx
-src/olumiView/model/ModelCardRow.tsx
-src/olumiView/model/detail.tsx
 src/olumiView/model/editing.ts
-src/olumiView/model/structure.tsx
-src/olumiView/port/PortAnalysisTab.tsx
-src/olumiView/reasoning/StateStrip.tsx
 src/olumiView/v12/ask/AskAbout.tsx
 src/olumiView/v12/bands/BandNodes.tsx
 src/olumiView/v12/bands/bands.ts
@@ -41,9 +30,6 @@ src/olumiView/v12/edit/renameCard.ts
 src/olumiView/v12/edit/structuralEdits.ts
 src/olumiView/v12/fields/fields.ts
 src/olumiView/v12/tools/CompareOptions.tsx
-src/olumiView/v12/tools/DifferTool.tsx
-src/olumiView/v12/tools/StressTest.tsx
-src/olumiView/v12/tools/WhatIfSlider.tsx
 src/olumiView/v12/views/AskToCompare.tsx
 src/olumiView/v12/views/WhereWeDiffer.tsx
 src/olumiView/v12/views/askOlumi.ts
