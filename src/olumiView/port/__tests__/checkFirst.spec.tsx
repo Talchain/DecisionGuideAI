@@ -78,14 +78,15 @@ it('keeps both European estimates in Core’s order', () => {
   expect(checkFirstCount(view, 'asks')).toBe(2)
 })
 
-it('opens Olumi asks with zero questions and one shared missing input pointing to tip gain', () => {
+// CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+it('opens Check first with zero questions and one shared missing input pointing to tip gain', () => {
   const view = cafe()
   ready(view)
   expect(chatQuestionsAllOf(view.model)).toHaveLength(0)
   expect(missingInputsOf(view.model!)).toEqual([{ aim: 'aim_tips', text: missingText, at: 'opt_a.rows.0', refs: ['tip_gain'] }])
   render(<ViewChat />)
-  const asks = screen.getByTestId('view-chat-foot-asks')
-  expect(asks).toHaveAccessibleName('Olumi asks · 1')
+  const asks = screen.getByTestId('view-chat-foot-check-first')
+  expect(asks).toHaveAccessibleName('Check first · 1')
   fireEvent.click(asks)
   const check = screen.getByTestId('check-first')
   expect(check).toBeVisible()
@@ -170,7 +171,8 @@ it('counts only added cards as estimates', () => {
   expect(screen.queryByTestId('check-first-unranked')).toBeNull()
 })
 
-it('mounts once inside the open review while held, then once in asks alongside the questions', () => {
+// CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+it('mounts once inside the open review while held, then once in Check first', async () => {
   const view = fixture('core-38eebca9/european')
   const proposal = fixture('core-38eebca9/proposal').proposal
   expect(proposal).not.toBeNull()
@@ -179,7 +181,8 @@ it('mounts once inside the open review while held, then once in asks alongside t
 
   const n = chatQuestionsAllOf(view.model).length
   expect(n).toBeGreaterThan(0)
-  expect(screen.getByTestId('view-chat-foot-asks')).toHaveAccessibleName(`Olumi asks · ${n}`)
+  expect(screen.queryByTestId('view-chat-foot-check-first')).toBeNull()
+  expect(screen.getByRole('region', { name: 'Olumi asks' })).toBeVisible()
   fireEvent.click(screen.getByTestId('view-chat-foot-proposal'))
   expect(screen.queryByTestId('check-first')).toBeNull()
   fireEvent.click(screen.getByTestId('view-proposal-review-toggle'))
@@ -192,12 +195,13 @@ it('mounts once inside the open review while held, then once in asks alongside t
 
   act(() => ready(view))
   expect(screen.queryByTestId('view-proposal-review')).toBeNull()
-  const asks = screen.getByTestId('view-chat-foot-asks')
-  expect(asks).toHaveAccessibleName(`Olumi asks · ${n + 2}`)
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; BRIEF-P2.md:8, “No question appears twice anywhere in the panel.”)
+  const asks = await screen.findByTestId('view-chat-foot-check-first')
+  expect(asks).toHaveAccessibleName('Check first · 2')
   fireEvent.click(asks)
   const now = screen.getByTestId('check-first')
   expect(now).toHaveAttribute('data-check-first', 'asks')
-  expect(now.nextElementSibling).toBe(screen.getByTestId('view-model-question'))
+  expect(screen.getByTestId('view-model-question')).toBeVisible()
   expect(now).toBeVisible()
 })
 

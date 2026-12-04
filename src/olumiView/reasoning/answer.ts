@@ -45,8 +45,8 @@ function choicesOf(raw: unknown, role: 'value' | 'due' | 'measure' | 'route_time
 }
 
 /** Core's typed questions, in core's order; an older core (no `model.questions`) gives none, and the tab draws its text rows as before. */
-export function questionsOf(model: ViewModel): Question[] {
-  const raw = (model as unknown as { questions?: unknown }).questions
+export function questionsOf(model: Pick<ViewModel, 'questions'>): Question[] {
+  const raw = model.questions
   if (!Array.isArray(raw)) return []
   return raw.flatMap((q, at): Question[] => {
     if (q === null || typeof q !== 'object') return []

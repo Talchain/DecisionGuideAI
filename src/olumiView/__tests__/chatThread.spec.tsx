@@ -480,15 +480,18 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     expect(scroll.scrollTop).toBe(588) // the newest reply's start (600 - 12)
   })
 
-  it('CT8c: questions and proposal are outside the thread, behind closed foot-row chips', () => {
-    const asked = { ...proposal, model: { ...proposal.model!, coaching_questions: ['What would success look like here?'] } } as View
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+  it('CT8c: the question follows the newest turn and the proposal stays behind its foot chip', () => {
+    const asked = { ...proposal, model: { ...proposal.model!, trial_questions: [], questions: [], coaching_questions: ['What would success look like here?'] } } as View
     show(asked)
-    const { getByTestId } = render(<ViewChat />)
+    const { getByTestId, queryByTestId } = render(<ViewChat />)
     const scroll = getByTestId('view-chat-scroll'), box = getByTestId('view-chat-pinned')
-    expect(scroll.contains(getByTestId('view-model-question'))).toBe(false)
+    expect(scroll.contains(getByTestId('view-model-question'))).toBe(true)
+    follows(getByTestId('view-chat-latest'), getByTestId('view-model-question'))
     expect(scroll.contains(box)).toBe(false)
     expect(box).toHaveAttribute('hidden')
-    for (const id of ['asks', 'proposal']) expect(getByTestId(`view-chat-foot-${id}`)).toHaveAttribute('aria-expanded', 'false')
+    expect(queryByTestId('view-chat-foot-asks')).toBeNull()
+    expect(getByTestId('view-chat-foot-proposal')).toHaveAttribute('aria-expanded', 'false')
     follows(scroll, getByTestId('view-chat-foot-row'))
   })
 
@@ -584,53 +587,30 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
 
 describe('the shown model’s existing open question in the ordinary panel', () => {
   const question = 'What would success look like here? The brief does not yet say what is being aimed for.'
-  it('draws the questions verbatim as Olumi’s, first first, above approval, without sending anything (ORDER-UI-5 (2): every one, not only the first)', () => {
-    const view = structuredClone(proposal)
-    view.model!.coaching_questions = [question, 'What evidence could change your view?']
-    show(view)
-    const { getByTestId } = render(<ViewChat />)
-    expect(getByTestId('view-model-question').textContent).toContain('Olumi’s questions')
-    expect(getByTestId('view-model-question-text').textContent).toBe(question)
-    expect(getByTestId('view-model-question-text-1').textContent).toBe('What evidence could change your view?')
-    follows(getByTestId('view-model-question-text'), getByTestId('view-model-question-text-1'))
-    expect(getByTestId('view-chat-pinned').contains(getByTestId('view-model-question'))).toBe(true)
-    expect(posts).toEqual([])
-  })
-  // RE-PINNED (W3, 24 Nov, with A2-A3's ViewChat swap 4ccb8291): the panel lists EVERY served question (chatQuestionsAllOf), so all six are reachable; was three at most.
-  it('ORDER-UI-5 (2), real View (golden s_ce285b3617bb, core\'s funding draft with six open questions): every one, in core\'s order, each reachable in the foot panel; none beyond them', () => {
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
+  it('draws only the first served question verbatim, without posting', () => {
     const real: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/s_ce285b3617bb.view.json'), 'utf8'))
     const qs = real.model!.coaching_questions!
-    expect(qs.length, 'precondition: core sends more than three').toBeGreaterThan(3)
+    expect(qs.length).toBeGreaterThan(3)
     show(real)
-    const { getByTestId, queryByTestId, queryByText } = render(<ViewChat />)
-    const scroll = getByTestId('view-chat-scroll')
-    // CHANGED BY DESIGN (17 Nov, calm panel mock v2, Paul: ONE question at a time with progressive disclosure of the rest): was all three painted at once.
-    // Now the first is painted and the other two are in the page, in core's words, hidden until Skip (or a progress dash) reaches them.
-    fireEvent.click(getByTestId('view-chat-foot-asks'))
-    fireEvent.click(getByTestId('view-question-toggle')) // CHANGED 18 Nov (audit chat-3): the card is one quiet row at rest; Skip is behind the chevron
-    for (const at of qs.map((_, k) => k)) {
-      if (at > 0) fireEvent.click(getByTestId('view-question-skip'))
-      const el = getByTestId(at === 0 ? 'view-model-question-text' : `view-model-question-text-${at}`)
-      expect([el.textContent, el.getAttribute('data-view')], `question ${at}`).toEqual([qs[at], `model.coaching_questions.${at}`])
-      // The selected question is visible in the foot panel's own scroll, outside the conversation.
-      expect(scroll.contains(el), `question ${at} is outside the thread`).toBe(false)
-      for (let e: HTMLElement | null = el; e !== null && e !== getByTestId('view-chat-pinned'); e = e.parentElement) expect(e.hidden || /\b(hidden|sr-only|truncate|line-clamp-\d)\b/.test(e.className), `question ${at}: ${e.tagName} hides it`).toBe(false)
-    }
-    expect(queryByTestId(`view-model-question-text-${qs.length}`)).toBeNull()
-    expect(queryByText(qs[3]!)).not.toBeNull() // CHANGED BY DESIGN (W3): the fourth is drawn now
+    const { getByRole, getByTestId, queryByText } = render(<ViewChat />)
+    const block = getByRole('region', { name: 'Olumi asks' })
+    const first = getByTestId('view-model-question-text')
+    expect([first.textContent, first.getAttribute('data-view')]).toEqual([qs[0], 'model.coaching_questions.0'])
+    expect(block.contains(first)).toBe(true)
+    for (const other of qs.slice(1)) expect(queryByText(other, { exact: true })).toBeNull()
     expect(posts).toEqual([])
   })
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 25)
   it('offers Core’s choice buttons only on the lane with an edit base, and sends the displayed question’s choice', async () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     const question: NonNullable<NonNullable<View['model']>['questions']>[number] = {
       id: 'offered-fee', text: 'What is the class fee?', about: null, role: 'value', unit: null,
       choices: [{ id: 'c1', label: '£10 per class', value: 10 }, { id: 'c2', label: '£12 per class', value: 12 }],
     }
-    const current = { ...fixture, model: { ...fixture.model!, questions: [question], edit_base: 13 } }
+    const current = { ...fixture, model: { ...fixture.model!, questions: [question], trial_questions: [], edit_base: 13 } }
     show({ ...current, model: { ...current.model, edit_base: null } })
     const chat = render(<ViewChat />)
-    fireEvent.click(chat.getByTestId('view-chat-foot-asks'))
-    fireEvent.click(chat.getByTestId('view-question-toggle'))
     const buttons = () => chat.queryAllByRole('button', { name: /^£(?:10|12) per class$/ })
     expect(buttons()).toEqual([])
     expect(chat.getByTestId('view-question-answer')).toBeVisible()
@@ -650,8 +630,8 @@ describe('the shown model’s existing open question in the ordinary panel', () 
     expect(posts).toEqual([{ url: `/api/scenarios/${fixture.id}/answer`, body: { base: 13, question_id: question.id, choice: 'c2', op } }])
   })
 
-  it('ORDER-UI-5 (2), SEAM-13 c2 13bd106e: a question core gives with its figure (model.trial_questions) is painted first and opens THAT figure\'s editor; core\'s bare questions are words; every one is listed (W3 re-pin: was three at most)', () => {
-    vi.stubEnv('VITE_OLUMI_CORE', '0') // surfaces step 5: this row binds the older look's in-place editor (on the lane the question opens the figure's Value row in the details: oneFigureEditor.spec.tsx)
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 29)
+  it('renders the first trial question with its figure editor at rest', () => {
     const real: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/s_ce285b3617bb.view.json'), 'utf8'))
     const card = real.model!.cards.find((c) => c.id === 'horizon')!
     // DERIVED: core's trial_questions item shape and words as core's own row serves them (rebuild-journey.test.ts:1571/1608 at 13bd106e),
@@ -662,18 +642,11 @@ describe('the shown model’s existing open question in the ordinary panel', () 
     const { getByTestId, queryByTestId } = render(<ViewChat />)
     const first = getByTestId('view-model-question-text')
     expect([first.textContent, first.getAttribute('data-question-id'), first.getAttribute('data-view')]).toEqual([QN, card.id, 'model.trial_questions.1.title'])
-    const link = getByTestId(`view-question-edit-${card.id}`)
-    expect(link.tagName).toBe('BUTTON')
-    fireEvent.click(link)
-    // the figure's own editor, in core's words for THAT figure
     const typed = getByTestId(`view-question-typed-${card.id}`)
-    expect(typed.ownerDocument.querySelector(`label[for="view-question-${card.id}"]`)?.textContent).toBe(card.figure!.edit!.prompt)
-    // core's bare questions follow, as words with no control; three in all
-    const second = getByTestId('view-model-question-text-1')
-    expect([second.textContent, second.querySelector('button')]).toEqual([real.model!.coaching_questions![0], null])
-    expect(getByTestId('view-model-question-text-2').textContent).toBe(real.model!.coaching_questions![1])
-    expect(getByTestId('view-model-question-text-3').textContent).toBe(real.model!.coaching_questions![2]) // CHANGED BY DESIGN (W3): was not drawn
-    expect(queryByTestId(`view-model-question-text-${1 + real.model!.coaching_questions!.length}`)).toBeNull()
+    expect(typed).toBeVisible()
+    expect(typed).toHaveAccessibleName(card.figure!.edit!.prompt)
+    expect(queryByTestId('view-question-answer')).toBeNull()
+    expect(queryByTestId('view-model-question-text-1')).toBeNull()
     expect(posts).toEqual([])
   })
   it('SEAM-13 c2: a trial question with no edit (a proposal is held) is core\'s words, never dropped and never a control', () => {
