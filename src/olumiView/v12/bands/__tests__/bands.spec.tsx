@@ -257,14 +257,22 @@ describe('bands: the key pill', () => {
     useViewStore.setState({ sid: view.id, view: { ...view, model: m }, status: 'ready' } as never)
     const { container } = render(<KeyLines />)
     expect(KEY_MARK_IDS).toEqual({ raises: 'link-raises', lowers: 'link-lowers', depends: 'link-depends', disputed: 'link-disputed', unknown: 'link-unknown', none: 'link-none' })
-    expect([...container.querySelectorAll('[data-key-direction]')].map((e) => e.getAttribute('data-key-direction'))).toEqual(['raises', 'lowers', 'depends', 'disputed', 'unknown', 'none'])
+    // CHANGED BY DESIGN (disputed, DL 4 Dec): marks group by their shared words, so unknown ("Direction not settled", as depends) sits before disputed.
+    expect([...container.querySelectorAll('[data-key-direction]')].map((e) => e.getAttribute('data-key-direction'))).toEqual(['raises', 'lowers', 'depends', 'unknown', 'disputed', 'none'])
     const words = [...container.querySelectorAll('[data-key-item="direction"]')].map((e) => e.textContent)
-    expect(words).toEqual([ICONS['link-raises'].hover, ICONS['link-lowers'].hover, ICONS['link-depends'].hover, ICONS['link-none'].hover])
+    // CHANGED BY DESIGN (disputed, DL 4 Dec)
+    expect(words).toEqual([ICONS['link-raises'].hover, ICONS['link-lowers'].hover, ICONS['link-depends'].hover, ICONS['link-disputed'].hover, ICONS['link-none'].hover])
+    const sample = container.querySelector('[data-key-sample="disputed"]')!
+    expect(sample.querySelector('path')).toHaveAttribute('stroke', INK)
+    expect(sample.querySelector('path')).toHaveAttribute('stroke-width', '3')
+    expect(sample.querySelector('path')).not.toHaveAttribute('stroke-dasharray')
+    expect(sample.querySelector('.ok-link-disputed-chip svg')).toHaveAttribute('width', '14')
     cleanup()
     const none = render(<KeyLines />)
     useViewStore.setState({ sid: view.id, view: { ...view, model: withKey([], [{ ...l0, causal: null, direction: null }]) }, status: 'ready' } as never)
     none.rerender(<KeyLines />)
     expect(none.container.querySelector('[data-key-direction]')).toBeNull()
+    expect(none.container.querySelector('[data-key-sample="disputed"]')).toBeNull()
   })
   it('K8 a reason line is a dotted sample, an alert is the orange halo, a proposal the blue halo (not on a first draft)', () => {
     const reason = { ...model.links[0]!, kind: 'reason', role: 'reason', causal: null, direction: null }

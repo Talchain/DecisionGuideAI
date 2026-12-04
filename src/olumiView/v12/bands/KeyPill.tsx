@@ -12,7 +12,7 @@ import { cardLinks, drawnModelOf, linkByOlumi } from '../../layout'
 import { useViewStore } from '../../store'
 import { linkRole } from '../contract'
 import { firstDraft as firstDraftOf, linkLook } from '../fields/fields'
-import { DOUBT_DASH, EFFECT_STROKES, EDGE_NEUTRAL, LINK_STYLES, linkStyle } from '../links/styles'
+import { DISPUTED_LINK_STYLE, DOUBT_DASH, EFFECT_STROKES, EDGE_NEUTRAL, LINK_STYLES, linkStyle } from '../links/styles'
 import { lookType } from '../../../styles/typography'
 import { OlumiMark } from '../cards/marks'
 
@@ -160,7 +160,7 @@ export function KeyLines() {
   const UNDERLAYS: readonly { kind: KeyUnderlay; keyId: string }[] = [
     { kind: 'dotted', keyId: 'reason' }, { kind: 'halo-alert', keyId: 'alert' }, { kind: 'halo-proposed', keyId: 'olumi' },
   ]
-  // The registry's words for each typed direction mark, said once where marks share them (depends, disputed and unknown all say "Direction not settled").
+  // The registry's words for each typed direction mark, said once where marks share them (depends and unknown).
   const markWord = (mark: KeyMark) => ICONS[KEY_MARK_IDS[mark]].hover
   const drawnMarks = (Object.keys(KEY_MARK_IDS) as KeyMark[]).filter((mark) => marks.has(mark))
   const markWords = [...new Set(drawnMarks.map(markWord))]
@@ -182,7 +182,15 @@ export function KeyLines() {
           {UNDERLAYS.filter((u) => underlays.has(u.kind)).map((u) => <span key={u.kind} className={item} data-key-item={u.kind}><UnderlaySample kind={u.kind} />{coreWord(u.keyId) ?? KEY_APPEARANCE[u.kind]}</span>)}
           {markWords.map((w) => (
             <span key={w} className={item} data-key-item="direction">
-              {drawnMarks.filter((m) => markWord(m) === w).map((m) => <span key={m} data-key-direction={m} className="inline-flex"><OkIcon id={KEY_MARK_IDS[m]} size={14} decorative /></span>)}{w}
+              {drawnMarks.filter((m) => markWord(m) === w).map((m) => m === 'disputed'
+                ? <span key={m} data-key-direction={m} data-key-sample="disputed" className="ok-link-disputed-sample" aria-hidden="true">
+                    <svg width="56" height="22" viewBox="0 0 56 22">
+                      <path d="M2 11H53" fill="none" stroke={DISPUTED_LINK_STYLE.stroke} strokeWidth={DISPUTED_LINK_STYLE.width} />
+                      <path d="M46 7L54 11 46 15Z" fill={DISPUTED_LINK_STYLE.stroke} />
+                    </svg>
+                    <span className="ok-link-disputed-chip"><OkIcon id={KEY_MARK_IDS.disputed} size={14} decorative inherit /></span>
+                  </span>
+                : <span key={m} data-key-direction={m} className="inline-flex"><OkIcon id={KEY_MARK_IDS[m]} size={14} decorative /></span>)}{w}
             </span>
           ))}
         </div>

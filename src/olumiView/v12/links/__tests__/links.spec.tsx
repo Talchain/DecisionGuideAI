@@ -11,7 +11,7 @@ import { useViewStore } from '../../../store'
 import { useViewFocusCard, useViewFocusLink, useViewHover } from '../../../canvas'
 import { ViewLinkEdge } from '../../../../canvas/edges/ViewLinkEdge'
 import { EdgeLabelLayer } from '../../../__tests__/edgeLabelLayer'
-import { DIRECTION_NOT_SETTLED, DOUBT_DASH, EDGE_NEUTRAL, EFFECT_STROKES, GOLD, INK, INPUT_GREY, LINK_STYLES, PLAIN_WIDTH, TONE_TOKEN, linkStyle, toneOf } from '../styles'
+import { DIRECTION_NOT_SETTLED, DISPUTED_LINK_STYLE, DOUBT_DASH, EDGE_NEUTRAL, EFFECT_STROKES, GOLD, INK, INPUT_GREY, LINK_STYLES, PLAIN_WIDTH, TONE_TOKEN, linkStyle, toneOf } from '../styles'
 import { effectMidpoint } from '../geometry'
 import { setDefaultLevel, useSimpleLevel } from '../../simpleStore'
 import { useFocusPath } from '../../bands/focusPath'
@@ -112,7 +112,8 @@ describe('a modelled effect', () => {
     const neg = applied(line(draw(withCausal('decreases')))).stroke
     expect(neg).toBe('var(--edge-negative)'); expect(neg).not.toBe(INK)
   })
-  it('L3 strength is never a width: every effect is the one 2 px rung whatever share or raw figures it carries, the line stays screen px, and a `reason` link carrying a share is 2 px too', () => {
+  // CHANGED BY DESIGN (disputed, DL 4 Dec)
+  it('L3 a raises link is 2 px whatever share or raw figures it carries, the line stays screen px, and a `reason` link carrying a share is 2 px too', () => {
     const shared = (share: number | null, extra: Partial<ViewLink> = {}) => { const l = withCausal('increases', extra); l.causal = { ...l.causal!, strength: { ...l.causal!.strength, share } as never }; return l }
     // The old ladder (0.25 is 3, 0.8 is 5) is gone: a share, large or small, or none, draws the same line.
     expect([0.25, 0.8, 0.1, 5, -0.5, null].map((x) => { const c = draw(shared(x)); const w = applied(line(c)).strokeWidth; cleanup(); return w })).toEqual(Array(6).fill(px(PLAIN_WIDTH)))
@@ -140,8 +141,8 @@ describe('a modelled effect', () => {
     cleanup()
     expect(draw(withCausal('increases')).querySelector('[data-view-link-olumi-mark]')).toBeNull()
   })
-  // CHANGED BY DESIGN (the lead's D4, 17 Nov: depends, disputed and unknown are no-verdict grey, each with its own small icon): the bare "?" text glyph
-  // is a Lucide icon now (no text glyph as an icon); the words are unchanged.
+  // CHANGED BY DESIGN (disputed, DL 4 Dec)
+  // Depends and unknown keep their neutral styling and separate registry icons.
   it('an unsettled direction gets its own small icon (no "?" text); the link is named with the fixed words, or core\'s when it sends them; core\'s `depends` gets a different icon', () => {
     const l = withCausal('unknown'); l.causal!.text = ''; l.title = ''
     const c = draw(l)
@@ -401,7 +402,8 @@ describe('the midpoint mark (panel-visual system L2)', () => {
   // A typed `none` with core's direction field null: not a belief with a direction, but a typed "no effect" (its own mark).
   const none = () => ({ ...withCausal('none'), title: '', direction: null, effect: null }) as unknown as ViewLink
   const markOf = () => document.body.querySelector('[data-view-link-mark="links.0"]')
-  it('L2a each typed direction draws its own small icon at rest: raises, lowers, depends, disputed, unknown and a typed `none` are six different icons', () => {
+  // CHANGED BY DESIGN (disputed, DL 4 Dec)
+  it('L2a each typed direction draws its own icon at rest: raises, lowers, depends, disputed, unknown and a typed `none` are six different icons', () => {
     setDefaultLevel('simple')
     const classes: Record<string, string | null> = {}
     for (const [name, l] of [['raises', dir('raises')], ['lowers', dir('lowers')], ['depends', dir('depends')], ['disputed', dir('disputed')], ['unknown', dir('unknown')], ['none', none()]] as const) {
@@ -413,6 +415,74 @@ describe('the midpoint mark (panel-visual system L2)', () => {
       cleanup()
     }
     expect(new Set(Object.values(classes)).size, 'six directions, six icons').toBe(6)
+  })
+  it('emphasises a disputed link at rest and shares its Tip between the line and keyboard-accessible chip', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    vi.useFakeTimers()
+    const { sid } = useViewStore.getState()
+    const link = dir('disputed', {
+      from: 'second_oven', to: 'sell_360', kind: 'reason', label: '',
+      doubt: true, alert: true, causal: null, title: '',
+    })
+    const fallback = 'Disputed: it is not settled which way this link works'
+    try {
+      useViewStore.setState({ sid: 'disputed-edge-spec', view })
+      for (const level of ['simple', 'working'] as const) {
+        useSimpleLevel.setState({ levels: { 'disputed-edge-spec': level } })
+        const c = draw(link)
+        const path = line(c)
+        expect(path).toHaveClass('ok-link-disputed')
+        expect(path.getAttribute('class')).not.toMatch(/ok-link-(doubt|dotted|reason-alert)\b/)
+        expect(applied(path)).toMatchObject({ stroke: INK, strokeWidth: '3px' })
+        expect(applied(path).strokeDasharray).toBeUndefined()
+        expect(g(c)).toHaveAttribute('data-link-width', String(DISPUTED_LINK_STYLE.width))
+        expect(g(c)).toHaveAttribute('data-link-direction', 'disputed')
+        const mark = markOf() as HTMLElement
+        expect(mark).toHaveClass('ok-link-disputed-chip')
+        expect(mark).toHaveAttribute('data-link-direction', 'disputed')
+        expect(mark).not.toHaveAttribute('tabindex') // S4/Codex: one tab stop, the link itself
+        expect(mark.querySelector('svg')).toHaveAttribute('width', '14')
+        fireEvent.pointerEnter(path)
+        act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+        expect(screen.getByRole('tooltip').textContent).toContain(fallback)
+        fireEvent.pointerLeave(path)
+        fireEvent.pointerEnter(mark)
+        act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+        expect(screen.getByRole('tooltip').textContent).toContain(fallback)
+        fireEvent.pointerLeave(mark)
+        act(() => { useViewFocusLink.setState({ id: 'e' }) })
+        act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+        expect(screen.getByRole('tooltip').textContent).toContain(fallback)
+        act(() => { useViewFocusLink.setState({ id: null }) })
+        act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+        expect(screen.queryByRole('tooltip')).toBeNull()
+        expect(document.body.querySelector('[title], g[data-view-link] title')).toBeNull()
+        cleanup()
+        useViewFocusLink.setState({ id: null })
+      }
+      const words = 'Core says the link could work in either direction.'
+      const authored = draw(dir('disputed', {
+        causal: { ...base.causal!, disputed: true, text: words }, title: 'Core link title',
+      }))
+      fireEvent.pointerEnter(line(authored))
+      act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+      expect(screen.getByRole('tooltip').textContent).toContain(words)
+      expect(screen.getByRole('tooltip').textContent).not.toContain(fallback) // S4: Core's note, with its ends and attribution, not the registry words
+      cleanup()
+      const titleOnly = draw(dir('disputed', { causal: null, title: 'Core link title' }))
+      fireEvent.pointerEnter(line(titleOnly))
+      act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+      expect(screen.getByRole('tooltip').textContent).toContain('Core link title')
+      cleanup()
+      const raises = draw(dir('raises', { doubt: true }))
+      expect(line(raises)).not.toHaveClass('ok-link-disputed')
+      expect(applied(line(raises))).toMatchObject({ stroke: EFFECT_STROKES.increases, strokeWidth: '2px', strokeDasharray: DOUBT_DASH })
+      expect(markOf()).not.toHaveClass('ok-link-disputed-chip')
+    } finally {
+      cleanup()
+      useViewStore.setState({ sid })
+      vi.unstubAllEnvs()
+    }
   })
   it('L2b the link is named by core\'s words (title, causal.text, author title), and the board note uses causal wording and the direction mark', () => {
     vi.useFakeTimers()
@@ -611,8 +681,9 @@ describe('the mark\'s remaining rows', () => {
   })
 })
 
-describe('width stays uniform (panel-visual system L3)', () => {
-  it('L3 core reserves `causal.strength.share` as null, so every effect is the thinnest rung whatever its low / likely / high say; no strength is implied', () => {
+describe('strength does not set width (panel-visual system L3)', () => {
+  // CHANGED BY DESIGN (disputed, DL 4 Dec)
+  it('L3 a raises link stays on the thinnest rung whatever its low / likely / high say', () => {
     for (const [low, likely, high] of [[1, 2, 3], [100, 900, 1500], [null, null, null]] as const) {
       const l = withCausal('increases'); l.causal = { ...l.causal!, strength: { state: 'sized', figure: null, low, likely, high, share: null } as never }
       expect(applied(line(draw(l))).strokeWidth).toBe(px(PLAIN_WIDTH)); cleanup()

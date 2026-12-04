@@ -27,10 +27,12 @@ export const effectStroke = (sign: string | null | undefined, isDark = false): s
   return sign === 'increases' ? t.increases : sign === 'decreases' ? t.decreases : t.neutral
 }
 /**
- * EVERY link is this one width, 2 px (production's thinnest rung; panel-visual L3). Core reserves `causal.strength.share` as null and the raw
+ * An ordinary link is 2 px (production's thinnest rung; panel-visual L3). Core reserves `causal.strength.share` as null and the raw
  * low / likely / high are in each link's own units, so no width may imply a strength: the old 2 / 3 / 4 / 5 ladder and the driver minimum are gone.
  */
 export const PLAIN_WIDTH = EDGE_STROKE_WIDTH_BANDS.slight
+/** Disputed direction uses the 3 px emphasis rung on the board and in the key. */
+export const DISPUTED_LINK_STYLE = { stroke: INK, width: EDGE_STROKE_WIDTH_BANDS.moderate } as const
 /**
  * The ink of a line is a TONE (a class on the link's `<g>`, olumiLook.css `.ok-link-tone-*`, which sets `--link-tone` from a token): the line, its end and its leader
  * all read that one property, so no component writes a colour. `TONE_TOKEN` is what each tone's class must declare (links.spec reads the stylesheet against it).

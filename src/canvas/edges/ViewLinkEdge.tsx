@@ -27,7 +27,7 @@ import { firstDraft as firstDraftOf, linkKey, linkLook, type Direction } from '.
 import { boardNotesOf, linkNoteLines } from '../../olumiView/v12/edit/boardNoteLines'
 import { useBoardNote } from '../../olumiView/v12/edit/useBoardNote'
 import { ICONS, OkIcon, type IconId } from '../../olumiView/look/icons'
-import { EDGE_NEUTRAL, PLAIN_WIDTH, effectStroke, linkStyle, DOUBT_DASH, toneOf } from '../../olumiView/v12/links/styles'
+import { DIRECTION_NOT_SETTLED, DISPUTED_LINK_STYLE, EDGE_NEUTRAL, PLAIN_WIDTH, effectStroke, linkStyle, DOUBT_DASH, toneOf } from '../../olumiView/v12/links/styles'
 import { isConsiderationLink } from '../../olumiView/v12/links/consideration'
 import { useLevel } from '../../olumiView/v12/simpleStore'
 import { placeAt } from '../../olumiView/v12/links/place'
@@ -94,9 +94,10 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     : causal?.sign === 'increases' ? 'raises' : causal?.sign === 'decreases' ? 'lowers' : causal?.sign === 'unknown' ? 'unknown' : null
   // V12 (rule 2): a modelled effect says its sign by nothing but its direction of travel; only a legacy link with no typed `causal` keeps its label.
   const signed = causal === null && direction === null && link.label !== ''
-  // L2: a modelled effect's midpoint mark is its typed direction's small icon (`none` keeps its own); no verdict (depends, disputed, unknown) stays the neutral grey.
+  // L2: a modelled effect's midpoint mark is its typed direction's icon (`none` keeps its own).
   const mark: LinkMark | null = direction !== null ? direction : causal?.sign === 'none' ? 'none' : null
-  const verdictless = direction === 'depends' || direction === 'disputed' || direction === 'unknown' ? direction : null
+  const disputed = lane && direction === 'disputed'
+  const verdictless = direction === 'depends' || direction === 'unknown' || (!lane && direction === 'disputed')
   const role = linkRole(link)
   const style = linkStyle(link)
   // R5 (Paul, 16 Nov): only a link the engine marks as a causal effect (`causal`, or a direction) is a modelled effect, coloured by its direction and
@@ -114,7 +115,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const firstDraft = useViewStore((s) => s.view !== null && firstDraftOf(s.view).firstDraft === true)
   const fromSelected = useStore((s) => s.nodeLookup.get(source)?.selected === true)
   const toSelected = useStore((s) => s.nodeLookup.get(target)?.selected === true)
-  // What would change: a link leaving (or sized by) a figure an option's chance moves most with is drawn wider, in ink.
+  // What would change: a link leaving (or sized by) a figure an option's chance moves most with is a driver.
   const driver = useDriverLink(i)
   const active = new Set<string>()
   if (hovered !== null) active.add(hovered)
@@ -157,7 +158,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // A link with keyboard focus (links are focusable) is drawn and says its words, as a selected one does (DL 7 Nov: focus alone).
   const focused = useViewFocusLink((f) => f.id === id)
   const endFocused = useViewFocusCard((f) => f.id === source || f.id === target)
-  const atRest = lane && level === 'simple' && model != null && isConsiderationLink(model, link)
+  const atRest = lane && !disputed && level === 'simple' && model != null && isConsiderationLink(model, link)
     && !selected && !focused && !endFocused && !onPath && !active.has(source) && !active.has(target)
   // A removal on its way keeps the link and its ask drawn, whatever focus does (Codex delta 4960db98).
   const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
@@ -210,7 +211,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // A no-verdict icon (D4) is the line's meaning, not words: Simple draws it at rest at every zoom (its type is counter-scaled to the board, so it is not "zoomed out").
   // The mark is the line's meaning, not words: every modelled effect always says its direction, at every zoom and level and in a crowd (its type is
   // counter-scaled to the board). Only the longer words (the sign glyph, `effect.text`) disclose progressively, by zoom and nearness.
-  const markShown = mark !== null && role !== 'size'
+  const markShown = mark !== null && (disputed || role !== 'size')
   const textShown = (signed || effect !== null) && role !== 'size' && (!zoomedOut || near)
   const words = markShown || textShown
   // Words with no room within reach of their link (PL/DL 7 Nov: never detached) are hidden at rest and shown, with their leader, while the
@@ -248,30 +249,40 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   useLayoutEffect(() => { placeAt(ctlRef.current, ctlStand.current.x, ctlStand.current.y) })
   const markCards = useMemo(() => (words && !hidden ? [...clearOf, { id: '', x: x - size.w / 2, y: y - size.h / 2, w: size.w, h: size.h }] : clearOf), [words, hidden, clearOf, x, y, size])
   const markVisible = markShown && !hidden
-  // R5 (Paul, 16 Nov): a modelled effect (`causal`) takes its direction's colour; structural and reason links use neutral ink by default. EVERY line is one width (L3).
+  // R5 (Paul, 16 Nov): a modelled effect (`causal`) takes its direction's colour; structural and reason links use neutral ink by default.
   // A dash means doubt and nothing else; a reason link is DOTTED (L1, a round-dot recipe, never a dash).
   // L4: polarity is the colour, doubt the dash, and alert and proposal each have a halo. On a reason link, alert colours the stroke instead.
   // A driver link (the lens) is never quiet. Olumi's blue marks a link Olumi proposed or inferred inside a model already approved; on a first draft everything is
   // proposed, so it marks nothing (R3). An Olumi-proposed link in an approved model is Olumi's whatever its kind, a reason line included (Line reviewer, 38ef5ce8).
   const olumiInk = (link.proposed || byOlumi) && !firstDraft
   const coloured = styled !== null || modelled
-  const reasonAlert = link.alert && link.kind === 'reason'
-  const haloAlert = link.alert && link.kind !== 'reason', haloProposed = olumiInk
-  const stroke = styled !== null ? styled.stroke : modelled ? effectStroke(direction === 'raises' ? 'increases' : direction === 'lowers' ? 'decreases' : null) : driver ? 'var(--text-header)' : EDGE_NEUTRAL
+  const reasonAlert = link.alert && link.kind === 'reason' && !disputed
+  const haloAlert = link.alert && !reasonAlert, haloProposed = olumiInk
+  const stroke = disputed ? DISPUTED_LINK_STYLE.stroke : styled !== null ? styled.stroke : modelled ? effectStroke(direction === 'raises' ? 'increases' : direction === 'lowers' ? 'decreases' : null) : driver ? 'var(--text-header)' : EDGE_NEUTRAL
   // The ink is a tone class on the `<g>` (olumiLook.css `.ok-link-tone-*` sets `--link-tone` from a token); the line, its end and its leader read it. No inline style.
   const tone = toneOf(stroke)
-  const dash = link.doubt ? DOUBT_DASH : null
+  const dash = !disputed && link.doubt ? DOUBT_DASH : null
   const dotted = !coloured && (link.kind === 'reason' || role === 'reason')
-  const width = (styled?.width ?? PLAIN_WIDTH) + (onPath ? 1 : 0)
+  const width = disputed ? DISPUTED_LINK_STYLE.width : (styled?.width ?? PLAIN_WIDTH) + (onPath ? 1 : 0)
   const title = causal === null ? link.title : [causal.text, causal.author?.title, link.title].filter(Boolean).join('\n')
   // Keep the older look's Tip wording. The board note uses the same anchor and coordinator.
   const said = [...new Set([...title.split('\n'), link.effect?.text, link.effect?.title, labelWord].filter((t): t is string => typeof t === 'string' && t !== ''))].join('\n')
-  const tipWords = said !== '' ? said : mark === null ? '' : ICONS_HOVER(mark)
+  const markWords = mark === null ? '' : !lane && mark === 'disputed' ? DIRECTION_NOT_SETTLED : ICONS_HOVER(mark)
+  const tipWords = said || markWords
   const gRef = useRef<SVGGElement | null>(null)
   const markEl = useRef<HTMLSpanElement | null>(null)
   const headings = lane && model != null ? boardNotesOf(model).headings : NO_HEADINGS
   const key = model?.key
-  const noteLines = useMemo(() => lane && !atRest ? linkNoteLines(link, headings, `links.${i}`, key) : undefined, [lane, atRest, link, headings, i, key])
+  const noteLines = useMemo(() => {
+    if (!lane || atRest) return undefined
+    const at = `links.${i}`
+    // A disputed link's Tip is Core's own note for it (ends, causal.text, attribution), as every lane link's is; the registry words only when Core sends none.
+    const lines = linkNoteLines(link, headings, at, key)
+    if (!disputed) return lines
+    // Disputed wins over a typed sign in the note's mark; Core's own wording (any line beyond the ends) suppresses the registry words.
+    const marked = lines.map((l) => (l.at === at && l.marks !== undefined ? { ...l, marks: ['link-disputed' as const] } : l))
+    return marked.some((l) => l.at !== at) ? marked : [...marked, { text: ICONS_HOVER('disputed'), at: `${at}.disputed` }]
+  }, [lane, atRest, link, headings, i, key, disputed])
   const linkTip = useBoardNote(lane && !atRest ? id : undefined, noteLines, lane ? undefined : tipWords)
   const tipNow = useRef(linkTip); tipNow.current = linkTip
   // The hook anchors on `event.currentTarget`, which here is the link's `<g>` (or a focus target outside it), so the Tip is anchored by a stand-in that answers
@@ -335,7 +346,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     if (focused) tipNow.current.handlers.onFocus(anchored({} as SyntheticEvent, 'focus'))
   }, [viewport]) // eslint-disable-line react-hooks/exhaustive-deps -- a new viewport is the only trigger
   if (atRest) return null
-  const name = title !== '' ? title : mark === null ? '' : ICONS_HOVER(mark)
+  const name = disputed ? (noteLines ?? []).map((l) => l.text).join('. ') : title || markWords
   const arrow = `view-link-arrow-${i}`
   return (
     <g data-view-link={`links.${i}`} data-link-direction={direction ?? undefined} data-link-confidence={look.confidence ?? undefined} data-rail={rail ? '' : undefined} data-driver-link={driver || undefined} data-kind={link.kind} data-alert={link.alert || undefined} data-proposed={link.proposed || undefined} data-olumi={linkOlumi || undefined} data-causal-sign={causal?.sign} data-causal-state={causal?.strength.state} data-causal-disputed={causal?.disputed || undefined} data-link-role={styled?.role ?? role ?? undefined} data-link-end={styled?.end ?? (modelled ? 'arrow' : undefined)} data-link-dash={dash ?? undefined} data-link-dotted={dotted || undefined} data-link-reason-alert={reasonAlert ? '' : undefined} data-link-halo={haloAlert || haloProposed ? [haloAlert ? 'alert' : '', haloProposed ? 'proposed' : ''].filter(Boolean).join(' ') : undefined} data-link-width={width} data-on-path={onPath || undefined} className={`ok-link ok-link-tone-${tone}`} role="group" aria-label={name !== '' ? name : undefined} aria-describedby={linkTip.describedBy} data-link-tone={tone}
@@ -348,7 +359,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
       <defs><EndMarker id={arrow} end={styled?.end ?? 'arrow'} /></defs>
       {haloAlert ? <path data-link-halo-path="alert" d={path} className="ok-link-halo ok-link-halo-alert" /> : null}
       {haloProposed ? <path data-link-halo-path="proposed" d={path} className={haloAlert ? 'ok-link-halo ok-link-halo-proposed ok-link-halo-inner' : 'ok-link-halo ok-link-halo-proposed'} /> : null}
-      <BaseEdge id={id} path={path} className={`ok-link-line${onPath ? ' ok-link-on-path' : ''}${dotted ? ' ok-link-dotted' : ''}${dash !== null ? ' ok-link-doubt' : ''}${reasonAlert ? ' ok-link-reason-alert' : ''}`} markerEnd={styled === null ? markerEnd ?? `url(#${arrow})` : styled.end === 'none' ? undefined : `url(#${arrow})`}
+      <BaseEdge id={id} path={path} className={`ok-link-line${disputed ? ' ok-link-disputed' : ''}${onPath ? ' ok-link-on-path' : ''}${dotted ? ' ok-link-dotted' : ''}${dash !== null ? ' ok-link-doubt' : ''}${reasonAlert ? ' ok-link-reason-alert' : ''}`} markerEnd={styled === null ? markerEnd ?? `url(#${arrow})` : styled.end === 'none' ? undefined : `url(#${arrow})`}
       />
       {styled?.label != null && sizeAt !== null ? <SizeLabel newLook={newLookType} i={i} x={(sourceX + sizeAt.x) / 2} y={(sourceY + sizeAt.y) / 2} text={styled.label} /> : null}
       {words && !hidden && placed.leaderTo ? (
@@ -361,9 +372,10 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
         <EdgeLabelRenderer>
           <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${newLookType ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex flex-col items-center rounded px-1${newLookType ? '' : /* @look-type-older */ ' font-normal'} text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`}>
             {!markShown || mark === null ? null : (
-              <span ref={markEl} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless === null ? undefined : `links.${i}`} className="ok-link-mark inline-flex">
+              <span ref={markEl} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless ? `links.${i}` : undefined} className={`ok-link-mark inline-flex${disputed ? ' ok-link-disputed-chip' : ''}`}
+>
                 {/* The registry draws the glyph; the hover is the link's one Tip (the `<g>`'s handlers), so this icon carries none of its own. */}
-                <OkIcon id={MARK_ID[mark]} size={12} decorative inherit />
+                <OkIcon id={MARK_ID[mark]} size={disputed ? undefined : 12} decorative inherit />
               </span>
             )}
             {/* Far at rest the sign WAITS hidden, never removed: the box keeps one measured size whatever the placement says, so size and placement settle
