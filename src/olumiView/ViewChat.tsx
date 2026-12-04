@@ -2267,7 +2267,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
         onAskOpened={onFootAskOpened} sources={[
         { id: 'proposal', label: 'Olumi’s proposal', icon: 'olumi-mark', count: pinned ? 1 : 0,
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
-        ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1,
+        ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1, numeral: view?.version?.n,
           content: <VersionReview key={savedReview.version.id} review={savedReview} /> }]),
         ...(past === null && check != null && checkKey !== null && checkPlace === 'foot' ? [{
           id: 'check', label: check.copy.heading, labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1,

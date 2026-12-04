@@ -33,6 +33,7 @@ import { tipOnFocus } from '../../../__tests__/tipHelpers'
 import { chanceParts, headlineChanceRow, onceWords, sharedNoChanceOf, unsizedWords } from '../words'
 import { authorFactsOf } from '../authorFacts'
 import { needsOf } from '../../fields/fields'
+import { FramePage } from '../../frame/FramePage'
 
 const load = (f: string) => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures', f), 'utf8')) as View
 const ASKED = load('core-38eebca9/bakery-asked.view3.json'), EU = load('core-38eebca9/european.view3.json')
@@ -171,6 +172,29 @@ describe.each(['SimpleFace', 'Detailed ViewCard'] as const)('%s goal measure lin
 })
 
 describe('a limit is drawn as a limit, never as a goal (DL from Paul\'s test, 17 Nov: three turns asking why a limit looked like a goal)', () => {
+  it('draws the Frame limit as an aim dot in the limit colour and keeps the outlined square on the canvas', () => {
+    const { getByTestId, unmount } = render(<FramePage view={ASKED} onClose={vi.fn()} />)
+    const limit = getByTestId('frame-card-within_budget').querySelector('[data-view="within_budget.family"]')
+    const aim = getByTestId('frame-card-sell_360').querySelector('[data-view="sell_360.family"]')
+    const dot = '[clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]'
+    expect(aim).toHaveClass('size-[9px]', dot)
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; OVERNIGHT-PLAN-20261203.md:39)
+    expect(limit).toHaveClass('size-[9px]', 'bg-text-light', dot)
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; OVERNIGHT-PLAN-20261203.md:39)
+    expect(limit?.querySelector('svg, [role="checkbox"]')).toBeNull()
+    unmount()
+
+    for (const level of ['simple', 'working'] as const) {
+      const face = faceOf(draw(ASKED, 'within_budget', level), 'within_budget')
+      const square = face.querySelector('[data-kind-tag="limit"] [data-node-shape="constraint"] rect')
+      expect(square).toHaveAttribute('fill', 'none')
+      expect(square).toHaveAttribute('stroke', 'var(--text-light)')
+      expect(square).toHaveAttribute('width', '8.5')
+      expect(square).toHaveAttribute('height', '8.5')
+      cleanup()
+    }
+  })
+
   it('L1 at both levels a limit card carries the limit kind (outlined square marker, grey frame) and the key\'s word "limit" with its meaning as the hover; CONTRAST: the goal on the same board keeps the goal kind and no tag', () => {
     for (const level of ['simple', 'working'] as const) {
       const lim = faceOf(draw(ASKED, 'within_budget', level), 'within_budget')

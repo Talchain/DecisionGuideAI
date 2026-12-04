@@ -186,8 +186,10 @@ describe('12. committing is a step: ONE icon in the composer\'s row, and "Use as
   it('a kept idea\'s "Use as my action" puts its words verbatim in the first box as the person\'s draft, editable; expectation and reconsider stay blank', async () => {
     const v = { ...session('after-find-first'), kept: [{ id: 7, text: 'Keep a tally by the door for four Sundays.', turn: 1, by: 'olumi', kept_by: { id: 'me', name: 'Me' } }] } as unknown as View
     const c = mount(v)
+    await press(q(c, 'view-chat-foot-kept')!)
     const use = q(c, 'view-kept-idea-use')
-    expect(use).not.toBeNull()
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(use).toBeVisible()
     await press(use!)
     const action = q(c, 'commit-form-action') as HTMLTextAreaElement
     expect(action.value).toBe('Keep a tally by the door for four Sundays.')

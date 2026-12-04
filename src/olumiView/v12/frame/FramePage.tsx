@@ -32,6 +32,8 @@ export const FRAME_WORDS = {
   explore: 'Explore the model',
 } as const
 
+const FRAME_LIMIT_MARKER = 'bg-text-light [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]'
+
 function AimRow({ card, model, canEdit, onClose }: {
   card: ViewCard; model: ViewModel; canEdit: boolean; onClose: () => void
 }): JSX.Element {
@@ -55,11 +57,7 @@ function AimRow({ card, model, canEdit, onClose }: {
 
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-9 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
-      {card.family === 'limit' ? (
-        <span className="inline-flex shrink-0" data-view={`${card.id}.family`}><OkIcon id="limit-tag" size={14} decorative /></span>
-      ) : (
-        <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />
-      )}
+      <span aria-hidden="true" className={`size-[9px] shrink-0 ${card.family === 'limit' ? FRAME_LIMIT_MARKER : KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />
       <span className={`${typography.viewPanelHeadline} min-w-0 flex-[1_1_12rem] break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       {bound == null ? null : (
         <span className={`${typography.viewPanelBody} inline-flex min-w-0 flex-[0_1_auto] items-center gap-1 text-text-light`} data-frame="bound">

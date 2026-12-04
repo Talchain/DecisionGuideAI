@@ -1,6 +1,6 @@
 /**
  * V12 Olumi panel (chat lane): the composer's one sentence, the reply's disclosure, the "About <card>" chip, the method chip on the person's message,
- * keeping each approach on its own, "Kept ideas" (behind a closed count since sx-panel), the newest next step said once (sx-panel, in place of
+ * keeping each approach on its own, "Kept ideas" in the foot sheet, the newest next step said once (sx-panel, in place of
  * "From my last reply"), the Undo control's accessible name and the card menu's header.
  * Bound by test id and exact words to the View a fixture holds; every word asserted is read back from that View, never typed from the design.
  */
@@ -16,7 +16,7 @@ import { ViewChat, ViewComposer, useViewChat, COMPOSER_PLACEHOLDER } from '../..
 import { approachesOf, keptIdeasOf, isKept } from '../../ideas'
 import { aboutCardsOf, aboutCountWords, aboutWords } from '../AboutChip'
 import { methodOfSaid } from '../MethodChip'
-import { KeptIdeas, keptIdeasWords, provenanceOf } from '../KeptIdeas'
+import { KeptIdeas, provenanceOf } from '../KeptIdeas'
 import { CardMenuHeader, kindWordsOf } from '../CardMenuHeader'
 import { NOTHING_TO_UNDO, undoNameOf } from '../../UndoControl'
 import { UNDO_WORDS } from '../../edit/undo'
@@ -172,14 +172,13 @@ describe('"Kept ideas"', () => {
     const w = held(v, [idea({}), idea({ id: 'i2', text: 'Ask the library.', kept_by: { id: '9', name: 'Casey' }, source_turn: '3' })])
     show(w)
     const { getAllByTestId, getByTestId } = render(<KeptIdeas />)
-    // CHANGED BY DESIGN (sx-panel, PANEL-SPEC 3; Codex 00:38:37Z): the list sits behind a closed disclosure whose line is the count (the Simple
-    // canvas draws each idea as its own card); its words and provenance stay readable on a press (Detailed draws no idea cards).
     const box = getByTestId('view-kept-ideas')
-    const toggle = within(box).getByRole('button', { name: keptIdeasWords(2) })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveAttribute('data-testid', 'view-kept-ideas-summary')
-    expect(toggle).toHaveTextContent(keptIdeasWords(2))
-    expect(keptIdeasWords(2)).toBe('Kept ideas · 2')
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(box).toBeVisible()
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(box.querySelector('[aria-expanded]')).toBeNull()
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(box).not.toHaveTextContent('Kept ideas')
     const rows = getAllByTestId('view-kept-idea')
     expect(rows).toHaveLength(2)
     expect(within(rows[0]!).getByTestId('view-kept-idea-text')).toHaveTextContent('Add one line to the sign-in sheet.')
@@ -196,10 +195,23 @@ describe('"Kept ideas"', () => {
     expect(isKept(held(v, [idea({})]), 6, 'Add one line to the sign-in sheet.')).toBe(true)
     expect(isKept(held(v, [idea({})]), 3, 'Add one line to the sign-in sheet.')).toBe(false)
   })
-  it('is drawn in the Olumi panel', () => {
-    const v = held(fixture('after-find-first'), [idea({})])
+  it('uses the foot chip as the single Kept ideas heading and opens straight to the list', () => {
+    const v = held(fixture('after-find-first'), [idea({}), idea({ id: 'i2', text: 'Ask the library.' })])
     show(v)
-    expect(render(<ViewChat />).container.querySelector('[data-testid="view-kept-ideas"]')).toHaveTextContent('Kept ideas')
+    const { getAllByRole, getByTestId } = render(<ViewChat />)
+    const chip = getByTestId('view-chat-foot-kept')
+    const list = getByTestId('view-kept-ideas')
+    expect(list).not.toBeVisible()
+    fireEvent.click(chip)
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(getAllByRole('button', { name: 'Kept ideas · 2' })).toEqual([chip])
+    // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
+    expect(list.parentElement).not.toHaveTextContent('Kept ideas')
+    expect(list).toBeVisible()
+    expect(within(list).getByText('Add one line to the sign-in sheet.')).toBeVisible()
+    fireEvent.keyDown(list, { key: 'Escape' })
+    expect(list).not.toBeVisible()
+    expect(chip).toHaveFocus()
   })
 })
 

@@ -13,6 +13,7 @@ interface Source {
   readonly labelView?: string
   readonly icon: IconId
   readonly count: number
+  readonly numeral?: number
   readonly content: ReactNode | ((open: boolean) => ReactNode)
 }
 
@@ -114,12 +115,13 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
         {available.map((source) => {
           const labelOnly = (source.id === 'proposal' || source.id === 'version' || source.id === 'check') && source.count === 1
           const label = labelOnly ? source.label : `${source.label} · ${source.count}`
+          const numeral = source.numeral ?? (labelOnly ? null : source.count)
           return <HoverButton key={source.id} type="button" words={label} aria-label={label}
             aria-expanded={open === source.id} aria-controls={open === source.id ? panelId : undefined}
             className={`${VIEW_CHIP_CLASS} shrink-0`} data-testid={`view-chat-foot-${source.id}`} data-foot-chip={source.id} data-view={source.labelView}
             onClick={() => { if (open === source.id) close(); else setOpen(source.id) }}>
             <OkIcon id={source.icon} size={14} decorative />
-            {labelOnly ? null : <span>{source.count}</span>}
+            {numeral === null ? null : <span>{numeral}</span>}
           </HoverButton>
         })}
         {trailing == null ? null : <span className="ml-auto" data-testid="view-chat-latest-row">{trailing}</span>}

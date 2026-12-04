@@ -48,7 +48,8 @@ it('opens the saved version foot source and keeps unresolved lines verbatim, wit
   const foot = screen.getByTestId('view-chat-foot-version')
   const row = screen.getByTestId('view-version-review')
   expect(foot).toHaveAccessibleName(version.label)
-  expect(foot.textContent).toBe('')
+  // CHANGED BY DESIGN (B1, Paul 3 Dec; Panel-6-foot-row.dc.html:27)
+  expect(foot.textContent).toBe(String(version.n))
   expect(foot).toHaveAttribute('aria-expanded', 'false')
   expect(row).toHaveAttribute('data-open', 'false')
   expect(row.querySelector('[data-view="version.label"]')?.textContent).toBe(version.label)
@@ -77,6 +78,18 @@ it('opens the saved version foot source and keeps unresolved lines verbatim, wit
   const mark = lines[1]!.querySelector('[data-olumi-mark]')
   expect(mark).toHaveAttribute('aria-label', changes[1]!.olumi!.title)
   expect(list.querySelectorAll('[data-olumi-mark]')).toHaveLength(1)
+})
+
+it('draws the numeral from Core’s version.n and falls back to the icon when the field is absent', () => {
+  const served = { ...reviewed(), id: 807, label: 'Saved version', n: 7 }
+  show({ ...withReview, version: served })
+  const foot = screen.getByTestId('view-chat-foot-version')
+  expect(foot.textContent).toBe('7')
+  const { n: _n, ...legacy } = served
+  act(() => useViewStore.setState({ view: { ...withReview, version: legacy as View['version'] } }))
+  expect(foot.textContent).toBe('')
+  expect(foot.querySelector('svg')).toBeInTheDocument()
+  expect(foot).toHaveAccessibleName(served.label)
 })
 
 it('reads the saved list without any proposal or approval controls', () => {
