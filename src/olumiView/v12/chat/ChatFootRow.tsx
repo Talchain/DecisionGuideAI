@@ -17,8 +17,9 @@ interface Source {
   readonly content: ReactNode | ((open: boolean) => ReactNode)
 }
 
-export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
+export function ChatFootRow({ sources, resting, trailing, ask, onAskOpened }: {
   sources: readonly Source[]
+  resting?: Source
   trailing?: ReactNode
   ask?: { readonly source: string; readonly n: number } | null
   onAskOpened?: () => void
@@ -29,9 +30,10 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
   const box = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null)
   const focusedSource = useRef<{ id: string; element: Element } | null>(null)
   const panelId = useId()
-  const entries: readonly Source[] = [...sources, { id: 'note', label: 'Olumi’s note', icon: 'olumi-mark', count: 1, content: null }]
-  const available = entries.filter((source) => source.count > 0 && present[source.id])
+  const entries: readonly Source[] = [...(resting === undefined ? [] : [resting]), ...sources, { id: 'note', label: 'Olumi’s note', icon: 'olumi-mark', count: 1, content: null }]
+  const available = entries.filter((source) => source.id !== resting?.id && source.count > 0 && present[source.id])
   const openAvailable = available.some((source) => source.id === open)
+  const shown = open ?? resting?.id ?? null
   const close = useCallback(() => {
     setOpen(null)
     if (open !== null) row.current?.querySelector<HTMLButtonElement>(`[data-testid="view-chat-foot-${open}"]`)?.focus()
@@ -77,20 +79,20 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
     return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
-    if (open === null || openAvailable) return
-    setOpen(null)
+    const closedSource = open !== null && !openAvailable ? open : null
+    if (closedSource !== null) setOpen(null)
     const focused = focusedSource.current
-    if (focused?.id !== open) return
+    if (focused === null || (focused.id !== closedSource && (present[focused.id] || entries.some(({ id }) => id === focused.id)))) return
     focusedSource.current = null
     const active = document.activeElement
     if (active === focused.element || (active === document.body && !focused.element.isConnected)) focusDockedOlumi()
-  }, [open, openAvailable])
+  }, [entries, open, openAvailable, present])
   useEffect(() => {
     if (ask == null || !present[ask.source] || (openedAsk.current?.source === ask.source && openedAsk.current.n === ask.n)) return
     openedAsk.current = { source: ask.source, n: ask.n }
-    setOpen(ask.source)
+    setOpen(ask.source === resting?.id ? null : ask.source)
     onAskOpened?.()
-  }, [ask, onAskOpened, present])
+  }, [ask, onAskOpened, present, resting?.id])
   useEffect(() => {
     if (open === null) return
     const outside = (event: PointerEvent) => {
@@ -102,11 +104,11 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
 
   return <>
     {/* Keep every source mounted while folded: drafts survive switching chips, and the canvas always finds its note portal target. */}
-    <div ref={box} id={panelId} hidden={open === null} className="ok-float ok-pinned min-h-0 overflow-y-auto" data-testid="view-chat-pinned">
+    <div ref={box} id={panelId} hidden={shown === null} className="ok-float ok-pinned min-h-0 overflow-y-auto" data-testid="view-chat-pinned">
       {entries.map((source) => (
-        <div key={source.id} data-foot-source={source.id} hidden={open !== source.id}
+        <div key={source.id} data-foot-source={source.id} hidden={shown !== source.id}
           {...(source.id === 'note' ? { [VIEW_NOTE_SLOT]: '' } : {})}>
-          {typeof source.content === 'function' ? source.content(open === source.id) : source.content}
+          {typeof source.content === 'function' ? source.content(shown === source.id) : source.content}
         </div>
       ))}
     </div>
