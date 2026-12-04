@@ -88,7 +88,7 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-card-lim_cap')).toHaveTextContent(limit.heading)
     expect(screen.getByTestId('frame-route-opt_a')).toHaveTextContent(route.heading)
     expect(screen.queryByText('A factor')).toBeNull()
-    expect(screen.getByTestId('frame-card-count')).toHaveTextContent('4 cards')
+    expect(screen.getByTestId('frame-card-count')).toHaveTextContent(/^4 cards · your edits carry into the model$/)
     expect(screen.getByTestId('frame-card-count')).toHaveAttribute('data-view', 'model.cards')
     expect(screen.getByTestId('frame-routes')).toHaveClass('grid-cols-2', 'items-stretch')
     const explore = screen.getByRole('button', { name: 'Explore the model' })
@@ -129,15 +129,14 @@ describe('the Frame page', () => {
     expect(routes.querySelector(familyIcons)).toBeNull()
   })
 
-  it('R4 keeps the goal heading directly inside its wrapping list item with a 12rem flex basis', () => {
+  it('R4 keeps the goal heading in a wrapping row with a 12rem flex basis', () => {
     page(viewOf([mine]))
 
     const row = screen.getByTestId(`frame-card-${mine.id}`)
     expect(row.tagName).toBe('LI')
-    expect(row).toHaveClass('flex-wrap')
     const heading = row.querySelector('[data-frame="heading"]')
-    expect(heading?.parentElement).toBe(row)
-    expect(heading).toHaveClass('flex-[1_1_12rem]')
+    expect(heading?.parentElement).toHaveClass('flex-wrap', 'py-2')
+    expect(heading).toHaveClass('grow', 'shrink', 'basis-48')
   })
 
   it('R5 lets the bound shrink from its natural width and preserves the heading flex basis', () => {
@@ -155,12 +154,17 @@ describe('the Frame page', () => {
     page(v)
     expect(screen.getByTestId('frame-question')).toHaveTextContent(v.title)
     expect(screen.getByTestId('frame-question')).toHaveAttribute('data-view', 'title')
-    expect(screen.getByTestId('frame-card-count')).toHaveTextContent('0 cards')
+    expect(screen.getByTestId('frame-card-count')).toHaveTextContent(/^0 cards · your edits carry into the model$/)
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
     // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
     expect(screen.getByRole('button', { name: 'Add an option' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('uses singular card in the footer when the View serves one card', () => {
+    page(viewOf([mine]))
+    expect(screen.getByTestId('frame-card-count')).toHaveTextContent(/^1 card · your edits carry into the model$/)
   })
 
   it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
@@ -196,6 +200,9 @@ describe('the Frame goal’s offered deadline', () => {
     const boundLine = row.querySelector('[data-frame="bound"]')!
     expect(chip.textContent).toBe('Not confirmed: confirm or correct')
     expect(boundLine.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const press = within(row).getByTestId(`frame-edit-${olumiAim.id}`)
+    expect(press).not.toContainElement(chip)
+    expect(press).toHaveAttribute('aria-description', OLUMI.title)
   })
 
   const hiddenCases: { label: string; questions: ModelQuestions }[] = [
@@ -379,7 +386,7 @@ describe('Framing v3', () => {
     useCanvasStore.setState({ hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results })
   })
 
-  it('keeps the route headline and shows disabled Frame actions on a held view', async () => {
+  it('keeps the route available and shows disabled Frame actions on a held view', async () => {
     const forecast = 'About 51% chance'
     const lead = 'Chance of reaching the aim'
     const heldReason = 'Review the wording Olumi proposed before editing this model.'
@@ -415,8 +422,7 @@ describe('Framing v3', () => {
     await user.click(addRoute)
     expect(useLaneInspector.getState().current).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
-    // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): a held route still draws Core's headline.
-    expect(within(frame.getByTestId('frame-route-opt_a')).getByText(forecast, { exact: true })).toBeVisible()
+    expect(within(frame.getByTestId('frame-route-opt_a')).queryByText(forecast, { exact: true })).toBeNull()
     // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
@@ -433,8 +439,9 @@ describe('Framing v3', () => {
     const buttons = [
       screen.getByRole('button', { name: 'Edit the decision' }),
       screen.getByRole('button', { name: 'Add an aim' }),
-      row.getByRole('button', { name: `Set a target: ${mine.heading}` }),
     ]
+    expect(row.getByText('Set a target')).not.toHaveClass('underline')
+    expect(row.queryByRole('button')).toBeNull()
     expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText('Set a target')).toBeNull()
     for (const button of buttons) {
       expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -465,19 +472,80 @@ describe('Framing v3', () => {
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
     expect(within(screen.getByTestId(`frame-card-${mine.id}`)).queryByText('Set a target')).toBeNull()
-    const edit = screen.getByRole('button', { name: `Edit: ${mine.heading}` })
-    expect(edit).toHaveTextContent(/^Edit$/)
+    const edit = screen.getByTestId(`frame-edit-${mine.id}`)
+    expect(within(edit).getByText('10 weeks')).toHaveClass('underline')
+    expect(within(edit).queryByText('Edit', { exact: true })).toBeNull()
     expect(edit).toHaveAttribute('data-view', `${bar.id}.figure.edit`)
-    fireEvent.click(edit)
+    fireEvent.click(within(edit).getByText('10 weeks'))
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
     expect(onClose).toHaveBeenCalledOnce()
-    const details = screen.getByRole('button', { name: `Details: ${olumiAim.heading}` })
-    expect(details).toHaveTextContent(/^Details$/)
+    const details = screen.getByTestId(`frame-edit-${olumiAim.id}`)
+    expect(within(details).getByText(olumiAim.heading)).toBeVisible()
+    expect(within(details).queryByText('Details', { exact: true })).toBeNull()
     expect(details).not.toHaveAttribute('data-view')
     fireEvent.click(details)
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: olumiAim.id } })
     expect(useLaneInspector.getState().current).not.toHaveProperty('edit')
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('exposes the full target explanation on the same keyboard stop that opens the editor', async () => {
+    const explanation = 'The cash-flow estimate reaches payback in 10 weeks.'
+    const bar = card({ id: 'deadline_bar', family: 'quantity', bar_of: mine.id,
+      figure: { text: '10 weeks', title: explanation, edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
+    page(viewOf([mine, bar], { edit_base: 13 }))
+    const edit = screen.getByTestId(`frame-edit-${mine.id}`)
+    const user = userEvent.setup()
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    expect(edit).toHaveFocus()
+    expect(edit.querySelector('[tabindex="0"]')).toBeNull()
+    expect(edit.querySelector('[data-person-mark]')).toHaveAttribute('aria-hidden', 'true')
+    const tip = await screen.findByRole('tooltip')
+    expect(tip).toHaveAttribute('data-view', `${bar.id}.figure.title`)
+    expect(tip).toHaveTextContent(explanation)
+    expect(tip).toHaveTextContent('Your words')
+    expect(screen.getAllByRole('tooltip')).toEqual([tip])
+    expect(edit).toHaveAttribute('aria-describedby', tip.id)
+    expect(edit).toHaveAccessibleDescription(`${explanation} Your words`)
+    await user.keyboard('{Enter}')
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
+  })
+
+  it('opens the aim editor after a refresh replaces the model with an equal object', () => {
+    const bar = card({ id: 'deadline_bar', family: 'quantity', bar_of: mine.id,
+      figure: { text: '10 weeks', title: '10 weeks', edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
+    const view = viewOf([mine, bar], { edit_base: 13 })
+    const onClose = vi.fn()
+    page(view, onClose)
+    const edit = screen.getByTestId(`frame-edit-${mine.id}`)
+    act(() => {
+      setView({ ...view, model: structuredClone(view.model) })
+      fireEvent.click(edit)
+    })
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: bar.id }, edit: 'value' })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('refuses a stale Edit press when Core withdraws the editor and holds a proposal', () => {
+    const bar = card({ id: 'deadline_bar', family: 'quantity', bar_of: mine.id,
+      figure: { text: '10 weeks', title: '10 weeks', edit: { prompt: 'New figure', ask: 'Type a new figure.' } } })
+    const onClose = vi.fn()
+    page(viewOf([mine, bar], { edit_base: 13 }), onClose)
+    const edit = screen.getByTestId(`frame-edit-${mine.id}`)
+    const proposal = { id: 7, base: 13, heading: 'A held change', on: 'the model', removed: null, problem: null, marks: [], changes: [], groups: null, from: null }
+    const held = { ...viewOf([mine], { edit_base: null }), proposal }
+    const request = vi.fn(async () => new Response(null, { status: 500 }))
+    setTeamFetch(request)
+    act(() => {
+      setView(held)
+      fireEvent.click(edit)
+    })
+    expect(useLaneInspector.getState().current).toBeNull()
+    expect(useViewStore.getState().view?.proposal).toBe(proposal)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   const success = { id: 'success', text: 'What counts as success?', first: false }
@@ -501,14 +569,14 @@ describe('Framing v3', () => {
     expect(explore.closest('footer')).not.toContainElement(pass)
     // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): progress counts the served framing steps.
     expect(pass).toHaveTextContent('Sharpen the frame · 1 of 5')
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): each served framing step has an icon tab in the mock order.
     const tabs = within(pass).getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))
-    const labels = ['What counts as success', 'Revisit the question', 'What needs to be true', 'Explore alternatives', 'Imagine it failed']
-    expect(tabs).toEqual(labels.map((name) => within(pass).getByRole('button', { name })))
+    const labels = ['Aims', 'Question', 'Premise', 'Routes', 'Pre-mortem']
+    expect(tabs.map((tab) => tab.textContent)).toEqual(labels)
+    expect(pass).toHaveClass('border-emphasis')
     expect(tabs.map((tab) => tab.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
     expect(within(pass).queryByRole('button', { name: 'Different perspectives' })).toBeNull()
     expect(within(pass).getByText(success.text)).toHaveAttribute('data-view', 'session.methods.5.text')
-    const questionTab = within(pass).getByRole('button', { name: 'Revisit the question' })
+    const questionTab = within(pass).getByRole('button', { name: 'Question' })
     fireEvent.click(questionTab)
     expect(questionTab).toHaveAttribute('aria-pressed', 'true')
     expect(pass).toHaveTextContent('2 of 5')
@@ -520,7 +588,7 @@ describe('Framing v3', () => {
     const view = withMethods({ ...viewOf([route]), chat: [answered()] }, rightQuestion, success)
     page(view)
     const pass = within(screen.getByTestId('frame-pass'))
-    fireEvent.click(pass.getByRole('button', { name: 'Revisit the question' }))
+    fireEvent.click(pass.getByRole('button', { name: 'Question' }))
     await act(async () => { fireEvent.click(pass.getByRole('button', { name: 'Start' })) })
     expect(writes.method).toHaveBeenCalledTimes(1)
     expect(writes.method).toHaveBeenCalledWith(view.id, rightQuestion.id, expect.any(String), undefined, null)
@@ -534,8 +602,8 @@ describe('Framing v3', () => {
       act(() => useViewChat.setState({ busy: true }))
       const pass = within(screen.getByTestId('frame-pass'))
       const startDisabled = pass.getByRole('button', { name: 'Start' }).matches(':disabled')
-      const questionTab = pass.getByRole('button', { name: 'Revisit the question' })
-      const assumptionsTab = pass.getByRole('button', { name: 'What needs to be true' })
+      const questionTab = pass.getByRole('button', { name: 'Question' })
+      const assumptionsTab = pass.getByRole('button', { name: 'Premise' })
       fireEvent.click(questionTab)
       const selectedAfterTab = questionTab.getAttribute('aria-pressed')
       fireEvent.click(pass.getByRole('button', { name: 'Skip' }))
@@ -553,8 +621,8 @@ describe('Framing v3', () => {
     const box = screen.getByTestId('frame-pass')
     const pass = within(box)
     expect(box).toHaveTextContent('1 of 2')
-    expect(pass.getByRole('button', { name: 'Next: Explore alternatives' })).toBeEnabled()
-    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? 'Next: Explore alternatives' : action }))
+    expect(pass.getByRole('button', { name: 'Next: Routes' })).toBeEnabled()
+    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? 'Next: Routes' : action }))
     expect(box).toHaveTextContent('2 of 2')
     expect(pass.getByText(elseDo.text)).toBeInTheDocument()
     fireEvent.click(pass.getByRole('button', { name: action }))
@@ -575,9 +643,9 @@ describe('Framing v3', () => {
     const pass = screen.getByTestId('frame-pass')
     // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): a single served step still has its tab, body, and all three actions.
     expect(pass).toHaveTextContent('1 of 1')
-    expect(within(pass).getByRole('button', { pressed: true, name: 'Imagine it failed' })).toBeInTheDocument()
+    expect(within(pass).getByRole('button', { pressed: true, name: 'Pre-mortem' })).toBeInTheDocument()
     expect(within(pass).getByText(preMortem.text)).toBeInTheDocument()
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['', 'Start', 'Skip', 'Next'])
+    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Pre-mortem', 'Start', 'Skip', 'Next'])
     expect(screen.queryByText(next.label)).toBeNull()
     const start = within(pass).getByRole('button', { name: 'Start' })
     expect(start).toHaveAttribute('data-view', 'chat.0.answer.next.move')
@@ -603,16 +671,13 @@ describe('Framing v3', () => {
     expect(screen.queryByTestId('frame-pass')).toBeNull()
   })
 
-  it('uses the registry tip for have_true and never shows the word Premise in the Frame', async () => {
+  it('labels the have_true step Premise and keeps the route Sheet’s To check section', async () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
     page(withMethods(viewOf([mine, option]), haveTrue))
     render(<ToastProvider><LaneInspector /></ToastProvider>)
     const frame = screen.getByTestId('frame-page')
     const user = userEvent.setup()
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the have_true tab tips the registry words.
-    const tab = within(frame).getByRole('button', { name: 'What needs to be true' })
-    await user.hover(tab)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^What needs to be true$/)
+    expect(within(frame).getByRole('button', { name: 'Premise', pressed: true })).toBeVisible()
     // CHANGED BY DESIGN (Frame To check = the route's Sheet, Paul 3 Dec)
     await user.click(within(frame).getByTestId('frame-route-opt_a'))
     const sheet = screen.getByTestId('lane-inspector')
@@ -625,18 +690,16 @@ describe('Framing v3', () => {
     const tip = await screen.findByRole('tooltip')
     expect(tip).toHaveTextContent(/^What needs to be true$/)
     expect(toggle).toHaveAttribute('aria-describedby', tip.id)
-    expect(frame).not.toHaveTextContent(/\bPremise\b/i)
     expect(sheet).not.toHaveTextContent(/\bPremise\b/i)
   })
 })
 
 describe('Frame route cards', () => {
-  // CHANGED BY DESIGN (Frame route → Sheet, Paul 3 Dec): a route is one button with its marker, name, Core headline and conditional mark.
   it.each([
     ['chance', 'About 51% chance'],
     ['fixed', 'Meets the aim'],
     ['none', 'No chance yet'],
-  ] as const)('reads Core’s %s headline verbatim and opens its Sheet', async (state, text) => {
+  ] as const)('preserves the Tip for a %s headline and opens the route Sheet', async (state, text) => {
     const title = 'Core’s full wording for this route'
     const option = card({
       ...route,
@@ -651,10 +714,11 @@ describe('Frame route cards', () => {
     expect(drawn.tagName).toBe('BUTTON')
     expect(drawn).toHaveClass('flex', 'py-2')
     expect(Array.from(drawn.children).map((child) => child.getAttribute('data-view')))
-      .toEqual(['opt_a.family', 'opt_a.heading', 'opt_a.headline.text', 'opt_a.olumi.title'])
+      .toEqual(['opt_a.family', 'opt_a.heading'])
+    expect(drawn.firstElementChild).toHaveClass('size-2', 'bg-option')
     expect(within(drawn).getByText(route.heading, { exact: true })).toBeVisible()
-    expect(within(drawn).getByText(text, { exact: true })).toBeVisible()
-    expect(drawn.querySelector('[data-view="opt_a.olumi.title"] [data-olumi-mark]')).toBeInTheDocument()
+    expect(within(drawn).queryByText(text, { exact: true })).toBeNull()
+    expect(drawn.querySelector('[data-olumi-mark]')).toBeNull()
     expect(drawn).not.toHaveTextContent(/rank|best|To check|Premise|People on the team|2 people|Training takes time/i)
     const empty = screen.getByTestId('frame-route-opt_b')
     expect(empty).toHaveTextContent(/^Try a pilot$/)
@@ -670,6 +734,19 @@ describe('Frame route cards', () => {
     else await user.click(drawn)
     expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: option.id }, section: 'check' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('emphasises the border only for a route with a Core observation', () => {
+    const observation = { code: 'narrow_range', title: 'Check the range', text: 'The range may be narrow.', rests_on: [], olumi: true }
+    const needsAttention = card({
+      ...route, id: 'opt_b', olumi: null,
+      worth_checking: [observation],
+    })
+    const incomplete = card({ ...route, id: 'opt_c', worth_checking: [{ ...observation, text: '' }] })
+    page(viewOf([route, needsAttention, incomplete]))
+    expect(screen.getByTestId('frame-route-opt_a')).toHaveClass('border-panel-border')
+    expect(screen.getByTestId('frame-route-opt_b')).toHaveClass('border-emphasis')
+    expect(screen.getByTestId('frame-route-opt_c')).toHaveClass('border-panel-border')
   })
 
   it('draws Core’s shared blockers once above the routes', () => {
@@ -689,8 +766,6 @@ describe('Frame route cards', () => {
     const cards = screen.getByTestId('frame-routes')
     expect(screen.getAllByText(reason, { exact: true })).toEqual([cards.previousElementSibling])
     expect(screen.queryByText('A blocker for another set of routes')).toBeNull()
-    expect(within(cards).getAllByText('No chance yet', { exact: true })).toEqual([
-      within(screen.getByTestId('frame-route-opt_c')).getByText('No chance yet'),
-    ])
+    expect(within(cards).queryByText('No chance yet', { exact: true })).toBeNull()
   })
 })

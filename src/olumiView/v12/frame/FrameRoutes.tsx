@@ -3,34 +3,26 @@ import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
 import { Hover, HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
-import { KIND_SHAPE } from '../../look/kindShape'
-import { OlumiMark } from '../cards/marks'
+import { worthCheckingOf } from '../cards/marks'
 import { editGateNow } from '../edit/editGate'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { openLaneForm } from '../edit/structuralEdits'
 
 function RouteCard({ card, onClose }: { card: ViewCard; onClose: () => void }): JSX.Element {
   const headline = card.headline?.shared === true ? null : card.headline
+  const needsAttention = worthCheckingOf(card).length > 0
   const openRoute = () => {
     const opened = useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: card.id }, section: 'check' })
     if (opened) onClose()
   }
 
   return (
-    <li className="min-w-0">
+    <li className="flex min-w-0">
       <Hover as="button" type="button" words={headline?.title} wordsAt={`${card.id}.headline.title`}
         data-testid={`frame-route-${card.id}`} onClick={openRoute}
-        className={`${lookType.body} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
-        <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.option}`} data-view={`${card.id}.family`} />
+        className={`${lookType.body} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border ${needsAttention ? 'border-emphasis' : 'border-panel-border'} bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+        <span aria-hidden="true" className="size-2 shrink-0 bg-option" data-view={`${card.id}.family`} />
         <span className="line-clamp-2 min-w-0 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
-        {headline?.text ? <span className={`${lookType.meta} ml-auto min-w-0 max-w-[55%] grow basis-0 truncate text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
-        {card.olumi == null ? null : (
-          <span className="shrink-0" data-view={`${card.id}.olumi.title`}>
-            {headline?.title ? (
-              <Hover words={card.olumi.title} focusable={false} role="img" aria-label={card.olumi.title}><OlumiMark /></Hover>
-            ) : <OlumiMark words={card.olumi.title} focusable={false} />}
-          </span>
-        )}
       </Hover>
     </li>
   )

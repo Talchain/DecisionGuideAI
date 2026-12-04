@@ -525,7 +525,7 @@ describe('the writes go straight to core, and the View is read again', () => {
       expect(localStorage.getItem(`olumi-core-sc:${uuid}`)).toBeNull()
     })
 
-    it('while a brief drafts (core API v1.26), the board says so once in core\'s words with a static mark; the composer holds the sent brief without its instructions and stays usable (a Send is a message, not a second scenario); a message shows the answering line in the thread', async () => {
+    it('while a brief drafts (core API v1.26), the board shows Core’s current step once; the composer holds the sent brief without its instructions and stays usable (a Send is a message, not a second scenario); a message shows the answering line in the thread', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
       vi.setSystemTime(Date.parse('2026-11-08T15:00:05.000Z'))
       try {
@@ -537,8 +537,10 @@ describe('the writes go straight to core, and the View is read again', () => {
         const board = c.querySelector('[data-testid="view-drafting-board"] [role="status"]')!
         expect(board.getAttribute('aria-live')).toBe('polite')
         expect(c.querySelector('[data-view="draft.words"]')?.textContent).toBe('Building the model') // core's words, verbatim
-        expect(board.querySelector('[data-testid="view-drafting-mark"]')).not.toBeNull()
-        expect(board.querySelector('[data-testid="thinking-indicator"]')).toBeNull()
+        expect(c.querySelectorAll('[data-testid="view-drafting-mark"]')).toHaveLength(0)
+        const indicators = c.querySelectorAll<HTMLSpanElement>('span[data-testid="thinking-indicator"]')
+        expect(indicators).toHaveLength(1)
+        expect(board.querySelector('[data-testid="view-drafting-steps"] [aria-current="step"]')).toContainElement(indicators[0]!)
         expect(c.querySelector('[data-testid="view-drafting-words"]')?.textContent).toBe('Building the model')
         expect(c.querySelector('[data-testid="view-drafting-seconds"]')).toBeNull()
         await act(async () => { vi.advanceTimersByTime(3000) })
@@ -657,8 +659,12 @@ describe('the writes go straight to core, and the View is read again', () => {
         await act(async () => { accept(new Response(JSON.stringify(accepted(MADE)), { status: 202 })) })
         await waitFor(() => expect(container.querySelector('[data-testid="view-drafting-words"]')?.textContent).toBe(draft.words))
         expect(cues()).toHaveLength(0)
-        expect(container.querySelectorAll('[data-testid="view-drafting-mark"]')).toHaveLength(1)
-        expect(container.querySelectorAll('[data-testid="thinking-indicator"]')).toHaveLength(0)
+        const strips = container.querySelectorAll('[data-testid="view-drafting-steps"]')
+        expect(strips).toHaveLength(1)
+        expect(container.querySelectorAll('[data-testid="view-drafting-mark"]')).toHaveLength(0)
+        const indicators = container.querySelectorAll<HTMLSpanElement>('span[data-testid="thinking-indicator"]')
+        expect(indicators).toHaveLength(1)
+        expect(strips[0]!.querySelector('[aria-current="step"]')).toContainElement(indicators[0]!)
       } finally { vi.useRealTimers() }
     })
   })

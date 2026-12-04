@@ -11,6 +11,7 @@ import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 import { useMe } from '../../olumiCore/me'
 import type { View } from '../client'
@@ -20,6 +21,7 @@ import { useCanvasStore } from '../../canvas/store'
 import { ViewComposer, isDrafting, pendingBrief, useViewChat } from '../ViewChat'
 import { boardDraftOf } from '../boardDraft'
 import { DraftingBoard } from '../DraftingBoard'
+import { FRAME_COLUMN_WIDTH } from '../v12/frame/frameLayout'
 import { HIT_44_TALL } from '../../styles/hitArea'
 import { lookType } from '../../styles/typography'
 
@@ -70,8 +72,8 @@ describe('the drafting board', () => {
     const brief = 'Should we raise the price of our pastries?'
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
     const { getByRole, getByTestId, getByText } = render(<DraftingBoard />)
-    expect(getByRole('status').parentElement).toHaveClass('grid', 'grid-cols-1', 'w-full', 'max-w-[420px]', 'px-6', 'text-left') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
-    expect(getByTestId('view-drafting-words').parentElement).toHaveClass('justify-start') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
+    expect(getByRole('status').parentElement).toHaveClass('grid', 'grid-cols-1', 'w-full', FRAME_COLUMN_WIDTH, 'px-6', 'text-left')
+    expect(getByTestId('view-drafting-steps')).toHaveClass('justify-start')
     const details = getByTestId('view-draft-brief')
     const toggle = details.querySelector('button[aria-expanded]')!
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -85,11 +87,48 @@ describe('the drafting board', () => {
     expect(words).toBeVisible()
   })
 
-  it('uses the panel meta type and fits the focus ring to the Your brief toggle', () => {
-    on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief: 'Should we raise the price of our pastries?' })
-    const { getByTestId } = render(<DraftingBoard />)
-    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(lookType.controlCompact, 'justify-self-start') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
-    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass('-mx-2', 'px-2') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
+  it('keeps the Your brief toggle compact, focusable and operable from the keyboard', async () => {
+    const brief = 'Should we raise the price of our pastries?'
+    on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
+    const { getByRole, getByText } = render(<DraftingBoard />)
+    const toggle = getByRole('button', { name: 'Your brief' })
+    expect(toggle).toHaveClass(lookType.controlCompact, 'justify-self-start')
+    expect(toggle).toHaveClass('-mx-2', 'px-2')
+    expect(toggle).toHaveClass('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-text-header')
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.tab()
+    expect(toggle).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(getByText(brief)).toBeVisible()
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(getByText(brief)).not.toBeVisible()
+  })
+
+  const markerCases = [
+    ['reading', ['current', 'upcoming', 'upcoming']],
+    ['building', ['done', 'current', 'upcoming']],
+    ['analysing', ['done', 'done', 'current']],
+  ] as const
+
+  it.each(markerCases)('draws the %s strip with Core text on the current step alone', (stage, order) => {
+    on(SID_A, UUID_A, drafting(SID_A, stage))
+    const { getByTestId, queryByTestId } = render(<DraftingBoard />)
+    const strip = getByTestId('view-drafting-steps')
+    const current = strip.querySelector('[aria-current="step"]')
+    expect(Array.from(strip.children, (step) => step.getAttribute('data-draft-step'))).toEqual(order)
+    expect(strip.textContent).toBe(WORDS[stage])
+    expect(current).toContainElement(getByTestId('view-drafting-words'))
+    expect(current).toContainElement(getByTestId('thinking-indicator'))
+    expect(strip.querySelectorAll('[data-draft-step="done"] svg')).toHaveLength(order.filter((step) => step === 'done').length)
+    expect(queryByTestId('view-drafting-seconds')).toBeNull()
+  })
+
+  it('keeps the secondary drafting board compact', () => {
+    on(SID_A, UUID_A, drafting(SID_A, 'building'))
+    const { getByRole } = render(<DraftingBoard secondary />)
+    expect(getByRole('status').parentElement).toHaveClass('max-w-[calc(theme(maxWidth.sm)_-_var(--space-6))]')
   })
 
   it('U1 draws core\'s words verbatim as an accessible status without a seconds counter, including after reload', async () => {
@@ -107,6 +146,7 @@ describe('the drafting board', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), draft: { status: 'failed', reason: 'Olumi could not finish this turn. Please try again in a moment.', at: STARTED, job: 7, stage: 'building', words: 'Olumi could not finish this turn. Please try again in a moment.', started: STARTED } } as unknown as View)
     await tick(0)
     expect(again.querySelector('[data-view="draft.words"]')?.textContent).toBe('Olumi could not finish this turn. Please try again in a moment.')
+    expect(again.querySelector('[data-testid="view-drafting-steps"]')).toBeNull()
     expect(again.querySelector('[data-testid="view-drafting-again"]')).not.toBeNull()
     expect(boardDraftOf(done(SID_A))).toBeNull()
   })
@@ -135,13 +175,16 @@ describe('the drafting board', () => {
     expect(stop.querySelector('svg')).toBeNull()
   })
 
-  it("a running draft shows Core's words with one static mark and Stop, and nothing on the board changes with time", async () => {
+  it("a running draft without a stage keeps the static mark, Core words and Stop", async () => {
     const view = drafting(SID_A, 'building')
-    const draft = { ...view.draft!, stop: STOP }
+    const draft = { ...view.draft!, stage: null, stop: STOP }
     on(SID_A, UUID_A, { ...view, draft })
     const { getByTestId } = render(<DraftingBoard />)
     const board = getByTestId('view-drafting-board')
+    expect(board.firstElementChild).toHaveClass('max-w-[calc(theme(maxWidth.sm)_+_var(--space-8)_+_var(--space-1))]')
     const marks = board.querySelectorAll('[data-testid="view-drafting-mark"]')
+    expect(board.querySelector('[data-testid="view-drafting-steps"]')).toBeNull()
+    expect(getByTestId('view-drafting-words')).toHaveTextContent(WORDS.building)
     expect(marks).toHaveLength(1)
     expect(marks[0]).toHaveAttribute('aria-hidden', 'true')
     expect(marks[0]?.className).not.toContain('animate-')
@@ -156,6 +199,16 @@ describe('the drafting board', () => {
     expect(board).toHaveAttribute('data-draft', 'failed')
     expect(board.querySelector('[data-testid="view-drafting-mark"]')).toBeNull()
     expect(getByTestId('view-drafting-again').className).toBe(stop.className) // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
+  })
+
+  it('keeps the wider fallback for a null-stage draft with an early answer', () => {
+    const view = drafting(SID_A, 'building')
+    const early = { text: 'Check whether the higher price affects demand.' }
+    const draft = { ...view.draft!, stage: null, early }
+    on(SID_A, UUID_A, { ...view, draft })
+    const { getByRole, getByTestId } = render(<DraftingBoard />)
+    expect(getByRole('status').parentElement).toHaveClass('max-w-[calc(theme(maxWidth.xl)_-_var(--space-4))]')
+    expect(getByTestId('view-drafting-early')).toHaveTextContent(early.text)
   })
 
   it('U1c its author sees core\'s Stop while it drafts; pressing it posts …/jobs/7/stop with {} and reads the View again; anyone else sees none', async () => {

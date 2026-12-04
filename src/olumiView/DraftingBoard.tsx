@@ -1,12 +1,5 @@
 /**
- * WHILE A BRIEF IS DRAFTING, THE BOARD SAYS SO, IN CORE'S WORDS (plan v3: the drafting state checked in a real browser; AI jobs, core API
- * v1.26, 8 Nov). Core accepts a brief at once and drafts it in the server; the View's `draft` carries the job's state. The empty board shows
- * `draft.words` verbatim (the stage while it runs, "Brief saved" → "Building the model" → "Running the analysis and guidance"; the
- * plain reason when it failed or was lost), announced as a status. The board shows Core's stage words and Stop with no clock or stepping
- * shape (LP-1, reversing PL 4 Nov's seconds count). Nothing streams, nothing is
- * estimated, and no word here is the page's own but the Try again control. A failed or lost draft offers Try again: a new attempt on the
- * saved brief (a new op); so does a stopped one, whose words core says ('You stopped this draft…'). While it drafts, its author sees core's
- * Stop (`draft.stop`, label and hover verbatim; core API v1.34): it stops the job and the View is read again. The poller reads the View about every 1.5 s while it drafts (poll.ts).
+ * Core owns the draft job and its status copy. Try again starts a new operation from the saved brief.
  *
  * BEFORE ANY MODEL, THE BOARD OFFERS TO BUILD ONE, IN CORE'S WORDS (UI lead finding and DL GO, 17 Nov 23:42:40Z; Codex's journey named it
  * too): a scenario started in words left the canvas completely empty while the panel held the whole answer, and core's offer to build a
@@ -21,6 +14,7 @@ import { HoverButton } from './look/Hover'
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { lookType } from '../styles/typography'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
+import { ThinkingIndicator } from '../canvas/conversation/zones/ThinkingIndicator'
 import { Button } from '../components/ui/Button'
 import { useBesideZoom } from './BelowCue'
 import { buildModel, buildOfferOf, stopDraft, tryAgain, useViewChat } from './ViewChat'
@@ -32,6 +26,9 @@ import { EarlyAnswer } from './EarlyAnswer'
 import { ReviewCheck } from './ReviewCheckField'
 import { placeOf, reviewCheckKey } from './reviewCheck'
 import { boardDraftOf, type BoardDraft } from './boardDraft'
+import { boardKindsOf } from './boardKindsOf'
+import { OkIcon } from './look/icons'
+import { FRAME_COLUMN_WIDTH } from './v12/frame/frameLayout'
 
 /** Core's offer to build a model, where the board has nothing else to say: no model, no proposal and no draft, on the latest (never a past version). */
 export const boardOfferOf = (view: View | null): { label: string; title: string } | null =>
@@ -78,6 +75,7 @@ const WRAP = 'pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock
 /** Secondary: beside the viewport controls and above the foot notices. */
 const WRAP_SECONDARY = 'pointer-events-none fixed bottom-[88px] left-[var(--board-prompt-left)] right-[var(--board-dock-inset)] z-[5] flex items-end justify-start'
 const DRAFT_ACTION_CLASS = `${chipTextChrome} ${lookType.action} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent`
+const DRAFT_STAGES = ['reading', 'building', 'analysing'] as const
 
 function BuildOffer({ offer, secondary }: { offer: { label: string; title: string }; secondary: boolean }): JSX.Element {
   const busy = useViewChat((s) => s.busy), right = useDockInset(), left = useBesideZoom()
@@ -98,17 +96,37 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
   const checkKey = check != null && view !== null ? reviewCheckKey(view) : null
   const review = check != null && checkKey !== null ? <ReviewCheck key={checkKey} draftKey={checkKey} check={check} /> : null
   const running = draft.status === 'drafting'
+  const stage = running ? DRAFT_STAGES.findIndex((step) => step === draft.stage) : -1
   const busy = useViewChat((s) => s.busy)
   const right = useDockInset(), left = useBesideZoom()
   const early = earlyOf(draft)
+  const primaryWidth = stage >= 0 ? FRAME_COLUMN_WIDTH : early === null
+    ? 'max-w-[calc(theme(maxWidth.sm)_+_var(--space-8)_+_var(--space-1))]'
+    : 'max-w-[calc(theme(maxWidth.xl)_-_var(--space-4))]'
+  const words = <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
-      <div className={`pointer-events-auto grid w-full min-w-0 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-left shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
+      <div className={`pointer-events-auto grid w-full min-w-0 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-left shadow-sm [&_[data-draft-brief-toggle]:not(:focus-visible)]:[outline-style:none] ${secondary ? 'max-h-[40vh] max-w-[calc(theme(maxWidth.sm)_-_var(--space-6))]' : `max-h-[80vh] ${primaryWidth}`}`}>
         <div role="status" aria-live="polite" className="space-y-2">
-          <p className={`${lookType.body} flex items-center justify-start gap-2 text-text-header`}>
-            {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
-            <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
-          </p>
+          {stage < 0 ? (
+            <p className={`${lookType.body} flex items-center justify-start gap-2 text-text-header`}>
+              {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
+              {words}
+            </p>
+          ) : (
+            <ol className={`${lookType.body} m-0 flex list-none items-center justify-start gap-2 p-0 text-text-header`} data-testid="view-drafting-steps">
+              {DRAFT_STAGES.map((step, index) => index === stage ? (
+                <li key={step} aria-current="step" className="flex min-w-0 items-center gap-2" data-draft-step="current">
+                  <span aria-hidden="true" className="shrink-0"><ThinkingIndicator kinds={boardKindsOf(view)} /></span>
+                  {words}
+                </li>
+              ) : (
+                <li key={step} aria-hidden="true" className="grid size-4 shrink-0 place-items-center text-text-light" data-draft-step={index < stage ? 'done' : 'upcoming'}>
+                  {index < stage ? <OkIcon id="approve" decorative inherit /> : <span className="size-2 rounded-full border border-current" />}
+                </li>
+              ))}
+            </ol>
+          )}
           {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
           {early === null || running ? null : <p className={`${lookType.body} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
         </div>
@@ -127,7 +145,8 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
           : <button type="button" disabled={busy} data-testid="view-drafting-again" onClick={() => void tryAgain()}
               className={DRAFT_ACTION_CLASS}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
-          <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
+          <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief"
+            toggle={{ 'data-draft-brief-toggle': '' }}>
             <p className={`${lookType.body} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
           </PanelSection>
         )}

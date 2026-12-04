@@ -1,16 +1,21 @@
 import { useState } from 'react'
 import { revealOlumiSurface } from '../../../canvas/conversation/revealOlumi'
 import { lookType } from '../../../styles/typography'
-import { LOOK_CHIP_ACTION_CLASS, LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import type { View } from '../../client'
 import { sessionOf } from '../../layout'
-import { HoverButton } from '../../look/Hover'
-import { ICONS, OkIcon, sessionMethodIcon } from '../../look/icons'
+import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
 import { askMethod, moveKey, takeMove, useViewChat } from '../../ViewChat'
 
 const PRE_MORTEM = 'pre_mortem'
-const STEP_IDS = ['success', 'right_question', 'have_true', 'else_do', PRE_MORTEM] as const
+const STEPS = [
+  { id: 'success', label: 'Aims' },
+  { id: 'right_question', label: 'Question' },
+  { id: 'have_true', label: 'Premise' },
+  { id: 'else_do', label: 'Routes' },
+  { id: PRE_MORTEM, label: 'Pre-mortem' },
+] as const
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const [selected, setSelected] = useState<string | null>(null)
@@ -20,10 +25,10 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const gone = useViewChat((s) => s.gone)
 
   const methods = sessionOf(view)?.methods ?? []
-  const steps = STEP_IDS.flatMap((id) => {
+  const steps = STEPS.flatMap(({ id, label }) => {
     const index = methods.findIndex((method) => method.id === id)
     const method = methods[index]
-    return method === undefined ? [] : [{ method, index, icon: sessionMethodIcon(id) }]
+    return method === undefined ? [] : [{ method, index, label }]
   })
   const current = Math.max(0, steps.findIndex(({ method }) => method.id === selected))
   const step = steps[current]
@@ -52,31 +57,31 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
   }
 
   return (
-    <section className="grid min-w-0 gap-3 rounded-lg border border-panel-border bg-panel p-4" data-testid="frame-pass"
+    <section className="mt-auto grid min-w-0 gap-3 rounded-lg border border-emphasis bg-panel p-[var(--space-3)]" data-testid="frame-pass"
       data-view="session.methods">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={`${lookType.heading} m-0 flex items-center gap-2 text-text-header`}>
-          <OkIcon id="method-mark" size={14} decorative />
+          <OkIcon id="olumi-mark" decorative />
           <span>Sharpen the frame <span className={`${lookType.meta} text-text-light`}>· {current + 1} of {steps.length}</span></span>
         </h2>
         <div className="flex flex-wrap items-center gap-1">
-          {steps.map(({ method, icon }) => (
-            <HoverButton key={method.id} type="button" words={ICONS[icon].hover} aria-label={ICONS[icon].hover}
+          {steps.map(({ method, label }) => (
+            <button key={method.id} type="button"
               aria-pressed={method.id === step.method.id}
               className={`${LOOK_CHIP_CLASS} aria-pressed:bg-panel-hover`} onClick={() => setSelected(method.id)}>
-              <OkIcon id={icon} size={14} decorative inherit />
-            </HoverButton>
+              {label}
+            </button>
           ))}
         </div>
       </div>
       <p className={`${lookType.body} m-0 whitespace-pre-wrap break-words text-text-header`}
         data-view={`session.methods.${step.index}.text`}>{step.method.text}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || sid === null} className={LOOK_CHIP_ACTION_CLASS} onClick={start}
+        <button type="button" disabled={busy || sid === null} className={LOOK_CHIP_OUTLINE_CLASS} onClick={start}
           data-view={served === null ? `session.methods.${step.index}.id` : `chat.${answerIndex}.answer.next.move`}>Start</button>
         <button type="button" className={LOOK_CHIP_CLASS} onClick={advance}>Skip</button>
         <button type="button" className={`${LOOK_CHIP_CLASS} ml-auto`} onClick={advance}>
-          {following === undefined ? 'Next' : `Next: ${ICONS[following.icon].hover}`}
+          {following === undefined ? 'Next' : `Next: ${following.label}`}
         </button>
       </div>
     </section>
