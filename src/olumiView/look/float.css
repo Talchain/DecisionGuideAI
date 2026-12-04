@@ -1,4 +1,5 @@
-.ok-float {
+.ok-float,
+.ok-panel-frame {
   box-sizing: border-box;
   background: var(--bg-panel);
   border: 1px solid var(--border-default);

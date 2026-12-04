@@ -49,7 +49,7 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
   const boundAuthorAt = boundOlumi != null
     ? `${card.bound != null ? boundAt : figureCard?.id}.olumi.title`
     : `${figureCard?.id}.author.text`
-  const actionable = canEdit && bound != null
+  const actionable = canEdit
   const author = card.author?.text ?? card.olumi?.title
   const whose = whoseOf(card)
   const authorship = [
@@ -71,9 +71,8 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
     if (base === null || base !== model.edit_base || liveView?.id !== scenarioId || liveView.version?.id !== revision || liveModel == null) return
     const liveCard = liveModel.cards.find((candidate) => candidate.id === card.id && candidate.family === card.family)
     if (liveCard === undefined) return
-    const { bar: liveBar, editTarget: liveTarget } = aimEditOf(liveModel, liveCard)
+    const { editTarget: liveTarget } = aimEditOf(liveModel, liveCard)
     if (liveTarget?.id !== editTarget?.id || JSON.stringify(liveTarget?.figure?.edit) !== JSON.stringify(editTarget?.figure?.edit)) return
-    if (liveTarget === null && liveCard.bound == null && liveBar?.figure == null) return
     const inspector = useLaneInspector.getState()
     const opened = editTarget === null
       ? inspector.show({ kind: 'details', target: { kind: 'card', id: card.id } })
@@ -87,7 +86,7 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
         words={aimTip} wordsAt={aimTip?.[0]?.at}
         data-testid={actionable ? `frame-edit-${card.id}` : undefined}
         data-view={actionable && editTarget !== null ? `${editTarget.id}.figure.edit` : undefined}
-        aria-label={actionable ? `${label}: ${card.heading} · ${bound.text}` : undefined}
+        aria-label={actionable ? `${label}: ${card.heading}${bound == null ? '' : ` · ${bound.text}`}` : undefined}
         aria-description={actionable && provenance !== '' ? provenance : undefined}
         className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left ${actionable ? 'rounded-lg hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-header' : ''}`}>
         <span aria-hidden="true" className={`size-2 shrink-0 ${card.family === 'limit' ? FRAME_LIMIT_MARKER : KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />

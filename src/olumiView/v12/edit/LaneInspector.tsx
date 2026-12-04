@@ -232,7 +232,7 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
     return () => observer.disconnect()
   }, [kind, id, hasActions])
 
-  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ${PANEL_FRAME} ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
+  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ${PANEL_FRAME} ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
   return (
     <aside ref={box} data-olumi-look-portal="" role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
       data-box-card={kind === 'card' ? id : undefined} tabIndex={wholeSheetScrolls ? 0 : undefined} className={frame}>

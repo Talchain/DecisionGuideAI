@@ -163,7 +163,8 @@ describe('2. the pending proposal is ONE line at the thread\'s foot, above the c
     const list = q(box, 'view-changes')!, line = q(box, 'view-proposal-actions')!
     expect(list.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(line.contains(q(box, 'view-approve')!)).toBe(true)
-    expect(box.className).not.toContain('border-panel-border') // no outline box
+    expect(line.contains(q(box, 'view-set-aside')!)).toBe(true)
+    expect(box.className).not.toContain('border-panel-border')
   })
 })
 
@@ -377,8 +378,7 @@ describe('7. Olumi asks', () => {
     for (const id of ['view-question-list', 'view-question-skip', 'view-chat-foot-asks']) {
       expect(q(c, id)).toBeNull()
     }
-    // CHANGED BY DESIGN (P2 r4 scope (a), DL 4 Dec: Olumi asks block on the panel border token, no blue utility)
-    expect(card).toHaveClass('ok-float', 'border-panel-border')
+    expect(card).toHaveClass('ok-panel-frame', 'border-panel-border')
     expect(card).toHaveAttribute('data-panel-recipe', 'lane')
   })
   it('the reader keeps Core’s ordering and the cards retain the first three (chatQuestionsOf = chatQuestionsAllOf, first three)', () => {

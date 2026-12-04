@@ -431,7 +431,7 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
       setWhyOpen={(open) => setWhyOpenFor(open ? whyKey : null)} dismiss={lane ? dismissNote : dismiss} onPress={onPress} />
   )
   const content = body(true)
-  const shellClass = lane ? `${PANEL_FRAME} flex flex-col [&>*]:mt-0` : 'rounded-lg border border-panel-border bg-panel shadow-panel p-3'
+  const shellClass = lane ? `ok-float ${PANEL_FRAME} flex flex-col [&>*]:mt-0` : 'rounded-lg border border-panel-border bg-panel shadow-panel p-3'
   const shell = (props: Record<string, unknown>, inside: JSX.Element, surfaceClass = shellClass) => (
     <div
       {...props}

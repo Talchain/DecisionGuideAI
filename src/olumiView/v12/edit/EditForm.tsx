@@ -249,7 +249,7 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
   )
   return createPortal(
     <form ref={box} data-olumi-look-portal={lane ? '' : undefined} tabIndex={lane ? -1 : undefined} role="dialog" aria-label={title} data-testid="lane-edit-form" data-kind={spec.kind}
-      className={`fixed ${CANVAS_LAYER_CLASS.contextMenu} nodrag nopan flex flex-col ${lane ? `w-72 max-w-full ${PANEL_FRAME}` : 'w-[280px] gap-3 rounded-lg border border-panel-border bg-panel p-3 shadow-2'} ${lane ? lookType.body : /* @look-type-older */ typography.viewPanelBody}${beside === undefined ? (lane ? ' left-1/2 top-24 max-h-[70vh] -translate-x-1/2 overflow-hidden' : '') : ' left-[var(--lane-form-x,8px)] top-[var(--lane-form-y,8px)] max-h-[var(--lane-form-h,100vh)] overflow-hidden'}`}
+      className={`fixed ${CANVAS_LAYER_CLASS.contextMenu} nodrag nopan flex flex-col ${lane ? `w-72 max-w-full ok-float ${PANEL_FRAME}` : 'w-[280px] gap-3 rounded-lg border border-panel-border bg-panel p-3 shadow-2'} ${lane ? lookType.body : /* @look-type-older */ typography.viewPanelBody}${beside === undefined ? (lane ? ' left-1/2 top-24 max-h-[70vh] -translate-x-1/2 overflow-hidden' : '') : ' left-[var(--lane-form-x,8px)] top-[var(--lane-form-y,8px)] max-h-[var(--lane-form-h,100vh)] overflow-hidden'}`}
       style={position} onKeyDown={onKeyDown} onSubmit={(e) => { e.preventDefault(); void go() }}>
       <div className={`min-h-0 overflow-y-auto${lane ? '' : ' space-y-3'}`}>
         {lane ? <PanelSection lane headingLevel="h2" heading={title}>{fieldsBody}</PanelSection> : fieldsBody}

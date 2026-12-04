@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); clearWhatIf(); chat.prefill.mockReset(); useViewSto
 
 const ROW = [
   'h3', '[data-check-aim-heading]', '[data-check-aim-line]', '[data-check-item]:not([data-check-tile])',
-  '[data-check-more]:not([data-check-heading-toggle])', // The heading already counts a toggle in the same row.
+  '[data-check-more]',
   '[data-testid="view-reasoning-rests-toggle"]', '[data-rest] > p', '[data-rest-figure]',
   '[data-testid="view-reasoning-answered-toggle"]', '[data-testid="view-reasoning-commitment-records-toggle"]',
   '[data-examined]',
@@ -34,8 +34,10 @@ const ROW = [
 ].join(', ')
 const rows = () => {
   const panel = screen.getByTestId('view-reasoning')
-  const visible = (selector: string) => [...panel.querySelectorAll(selector)].filter((row) => row.closest('[hidden]') === null).length
-  return visible(ROW) + Math.ceil(visible('[data-check-tile]') / 2)
+  const visible = (selector: string) => [...panel.querySelectorAll(selector)].filter((row) => row.closest('[hidden]') === null)
+  // A disclosure nested in a heading occupies the heading's row.
+  const lines = new Set(visible(ROW).map((row) => row.closest('h3') ?? row))
+  return lines.size + Math.ceil(visible('[data-check-tile]').length / 2)
 }
 const CAPACITY_ROWS = 12
 const goldens = readdirSync(path.resolve('src/olumiView/golden')).filter((n) => n.endsWith('.view.json')).sort()

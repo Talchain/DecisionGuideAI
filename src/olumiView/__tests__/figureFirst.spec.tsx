@@ -256,7 +256,7 @@ describe('the side by side: both figures as given, on one axis, in core\'s words
     const drawer = q(renderTab(), '[data-testid="view-figure-first-given"]')!
     const axis = q(drawer, '[data-testid="view-figure-first-axis"]')!
     expect(drawer.classList.contains('w-full')).toBe(true)
-    expect(drawer.classList.contains('ok-float')).toBe(true)
+    expect(drawer.classList.contains('ok-panel-frame')).toBe(true)
     expect(axis.parentElement).toBe(q(drawer, '[data-panel-body]'))
   })
 

@@ -32,7 +32,7 @@ export interface PanelSectionProps extends PanelPass {
   children: ReactNode
 }
 
-export const PANEL_FRAME = 'ok-float border-panel-border bg-panel'
+export const PANEL_FRAME = 'border-panel-border bg-panel'
 export const PANEL_SECTION_HEADER = 'flex min-w-0 items-start justify-between gap-2'
 export const PANEL_SECTION_BODY = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2'
 export const PANEL_SECTION_STACK = 'space-y-4'
@@ -67,7 +67,7 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
     const hasHeading = title != null || marker != null || count !== undefined || foldable
     return (
       <section {...pass} ref={sectionRef} data-ds="panel-section" data-variant={quiet ? 'quiet' : undefined} data-panel-recipe="lane"
-        className={`${lookType.body} grid min-w-0 w-full grid-cols-[minmax(0,1fr)] gap-1 ${frame ? PANEL_FRAME : inset ? 'p-3' : ''}`}>
+        className={`${lookType.body} grid min-w-0 w-full grid-cols-[minmax(0,1fr)] gap-1 ${frame ? `ok-panel-frame ${PANEL_FRAME}` : inset ? 'p-3' : ''}`}>
         {hasHeading || meta != null || action != null ? (
           <div data-panel-header="" className={PANEL_SECTION_HEADER}>
             {hasHeading && (quiet ? press : (

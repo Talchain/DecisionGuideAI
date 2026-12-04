@@ -167,7 +167,8 @@ it.each(['goal', 'limit'] as const)('Frame Edit on a %s closes the stage and foc
   await board(false, view)
   act(() => useFrameStage.getState().show())
   expect(screen.getByTestId('frame-stage')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: `Edit: ${aim.heading}` }))
+  const bound = aim.bound ?? source.figure!
+  fireEvent.click(screen.getByRole('button', { name: `Edit: ${aim.heading} · ${bound.text}` }))
   expect(screen.queryByTestId('frame-stage')).toBeNull()
   expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-box-card', measure.from)
   expect(screen.getByTestId('inspector-figure-typed')).toHaveFocus()

@@ -88,15 +88,18 @@ describe('Olumi’s note on the model', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it('CONTRAST: a move the producer named is the header\'s icon chip, its word only in the name and tooltip (vision §2c)', () => {
+  it('CONTRAST: a move the producer named is the header\'s icon chip, its word only in the name and tooltip (vision §2c)', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     hold({ move: 'challenge', title: 'Look here', body: 'This link carries most of the result.' })
     render(<OlumiAttentionCard />)
     const chip = screen.getByTestId('olumi-attention-card-move')
     expect(chip.getAttribute('aria-label')).toBe('Challenge')
-    expect(chip.getAttribute('title')).toBe('Challenge')
+    expect(chip.hasAttribute('title')).toBe(false)
     expect(chip.querySelector('svg')).not.toBeNull()
     expect(card().textContent, 'no header word on the card').not.toContain('Challenge')
     expect(screen.getByRole('img', { name: 'Challenge' })).toBe(chip)
+    act(() => chip.focus())
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Challenge')
   })
 
   it('⭐ the header never says a word: a move-less question wears the Question chip; a plain note only the mark', () => {
@@ -110,13 +113,17 @@ describe('Olumi’s note on the model', () => {
     expect(screen.queryByTestId('olumi-attention-card-move')).toBeNull()
   })
 
-  it('⭐ stale: the move chip becomes the clock (one chip, never both)', () => {
+  it('⭐ stale: the move chip becomes the clock (one chip, never both)', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     useCanvasStore.setState({ lastServerGraphHash: 'now' } as never)
     hold({ move: 'calibrate', title: 't', body: 'b' })
     useCanvasStore.setState({ olumiAttention: { ...useCanvasStore.getState().olumiAttention!, modelVersion: 'then' } })
     render(<OlumiAttentionCard />)
-    expect(screen.getByTestId('olumi-attention-card-stale').getAttribute('title')).toBe('The model has changed since Olumi said this.')
+    const stale = screen.getByTestId('olumi-attention-card-stale')
+    expect(stale.hasAttribute('title')).toBe(false)
     expect(screen.queryByTestId('olumi-attention-card-move')).toBeNull()
+    act(() => stale.focus())
+    expect((await screen.findByRole('tooltip')).textContent).toBe('The model has changed since Olumi said this.')
     useCanvasStore.setState({ lastServerGraphHash: null } as never)
   })
 

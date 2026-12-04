@@ -88,6 +88,7 @@ describe('the drafting board', () => {
   })
 
   it('keeps the Your brief toggle compact, focusable and operable from the keyboard', async () => {
+    vi.useRealTimers()
     const brief = 'Should we raise the price of our pastries?'
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief })
     const { getByRole, getByText } = render(<DraftingBoard />)
@@ -95,7 +96,7 @@ describe('the drafting board', () => {
     expect(toggle).toHaveClass(lookType.controlCompact, 'justify-self-start')
     expect(toggle).toHaveClass('-mx-2', 'px-2')
     expect(toggle).toHaveClass('focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-text-header')
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     await user.tab()
     expect(toggle).toHaveFocus()
     await user.keyboard('{Enter}')

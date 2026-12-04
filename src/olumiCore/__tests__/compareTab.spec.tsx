@@ -139,7 +139,7 @@ describe('what moved: each moved result in core\'s words, the largest move first
     const moved = await screen.findByTestId('core-compare-moved')
     expect([...moved.querySelectorAll('[data-compare-result]')].map((e) => e.getAttribute('data-compare-result'))).toEqual(['1', '0'])
     expect([moved.querySelectorAll('[data-compare-track]').length, moved.querySelectorAll('[data-mark]').length]).toEqual([0, 0])
-    expect([...moved.querySelectorAll('[data-compare-runs]')].map((e) => [e.getAttribute('data-compare-runs'), e.textContent, e.parentElement!.querySelector('h4')?.textContent])).toEqual([['separate', SEPARATE_RUNS.label, 'What moved']])
+    expect([...moved.querySelectorAll('[data-compare-runs]')].map((e) => [e.getAttribute('data-compare-runs'), e.textContent, e.closest('[data-panel-header]')?.querySelector('h4')?.textContent])).toEqual([['separate', SEPARATE_RUNS.label, 'What moved']])
     expect(moved.querySelector('[data-compare-result="1"]')!.textContent).toContain('B-large → A-large')
     // The unmoved result is counted at rest, and its own row (core's words in both versions) is one press away, never drawn as a track.
     const still = screen.getByTestId('core-compare-still')

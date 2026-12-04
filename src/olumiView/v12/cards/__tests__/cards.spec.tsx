@@ -177,10 +177,9 @@ describe('a limit is drawn as a limit, never as a goal (DL from Paul\'s test, 17
     const limit = getByTestId('frame-card-within_budget').querySelector('[data-view="within_budget.family"]')
     const aim = getByTestId('frame-card-sell_360').querySelector('[data-view="sell_360.family"]')
     const dot = '[clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]'
-    expect(aim).toHaveClass('size-[9px]', dot)
-    // CHANGED BY DESIGN (B1, Paul 3 Dec; OVERNIGHT-PLAN-20261203.md:39)
-    expect(limit).toHaveClass('size-[9px]', 'bg-text-light', dot)
-    // CHANGED BY DESIGN (B1, Paul 3 Dec; OVERNIGHT-PLAN-20261203.md:39)
+    expect(aim).toHaveClass('size-2', 'bg-goal', dot)
+    expect(limit).toHaveClass('size-2', 'bg-text-light', dot)
+    expect(limit).not.toHaveClass('bg-goal')
     expect(limit?.querySelector('svg, [role="checkbox"]')).toBeNull()
     unmount()
 
