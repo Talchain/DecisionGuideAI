@@ -112,7 +112,6 @@ describe('a modelled effect', () => {
     const neg = applied(line(draw(withCausal('decreases')))).stroke
     expect(neg).toBe('var(--edge-negative)'); expect(neg).not.toBe(INK)
   })
-  // CHANGED BY DESIGN (disputed, DL 4 Dec)
   it('L3 a raises link is 2 px whatever share or raw figures it carries, the line stays screen px, and a `reason` link carrying a share is 2 px too', () => {
     const shared = (share: number | null, extra: Partial<ViewLink> = {}) => { const l = withCausal('increases', extra); l.causal = { ...l.causal!, strength: { ...l.causal!.strength, share } as never }; return l }
     // The old ladder (0.25 is 3, 0.8 is 5) is gone: a share, large or small, or none, draws the same line.
@@ -141,8 +140,6 @@ describe('a modelled effect', () => {
     cleanup()
     expect(draw(withCausal('increases')).querySelector('[data-view-link-olumi-mark]')).toBeNull()
   })
-  // CHANGED BY DESIGN (disputed, DL 4 Dec)
-  // Depends and unknown keep their neutral styling and separate registry icons.
   it('an unsettled direction gets its own small icon (no "?" text); the link is named with the fixed words, or core\'s when it sends them; core\'s `depends` gets a different icon', () => {
     const l = withCausal('unknown'); l.causal!.text = ''; l.title = ''
     const c = draw(l)
@@ -236,7 +233,7 @@ describe('link roles', () => {
     expect(applied(line(c)).strokeDasharray).toBeUndefined()
     expect(line(c).getAttribute('marker-end')).toBeNull()
     expect(c.querySelector('[data-view-link-size-label="links.0"]')?.textContent).toBe('size')
-    expect(c.querySelector('[data-view-link-size-label="links.0"]')).toHaveClass(lookType.meta) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(c.querySelector('[data-view-link-size-label="links.0"]')).toHaveClass(lookType.meta)
     // React Flow has not measured the cards in jsdom, so their boxes are points at their positions.
     const m = effectMidpoint({ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 200, w: 0, h: 0 })
     expect(line(c).getAttribute('d')).toMatch(new RegExp(`L ${m.x},${m.y}$`))
@@ -402,7 +399,6 @@ describe('the midpoint mark (panel-visual system L2)', () => {
   // A typed `none` with core's direction field null: not a belief with a direction, but a typed "no effect" (its own mark).
   const none = () => ({ ...withCausal('none'), title: '', direction: null, effect: null }) as unknown as ViewLink
   const markOf = () => document.body.querySelector('[data-view-link-mark="links.0"]')
-  // CHANGED BY DESIGN (disputed, DL 4 Dec)
   it('L2a each typed direction draws its own icon at rest: raises, lowers, depends, disputed, unknown and a typed `none` are six different icons', () => {
     setDefaultLevel('simple')
     const classes: Record<string, string | null> = {}
@@ -440,7 +436,8 @@ describe('the midpoint mark (panel-visual system L2)', () => {
         const mark = markOf() as HTMLElement
         expect(mark).toHaveClass('ok-link-disputed-chip')
         expect(mark).toHaveAttribute('data-link-direction', 'disputed')
-        expect(mark).not.toHaveAttribute('tabindex') // S4/Codex: one tab stop, the link itself
+        expect(mark).toHaveAccessibleName(fallback)
+        expect(mark).not.toHaveAttribute('tabindex')
         expect(mark.querySelector('svg')).toHaveAttribute('width', '14')
         fireEvent.pointerEnter(path)
         act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
@@ -467,13 +464,21 @@ describe('the midpoint mark (panel-visual system L2)', () => {
       fireEvent.pointerEnter(line(authored))
       act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
       expect(screen.getByRole('tooltip').textContent).toContain(words)
-      expect(screen.getByRole('tooltip').textContent).not.toContain(fallback) // S4: Core's note, with its ends and attribution, not the registry words
+      expect(screen.getByRole('tooltip').textContent).toContain(fallback)
       cleanup()
       const titleOnly = draw(dir('disputed', { causal: null, title: 'Core link title' }))
       fireEvent.pointerEnter(line(titleOnly))
       act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
       expect(screen.getByRole('tooltip').textContent).toContain('Core link title')
+      expect(screen.getByRole('tooltip').textContent).toContain(fallback)
+      fireEvent.pointerLeave(line(titleOnly))
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      act(() => { useViewFocusLink.setState({ id: 'e' }) })
+      act(() => { vi.advanceTimersByTime(BOARD_NOTE_DELAY) })
+      expect(screen.getByRole('tooltip').textContent).toContain('Core link title')
+      expect(screen.getByRole('tooltip').textContent).toContain(fallback)
       cleanup()
+      useViewFocusLink.setState({ id: null })
       const raises = draw(dir('raises', { doubt: true }))
       expect(line(raises)).not.toHaveClass('ok-link-disputed')
       expect(applied(line(raises))).toMatchObject({ stroke: EFFECT_STROKES.increases, strokeWidth: '2px', strokeDasharray: DOUBT_DASH })
@@ -682,7 +687,6 @@ describe('the mark\'s remaining rows', () => {
 })
 
 describe('strength does not set width (panel-visual system L3)', () => {
-  // CHANGED BY DESIGN (disputed, DL 4 Dec)
   it('L3 a raises link stays on the thinnest rung whatever its low / likely / high say', () => {
     for (const [low, likely, high] of [[1, 2, 3], [100, 900, 1500], [null, null, null]] as const) {
       const l = withCausal('increases'); l.causal = { ...l.causal!, strength: { state: 'sized', figure: null, low, likely, high, share: null } as never }

@@ -12,8 +12,7 @@ import { chanceForDots } from '../resultRange'
 import { ChanceDots } from './scale/ChanceDots'
 import { RangeBar } from './scale/RangeBar'
 import { FigureEdit } from '../FigureEdit'
-import { targetCardOf } from '../model/targets'
-import { barCardOf } from '../layout'
+import { aimEditOf } from '../model/targets'
 import { figureRange, isBaseline, limitLeadOf, withheldValues } from './contract'
 import { cardKindOf, type CardKind } from './cards/kind'
 import { GoalMeasureLine, waitingMeasureQuestion } from './cards/GoalMeasureLine'
@@ -228,8 +227,8 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     )
   } else if (unmeasuredAim || bound != null) {
     // The folded bar keeps its editor on the aim, and its authorship travels to the aim's foot.
-    const bar = model === null ? null : barCardOf(model, id)
-    const target = model === null || model.edit_base === null ? null : bar !== null ? (bar.figure?.edit != null ? bar : null) : targetCardOf(model, card)
+    const { bar, editTarget } = aimEditOf(model, card)
+    const target = model?.edit_base == null ? null : editTarget
     const editor = target === null ? null : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" glyph words={false} />
     const question = unmeasuredAim ? (model === null ? null : measureQuestionOf(model, id)) : waitingMeasureQuestion(card, model)
     if (unmeasuredAim) {

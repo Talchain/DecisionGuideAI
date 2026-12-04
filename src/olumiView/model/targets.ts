@@ -7,17 +7,40 @@
  * Each answer is null where core offers no edit, so nothing is drawn that core would refuse.
  */
 import type { ViewCard, ViewLink, ViewModel } from '../client'
-import { QUESTION } from '../layout'
+import { barCardOf, QUESTION } from '../layout'
+
+const targetLinksByModel = new WeakMap<ViewModel, Map<string, string>>()
+const editableCardsByModel = new WeakMap<ViewModel, Map<string, ViewCard>>()
 
 const editable = (model: ViewModel, id: string | null | undefined): ViewCard | null => {
-  const c = id == null ? undefined : model.cards.find((k) => k.id === id)
-  return c?.figure?.edit == null ? null : c
+  if (id == null) return null
+  let cards = editableCardsByModel.get(model)
+  if (cards === undefined) {
+    cards = new Map(model.cards.filter((card) => card.figure?.edit != null).map((card) => [card.id, card]))
+    editableCardsByModel.set(model, cards)
+  }
+  return cards.get(id) ?? null
 }
 
 export function targetCardOf(model: ViewModel, card: ViewCard): ViewCard | null {
   if (card.family !== 'goal' && card.family !== 'limit') return null
-  const line = model.links.find((l) => l.to === card.id && (l.title === 'target' || l.title === 'bound'))
-  return editable(model, line?.from)
+  let links = targetLinksByModel.get(model)
+  if (links === undefined) {
+    links = new Map()
+    for (const link of model.links) {
+      if ((link.title === 'target' || link.title === 'bound') && !links.has(link.to)) links.set(link.to, link.from)
+    }
+    targetLinksByModel.set(model, links)
+  }
+  return editable(model, links.get(card.id))
+}
+
+export function aimEditOf(model: ViewModel | null, card: ViewCard) {
+  if (model === null) return { bar: null, editTarget: null }
+  const bar = barCardOf(model, card.id)
+  // A folded bar is the figure represented on the aim, including when Core makes it read-only.
+  const editTarget = bar === null ? targetCardOf(model, card) : bar.figure?.edit != null ? bar : null
+  return { bar, editTarget }
 }
 
 export const strengthCardOf = (model: ViewModel, link: ViewLink): ViewCard | null => editable(model, link.effect?.figure)

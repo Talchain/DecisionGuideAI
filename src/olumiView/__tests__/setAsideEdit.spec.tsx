@@ -123,7 +123,6 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
 
   it('uses the secondary chip for Cancel in the Simple footer confirmation', async () => {
     const { cancel } = await openSimpleFooter(userEvent.setup())
-    // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(cancel).toHaveClass(LOOK_CHIP_CLASS)
     expect(cancel).not.toHaveClass('underline')
   })

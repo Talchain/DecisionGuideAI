@@ -276,13 +276,12 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const noteLines = useMemo(() => {
     if (!lane || atRest) return undefined
     const at = `links.${i}`
-    // A disputed link's Tip is Core's own note for it (ends, causal.text, attribution), as every lane link's is; the registry words only when Core sends none.
     const lines = linkNoteLines(link, headings, at, key)
     if (!disputed) return lines
-    // Disputed wins over a typed sign in the note's mark; Core's own wording (any line beyond the ends) suppresses the registry words.
+    // The dispute glyph takes precedence over the sign glyph, and the note keeps Core's ends, rationale and authorship.
     const marked = lines.map((l) => (l.at === at && l.marks !== undefined ? { ...l, marks: ['link-disputed' as const] } : l))
-    return marked.some((l) => l.at !== at) ? marked : [...marked, { text: ICONS_HOVER('disputed'), at: `${at}.disputed` }]
-  }, [lane, atRest, link, headings, i, key, disputed])
+    return marked.some((l) => l.text === markWords) ? marked : [...marked, { text: markWords, at: `${at}.disputed` }]
+  }, [lane, atRest, link, headings, i, key, disputed, markWords])
   const linkTip = useBoardNote(lane && !atRest ? id : undefined, noteLines, lane ? undefined : tipWords)
   const tipNow = useRef(linkTip); tipNow.current = linkTip
   // The hook anchors on `event.currentTarget`, which here is the link's `<g>` (or a focus target outside it), so the Tip is anchored by a stand-in that answers
@@ -303,7 +302,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
     }
     return Object.create(e, { currentTarget: { value: currentTarget } }) as SyntheticEvent<HTMLElement>
   }
-  // A link with keyboard focus (links are focusable; the canvas writes `useViewFocusLink`) opens the same Tip as the pointer, through the same hook.
+  // The link is the single tab stop, so the sign has no tabindex.
   useEffect(() => {
     if (!focused) return
     tipNow.current.handlers.onFocus(anchored({} as SyntheticEvent, 'focus'))
@@ -372,8 +371,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
         <EdgeLabelRenderer>
           <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${newLookType ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex flex-col items-center rounded px-1${newLookType ? '' : /* @look-type-older */ ' font-normal'} text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`}>
             {!markShown || mark === null ? null : (
-              <span ref={markEl} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless ? `links.${i}` : undefined} className={`ok-link-mark inline-flex${disputed ? ' ok-link-disputed-chip' : ''}`}
->
+              <span ref={markEl} role="img" aria-label={markWords} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless ? `links.${i}` : undefined} className={`ok-link-mark inline-flex${disputed ? ' ok-link-disputed-chip' : ''}`}>
                 {/* The registry draws the glyph; the hover is the link's one Tip (the `<g>`'s handlers), so this icon carries none of its own. */}
                 <OkIcon id={MARK_ID[mark]} size={disputed ? undefined : 12} decorative inherit />
               </span>

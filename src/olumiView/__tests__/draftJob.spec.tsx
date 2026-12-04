@@ -106,22 +106,19 @@ describe('the drafting board', () => {
     expect(getByText(brief)).not.toBeVisible()
   })
 
-  const markerCases = [
-    ['reading', ['current', 'upcoming', 'upcoming']],
-    ['building', ['done', 'current', 'upcoming']],
-    ['analysing', ['done', 'done', 'current']],
-  ] as const
+  const markerCases = ['reading', 'building', 'analysing'] as const
 
-  it.each(markerCases)('draws the %s strip with Core text on the current step alone', (stage, order) => {
+  it.each(markerCases)('draws the %s strip with Core text on the current step alone', (stage) => {
     on(SID_A, UUID_A, drafting(SID_A, stage))
     const { getByTestId, queryByTestId } = render(<DraftingBoard />)
     const strip = getByTestId('view-drafting-steps')
     const current = strip.querySelector('[aria-current="step"]')
-    expect(Array.from(strip.children, (step) => step.getAttribute('data-draft-step'))).toEqual(order)
+    expect(Array.from(strip.children, (step) => step.getAttribute('data-draft-step'))).toEqual(['current'])
+    expect(current).toHaveAttribute('data-stage', stage)
     expect(strip.textContent).toBe(WORDS[stage])
     expect(current).toContainElement(getByTestId('view-drafting-words'))
     expect(current).toContainElement(getByTestId('thinking-indicator'))
-    expect(strip.querySelectorAll('[data-draft-step="done"] svg')).toHaveLength(order.filter((step) => step === 'done').length)
+    expect(strip.querySelectorAll('[data-draft-step="done"] svg')).toHaveLength(0)
     expect(queryByTestId('view-drafting-seconds')).toBeNull()
   })
 
@@ -223,7 +220,7 @@ describe('the drafting board', () => {
     expect(stop.querySelector('.sr-only')).toBeNull()
     act(() => { useViewChat.setState({ busy: true }) })
     expect(stop.getAttribute('aria-disabled')).toBe('true')
-    expect(stop).toHaveClass(lookType.action, HIT_44_TALL, 'justify-self-start', 'border', 'border-panel-border') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(stop).toHaveClass(lookType.action, HIT_44_TALL, 'justify-self-start', 'border', 'border-panel-border')
     expect(stop.classList.contains('aria-disabled:text-text-light')).toBe(true)
     expect(stop.className).not.toMatch(/opacity-/)
     act(() => { useViewChat.setState({ busy: false }) })

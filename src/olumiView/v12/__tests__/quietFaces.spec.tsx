@@ -206,7 +206,7 @@ it('shows the standalone limit value and keeps the aim, value and explanation on
   const line = far.querySelector<HTMLElement>('[data-testid="node-lod-line"]')!
   const farValue = line.querySelector<HTMLElement>('[data-testid="node-lod-line-text"]')!
   expect(farValue.textContent).toBe(value)
-  expect(farValue).toHaveClass(lookType.cardFigure) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+  expect(farValue).toHaveClass(lookType.cardFigure)
   expect(line.textContent).not.toContain(composed)
   const farHover = laneTipOf(line)
   expect(farHover?.split('\n').slice(0, 3)).toEqual([limit.heading, value, title])

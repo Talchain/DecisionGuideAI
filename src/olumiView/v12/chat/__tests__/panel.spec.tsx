@@ -335,7 +335,7 @@ describe('2. the opening of each reply and its Full answer', () => {
     const leadIn = latest.querySelector<HTMLElement>('[data-reply-lead-in]')!
     expect(leadIn.textContent).toBe('What to count first')
     expect(leadIn.querySelector(`[data-view="chat.${k}.answer.answer.0.text"]`)?.textContent).toBe('What to count first')
-    expect(leadIn.className).toContain(lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(leadIn.className).toContain(lookType.heading)
     expect(latest.querySelectorAll('[data-reply-lead-in]')).toHaveLength(1)
     expect(latest.querySelector('[data-reply-opening]')?.textContent).toBe(LATER_OPEN) // the opening still shows at rest, under its lead-in
     expect(q(latest, 'view-reply-fold')).toBeNull() // no lead: drawn whole
@@ -362,7 +362,6 @@ describe('2. the opening of each reply and its Full answer', () => {
     expect(latest.querySelector(`[data-view-cite="chat.${k}.answer.why.0.1.cite"]`)?.textContent).toBe('3')
   })
 
-  // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   it('uses the same body token for the opening sentence and the rest of each reply', () => {
     const base = golden('proposal'), k = base.chat.length - 1
     const withLead = (view: View, i: number, opening: string) => withAnswer(view, i, {
@@ -372,7 +371,7 @@ describe('2. the opening of each reply and its Full answer', () => {
       const opening = reply.querySelector('[data-testid="view-reply-lead"] [data-reply-opening]')
       expect(opening?.textContent).toBe(words)
       expect(reply.querySelectorAll('[data-reply-opening]')).toHaveLength(1)
-      expect(opening).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+      expect(opening).toHaveClass(lookType.body)
       expect(reply).toHaveClass(lookType.body)
       const full = q(reply, 'view-reply-full')!
       const body = q(full, 'view-reply-full-body')!
@@ -384,7 +383,7 @@ describe('2. the opening of each reply and its Full answer', () => {
       const items = [...body.querySelectorAll('[data-reply-list] > li > span:first-child')]
       expect(paragraphs.map((p) => p.textContent)).toEqual([LATER_OPEN, LATER_END])
       expect(items.map((item) => item.textContent)).toEqual(ITEMS)
-      for (const paragraph of paragraphs) expect(paragraph).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+      for (const paragraph of paragraphs) expect(paragraph).toHaveClass(lookType.body)
     }
     const earlier = withLead(base, 0, LATER_OPEN)
     const short = show(withLead(earlier, k, LATER_OPEN))

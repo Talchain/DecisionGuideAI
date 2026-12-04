@@ -17,8 +17,7 @@ const bounds = {
 } as DOMRect
 
 describe('older look typography', () => {
-  // S4 (4 Dec): the older Menu cannot render under jsdom even at 3dcd81516 (Element type undefined on an empty older Menu), so the older
-  // menu is pinned at its recipe, byte for byte against 3dcd81516's OLDER_MENU.
+  // Pin the recipe directly because jsdom cannot mount the older menu.
   it('keeps the older menu recipe', () => {
     expect(menuLook(false)).toEqual({ shell: 'rounded-md border border-panel-border bg-panel py-2 shadow-2', row: `h-9 px-4 ${typography.panelBody}`, separator: 'mx-2 my-2' })
     expect(menuLook(false, true)).toEqual(menuLook(false))

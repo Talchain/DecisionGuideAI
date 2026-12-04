@@ -25,7 +25,6 @@ export interface PanelSectionProps extends PanelPass {
   inset?: boolean
   frame?: boolean
   action?: ReactNode
-  foot?: ReactNode
   headingLevel?: 'h2' | 'h3' | 'h4'
   sectionRef?: Ref<HTMLElement>
   bodyRef?: Ref<HTMLDivElement>
@@ -39,7 +38,7 @@ export const PANEL_SECTION_BODY = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2'
 export const PANEL_SECTION_STACK = 'space-y-4'
 
 export function PanelSection({ heading: title, count, fold = 'none', marker, meta, open: controlled, onToggle, note, toggle, fitToggle = false, variant = 'section',
-  lane = false, inset = false, frame = false, action, foot, headingLevel: Heading = 'h3', sectionRef, bodyRef, bodyProps, children, ...pass }: PanelSectionProps) {
+  lane = false, inset = false, frame = false, action, headingLevel: Heading = 'h3', sectionRef, bodyRef, bodyProps, children, ...pass }: PanelSectionProps) {
   const bodyId = useId()
   const [own, setOwn] = useState(fold === 'open')
   const open = controlled ?? own
@@ -85,7 +84,6 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
           hidden={!expanded || bodyProps?.hidden || undefined} data-panel-body="" className={expanded && !bodyProps?.hidden ? PANEL_SECTION_BODY : 'hidden'}>
           {children}
         </div>
-        {foot == null ? null : <div data-panel-foot="" className={PANEL_SECTION_BODY}>{foot}</div>}
       </section>
     )
   }

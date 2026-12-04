@@ -414,7 +414,7 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
       <SharpenCard model={model} />
       {run === null || run.notes.length === 0 ? null : (
         <PanelSection lane variant="quiet" fold="closed" heading="About these numbers" data-testid="view-run-notes">
-          {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={lookType.meta} data-view={`run.notes.${run.notes.indexOf(n)}.text`}>{n.text}</Hover>)}
+          {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={lookType.meta} data-view={`run.notes.${i}.text`}>{n.text}</Hover>)}
         </PanelSection>
       )}
     </div>

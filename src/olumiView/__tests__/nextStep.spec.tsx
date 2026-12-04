@@ -32,7 +32,6 @@ describe('the next step', () => {
     const view = golden('proposal'), counts = catchUpCounts(view, null)
     expect(counts.open).toBeGreaterThan(0) // the golden holds a waiting proposal: something to catch up on
     const c = show(view), row = c.querySelector<HTMLElement>('[data-testid="journey-catch-up"]')!
-    // CHANGED BY DESIGN (foundation, Paul 4 Dec)
     const catchUp = c.querySelector('[data-testid="view-chat"]')!.firstElementChild!
     expect(catchUp).toBe(row.closest('[data-panel-recipe="lane"]'))
     expect(catchUp.querySelectorAll('button')).toHaveLength(1)

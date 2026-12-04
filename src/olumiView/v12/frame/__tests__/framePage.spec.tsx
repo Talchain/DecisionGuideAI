@@ -13,6 +13,7 @@ import type { View, ViewCard, ViewModel, ViewTurn } from '../../../client'
 import { type SessionMethod } from '../../../layout'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
+import { TIP_DELAY } from '../../../look/Tip'
 import { useViewChat } from '../../../ViewChat'
 import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
@@ -83,7 +84,7 @@ describe('the Frame page', () => {
     page(v, onClose)
     expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
     expect(screen.getByTestId('frame-question')).toHaveAttribute('data-view', 'model.question.text')
-    expect(screen.getByTestId('frame-question')).toHaveClass(lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(screen.getByTestId('frame-question')).toHaveClass(lookType.heading)
     expect(screen.getByTestId('frame-card-aim_mine')).toHaveTextContent(mine.heading)
     expect(screen.getByTestId('frame-card-lim_cap')).toHaveTextContent(limit.heading)
     expect(screen.getByTestId('frame-route-opt_a')).toHaveTextContent(route.heading)
@@ -157,7 +158,7 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent(/^0 cards · your edits carry into the model$/)
     expect(screen.queryByTestId('frame-aims')).toBeNull()
     expect(screen.queryByTestId('frame-routes')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Add an aim' })).toBeDisabled()
     // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
     expect(screen.getByRole('button', { name: 'Add an option' })).not.toHaveAttribute('aria-disabled')
   })
@@ -167,13 +168,13 @@ describe('the Frame page', () => {
     expect(screen.getByTestId('frame-card-count')).toHaveTextContent(/^1 card · your edits carry into the model$/)
   })
 
-  it('an Olumi bound on the person\'s own card is marked on the bound alone (not on the card, and no "yours")', () => {
+  it('attributes an Olumi bound and the person’s card separately', () => {
     page(viewOf([limit]))
     const c = screen.getByTestId('frame-card-lim_cap')
     expect(c).not.toHaveAttribute('data-olumi-card')
     expect(c.querySelector('[data-frame="heading"] [data-olumi-mark], [data-frame="heading"] [data-person-mark]')).toBeNull()
     expect(c.querySelector('[data-frame="bound"] [data-olumi-mark]')).not.toBeNull()
-    expect(c.querySelector('[data-person-mark]')).toBeNull()
+    expect(c.querySelector('[data-view="lim_cap.author"] [data-person-mark]')).not.toBeNull()
     expect(within(c).getByText('at most £5,000')).toBeInTheDocument()
   })
   it('the person\'s aim and Olumi\'s aim are both shown, each with its own mark, never merged; an aim with no bound draws no bound line (PL a350f889)', () => {
@@ -411,8 +412,8 @@ describe('Framing v3', () => {
       lead, 'Olumi’s read', 'Next step', 'Copy to share', 'Ask Olumi', 'Your brief',
       'Model context', 'Full graph', 'Add aim', 'Add route', 'Use this wording',
     ]) expect(frame.queryByText(words)).toBeNull()
-    expect(frame.getByTestId('frame-edit-question')).toHaveAttribute('aria-disabled', 'true')
-    expect(frame.getByRole('button', { name: 'Add an aim' })).toHaveAttribute('aria-disabled', 'true')
+    expect(frame.getByTestId('frame-edit-question')).toBeDisabled()
+    expect(frame.getByRole('button', { name: 'Add an aim' })).toBeDisabled()
     // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
     const addRoute = frame.getByRole('button', { name: 'Add an option' })
     expect(addRoute).toHaveAttribute('aria-disabled', 'true')
@@ -422,14 +423,14 @@ describe('Framing v3', () => {
     await user.click(addRoute)
     expect(useLaneInspector.getState().current).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
-    expect(within(frame.getByTestId('frame-route-opt_a')).queryByText(forecast, { exact: true })).toBeNull()
+    expect(within(frame.getByTestId('frame-route-opt_a')).getByText(forecast, { exact: true })).toBeVisible()
     // The route carries a chance, so the finding (which names chances) is not drawn on the Frame; the no-result Frame finding is findingSurface.spec P3.
     expect(frame.queryByText(finding.text, { exact: true })).toBeNull()
     expect(container.querySelectorAll('[data-finding]')).toHaveLength(0)
     expect(within(frame.getByTestId('frame-aims')).queryByRole('button', { name: /^(Edit|Details):/ })).toBeNull()
   })
 
-  it('shows the Core-pending actions with a Tip and takes no action on press', async () => {
+  it('shows unavailable actions without a promise and takes no action on press', async () => {
     const request = vi.fn(async () => new Response(null, { status: 500 }))
     setTeamFetch(request)
     const onClose = vi.fn()
@@ -440,20 +441,21 @@ describe('Framing v3', () => {
       screen.getByRole('button', { name: 'Edit the decision' }),
       screen.getByRole('button', { name: 'Add an aim' }),
     ]
-    expect(row.getByText('Set a target')).not.toHaveClass('underline')
+    expect(row.getByText('No target set')).not.toHaveClass('underline')
     expect(row.queryByRole('button')).toBeNull()
-    expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText('Set a target')).toBeNull()
+    expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText(/^(Set a target|No target set)$/)).toBeNull()
     for (const button of buttons) {
-      expect(button).toHaveAttribute('aria-disabled', 'true')
-      expect(button).not.toHaveAttribute('disabled')
+      expect(button).toBeDisabled()
       expect(button).not.toHaveAttribute('title')
       await user.hover(button)
-      expect((await screen.findByRole('tooltip')).textContent).toBe('Not available yet: Olumi is adding this.')
+      await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, TIP_DELAY)) })
+      expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull()
+      expect(button).not.toHaveAttribute('aria-describedby')
       await user.click(button)
-      expect(button).toHaveFocus()
-      await user.keyboard('{Enter} ')
+      expect(button).not.toHaveFocus()
       await user.unhover(button)
     }
+    expect(screen.queryByText('Not available yet: Olumi is adding this.', { exact: true })).toBeNull()
     expect(useLaneInspector.getState().current).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
     expect(request).not.toHaveBeenCalled()
@@ -471,7 +473,7 @@ describe('Framing v3', () => {
     const editable = viewOf([mine, bar, olumiAim, limit], { edit_base: 13 })
     act(() => setView(editable))
     rerender(<FramePage view={editable} onClose={onClose} />)
-    expect(within(screen.getByTestId(`frame-card-${mine.id}`)).queryByText('Set a target')).toBeNull()
+    expect(within(screen.getByTestId(`frame-card-${mine.id}`)).queryByText(/^(Set a target|No target set)$/)).toBeNull()
     const edit = screen.getByTestId(`frame-edit-${mine.id}`)
     expect(within(edit).getByText('10 weeks')).toHaveClass('underline')
     expect(within(edit).queryByText('Edit', { exact: true })).toBeNull()
@@ -496,8 +498,6 @@ describe('Framing v3', () => {
     page(viewOf([mine, bar], { edit_base: 13 }))
     const edit = screen.getByTestId(`frame-edit-${mine.id}`)
     const user = userEvent.setup()
-    await user.tab()
-    await user.tab()
     await user.tab()
     expect(edit).toHaveFocus()
     expect(edit.querySelector('[tabindex="0"]')).toBeNull()
@@ -568,19 +568,20 @@ describe('Framing v3', () => {
     expect(pass).not.toHaveClass('ok-float')
     expect(explore.closest('footer')).not.toContainElement(pass)
     // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): progress counts the served framing steps.
-    expect(pass).toHaveTextContent('Sharpen the frame · 1 of 5')
+    expect(pass).toHaveTextContent('Sharpen the frame · 1 of 6')
     const tabs = within(pass).getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))
-    const labels = ['Aims', 'Question', 'Premise', 'Routes', 'Pre-mortem']
+    const labels = [elseDo, differ, preMortem, haveTrue, rightQuestion, success].map((method) => method.text)
     expect(tabs.map((tab) => tab.textContent)).toEqual(labels)
     expect(pass).toHaveClass('border-emphasis')
-    expect(tabs.map((tab) => tab.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false'])
-    expect(within(pass).queryByRole('button', { name: 'Different perspectives' })).toBeNull()
-    expect(within(pass).getByText(success.text)).toHaveAttribute('data-view', 'session.methods.5.text')
-    const questionTab = within(pass).getByRole('button', { name: 'Question' })
+    expect(tabs.map((tab) => tab.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
+    expect(within(pass).getByRole('button', { name: differ.text })).toBeVisible()
+    expect(within(pass).getByText(elseDo.text, { selector: 'p' })).toHaveAttribute('data-view', 'session.methods.0.text')
+    const questionTab = within(pass).getByRole('button', { name: rightQuestion.text })
+    expect(tabs.filter((tab) => tab.hasAttribute('data-first'))).toEqual([questionTab])
     fireEvent.click(questionTab)
     expect(questionTab).toHaveAttribute('aria-pressed', 'true')
-    expect(pass).toHaveTextContent('2 of 5')
-    expect(within(pass).getByText(rightQuestion.text)).toBeInTheDocument()
+    expect(pass).toHaveTextContent('5 of 6')
+    expect(within(pass).getByText(rightQuestion.text, { selector: 'p' })).toBeInTheDocument()
   })
 
   it('Start sends the selected method id once through writes.method', async () => {
@@ -588,7 +589,7 @@ describe('Framing v3', () => {
     const view = withMethods({ ...viewOf([route]), chat: [answered()] }, rightQuestion, success)
     page(view)
     const pass = within(screen.getByTestId('frame-pass'))
-    fireEvent.click(pass.getByRole('button', { name: 'Question' }))
+    fireEvent.click(pass.getByRole('button', { name: rightQuestion.text }))
     await act(async () => { fireEvent.click(pass.getByRole('button', { name: 'Start' })) })
     expect(writes.method).toHaveBeenCalledTimes(1)
     expect(writes.method).toHaveBeenCalledWith(view.id, rightQuestion.id, expect.any(String), undefined, null)
@@ -602,8 +603,8 @@ describe('Framing v3', () => {
       act(() => useViewChat.setState({ busy: true }))
       const pass = within(screen.getByTestId('frame-pass'))
       const startDisabled = pass.getByRole('button', { name: 'Start' }).matches(':disabled')
-      const questionTab = pass.getByRole('button', { name: 'Question' })
-      const assumptionsTab = pass.getByRole('button', { name: 'Premise' })
+      const questionTab = pass.getByRole('button', { name: rightQuestion.text })
+      const assumptionsTab = pass.getByRole('button', { name: haveTrue.text })
       fireEvent.click(questionTab)
       const selectedAfterTab = questionTab.getAttribute('aria-pressed')
       fireEvent.click(pass.getByRole('button', { name: 'Skip' }))
@@ -621,10 +622,10 @@ describe('Framing v3', () => {
     const box = screen.getByTestId('frame-pass')
     const pass = within(box)
     expect(box).toHaveTextContent('1 of 2')
-    expect(pass.getByRole('button', { name: 'Next: Routes' })).toBeEnabled()
-    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? 'Next: Routes' : action }))
+    expect(pass.getByRole('button', { name: `Next: ${success.text}` })).toBeEnabled()
+    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? `Next: ${success.text}` : action }))
     expect(box).toHaveTextContent('2 of 2')
-    expect(pass.getByText(elseDo.text)).toBeInTheDocument()
+    expect(pass.getByText(success.text, { selector: 'p' })).toBeInTheDocument()
     fireEvent.click(pass.getByRole('button', { name: action }))
     expect(screen.queryByTestId('frame-pass')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Explore the model' })).toBeInTheDocument()
@@ -643,9 +644,9 @@ describe('Framing v3', () => {
     const pass = screen.getByTestId('frame-pass')
     // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): a single served step still has its tab, body, and all three actions.
     expect(pass).toHaveTextContent('1 of 1')
-    expect(within(pass).getByRole('button', { pressed: true, name: 'Pre-mortem' })).toBeInTheDocument()
-    expect(within(pass).getByText(preMortem.text)).toBeInTheDocument()
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual(['Pre-mortem', 'Start', 'Skip', 'Next'])
+    expect(within(pass).getByRole('button', { pressed: true, name: preMortem.text })).toBeInTheDocument()
+    expect(within(pass).getByText(preMortem.text, { selector: 'p' })).toBeInTheDocument()
+    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual([preMortem.text, 'Start', 'Skip', 'Next'])
     expect(screen.queryByText(next.label)).toBeNull()
     const start = within(pass).getByRole('button', { name: 'Start' })
     expect(start).toHaveAttribute('data-view', 'chat.0.answer.next.move')
@@ -671,13 +672,13 @@ describe('Framing v3', () => {
     expect(screen.queryByTestId('frame-pass')).toBeNull()
   })
 
-  it('labels the have_true step Premise and keeps the route Sheet’s To check section', async () => {
+  it('uses the served have_true wording and keeps the route Sheet’s To check section', async () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
     page(withMethods(viewOf([mine, option]), haveTrue))
     render(<ToastProvider><LaneInspector /></ToastProvider>)
     const frame = screen.getByTestId('frame-page')
     const user = userEvent.setup()
-    expect(within(frame).getByRole('button', { name: 'Premise', pressed: true })).toBeVisible()
+    expect(within(frame).getByRole('button', { name: haveTrue.text, pressed: true })).toBeVisible()
     // CHANGED BY DESIGN (Frame To check = the route's Sheet, Paul 3 Dec)
     await user.click(within(frame).getByTestId('frame-route-opt_a'))
     const sheet = screen.getByTestId('lane-inspector')
@@ -714,11 +715,11 @@ describe('Frame route cards', () => {
     expect(drawn.tagName).toBe('BUTTON')
     expect(drawn).toHaveClass('flex', 'py-2')
     expect(Array.from(drawn.children).map((child) => child.getAttribute('data-view')))
-      .toEqual(['opt_a.family', 'opt_a.heading'])
+      .toEqual(['opt_a.family', 'opt_a.heading', 'opt_a.headline.text', 'opt_a.olumi.title'])
     expect(drawn.firstElementChild).toHaveClass('size-2', 'bg-option')
     expect(within(drawn).getByText(route.heading, { exact: true })).toBeVisible()
-    expect(within(drawn).queryByText(text, { exact: true })).toBeNull()
-    expect(drawn.querySelector('[data-olumi-mark]')).toBeNull()
+    expect(within(drawn).getByText(text, { exact: true })).toBeVisible()
+    expect(drawn.querySelector('[data-olumi-mark]')).not.toBeNull()
     expect(drawn).not.toHaveTextContent(/rank|best|To check|Premise|People on the team|2 people|Training takes time/i)
     const empty = screen.getByTestId('frame-route-opt_b')
     expect(empty).toHaveTextContent(/^Try a pilot$/)
@@ -729,6 +730,7 @@ describe('Frame route cards', () => {
     expect(drawn).toHaveFocus()
     const tip = await screen.findByRole('tooltip')
     expect(tip).toHaveTextContent(title)
+    expect(tip).toHaveTextContent(OLUMI.title)
     expect(tip).toHaveAttribute('data-view', 'opt_a.headline.title')
     if (state === 'chance') await user.keyboard('{Enter}')
     else await user.click(drawn)
@@ -766,6 +768,7 @@ describe('Frame route cards', () => {
     const cards = screen.getByTestId('frame-routes')
     expect(screen.getAllByText(reason, { exact: true })).toEqual([cards.previousElementSibling])
     expect(screen.queryByText('A blocker for another set of routes')).toBeNull()
-    expect(within(cards).queryByText('No chance yet', { exact: true })).toBeNull()
+    expect(within(cards).getAllByText('No chance yet', { exact: true }))
+      .toEqual([within(screen.getByTestId('frame-route-opt_c')).getByText('No chance yet', { exact: true })])
   })
 })

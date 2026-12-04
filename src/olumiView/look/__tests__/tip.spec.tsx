@@ -68,7 +68,7 @@ describe('the one Tip', () => {
     vi.stubEnv('VITE_OLUMI_CORE', '1')
     const { unmount } = render(<Tip text={'Title\nBody line'} anchorRect={rect(0, 0, 10, 10)} />)
     expect([screen.getByRole('tooltip').querySelector('[data-tip-title]')!.textContent, screen.getByRole('tooltip').querySelector('[data-tip-body]')!.textContent]).toEqual(['Title', 'Body line'])
-    expect(screen.getByRole('tooltip').querySelector('[data-tip-title]')).toHaveClass('ok-tip-title', lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(screen.getByRole('tooltip').querySelector('[data-tip-title]')).toHaveClass('ok-tip-title', lookType.heading)
     unmount()
     render(<Tip text="Just words" anchorRect={rect(0, 0, 10, 10)} />)
     expect([screen.getByRole('tooltip').querySelector('[data-tip-body]'), screen.getByRole('tooltip').querySelector('[data-tip-title]')!.className]).toEqual([null, ''])
@@ -204,7 +204,7 @@ describe('the one Tip', () => {
     const css = readFileSync(path.resolve('src/olumiView/look/olumiLook.css'), 'utf8')
     const rule = css.match(/\.ok-tip\s*\{([^}]*)\}/)?.[1] ?? ''
     expect([/max-width:\s*min\(240px,\s*calc\(100vw/.test(rule), /max-height|overflow/.test(rule)]).toEqual([true, false])
-    expect(css).toMatch(/\.ok-tip\[data-olumi-look-portal\] \.ok-tip-title\s*\{[^}]*var\(--text-header\)/) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(css).toMatch(/\.ok-tip\[data-olumi-look-portal\] \.ok-tip-title\s*\{[^}]*var\(--text-header\)/)
   })
   it('nothing is drawn with no words or no row to stand beside', () => {
     render(<><Tip text="" anchorRect={rect(0, 0, 10, 10)} /><Tip text="words" anchorRect={null} /></>)

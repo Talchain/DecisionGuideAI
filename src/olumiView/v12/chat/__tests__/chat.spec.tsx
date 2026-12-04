@@ -206,7 +206,6 @@ describe('"Kept ideas"', () => {
     // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
     expect(getAllByRole('button', { name: 'Kept ideas · 2' })).toEqual([chip])
     // CHANGED BY DESIGN (B1, Paul 3 Dec; CENSUS.md:44)
-    // CHANGED BY DESIGN (foundation, Paul 4 Dec)
     const section = list.closest('[data-panel-recipe="lane"]')
     expect(section).not.toBeNull()
     const source = list.closest('[data-foot-source="kept"]')

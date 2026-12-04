@@ -73,7 +73,7 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     const drawn = at(detail(view, row.aim_id!), path)
     const line = at(drawn, `${path}.title`)
     expect(line.textContent).toBe(row.title)
-    expect(line.className).toContain(lookType.cardLabel) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(line.className).toContain(lookType.cardLabel)
     expect(line.classList.contains('text-text-light')).toBe(true)
     expect(drawn.textContent).not.toContain(row.text)
     expect(line.hasAttribute('tabindex')).toBe(false)

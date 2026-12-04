@@ -104,8 +104,6 @@ const LANE_PRIMARY = controls.actColours
 const LANE_GHOST_SURFACE = 'bg-transparent hover:bg-panel-hover active:bg-panel-border/30 disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent'
 const LANE_GHOST = `text-text-body ${LANE_GHOST_SURFACE}`
 export const VIEW_CHIP_CLASS = [LANE_BASE, controls.chipText, 'gap-1 text-left font-medium', LANE_GHOST].join(' ')
-/** The lane's outlined secondary chip (the field outline, body type, no new colour): for a row of ways to go on that must read as pressable. */
-export const VIEW_CHIP_OUTLINE_CLASS = ['inline-flex items-center border border-field cursor-pointer font-sans transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header focus-visible:ring-offset-1 gap-1 text-left', controls.chipText, LANE_GHOST].join(' ')
 export const VIEW_CHIP_PRIMARY_CLASS = `${LANE_BASE} ${controls.chipText} gap-1 text-left font-medium ${LANE_PRIMARY}`
 /** The shared canvas's in-place figure editor keeps its previous focus ring. */
 export const OLDER_VIEW_CHIP_PRIMARY_CLASS = `${VIEW_CONTROL_BASE} min-h-7 rounded-control focus-visible:ring-info gap-1 px-2.5 text-left ${typography.viewPanelHeading} ${LANE_PRIMARY}`

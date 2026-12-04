@@ -26,7 +26,7 @@ describe("the look's recipes, each written once", () => {
   it("a card's small text takes its size and line height from one rule (the compact card draws at the board's scale like every card, R4, 16 Nov)", () => {
     for (const cls of SMALL) {
       const sizing = rules.filter((r) => /font-size|line-height/.test(r.body) && r.selectors.some((s) => s.endsWith(cls) && !s.includes('[data-simple-compact]')))
-      expect(sizing.map((r) => r.body.trim()), cls).toEqual(['font-size: calc(var(--type-card-label-size) * var(--o-s, 1)); line-height: calc(var(--type-card-label-line) * var(--o-s, 1)); font-weight: var(--type-card-label-weight);']) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+      expect(sizing.map((r) => r.body.trim()), cls).toEqual(['font-size: calc(var(--type-card-label-size) * var(--o-s, 1)); line-height: calc(var(--type-card-label-line) * var(--o-s, 1)); font-weight: var(--type-card-label-weight);'])
     }
   })
   it('a ruled-out card\'s name is light, and the Simple foot\'s marks are sized by the board\'s scale (each rule once, bound to its own hook)', () => {

@@ -1168,7 +1168,6 @@ describe('surfaces step B: one of each', () => {
 
   it('B-2 every menu over the canvas wears the one shell, and its rows the one row: the right-click menu, the "+" menu and the Lenses menu (bound by each menu\'s own element)', async () => {
     await board()
-    // CHANGED BY DESIGN (foundation, Paul 4 Dec)
     const rowCls = menuLook(true).row.split(/\s+/)
     const wears = (el: Element, cls: string[]) => cls.filter((c) => !el.classList.contains(c))
     const seen: Array<[string, Element]> = []
@@ -1182,7 +1181,6 @@ describe('surfaces step B: one of each', () => {
     seen.push(['lenses', screen.getByTestId(`${LENSES_TESTID}-menu`)])
     for (const [name, el] of seen) {
       expect(el, name).not.toBeNull()
-      // CHANGED BY DESIGN (foundation, Paul 4 Dec)
       expect(el, name).toHaveClass('ok-float', 'bg-panel', 'border-panel-border')
       const rows = [...el.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')]
       expect(rows.length, `${name}: has rows`).toBeGreaterThan(0)

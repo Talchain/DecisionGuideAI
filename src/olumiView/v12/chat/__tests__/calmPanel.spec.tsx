@@ -301,7 +301,6 @@ describe('5. icons carry no hue (Paul, 17 Nov: "that\'s one less thing that\'s b
 })
 
 describe('6. one type scale: 12/16 and 14/20, at weights 400 and 600', () => {
-  // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   const OFF = /(?:^|:)(?:text-(?:base|lg|xl|[2-9]xl)|text-\[(?!(?:12|14)px\])\d+(?:\.\d+)?px\]|font-(?:medium|bold))$/
   const sizes = (root: Element): string[] => everything(root).flatMap((el) => {
     const toks = (el.getAttribute('class') ?? '').split(/\s+/)
@@ -324,7 +323,7 @@ describe('6. one type scale: 12/16 and 14/20, at weights 400 and 600', () => {
   it('the question uses the body role', () => {
     const c = mount(golden('s_ce285b3617bb'))
     const card = q(c, 'view-model-question')!
-    expect(q(card, 'view-model-question-text')).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(q(card, 'view-model-question-text')).toHaveClass(lookType.body)
   })
 })
 
@@ -379,7 +378,6 @@ describe('7. Olumi asks', () => {
       expect(q(c, id)).toBeNull()
     }
     // CHANGED BY DESIGN (P2 r4 scope (a), DL 4 Dec: Olumi asks block on the panel border token, no blue utility)
-    // CHANGED BY DESIGN (foundation, Paul 4 Dec)
     expect(card).toHaveClass('ok-float', 'border-panel-border')
     expect(card).toHaveAttribute('data-panel-recipe', 'lane')
   })

@@ -105,7 +105,7 @@ describe('Analysis in the previous PoC\'s sections', () => {
     const line = c.querySelector('[data-view="run.science.0.line"]')!, give = c.querySelector(`[data-testid="worth-give-${worth.figure!.id}"]`)!
     const block = give.closest(`[data-worth-give="${worth.id}"]`)!
     // R25 scale A (Paul 7 Nov): the lane's metadata role, 12px (was the shared 11px panelMeta).
-    expect([line.parentElement!.contains(give), block !== null, block.className.includes(lookType.meta)]).toEqual([false, true, true]) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect([line.parentElement!.contains(give), block !== null, block.className.includes(lookType.meta)]).toEqual([false, true, true])
     expect(block.previousElementSibling).toBe(line.parentElement)
     expect(block.textContent).toBe(`${worth.figure!.give!.text} `) // S1 (Paul 11 Nov): core's words end on the edit icon, no stop of the UI's after it
     expect(block.querySelector('[data-icon="edit"]')).not.toBeNull() // the one Lucide pencil (ds/icons), never a text glyph

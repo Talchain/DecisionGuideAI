@@ -26,7 +26,7 @@ import { LensesMenu } from '../../v12/lenses/LensesMenu'
 
 const shellClasses = ['rounded-md', 'border', 'border-panel-border', 'bg-panel', 'p-1', 'shadow-2']
 const blueClass = /(?:text|border|ring|outline|bg)-(?:info|primary)|--info-rgb|--panel-tab-active-bg/
-const selected = ['bg-panel-hover', 'ring-1', 'ring-inset', 'ring-text-header', 'text-text-header'] // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+const selected = ['bg-panel-hover', 'ring-1', 'ring-inset', 'ring-text-header', 'text-text-header']
 
 function expectNeutralFaces(surface: HTMLElement) {
   const faces = [...surface.querySelectorAll<HTMLElement>('.toolbar-face')]
@@ -92,7 +92,7 @@ describe('the compact floating toolbar recipe', () => {
       expect(surface).toHaveClass(...shellClasses)
       expectNeutralFaces(surface)
     }
-    expect(screen.getByTestId('topbar-share-core')).toHaveClass(lookType.controlCompact) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(screen.getByTestId('topbar-share-core')).toHaveClass(lookType.controlCompact)
 
     const selectedLens = screen.getByTestId('lens-bar-full')
     expect(selectedLens).toHaveAttribute('aria-checked', 'true')

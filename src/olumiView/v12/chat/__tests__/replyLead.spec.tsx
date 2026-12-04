@@ -81,7 +81,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const opening = turn.querySelector('[data-view$=".answer.lead.opening"]')
     expect(opening).toBeVisible()
     expect(opening).toHaveTextContent(LEAD.opening)
-    expect(opening).toHaveClass(...lookType.body.split(' ')) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(opening).toHaveClass(...lookType.body.split(' '))
     expect([...q(turn, 'view-reply-lead-points')!.children].map((item) => item.textContent)).toEqual(LEAD.points)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(body).not.toBeVisible()

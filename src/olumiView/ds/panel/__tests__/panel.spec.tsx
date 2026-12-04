@@ -36,7 +36,7 @@ describe('shared panel parts', () => {
   it('uses one lane inset, a 16px section stack, a 4px header gap and 8px body gaps', () => {
     const { getByTestId } = render(
       <PanelTool lane testId="lane-tool">
-        <PanelSection lane heading="Factors" count={2} action={<button>Close</button>} foot={<p>Source</p>} data-testid="lane-section">
+        <PanelSection lane heading="Factors" count={2} action={<button>Close</button>} data-testid="lane-section">
           <p>Demand</p><p>Capacity</p>
         </PanelSection>
         <PanelSection lane data-testid="lane-section-two">Evidence</PanelSection>
@@ -50,7 +50,7 @@ describe('shared panel parts', () => {
     expect(section.querySelector('[data-panel-header]')).toContainElement(screen.getByRole('button', { name: 'Close' }))
     expect(section.querySelector('[data-panel-body]')).toHaveClass('gap-2')
     expect(section.querySelector('[data-panel-body]')?.children).toHaveLength(2)
-    expect(section.querySelector('[data-panel-foot]')).toHaveTextContent('Source')
+    expect(section.querySelector('[data-panel-foot]')).toBeNull()
     expect(getByTestId('lane-section-two').querySelector('[data-panel-header]')).toBeNull()
   })
 

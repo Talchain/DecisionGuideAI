@@ -26,8 +26,6 @@ import { EarlyAnswer } from './EarlyAnswer'
 import { ReviewCheck } from './ReviewCheckField'
 import { placeOf, reviewCheckKey } from './reviewCheck'
 import { boardDraftOf, type BoardDraft } from './boardDraft'
-import { boardKindsOf } from './boardKindsOf'
-import { OkIcon } from './look/icons'
 import { FRAME_COLUMN_WIDTH } from './v12/frame/frameLayout'
 
 /** Core's offer to build a model, where the board has nothing else to say: no model, no proposal and no draft, on the latest (never a past version). */
@@ -75,7 +73,6 @@ const WRAP = 'pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock
 /** Secondary: beside the viewport controls and above the foot notices. */
 const WRAP_SECONDARY = 'pointer-events-none fixed bottom-[88px] left-[var(--board-prompt-left)] right-[var(--board-dock-inset)] z-[5] flex items-end justify-start'
 const DRAFT_ACTION_CLASS = `${chipTextChrome} ${lookType.action} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent`
-const DRAFT_STAGES = ['reading', 'building', 'analysing'] as const
 
 function BuildOffer({ offer, secondary }: { offer: { label: string; title: string }; secondary: boolean }): JSX.Element {
   const busy = useViewChat((s) => s.busy), right = useDockInset(), left = useBesideZoom()
@@ -96,11 +93,11 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
   const checkKey = check != null && view !== null ? reviewCheckKey(view) : null
   const review = check != null && checkKey !== null ? <ReviewCheck key={checkKey} draftKey={checkKey} check={check} /> : null
   const running = draft.status === 'drafting'
-  const stage = running ? DRAFT_STAGES.findIndex((step) => step === draft.stage) : -1
+  const stage = running ? draft.stage : null
   const busy = useViewChat((s) => s.busy)
   const right = useDockInset(), left = useBesideZoom()
   const early = earlyOf(draft)
-  const primaryWidth = stage >= 0 ? FRAME_COLUMN_WIDTH : early === null
+  const primaryWidth = stage != null ? FRAME_COLUMN_WIDTH : early === null
     ? 'max-w-[calc(theme(maxWidth.sm)_+_var(--space-8)_+_var(--space-1))]'
     : 'max-w-[calc(theme(maxWidth.xl)_-_var(--space-4))]'
   const words = <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
@@ -108,23 +105,17 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
       <div className={`pointer-events-auto grid w-full min-w-0 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-left shadow-sm [&_[data-draft-brief-toggle]:not(:focus-visible)]:[outline-style:none] ${secondary ? 'max-h-[40vh] max-w-[calc(theme(maxWidth.sm)_-_var(--space-6))]' : `max-h-[80vh] ${primaryWidth}`}`}>
         <div role="status" aria-live="polite" className="space-y-2">
-          {stage < 0 ? (
+          {stage == null ? (
             <p className={`${lookType.body} flex items-center justify-start gap-2 text-text-header`}>
               {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
               {words}
             </p>
           ) : (
             <ol className={`${lookType.body} m-0 flex list-none items-center justify-start gap-2 p-0 text-text-header`} data-testid="view-drafting-steps">
-              {DRAFT_STAGES.map((step, index) => index === stage ? (
-                <li key={step} aria-current="step" className="flex min-w-0 items-center gap-2" data-draft-step="current">
-                  <span aria-hidden="true" className="shrink-0"><ThinkingIndicator kinds={boardKindsOf(view)} /></span>
-                  {words}
-                </li>
-              ) : (
-                <li key={step} aria-hidden="true" className="grid size-4 shrink-0 place-items-center text-text-light" data-draft-step={index < stage ? 'done' : 'upcoming'}>
-                  {index < stage ? <OkIcon id="approve" decorative inherit /> : <span className="size-2 rounded-full border border-current" />}
-                </li>
-              ))}
+              <li aria-current="step" className="flex min-w-0 items-center gap-2" data-draft-step="current" data-stage={stage} data-view="draft.stage">
+                <span aria-hidden="true" className="shrink-0"><ThinkingIndicator /></span>
+                {words}
+              </li>
             </ol>
           )}
           {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
