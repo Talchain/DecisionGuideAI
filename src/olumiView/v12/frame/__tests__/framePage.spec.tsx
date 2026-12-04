@@ -101,14 +101,16 @@ describe('the Frame page', () => {
   it('R2 shows the aim and route counts in their section headings', () => {
     page(viewOf([mine, olumiAim, limit, route]))
 
-    const aimsHeading = screen.getByTestId('frame-aims').closest('section')!.querySelector('h3')!
+    const aimsSection = screen.getByTestId('frame-aims').closest('section')!
+    const aimsHeading = within(aimsSection).getByRole('heading', { level: 3, name: 'What success means 3' })
     expect(aimsHeading).toHaveTextContent(/^What success means 3$/)
-    expect(aimsHeading.querySelector(':scope > span')).toHaveTextContent(/^3$/)
+    expect(within(aimsHeading).getByText('3', { selector: 'span' }).parentElement).toBe(aimsHeading)
 
-    const routesHeading = screen.getByTestId('frame-routes').closest('section')!.querySelector('h3')!
+    const routesSection = screen.getByTestId('frame-routes').closest('section')!
+    const routesHeading = within(routesSection).getByRole('heading', { level: 3, name: 'Options 1' })
     // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
     expect(routesHeading).toHaveTextContent(/^Options 1$/)
-    expect(routesHeading.querySelector(':scope > span')).toHaveTextContent(/^1$/)
+    expect(within(routesHeading).getByText('1', { selector: 'span' }).parentElement).toBe(routesHeading)
   })
 
   it('R3 uses coloured family markers for goals and routes without their registry icons', () => {

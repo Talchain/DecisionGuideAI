@@ -34,7 +34,7 @@ const cardOf = (v: View, pick: (c: ViewCard) => boolean) => v.model!.cards.find(
 it('keeps older CoreCard title type on the shared BaseNode path', () => {
   vi.stubEnv('VITE_OLUMI_CORE', '0')
   try {
-    const card = cardOf(RUN2, (candidate) => candidate.family === 'factor')
+    const card = cardOf(RUN2, (candidate) => candidate.family === 'quantity')
     const title = draw(RUN2, card).querySelector('[data-testid="node-title"]')!
     expect(title.className).toBe('group/edit text-[length:calc(14px*var(--canvas-label-scale,1))] tracking-[calc(-0.08px*var(--canvas-label-scale,1))] font-medium font-sans leading-[1.3] text-text-header break-words ') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   } finally {

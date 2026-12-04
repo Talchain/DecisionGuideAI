@@ -7,7 +7,7 @@ import { useCanvasStore } from '../../../canvas/store'
 import type { View, ViewCard, ViewModel } from '../../client'
 import { laneTipOf } from '../../__tests__/tipHelpers'
 import { CoreCard } from '../../previous/CoreCard'
-import { typography } from '../../../styles/typography'
+import { lookType, typography } from '../../../styles/typography'
 import { useViewStore } from '../../store'
 import { SimpleFace } from '../SimpleFace'
 
@@ -206,7 +206,7 @@ it('shows the standalone limit value and keeps the aim, value and explanation on
   const line = far.querySelector<HTMLElement>('[data-testid="node-lod-line"]')!
   const farValue = line.querySelector<HTMLElement>('[data-testid="node-lod-line-text"]')!
   expect(farValue.textContent).toBe(value)
-  expect(farValue).toHaveClass(...typography.viewValue.split(' '))
+  expect(farValue).toHaveClass(lookType.cardFigure) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   expect(line.textContent).not.toContain(composed)
   const farHover = laneTipOf(line)
   expect(farHover?.split('\n').slice(0, 3)).toEqual([limit.heading, value, title])

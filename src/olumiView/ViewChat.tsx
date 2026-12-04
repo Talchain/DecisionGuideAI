@@ -142,7 +142,7 @@ export const SHOW_LESS = 'Show less'
 /** A drawn line's plain words (its list marker dropped, whitespace squashed), for `everyLine`; null where it holds a cite (no prose entry does). */
 const lineWords = (l: readonly Piece[]): string | null =>
   l.some((x) => x.kind === 'cite') ? null : l.map((x) => (x.kind === 'text' ? x.s : '')).join('').replace(ITEM_MARK, '').replace(/\s+/g, ' ').trim() || null
-export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = false, lines: coreLines = null, lead: big = false, preview = false }: { parts: Said; at: string; first?: number; preview?: boolean; /** `item` is offered on a paragraph's lines too, not only a list's (a floor reply: core offers each line of Olumi's prose, words-start CONTRACT 4). */ everyLine?: boolean; /** Core's own label and check heading for this reply (`answer.first_answer`); null: no such lines. */ lines?: FirstAnswerLines | null; /** V12: drawn under a list line, given that line's words when it is plain words (a method reply's own approaches, each kept on its own). */ item?: (words: string) => ReactNode; /** sx-panel (PANEL-SPEC 2): a long reply shows its opening (core's label, if any, then its first paragraph and the first three items of a list that follows it), then one press for the rest; a first draft's check (core's heading line) and all after it always show. Off unless asked (the conversation asks). */ fold?: boolean; /** The newest reply: its opening paragraph is the panel's one 18 px line when it is {@link LEAD_WORDS} words or fewer. */ lead?: boolean }) {
+export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = false, lines: coreLines = null, lead: big = false, preview = false, markOpening = true }: { parts: Said; at: string; first?: number; preview?: boolean; /** A typed ReplyLead owns the opening marker for this reply. */ markOpening?: boolean; /** `item` is offered on a paragraph's lines too, not only a list's (a floor reply: core offers each line of Olumi's prose, words-start CONTRACT 4). */ everyLine?: boolean; /** Core's own label and check heading for this reply (`answer.first_answer`); null: no such lines. */ lines?: FirstAnswerLines | null; /** V12: drawn under a list line, given that line's words when it is plain words (a method reply's own approaches, each kept on its own). */ item?: (words: string) => ReactNode; /** sx-panel (PANEL-SPEC 2): a long reply shows its opening (core's label, if any, then its first paragraph and the first three items of a list that follows it), then one press for the rest; a first draft's check (core's heading line) and all after it always show. Off unless asked (the conversation asks). */ fold?: boolean; /** The newest reply: its opening paragraph is the panel's one 18 px line when it is {@link LEAD_WORDS} words or fewer. */ lead?: boolean }) {
   const [whole, setWhole] = useState(false)
   const lines: Piece[][] = [[]]
   parts.forEach((p, i) => {
@@ -214,7 +214,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
   const groupEl = (g: { list: boolean; leadIn?: boolean; lines: Piece[][] }, gi: number) => {
     const shown = folded && gi < head ? rest.get(gi) ?? 0 : g.lines.length
     if (shown === 0) return null
-    const open = preview || (gi === o && opening !== null) ? { 'data-reply-opening': '' } : {}
+    const open = markOpening && (preview || (gi === o && opening !== null)) ? { 'data-reply-opening': '' } : {}
     if (g.leadIn) return <p key={gi} className={`m-0 mt-2 ${lookType.heading} text-text-header`} data-reply-lead-in="">{draw(g.lines[0]!, LEAD_IN)}</p>
     return lineOf(g) === 'label'
       ? <p key={gi} className={`m-0 ${lookType.meta} text-text-light`} data-reply-label="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
@@ -438,7 +438,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
   const full = (actions: ReactNode) => answer === null ? null : <>
     {earlyAnswer}
     {floorAnswer}
-    <Blocks parts={answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={lines} />
+    <Blocks parts={answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={lines} markOpening={lead === null} />
     <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
       onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>
       {move === null ? <><span className={`${lookType.heading} text-text-header`} data-view={`${at}.answer.next.label`}>{answer.next.label}</span>{' '}</> : null}
@@ -560,7 +560,7 @@ function FloorLine({ f, me, latest, id, hidden }: {
   const at = `floor.${f.job}`
   const parts = [{ text: f.text }]
   const text = <section className="space-y-3 text-left text-text-body" data-testid="view-floor-reply-text">
-    <Blocks parts={parts} at={`${at}.text`} item={keepEach} everyLine />
+    <Blocks parts={parts} at={`${at}.text`} item={keepEach} everyLine markOpening={lead == null} />
   </section>
   const notHeld = lead?.not_held ?? f.lead_not_held
   const detail = <>{text}{notHeld === undefined ? null : (

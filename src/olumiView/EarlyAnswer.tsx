@@ -5,15 +5,16 @@ import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
 
 /**
  * A reply's text as the conversation draws it, as blocks: a blank line is a new paragraph, "- " lines are one list (the marker dropped), and each
- * line through `richText` (a "## " lead-in is a quiet heading, `**x**` is weight 500, an address is a link). No type size of its own: it takes the
+ * line through `richText` (a "## " lead-in is a quiet heading, `**x**` is bold, an address is a link). No type size of its own: it takes the
  * size of where it is drawn (the panel's body, or a kept idea's card at the board's scale). One renderer for a reply's text wherever it is shown.
- * A bullet sits on the middle of its first line at any size: 0.75em less half its 4 px dot (7 px in the panel's 12/18 body, as before).
+ * Panel bullets sit at the centre of the first line box. On kept-idea cards the offset follows the board's scaled text size.
  */
-export function ReplyBlocks({ text }: { text: string }) {
+export function ReplyBlocks({ text, onCard = false }: { text: string; onCard?: boolean }) {
+  const bulletTop = onCard ? 'before:top-[calc(0.75em_-_2px)]' : 'before:top-[calc(0.5lh_-_2px)]'
   return (
     <>
       {earlyBlocks(text).map((b, i) => (b.list
-        ? <ul key={i} data-reply-list="">{b.lines.map((l, j) => <li key={j} className="relative before:absolute before:-left-3 before:top-[calc(0.5lh_-_2px)] before:h-1 before:w-1 before:rounded-full before:content-['']">{richText(l)}</li>)}</ul>
+        ? <ul key={i} data-reply-list="">{b.lines.map((l, j) => <li key={j} className={`relative before:absolute before:-left-3 ${bulletTop} before:h-1 before:w-1 before:rounded-full before:content-['']`}>{richText(l)}</li>)}</ul>
         : <p key={i} className="m-0" data-reply-para="">{b.lines.map((l, j) => <span key={j}>{j > 0 ? <br /> : null}{richText(l)}</span>)}</p>))}
     </>
   )

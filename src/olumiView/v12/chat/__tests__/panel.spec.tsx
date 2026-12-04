@@ -61,7 +61,8 @@ const FIRST = [
 ].join('\n')
 const LATER_OPEN = 'Counting the turned-away walkers is the quickest way to size this.'
 const ITEMS = ['Keep a tally by the door for four Sundays.', 'Note the time each group leaves.', 'Ask the bakery for a Saturday slot.', 'Check last spring’s takings.', 'Ask the two staff which day suits.', 'Price a lunch-only menu.']
-const LATER = [LATER_OPEN, '', ...ITEMS.map((x) => `- ${x}`), '', 'Bring the tally back and Olumi will put it on the covers card.'].join('\n')
+const LATER_END = 'Bring the tally back and Olumi will put it on the covers card.'
+const LATER = [LATER_OPEN, '', ...ITEMS.map((x) => `- ${x}`), '', LATER_END].join('\n')
 
 describe('1. the proposal waits behind one foot-row chip', () => {
   it('a waiting proposal: its chip opens the existing collapsed review below the conversation; the change list waits for another press', () => {
@@ -370,6 +371,7 @@ describe('2. the opening of each reply and its Full answer', () => {
     const expectBodyType = (reply: HTMLElement, words: string) => {
       const opening = reply.querySelector('[data-testid="view-reply-lead"] [data-reply-opening]')
       expect(opening?.textContent).toBe(words)
+      expect(reply.querySelectorAll('[data-reply-opening]')).toHaveLength(1)
       expect(opening).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
       expect(reply).toHaveClass(lookType.body)
       const full = q(reply, 'view-reply-full')!
@@ -378,8 +380,11 @@ describe('2. the opening of each reply and its Full answer', () => {
       fireEvent.click(full.querySelector('button')!)
       expect(body).toBeVisible()
       expect(reply.querySelector('[data-reply-opening]')).toBeNull()
-      expect(reply).toHaveTextContent(LATER)
-      expect(reply.querySelector('[data-reply-para]')).toHaveClass(lookType.body)
+      const paragraphs = [...body.querySelectorAll('[data-reply-para]')]
+      const items = [...body.querySelectorAll('[data-reply-list] > li > span:first-child')]
+      expect(paragraphs.map((p) => p.textContent)).toEqual([LATER_OPEN, LATER_END])
+      expect(items.map((item) => item.textContent)).toEqual(ITEMS)
+      for (const paragraph of paragraphs) expect(paragraph).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     }
     const earlier = withLead(base, 0, LATER_OPEN)
     const short = show(withLead(earlier, k, LATER_OPEN))
