@@ -185,7 +185,8 @@ describe('the Frame page', () => {
     expect(a.querySelector('[data-person-mark]')).not.toBeNull(); expect(a.querySelector('[data-olumi-mark]')).toBeNull()
     expect(a.querySelector('[data-frame="bound"]')).toBeNull()
     expect(o).toHaveAttribute('data-olumi-card'); expect(o.querySelector('[data-olumi-mark]')).not.toBeNull(); expect(o.querySelector('[data-person-mark]')).toBeNull()
-    expect(a.querySelector('[data-person-mark]')!.getAttribute('aria-label')).toBe('Your words')
+    // An actionable row is one keyboard stop, so its marks are decorative and the row carries the authorship.
+    expect(within(a).getByRole('button', { name: /^Details: / }).getAttribute('aria-description')).toContain('Your words')
   })
 })
 
@@ -442,7 +443,8 @@ describe('Framing v3', () => {
       screen.getByRole('button', { name: 'Add an aim' }),
     ]
     expect(row.getByText('No target set')).not.toHaveClass('underline')
-    expect(row.queryByRole('button')).toBeNull()
+    expect(row.getByRole('button', { name: /^Details: / })).toBeInTheDocument()
+    expect(row.queryByRole('button', { name: /^Edit: / })).toBeNull()
     expect(within(screen.getByTestId(`frame-card-${limit.id}`)).queryByText(/^(Set a target|No target set)$/)).toBeNull()
     for (const button of buttons) {
       expect(button).toBeDisabled()
