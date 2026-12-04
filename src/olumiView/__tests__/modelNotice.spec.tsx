@@ -1,7 +1,5 @@
 /**
- * The model moved, in words (TIER-C-DESIGN-QA defects 7 and 9). The person's own approval: "Version N saved. Approved by <them>." A newer
- * version another member approved, found by the background re-read: "Model changed to version N. Approved by <them>." Never for a version
- * the person approved themselves. Only a number (core's `n`, the View's `version.n`) and a name are drawn.
+ * A save receipt uses Core's version number. A background re-read can announce a version another member saved.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
@@ -9,7 +7,7 @@ import golden from '../golden/european.view.json'
 import type { View } from '../client'
 import { useViewStore } from '../store'
 import { POLL_MS, useViewPoll } from '../poll'
-import { noteEditSaved, noteSaved, noticeWords, useModelNotice } from '../notice'
+import { dismissModelNotice, noteEditSaved, noteSaved, noticeWords, useModelNotice } from '../notice'
 import { setTeamFetch } from '../../olumiCore/team/api'
 
 const SID = 's_0123456789ab'
@@ -27,13 +25,27 @@ afterEach(() => { vi.useRealTimers(); setTeamFetch(null) })
 const tick = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
 
 describe('the model moved, in words', () => {
-  it('CATCH: the person\'s own approval is a receipt with core\'s version number and their name', () => {
+  it('CATCH: the person\'s own approval gives a receipt with Core\'s version number', () => {
     noteSaved({ version: 7, n: 2, receipt: 'approve:1' })
-    expect(noticeWords(useModelNotice.getState().notice!)).toBe('Version 2 saved. Approved by Ada.')
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    expect(noticeWords(useModelNotice.getState().notice!)).toBe('Version 2 saved')
+    expect(useModelNotice.getState().notice).toMatchObject({ n: 2, versionId: 7, by: 'Ada' })
   })
   it('CATCH (slice 2): the person\'s own direct edit is a receipt with core\'s version number, never "Approved by" (nothing was approved)', () => {
     noteEditSaved({ version: 7, n: 2, receipt: 'figures:7', record: 'weekly_churn' })
-    expect(noticeWords(useModelNotice.getState().notice!)).toBe('Version 2 saved.')
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    expect(noticeWords(useModelNotice.getState().notice!)).toBe('Version 2 saved')
+    expect(useModelNotice.getState().notice).toMatchObject({ n: 2, versionId: 7, by: null })
+  })
+  it('dismisses the exact notice, even if another save landed before a stale dismiss press', () => {
+    noteEditSaved({ version: 7, n: 2 })
+    const first = useModelNotice.getState().notice!
+    noteEditSaved({ version: 8, n: 3 })
+    const second = useModelNotice.getState().notice!
+    dismissModelNotice(first)
+    expect(useModelNotice.getState().notice).toBe(second)
+    dismissModelNotice(second)
+    expect(useModelNotice.getState().notice).toBeNull()
   })
   it('CONTRAST: an answer with no version number says nothing', () => {
     noteSaved({}); noteSaved(null); noteSaved({ n: '2' })

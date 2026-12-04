@@ -1,6 +1,6 @@
 /**
  * DL journey (4), 14 Nov: after a figure is saved, the panel says which figure changed and whose, and which chances moved, in core's words
- * (the View's `model.run.since`, core's comparison of the new version with the one before), under the saved receipt, without opening a tab.
+ * (the View's `model.run.since`, core's comparison of the new version with the one before), through the saved receipt's Review.
  * Real View: run 2's approved board (core f6447f70, s_e399f8a9d922), whose version 2 was Paul's figure edit. Bound by id.
  */
 import '@testing-library/jest-dom/vitest'
@@ -25,11 +25,15 @@ const show = (n: number) => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); useModelNotice.setState({ notice: null }); useViewStore.setState({ view: null, status: 'none' } as never) })
 
 describe('a saved figure says what it changed (journey 4)', () => {
-  it('S1 under "Version 2 saved.": core\'s since lines, each chance that moved word for word, and the changed figure with whose it is', () => {
+  it('S1 through Review: core\'s since lines, each chance that moved word for word, and the changed figure with whose it is', () => {
     expect([since.to.n, since.lines.length > 0, since.changed.length > 0], 'precondition').toEqual([2, true, true])
     const el = show(2)
     const block = el.querySelector('[data-testid="view-model-notice-block"]')!
-    expect(block.querySelector('[data-testid="view-model-notice"]')?.textContent).toBe('Version 2 saved.')
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    expect(block.querySelector('[data-testid="view-model-notice"]')?.textContent).toBe('Version 2 saved')
+    expect(block.querySelector('[data-testid="core-compare-since"]')).toBeNull()
+    fireEvent.click(block.querySelector('[data-testid="view-version-review-toggle"]')!)
+    expect(block.querySelector('[data-testid="core-compare-since"]')).toBeVisible()
     since.lines.forEach((l, i) => expect(block.querySelector(`[data-view="run.since.lines.${i}.line"]`)?.textContent).toBe(l.line))
 
     if (since.sole === null) since.changed.forEach((c) => expect(block.querySelector(`[data-since-changed="${c.id}"]`)?.getAttribute('data-since-whose')).toBe(c.whose ?? ''))
@@ -41,7 +45,10 @@ describe('a saved figure says what it changed (journey 4)', () => {
     useUIStore.setState({ activeOutputTab: 'olumi' } as never)
     useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: RUN2.id, view: v3, status: 'ready', error: null, stale: false } as never)
     useModelNotice.setState({ notice: { kind: 'saved', n: 2, by: null, sid: RUN2.id } })
-    const drawn = [...render(<ViewChat />).container.querySelectorAll('[data-testid="view-model-notice-block"] [data-view^="run.since.lines."]')].map((n) => n.getAttribute('data-view'))
+    const { container, getByTestId } = render(<ViewChat />)
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    fireEvent.click(getByTestId('view-version-review-toggle'))
+    const drawn = [...container.querySelectorAll('[data-testid="view-model-notice-block"] [data-view^="run.since.lines."]')].map((n) => n.getAttribute('data-view'))
     expect(drawn).toEqual(['run.since.lines.1.line', 'run.since.lines.0.line'])
     // in the meta size at the thread's foot (the Compare tab keeps the reading size)
     expect(document.querySelector('[data-testid="view-model-notice-block"] [data-since-line]')!.className).toContain('text-[12px]')
@@ -49,11 +56,13 @@ describe('a saved figure says what it changed (journey 4)', () => {
 
   it('S2 CONTRAST: a receipt for another version draws no comparison (core\'s since is of version 2 only)', () => {
     const el = show(3)
-    expect(el.querySelector('[data-testid="view-model-notice"]')?.textContent).toBe('Version 3 saved.')
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    expect(el.querySelector('[data-testid="view-model-notice"]')?.textContent).toBe('Version 3 saved')
+    expect(el.querySelector('[data-testid="view-version-review-toggle"]')).toBeNull()
     expect(el.querySelector('[data-testid="core-compare-since"]')).toBeNull()
   })
 
-  it('S3 the receipt and its comparison follow the thread\'s newest line and are brought into view when they land: whole, or from their top when taller than the thread', () => {
+  it('S3 the receipt follows the thread\'s newest line and is brought into view when it lands: whole, or from its top when taller than the thread', () => {
     const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'view-model-notice-block' ? 900 : 600 })
     const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.dataset.testid === 'view-model-notice-block' ? 400 : 0 })
     useUIStore.setState({ activeOutputTab: 'olumi' } as never)

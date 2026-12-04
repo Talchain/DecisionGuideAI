@@ -46,7 +46,7 @@ import { V10_METHODS, withMethodPrefix } from '../presentation/V10MethodChips'
 import { endRing, pointRing, restRing } from './ring'
 import { storiesHeadingOf, storiesOf } from './k5'
 import { FIGURE_FIRST_CLOSED, FigureFirstEntryPanel, FigureFirstShownPanel, FigureFirstSideBySide, useFigureFirst } from './ViewFigureFirst'
-import { noteSaved, noticeWords, useModelNotice } from './notice'
+import { noteSaved, useModelNotice } from './notice'
 import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import './look/olumiLook.css'
 import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
@@ -57,7 +57,6 @@ import { ConversationHistory } from './v12/chat/ConversationHistory'
 import { KeepChooser } from './v12/chat/KeepChooser'
 import { EarlyAnswer } from './EarlyAnswer'
 import { ResultReceipts, hasReceipts } from './ResultReceipts'
-import { SinceVersion } from '../olumiCore/compare'
 import { ActionsMenu } from './v12/actionsMenu'
 import { FIGURE_FIRST_ID, isRealMove, menuOf, nextStepFor, type NextStep as V12NextStep, type ToolId } from './v12/actions'
 import { KeepIdea } from './v12/KeepIdea'
@@ -82,7 +81,8 @@ import { selectedKindMark, selectedRename, useDetailsOpenFor } from './SelectedR
 import { methodOfSaid, MethodMark } from './v12/chat/MethodChip'
 import { KeptIdeas } from './v12/chat/KeptIdeas'
 import { ChatFootRow } from './v12/chat/ChatFootRow'
-import { askProposalReviewOf, askVersionReview, clearProposalAsk, clearQuestionAsk, clearVersionAsk, useProposalAsk, useVersionAsk } from './v12/chat/proposalAsk'
+import { SaveReceipt } from './v12/chat/SaveReceipt'
+import { askProposalReviewOf, clearProposalAsk, clearQuestionAsk, clearVersionAsk, useProposalAsk } from './v12/chat/proposalAsk'
 import { versionReviewOf } from './v12/chat/versionReview'
 import { ChangeList, type ChangeSelection } from './v12/changes/ChangeList'
 import { changeKey as keyOf, changeRowOf, reviewBrief } from './v12/changes/changeRows'
@@ -368,8 +368,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
   // V12: the person's message is a method chip when it is, word for word, one of core's menu questions.
   const whole = useViewStore((st) => st.view)
   const review = t.answer !== null && t.id === whole?.proposal?.id && pinsProposal(whole)
-  const savedReview = t.answer === null ? null : versionReviewOf(whole)
-  const reviewVersion = savedReview?.turn === t.id ? savedReview.version.id : null
   const method = methodOfSaid(whole, t.said)
   const aboutCards = t.answer === null ? [] : aboutCardsOf(whole, t.answer.next)
   // A question the page drafted that the person pressed (core's typed ask 'challenge' or 'method') is their act, not words they typed: drawn as chrome.
@@ -419,7 +417,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
       {idea === null ? null : <KeepIdea sid={idea.sid} turn={t.id} text={idea.text} />}
       {t.answer === null ? null : <ShowInWorkspace turn={t.id} next={t.answer.next} />}
       {review ? <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askProposalReviewOf(t.id)} /> : null}
-      {reviewVersion === null ? null : <OkIconButton id="review-changes" tone="ghost" words={REVIEW_LABEL} testid="view-chat-reply-review" onClick={() => askVersionReview(reviewVersion)} />}
       {!hasHistory ? null : <OkIconButton id="held-past-version" tone="ghost" words={history.heading} expanded={historyOpen}
         controls={historyOpen ? historyId : undefined} onClick={() => setHistoryOpen((open) => !open)} />}
       {stamp}
@@ -1922,40 +1919,6 @@ export function ProposalReview({ p, busy, view }: { p: NonNullable<View['proposa
   )
 }
 
-function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versionReviewOf>> }) {
-  const { version, changes } = review
-  const view = useViewStore((s) => s.view)
-  const [open, setOpen] = useState(false)
-  const { id, n } = useVersionAsk()
-  const lastAsk = useRef(n)
-  useEffect(() => {
-    if (useVersionAsk.getState().id === version.id) setOpen(true)
-  }, [version.id])
-  useEffect(() => {
-    if (lastAsk.current === n) return
-    lastAsk.current = n
-    if (id === version.id) setOpen(true)
-  }, [id, n, version.id])
-
-  const body = `view-version-body-${version.id}`
-  return (
-    <div className={`${typography.viewPanelBody} space-y-2`} data-testid="view-version-review" data-open={open ? 'true' : 'false'}>
-      <div className="flex min-h-7 items-center gap-2">
-        <OkIcon id="version-tag" size={14} decorative />
-        <span className={`${typography.viewPanelHeading} min-w-0 flex-1 break-words text-text-header`} data-view="version.label" id={`view-version-label-${version.id}`}>{version.label}</span>
-        <button type="button" className={VIEW_CHIP_CLASS}
-          data-testid="view-version-review-toggle" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
-          {REVIEW_LABEL}<FoldChevron open={open} />
-        </button>
-      </div>
-      <div id={body}>
-        {open ? <ChangeList changes={changes} model={view?.model} at="version.review.changes"
-          brief={reviewBrief(view, changes, view?.version?.n === 1)} labelledBy={`view-version-label-${version.id}`} /> : null}
-      </div>
-    </div>
-  )
-}
-
 /** The presses the menu and the next step share: one action system. A question is asked as one answered turn that may propose a change, held for approval (askMethod); "Let us give
  *  our figure first" opens its blind entry; the reply or the entry is brought into view once drawn. */
 export function runMethod(id: string): void {
@@ -2052,7 +2015,6 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   const checkHandoff = useReviewCheck((s) => s.handoff?.key === checkKey ? s.handoff : null)
   const checkVisible = floating || dockVisible
   const { id: askedProposal, n: askNumber } = useProposalAsk()
-  const { id: askedVersion, n: versionAskNumber } = useVersionAsk()
   const busy = useViewChat((s) => s.busy), past = useViewStore((s) => s.at), sid = useViewStore((s) => s.sid)
   const savedExpectationCount = useSavedExpectationCount()
   const surface = useFindingSurface()
@@ -2113,7 +2075,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
     // reply's (or job's) first line. Supporting material stays outside the thread. The person's own save (below) still
     // wins: its receipt is what they look for.
     if (newest !== null) top = Math.min(top, newest.offsetTop - THREAD_INSET)
-    // DL journey (4): a save's receipt and what it changed (ModelNoticeLine, after the newest line) come into view as the step does: whole,
+    // DL journey (4): the receipt after the newest line comes into view whole,
     // or from its top where it is taller than the thread.
     const saved = job === null ? el.querySelector<HTMLElement>('[data-testid="view-model-notice-block"]') : null
     // The person's own save is what they look for; it remains a conversation turn.
@@ -2155,14 +2117,13 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   const sentBrief = sentBriefOf(view)
   const ownBrief = sentBrief?.by != null && sentBrief.by === view?.you_id
   const briefName = sentBrief?.by == null ? null : view?.members?.find((member) => member.id === sentBrief.by)?.name ?? null
-  const noticeKey = useModelNotice((s) => (s.notice === null ? '' : `${s.notice.kind}:${s.notice.n}`))
-  const sinceTo = useViewStore((s) => s.view?.model?.run?.since?.to.n ?? null)
+  const notice = useModelNotice((s) => s.notice?.sid === sid ? s.notice : null)
+  const sinceTo = notice?.kind === 'moved' ? view?.model?.run?.since?.to.n : undefined
   // The person's own save is what they look for (DL journey (4)): each new notice (a new object, even for the same version) makes its
   // receipt due, so the rest that draws it brings it into view over the reader's floor (Codex 15 Nov, rounds 2 and 3). A notice going away
   // makes nothing due. Declared first: it runs before the rest below.
-  const notice = useModelNotice((s) => s.notice)
   useEffect(() => { if (notice !== null) receiptDue.current = true }, [notice])
-  useEffect(followNewest, [turns, lastTurn, job, followNewest, floating, noticeKey, notice, sinceTo, floorKey, replyVisible])
+  useEffect(followNewest, [turns, lastTurn, job, followNewest, floating, notice, sinceTo, floorKey, replyVisible])
   // Replies and cards can grow without adding a turn (pre-screen 4b92d394 row 15).
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined' || content.current === null) return
@@ -2195,19 +2156,14 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   useEffect(() => {
     if (askedProposal !== null && (!pinned || askedProposal !== pendingProposalId)) clearProposalAsk()
   }, [askedProposal, pendingProposalId, pinned])
-  const savedReview = versionReviewOf(view)
-  const reviewVersion = savedReview?.version.id
-  useEffect(() => {
-    if (askedVersion !== null && askedVersion !== reviewVersion) clearVersionAsk()
-  }, [askedVersion, reviewVersion])
+  const savedVersion = versionReviewOf(view)?.version
   const footAsk = checkVisible && past === null && checkPlace === 'foot' && checkHandoff !== null ? { source: 'check', n: checkHandoff.n }
-    : pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber }
-    : reviewVersion !== undefined && askedVersion === reviewVersion ? { source: 'version', n: versionAskNumber } : null
+    : pinned && askedProposal === pendingProposalId ? { source: 'proposal', n: askNumber } : null
   const onFootAskOpened = footAsk?.source === 'check' ? () => {
     clearProposalAsk()
     clearVersionAsk()
     clearQuestionAsk()
-  } : footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk
+  } : clearProposalAsk
   const editBase = view?.model?.edit_base
   const chat = (
     <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
@@ -2219,7 +2175,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
       {surface !== 'panel' ? null : <div className="shrink-0 border-b border-panel-border bg-panel p-3" data-testid="view-chat-finding"><FindingLine model={view?.model} at="panel" /></div>}
       {/* The coaching entry follows the turns. Other panels open at the foot. */}
       <div className="relative flex flex-1 min-h-0 flex-col overflow-clip" data-thread-wrap="">
-        <div ref={scroll} onScroll={readScroll} data-testid="view-chat-scroll" className="relative flex-1 min-h-0 overflow-y-auto">
+        <div ref={scroll} tabIndex={-1} onScroll={readScroll} data-testid="view-chat-scroll" className="relative flex-1 min-h-0 overflow-y-auto">
           <div ref={content} className="space-y-4 p-3">
             {/* A read that failed says so, before a View or after a good one (lane audit 5.4). */}
             {error === null ? null : <p role="alert" data-testid="view-chat-unread">{error}</p>}
@@ -2233,9 +2189,10 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
               onEarlierOpen={() => { follows.current = false; setAway(true) }} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
-            {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it
-                lands, below), so the person sees it where they are reading. */}
-            <ModelNoticeLine />
+            <SaveReceipt view={view} notice={notice} returnFocus={() => {
+              const target = document.querySelector<HTMLElement>('#view-chat-text:not(:disabled)') ?? scroll.current
+              target?.focus({ preventScroll: true })
+            }} />
             <OlumiAsksBlock key={`asks:${view?.id ?? ''}`} scope={view?.id ?? ''} held={held}
               visible={checkVisible} {...askHandlersOf(editBase)} />
           </div>
@@ -2254,8 +2211,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
         onAskOpened={onFootAskOpened} sources={[
         { id: 'proposal', label: 'Olumi’s proposal', icon: 'olumi-mark', count: pinned ? 1 : 0,
           content: view === null || !pinned ? null : <NextStepCard view={view} busy={busy} /> },
-        ...(savedReview === null ? [] : [{ id: 'version', label: savedReview.version.label, icon: 'version-tag' as const, count: 1, numeral: view?.version?.n,
-          content: <VersionReview key={savedReview.version.id} review={savedReview} /> }]),
+        ...(savedVersion === undefined ? [] : [{ id: 'version', label: savedVersion.label, icon: 'version-tag' as const, count: 1, numeral: view?.version?.n,
+          content: <p className={`${typography.viewPanelHeading} text-text-header`} data-view="version.label">{savedVersion.label}</p> }]),
         ...(past === null && check != null && checkKey !== null && checkPlace === 'foot' ? [{
           id: 'check', label: check.copy.heading, labelView: 'review_check.copy.heading', icon: 'private-view' as const, count: 1,
           content: (open: boolean) => <ReviewCheck key={checkKey} draftKey={checkKey} check={check} footOpen={open && checkVisible} />,
@@ -2273,21 +2230,6 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
     {floating ? <div className="flex justify-end px-2 pt-1"><ChatDockBack /></div> : null}
     <ChatFloatHost composer={<ViewComposerBody />}>{chat}</ChatFloatHost>
   </>
-}
-
-/** The newest line of the conversation about the model's version: the person's own approval saved, or another member's approval arrived. */
-function ModelNoticeLine() {
-  const notice = useModelNotice((s) => s.notice), sid = useViewStore((s) => s.sid)
-  const since = useViewStore((s) => s.view?.model?.run?.since ?? null)
-  if (notice === null || notice.sid !== sid) return null
-  // DL journey (4): under the receipt, what the new version changed, as core compares it with the one before (`run.since`: whose figure
-  // changed, and each chance that moved, in core's words), where core's comparison is of this very version. Nothing is computed here.
-  return (
-    <div className="space-y-2" data-testid="view-model-notice-block">
-      <p role="status" className={`${typography.viewPanelMeta} text-text-header`} data-testid="view-model-notice" data-notice={notice.kind}>{noticeWords(notice)}</p>
-      {since === null || since.to.n !== notice.n ? null : <SinceVersion since={since} movedFirst dense />}
-    </div>
-  )
 }
 
 // While a message is in flight the thread's one waiting line (TurnInFlight) says it: the brand loader, the words and the seconds, from Send through acceptance.

@@ -1,11 +1,10 @@
 /**
  * THE MODEL MOVED, IN WORDS (TIER-C-DESIGN-QA defect 7 and 9; capability inventory item 3). Two one-line notices at the head of the
  * conversation, both about an approved version of the model:
- *   - `saved`: the person's own approval landed ("Version 2 saved. Approved by Ada."), version number from core's approve answer
- *     (`{ n }`), the name the page was opened for (the View's `you`);
+ *   - `saved`: the person's own edit or approval landed ("Version 2 saved"), version identity from Core's write response;
  *   - `moved`: another member's approval reached this page on the background re-read ("Model changed to version 2. Approved by Bea."),
  *     the number from the View's `version.n`, the name from core's stored versions (`GET …/versions`, `by`).
- * Only a number and a name are drawn: no model value is computed or formatted here. A version this person approved never reads as
+ * A version this person approved never reads as
  * "changed" to them (`by` is theirs), and a notice is kept only for the scenario it was made for.
  */
 import { create } from 'zustand'
@@ -13,19 +12,24 @@ import { call } from '../olumiCore/team/api'
 import { useViewStore } from './store'
 
 /** `by` null: the person's own direct edit (a figure, a name, a new figure card), saved as their version with no approval to name. */
-export type ModelNotice = { readonly kind: 'saved' | 'moved'; readonly n: number; readonly by: string | null; readonly sid: string }
+export type ModelNotice = { readonly kind: 'saved' | 'moved'; readonly n: number; readonly by: string | null; readonly sid: string; readonly versionId?: number }
 
 export const useModelNotice = create<{ readonly notice: ModelNotice | null }>()(() => ({ notice: null }))
 
 export const noticeWords = (x: ModelNotice): string =>
-  x.kind === 'saved' ? (x.by === null ? `Version ${x.n} saved.` : `Version ${x.n} saved. Approved by ${x.by}.`) : `Model changed to version ${x.n} by ${x.by ?? 'someone'}.`
+  x.kind === 'saved' ? `Version ${x.n} saved` : `Model changed to version ${x.n} by ${x.by ?? 'someone'}.`
+
+export function dismissModelNotice(notice: ModelNotice): void {
+  if (useModelNotice.getState().notice === notice) useModelNotice.setState({ notice: null })
+}
 
 /** The person's own approval landed: version `n`, approved by the name this page was opened for. */
 export function noteSaved(answer: unknown, approved = true): void {
   const { sid, view } = useViewStore.getState()
-  const n = (answer as { n?: unknown } | null)?.n
+  const { n, version } = (answer as { n?: unknown; version?: unknown } | null) ?? {}
   if (sid === null || view === null || typeof n !== 'number' || !Number.isInteger(n)) return
-  useModelNotice.setState({ notice: { kind: 'saved', n, by: approved ? view.you : null, sid } })
+  const identity = typeof version === 'number' && Number.isInteger(version) ? { versionId: version } : {}
+  useModelNotice.setState({ notice: { kind: 'saved', n, by: approved ? view.you : null, sid, ...identity } })
 }
 /** The person's own direct edit saved (a figure, a name, a figure card added): its version's receipt, never "Approved by" (nothing was
  *  approved: core saves the edit as their version at once). */

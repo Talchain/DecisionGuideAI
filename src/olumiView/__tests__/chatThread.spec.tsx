@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { View } from '../client'
+import { noteEditSaved, useModelNotice } from '../notice'
 import { useViewStore } from '../store'
 import { setTeamFetch } from '../../olumiCore/team/api'
 import { NEXT_STEP_WORDS, THINKING_WORDS, ViewChat, ViewComposer, ViewConversation, useViewChat } from '../ViewChat'
@@ -33,6 +34,7 @@ afterEach(() => {
   cleanup()
   setTeamFetch(null)
   vi.unstubAllGlobals()
+  useModelNotice.setState({ notice: null })
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null })
 })
 
@@ -493,6 +495,45 @@ describe('chat as a thread (UI recovery witness row 11, DL 10 Nov)', () => {
     expect(queryByTestId('view-chat-foot-asks')).toBeNull()
     expect(getByTestId('view-chat-foot-proposal')).toHaveAttribute('aria-expanded', 'false')
     follows(scroll, getByTestId('view-chat-foot-row'))
+  })
+
+  it('places one save receipt after the latest turn and returns focus after Review or dismiss', () => {
+    const edited: View = JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures/live-v51-run2-approved.view.json'), 'utf8'))
+    const version = { ...edited.version!, review: { groups: null, changes: [
+      { id: 'aim', top: true, text: 'Set the aim.', detail: '', family: 'aim', olumi: null },
+    ] } }
+    const view = { ...edited, proposal: null, version }
+    show(view)
+    const { getByTestId, queryByTestId, getAllByTestId, getByRole } = render(<><ViewChat /><ViewComposer /></>)
+    act(() => noteEditSaved({ version: version.id, n: version.n }))
+    const receipt = getByTestId('view-model-notice-block')
+    expect(getAllByTestId('view-model-notice-block')).toEqual([receipt])
+    expect(getByTestId('view-chat-scroll')).toContainElement(receipt)
+    const latest = getByTestId('view-chat-latest')
+    follows(latest, receipt)
+    const said = latest.querySelector('[data-view$=".said"]')
+    expect(said?.textContent).toBe(edited.chat.at(-1)!.said)
+    const review = within(receipt).getByRole('button', { name: 'Review', exact: true })
+    expect(review).toHaveAttribute('aria-expanded', 'false')
+    review.focus()
+    fireEvent.click(review)
+    const changes = within(receipt).getByTestId('view-changes')
+    expect(within(receipt).getByTestId('core-compare-since')).toBeVisible()
+    changes.focus()
+    fireEvent.keyDown(changes, { key: 'Escape' })
+    expect(review).toHaveFocus()
+    expect(review).toHaveAttribute('aria-expanded', 'false')
+    expect(queryByTestId('view-changes')).toBeNull()
+    expect(queryByTestId('core-compare-since')).toBeNull()
+
+    const dismiss = within(receipt).getByRole('button', { name: 'Dismiss this note' })
+    dismiss.focus()
+    fireEvent.click(dismiss)
+    expect(getByRole('textbox', { name: 'Message Olumi' })).toHaveFocus()
+    expect(queryByTestId('view-model-notice-block')).toBeNull()
+    act(() => show({ ...view }))
+    expect(queryByTestId('view-model-notice-block')).toBeNull()
+    expect(posts).toEqual([])
   })
 
   // Growth can land on an existing turn, without a new job (pre-screen 4b92d394 row 15).

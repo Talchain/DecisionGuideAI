@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, it, vi } from 'vitest'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View } from '../../../client'
+import { noteEditSaved, useModelNotice } from '../../../notice'
 import { useViewStore } from '../../../store'
 import { Proposal, REVIEW_LABEL, ViewChat } from '../../../ViewChat'
 import { BadgeCount } from '../../detailed/marks'
@@ -23,19 +24,21 @@ const review = { changes, groups: null, turn: first.id }
 const reviewed = (served: unknown = review, id = version.id) => ({ ...version, id, review: served as NonNullable<View['version']>['review'] })
 const withReview = { ...saved, proposal: null, version: reviewed() }
 
-function show(view: View = withReview) {
+function show(view: View = withReview, receipt = true) {
   useViewStore.setState({ uuid: '00000000-0000-4000-8000-000000000001', sid: view.id, view, status: 'ready', error: null, stale: false, at: null })
+  if (receipt && view.version !== null) noteEditSaved({ version: view.version.id, n: view.version.n })
   return render(<ViewChat />)
 }
 
 function openList() {
-  fireEvent.click(screen.getByTestId('view-chat-foot-version'))
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
   fireEvent.click(screen.getByTestId('view-version-review-toggle'))
   return screen.getByTestId('view-changes')
 }
 
 afterEach(() => {
   cleanup()
+  useModelNotice.setState({ notice: null })
   proposalAsk.useProposalAsk.setState(proposalAsk.useProposalAsk.getInitialState())
   const ask = proposalAsk.useVersionAsk
   ask?.setState(ask.getInitialState())
@@ -43,7 +46,7 @@ afterEach(() => {
   useUIStore.setState(useUIStore.getInitialState())
 })
 
-it('opens the saved version foot source and keeps unresolved lines verbatim, with their detail and Olumi mark', () => {
+it('opens Review from the receipt and keeps unresolved lines verbatim, with their detail and Olumi mark', () => {
   show()
   const foot = screen.getByTestId('view-chat-foot-version')
   const row = screen.getByTestId('view-version-review')
@@ -52,15 +55,21 @@ it('opens the saved version foot source and keeps unresolved lines verbatim, wit
   expect(foot.textContent).toBe(String(version.n))
   expect(foot).toHaveAttribute('aria-expanded', 'false')
   expect(row).toHaveAttribute('data-open', 'false')
-  expect(row.querySelector('[data-view="version.label"]')?.textContent).toBe(version.label)
   expect(screen.queryByTestId('view-changes')).toBeNull()
 
   fireEvent.click(foot)
   expect(foot).toHaveAttribute('aria-expanded', 'true')
-  const toggle = within(row).getByTestId('view-version-review-toggle')
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+  const receipt = screen.getByTestId('view-model-notice-block')
+  expect(screen.getByTestId('view-chat-pinned').querySelector('[data-view="version.label"]')?.textContent).toBe(version.label)
+  expect(within(screen.getByTestId('view-chat-pinned')).queryByRole('button', { name: REVIEW_LABEL })).toBeNull()
+  expect(screen.queryByTestId('view-changes')).toBeNull()
+  const toggle = within(receipt).getByTestId('view-version-review-toggle')
   expect(toggle).toHaveAccessibleName(REVIEW_LABEL)
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(toggle)
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+  expect(row.querySelector('[data-view="version.label"]')?.textContent).toBe(version.label)
   expect(row).toHaveAttribute('data-open', 'true')
   const list = within(row).getByTestId('view-changes')
   const lines = changes.map((change) => list.querySelector(`[data-change="${change.top ? 'top' : 'rec'}:${change.id}"]`))
@@ -104,34 +113,23 @@ it('reads the saved list without any proposal or approval controls', () => {
   expect(screen.getByTestId('view-version-review').querySelector('[data-testid="check-first"]')).toBeNull()
 })
 
-it('opens the list from the matching answered turn and ignores a stale Review press or an absent turn', () => {
+it('opens the list from the receipt and ignores a stale Review press after a replacement or pending proposal', () => {
   useUIStore.setState({ activeOutputTab: 'results' })
   const view = { ...withReview, chat: [first, { ...first, id: first.id + 1 }] }
-  const { unmount } = show(view)
-  const button = screen.getByTestId('view-chat-reply-review')
+  show(view)
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+  const receipt = screen.getByTestId('view-model-notice-block')
+  const button = within(receipt).getByTestId('view-version-review-toggle')
   expect(button).toHaveAccessibleName(REVIEW_LABEL)
-  expect(button.closest('[data-view-turn]')).toHaveAttribute('data-view-turn', 'chat.0')
-  // CHANGED BY DESIGN (P0): the saved version's Review icon sits in the facts row.
-  expect(button.closest('[data-testid="view-reply-tools"]')).not.toBeNull()
+  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
+  expect(screen.getAllByRole('button', { name: REVIEW_LABEL })).toEqual([button])
   expect(button.querySelector('svg')).not.toBeNull()
   fireEvent.click(button)
-  expect(useUIStore.getState().activeOutputTab).toBe('olumi')
-  expect(screen.getByTestId('view-chat-foot-version')).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByTestId('view-changes')).toBeVisible()
+  expect(useUIStore.getState().activeOutputTab).toBe('results')
+  expect(screen.getByTestId('view-chat-foot-version')).toHaveAttribute('aria-expanded', 'false')
+  expect(within(receipt).getByTestId('view-changes')).toBeVisible()
   expect(proposalAsk.useVersionAsk.getState().id).toBeNull()
-
-  unmount()
-  useViewStore.setState({ view })
-  expect(proposalAsk.askVersionReview(version.id)).toBe(true)
-  show(view)
-  expect(screen.getByTestId('view-changes')).toBeVisible()
-  expect(proposalAsk.useVersionAsk.getState().id).toBeNull()
-
-  act(() => useViewStore.setState({ view: { ...view, version: reviewed({ changes, groups: null }) } }))
-  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
-  expect(screen.getByTestId('view-chat-foot-version')).toBeVisible()
-  act(() => useViewStore.setState({ view: { ...view, chat: [{ ...first, answer: null }, view.chat[1]!] } }))
-  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
+  fireEvent.click(button)
 
   const newer = { ...reviewed({ ...review, changes: [...changes].reverse() }, version.id + 1), label: 'version 2' }
   for (const replacement of [{ ...view, version: newer }, { ...view, proposal: pending.proposal }]) {
@@ -139,13 +137,14 @@ it('opens the list from the matching answered turn and ignores a stale Review pr
       useViewStore.setState({ view })
       useUIStore.setState({ activeOutputTab: 'results' })
     })
-    const staleChip = screen.getByTestId('view-chat-reply-review')
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    const staleChip = screen.getByTestId('view-version-review-toggle')
     const versionAsk = proposalAsk.useVersionAsk.getState()
     const heldAsk = proposalAsk.useProposalAsk.getState()
     const ui = useUIStore.getState()
     act(() => {
       useViewStore.setState({ view: replacement })
-      expect(screen.getByTestId('view-chat-reply-review')).toBe(staleChip)
+      expect(screen.getByTestId('view-version-review-toggle')).toBe(staleChip)
       staleChip.click()
       expect(proposalAsk.useVersionAsk.getState()).toBe(versionAsk)
       expect(proposalAsk.useProposalAsk.getState()).toBe(heldAsk)
@@ -153,11 +152,38 @@ it('opens the list from the matching answered turn and ignores a stale Review pr
     })
     expect(useUIStore.getState().activeOutputTab).toBe('results')
     expect(screen.queryByTestId('view-changes')).toBeNull()
+    expect(screen.queryByTestId('view-version-review-toggle')).toBeNull()
     if (replacement.proposal === null) {
       expect(screen.getByTestId('view-chat-foot-version')).toHaveAccessibleName(newer.label)
       expect(screen.getByTestId('view-version-review')).toHaveAttribute('data-open', 'false')
     }
   }
+})
+
+it('keeps the explicit canvas review reachable on a fresh mount', () => {
+  useViewStore.setState({ view: withReview })
+  expect(proposalAsk.askVersionReview(version.id)).toBe(true)
+  show(withReview, false)
+  expect(screen.getByTestId('view-changes')).toBeVisible()
+  expect(screen.getByTestId('view-version-review')).toHaveFocus()
+  expect(screen.queryByTestId('view-model-notice-block')).toBeNull()
+  expect(screen.getByTestId('view-chat-foot-version')).toHaveAttribute('aria-expanded', 'false')
+  expect(proposalAsk.useVersionAsk.getState().id).toBeNull()
+})
+
+it('waits for matching saved details and works for edits without a linked answered turn', () => {
+  show({ ...withReview, version: reviewed(null) })
+  const receipt = screen.getByTestId('view-model-notice-block')
+  expect(receipt).toHaveTextContent(`Version ${version.n} saved`)
+  expect(screen.queryByTestId('view-version-review-toggle')).toBeNull()
+  act(() => useViewStore.setState({ view: { ...withReview, version: reviewed({ changes, groups: null }, version.id + 1) } }))
+  expect(screen.queryByTestId('view-version-review-toggle')).toBeNull()
+  act(() => useViewStore.setState({ view: { ...withReview, chat: [{ ...first, answer: null }], version: reviewed({ changes, groups: null }) } }))
+  expect(screen.getByTestId('view-model-notice-block')).toBe(receipt)
+  expect(within(receipt).getAllByRole('button', { name: REVIEW_LABEL })).toHaveLength(1)
+  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
+  expect(screen.queryByTestId('view-changes')).toBeNull()
+  expect(openList()).toBeVisible()
 })
 
 it('gives a pending proposal the only review chip, row and controls', async () => {
@@ -166,12 +192,16 @@ it('gives a pending proposal the only review chip, row and controls', async () =
   const view = { ...withReview, chat: [first, proposalTurn] }
   show(view)
   expect(screen.getByTestId('view-chat-foot-version')).toBeInTheDocument()
-  expect(screen.getByTestId('view-chat-reply-review').closest('[data-view-turn]')).toHaveAttribute('data-view-turn', 'chat.0')
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+  expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
+  expect(within(screen.getByTestId('view-model-notice-block')).getByTestId('view-version-review-toggle')).toBeVisible()
 
   act(() => useViewStore.setState({ view: { ...view, proposal } }))
   await waitFor(() => expect(screen.getByTestId('view-chat-foot-proposal')).toBeInTheDocument())
   expect(screen.queryByTestId('view-chat-foot-version')).toBeNull()
-  expect(screen.queryByTestId('view-version-review')).toBeNull()
+  // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+  expect(screen.queryByTestId('view-version-review-toggle')).toBeNull()
+  expect(screen.queryByTestId('view-changes')).toBeNull()
   const chip = screen.getByTestId('view-chat-reply-review')
   expect(chip.closest('[data-view-turn]')).toHaveAttribute('data-view-turn', 'chat.1')
   fireEvent.click(chip)
@@ -198,7 +228,9 @@ it('omits the saved review for absent, null, empty, and v2-shaped versions', () 
   for (const view of unsupported) {
     act(() => useViewStore.setState({ view: view as View }))
     expect(screen.queryByTestId('view-chat-foot-version')).toBeNull()
-    expect(screen.queryByTestId('view-version-review')).toBeNull()
+    // CHANGED BY DESIGN (P3 save receipt, Paul 3 Dec plan; board Panel-4-version-saved.dc.html: 22)
+    expect(screen.queryByTestId('view-version-review-toggle')).toBeNull()
+    expect(screen.queryByTestId('view-changes')).toBeNull()
     expect(screen.queryByTestId('view-chat-reply-review')).toBeNull()
   }
 })
