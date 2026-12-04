@@ -312,7 +312,7 @@ export const ICONS = {
   'link-raises': e(ArrowUpRight, 'Increases', '--text-light', 'icon-only', 'kind'),
   'link-lowers': e(ArrowDownRight, 'Decreases', '--text-light', 'icon-only', 'kind'),
   'link-depends': e(Shuffle, 'Direction not settled', '--text-light', 'icon-only', 'kind'),
-  'link-disputed': e(MessagesSquare, 'Direction not settled', '--text-light', 'icon-only', 'kind'),
+  'link-disputed': e(MessagesSquare, 'Disputed: it is not settled which way this link works', '--text-light', 'icon-only', 'kind'),
   'link-unknown': e(BadgeHelp, 'Direction not settled', '--text-light', 'icon-only', 'kind'),
   'link-none': e(Equal, 'No effect', '--text-light', 'icon-only', 'kind'),
   /* cards ids */

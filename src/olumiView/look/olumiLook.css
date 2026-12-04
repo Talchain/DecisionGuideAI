@@ -718,6 +718,22 @@ button.ok-team-quiet[aria-disabled='true'] { cursor: not-allowed; text-decoratio
 .olumi-look .ok-key-dotted { stroke-dasharray: 0.1 6; stroke-linecap: round; }
 .olumi-look .ok-key-underlay { overflow: visible; }
 
+.olumi-look .react-flow__edge .react-flow__edge-path.ok-link-line.ok-link-disputed { stroke-width: 3px; }
+.olumi-look .ok-link-disputed-chip,
+.ok-link-disputed-sample .ok-link-disputed-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 1px solid var(--text-header);
+  border-radius: var(--radius-control);
+  background: var(--bg-panel);
+  color: var(--text-header);
+}
+.olumi-look .ok-link-disputed-chip.ok-link-mark svg { width: calc(14px * var(--canvas-label-scale, 1)); height: calc(14px * var(--canvas-label-scale, 1)); }
+.ok-link-disputed-sample { display: inline-grid; place-items: center; }
+.ok-link-disputed-sample > * { grid-area: 1 / 1; }
+
 /* Scale charts keep their original track, marks and labels. Only their measured values come from React. */
 .ok-scale { font-size: calc(12px * var(--o-s, 1)); color: var(--text-light); }
 .ok-check-figure-mark { color: var(--info); }
