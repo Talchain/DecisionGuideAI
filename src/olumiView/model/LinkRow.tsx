@@ -6,6 +6,7 @@
  * `linkRowOf` (what it joins); its View paths stay core's (`links.<i>…`).
  */
 import { chipTextChrome } from '../../styles/controls'
+import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
@@ -21,6 +22,7 @@ import { linkEndPath } from './targets'
 
 export function LinkRow({ model, link, i, row, from, to }: { model: ViewModel; link: ViewLink; i: number; row: string; from: string; to: string }) {
   const W = useModelWords()!
+  const lineGap = isOlumiCoreLane() ? 'mt-1' : 'mt-0.5'
   const expert = useModelTab((s) => s.expert)
   const open = useModelTab((s) => s.open === row)
   const editing = useModelTab((s) => (s.editing?.row === row && s.editing.what === 'figure' ? s.editing : null))
@@ -44,10 +46,10 @@ export function LinkRow({ model, link, i, row, from, to }: { model: ViewModel; l
             {link.label !== '' ? <span className="text-text-light">{' '}<span data-view={`links.${i}.label`}>{link.label}</span></span> : null}
           </button>
           {(expert || open) && link.effect != null ? (
-            <Hover words={link.effect.title} className={`${lookType.meta} mt-0.5 block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{link.effect.text}</Hover>
+            <Hover words={link.effect.title} className={`${lookType.meta} ${lineGap} block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{link.effect.text}</Hover>
           ) : null}
           {receipt === null ? null : (
-            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
+            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} ${lineGap} block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
               data-model-saved={receipt.tone === 'saved' ? row : undefined} data-model-failed={receipt.tone === 'failed' ? row : undefined}>{receipt.words}</span>
           )}
         </span>

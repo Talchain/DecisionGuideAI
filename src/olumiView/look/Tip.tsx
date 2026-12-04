@@ -58,7 +58,7 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
     : `rounded-sm border border-panel-border bg-panel shadow-1 ${stacked ? `flex flex-col p-3 ${spacing === 'list' ? 'gap-2' : 'gap-3'}` : 'px-2 py-1'}`
   return (
     <div ref={el} id={id} role="tooltip" data-view={at} data-testid="lane-tip" data-olumi-look-portal={lane ? '' : undefined} className={`${lane ? LOOK_TIP_CLASS : TIP_CLASS} ${shell}`}>
-      <span data-tip-title="" data-view={lines?.[0]?.at} className={[body === '' ? '' : lane ? `ok-tip-title ${lookType.heading}` : 'ok-tip-title', icon ? 'flex items-start gap-1.5' : ''].filter(Boolean).join(' ')}>
+      <span data-tip-title="" data-view={lines?.[0]?.at} className={[body === '' ? '' : lane ? `ok-tip-title ${lookType.heading}` : 'ok-tip-title', icon ? (lane ? 'flex items-start gap-2' : 'flex items-start gap-1.5') : ''].filter(Boolean).join(' ')}>
         {icon ? <><span className="shrink-0">{icon}</span><span className="min-w-0">{head}</span></> : head}
       </span>
       {body === '' ? null : <>{'\n'}<span data-tip-body="" className={stacked ? `flex flex-col ${lane ? 'gap-2' : 'gap-3'}` : undefined}>

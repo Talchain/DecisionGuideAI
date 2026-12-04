@@ -85,7 +85,7 @@ function Examined({ x, model, view }: { x: Examination; model: ViewModel; view: 
   const press = `${chipTextChrome} ${lookType.controlCompact} text-left text-text-body hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
   return (
     <li className="space-y-1 px-1 py-1.5" data-examined={x.id} data-examined-question={x.question_id}>
-      <p className={`${lookType.body} m-0 flex items-start gap-2 text-text-header`}><OkIcon id="olumi-mark" size={14} className="mt-0.5" decorative /><span className="min-w-0 flex-1 break-words" data-testid="reasoning-examined-question">{x.question}</span></p>
+      <p className={`${lookType.body} m-0 flex items-start gap-2 text-text-header`}><OkIcon id="olumi-mark" size={14} className="h-5" decorative /><span className="min-w-0 flex-1 break-words" data-testid="reasoning-examined-question">{x.question}</span></p>
       {/* The source turn's own version and status (core's words), for the whole examination: the finding and the binding alike, card or no card. */}
       {turn === undefined ? null : <p className={`${lookType.meta} m-0 pl-6 text-text-light`} data-testid="reasoning-examined-source">{turn.version}{turn.status == null ? '' : ` · ${turn.status}`}</p>}
       <p className={`${lookType.meta} m-0 break-words pl-6 text-text-body`} data-testid="reasoning-examined-supplied"><span className="text-text-light">{ANSWER_WORDS.supplied}: </span>{x.supplied.by === '' ? null : `${x.supplied.by}: `}{x.supplied.text}</p>

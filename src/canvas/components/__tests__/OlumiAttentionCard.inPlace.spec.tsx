@@ -4,7 +4,7 @@
  * dock by standing on the card's left when the right would run under it.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { OlumiAttentionCard, OLUMI_ATTENTION_CARD_TESTID, attentionCardSpot } from '../OlumiAttentionCard'
 import { useCanvasStore } from '../../store'
 import type { OlumiAttentionNote } from '../../utils/olumiAttention'
@@ -30,7 +30,7 @@ function hold(note: OlumiAttentionNote, x = 0) {
 }
 const card = () => screen.getByTestId(OLUMI_ATTENTION_CARD_TESTID)
 
-afterEach(() => { cleanup(); dock.inset = 0; asked.calls.length = 0; asked.result = 'sent'; useCanvasStore.setState({ olumiAttention: null }) })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); dock.inset = 0; asked.calls.length = 0; asked.result = 'sent'; useCanvasStore.setState({ olumiAttention: null }) })
 
 describe('Olumi’s note on the model', () => {
   it('a note with no move is labelled as Olumi’s, never given a move nobody chose', () => {
@@ -118,6 +118,28 @@ describe('Olumi’s note on the model', () => {
     expect(screen.getByTestId('olumi-attention-card-stale').getAttribute('title')).toBe('The model has changed since Olumi said this.')
     expect(screen.queryByTestId('olumi-attention-card-move')).toBeNull()
     useCanvasStore.setState({ lastServerGraphHash: null } as never)
+  })
+
+  it('uses the light Tip for live note controls on the lane', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+    hold({ move: 'challenge', body: 'Which currency is the funding in?' })
+    render(<OlumiAttentionCard />)
+    await waitFor(() => expect(card()).toBeVisible())
+    const mark = card().querySelector('[data-icon="olumi-brand-mark"]')!.parentElement!
+    const chip = screen.getByTestId('olumi-attention-card-move')
+    const send = screen.getByRole('button', { name: 'Send your answer to Olumi' })
+    const close = screen.getByRole('button', { name: 'Dismiss' })
+    for (const element of [mark, chip, send, close]) expect(element.hasAttribute('title')).toBe(false)
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+    expect(close.querySelector('svg.lucide-x')).not.toBeNull()
+    expect(close.className).not.toContain('focus-visible:ring-info')
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Challenge'))
+    fireEvent.pointerLeave(chip, { pointerType: 'mouse' })
+    act(() => useCanvasStore.setState({ lastServerGraphHash: 'now', olumiAttention: { ...useCanvasStore.getState().olumiAttention!, modelVersion: 'then' } }))
+    expect(screen.getByTestId('olumi-attention-card-stale').hasAttribute('title')).toBe(false)
+    useCanvasStore.setState({ lastServerGraphHash: null })
   })
 
   it('⭐ stale: the note’s words turn grey (vision spec §2c "Stale"); CONTRAST: a current note keeps body ink', () => {

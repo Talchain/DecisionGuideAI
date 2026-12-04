@@ -173,8 +173,8 @@ function ChangedChips({ n, cards, onDone }: { n: number; cards: readonly Changed
   )
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }): JSX.Element {
-  return <section className="flex min-w-0 flex-col gap-2" data-testid={`journey-${id}`} aria-label={title}><p className={HEAD}>{title}</p>{children}</section>
+function Section({ id, heading, children }: { id: string; heading: string; children: ReactNode }): JSX.Element {
+  return <section className="flex min-w-0 flex-col gap-2" data-testid={`journey-${id}`} aria-label={heading}><p className={HEAD}>{heading}</p>{children}</section>
 }
 
 export function JourneyRecord({ view, at, onDone }: { view: View; at: number | null; onDone?: () => void }): JSX.Element | null {
@@ -199,7 +199,7 @@ export function JourneyRecord({ view, at, onDone }: { view: View; at: number | n
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-4" data-testid="journey-record">
       {j.moved !== null && (
-        <Section id="moved" title={W.moved}>
+        <Section id="moved" heading={W.moved}>
           <p className={META}>{j.moved.heading} · {j.moved.from} → {j.moved.to}</p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">{j.moved.rows.map((m) => <MovedRow key={m.key} m={m} />)}</ul>
           {j.moved.sole !== null && (
@@ -209,7 +209,7 @@ export function JourneyRecord({ view, at, onDone }: { view: View; at: number | n
       )}
       {j.changed !== null && <ChangedChips n={j.changed.n} cards={j.changed.cards} onDone={onDone} />}
       {(j.open.length > 0 || j.next !== null) && (
-        <Section id="open" title={W.open}>
+        <Section id="open" heading={W.open}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {j.open.map((o) => (
               <li key={o.key} className="min-w-0">
@@ -224,7 +224,7 @@ export function JourneyRecord({ view, at, onDone }: { view: View; at: number | n
         </Section>
       )}
       {j.commitments.length > 0 && (
-        <Section id="commitments" title={W.commitments}>
+        <Section id="commitments" heading={W.commitments}>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {j.commitments.map((k) => (
               <li key={k.key} className="min-w-0 border-l border-panel-border pl-3">
@@ -255,17 +255,17 @@ export function JourneyRecord({ view, at, onDone }: { view: View; at: number | n
           </button>
           {history && (
             <div className="flex min-w-0 flex-col gap-3" data-testid="journey-history">
-              {h.evidence.length > 0 && <Section id="h-evidence" title={W.evidence}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.evidence.map((e) => (
+              {h.evidence.length > 0 && <Section id="h-evidence" heading={W.evidence}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.evidence.map((e) => (
                 <li key={e.key} className="min-w-0"><Press id={e.key} press={e.press} onDone={onDone}>
                   <p className={BODY}>{e.by} <span className="text-text-light">· {journeyWhen(e.at)} · {e.considered ? W.considered : W.notYet}</span></p>
                   <p className={`${META} ${WORDS}`}>{e.text}</p><p className={META}>{e.stance}</p>
                 </Press></li>))}</ul></Section>}
-              {h.dissent.length > 0 && <Section id="h-dissent" title={W.dissent}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.dissent.map((d) => (
+              {h.dissent.length > 0 && <Section id="h-dissent" heading={W.dissent}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.dissent.map((d) => (
                 <li key={d.key} className="min-w-0"><Press id={d.key} press={d.press} onDone={onDone}>
                   <p className={BODY}>{d.holder} <span className="text-text-light">· {journeyWhen(d.at)}</span></p>
                   <p className={`${META} ${WORDS}`}>{d.words}</p>{d.tell !== null && <p className={`${META} ${WORDS}`}>{W.tell} {d.tell}</p>}
                 </Press></li>))}</ul></Section>}
-              {h.kept.length > 0 && <Section id="h-kept" title={W.kept}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.kept.map((k) => (
+              {h.kept.length > 0 && <Section id="h-kept" heading={W.kept}><ul className="m-0 flex list-none flex-col gap-2 p-0">{h.kept.map((k) => (
                 <li key={k.key} className="min-w-0"><Press id={k.key} press={k.press} onDone={onDone}>
                   <p className={`${BODY} ${WORDS}`}><span className="text-info">{k.text}</span></p>
                   <p className={META}>{W.keptBy(k.name)} · {journeyWhen(k.at)}</p>

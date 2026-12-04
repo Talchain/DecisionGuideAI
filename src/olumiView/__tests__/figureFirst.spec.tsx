@@ -5,7 +5,7 @@
  * read from a scripted olumi-core (wip/r16-estimate-first 53e7ffe, the "rich" model, no AI calls): Ana's View with the offer, her blind
  * entry, her View after giving "1 to 2" (`given-range`), Cy's after giving "2" (`given-point`), Ben's show answer and his View after it.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
@@ -69,6 +69,7 @@ const type = (c: HTMLElement, typed: string, text: string) => {
 beforeEach(() => { posts = []; gets = []; UUID = `00000000-0000-4000-8000-3656cf1e21c1:${++row}` })
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
   setTeamFetch(null)
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none', stale: false, at: null })
   useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null })
@@ -84,6 +85,37 @@ describe('the entry: core\'s blind entry, opened from the menu', () => {
     await openEntry(c)
     expect(gets).toEqual([FF_PATH])
     expect(posts).toEqual([])
+  })
+
+  it('closes the figure Sheet on Escape, returns to the menu opener and keeps the draft', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    core(() => OFFER)
+    show(OFFER)
+    const c = renderTab()
+    const panel = await openEntry(c)
+    expect(panel.classList.contains('border-panel-border')).toBe(true)
+    type(c, '1 to 2', 'My own words')
+    fireEvent.keyDown(q(panel, '[data-testid="view-figure-first-typed"]')!, { key: 'Escape' })
+    expect(entryPanel(c)).toBeNull()
+    const opener = q(c, '[data-testid="view-actions-button"]')!
+    expect(document.activeElement).toBe(opener)
+    await click(opener)
+    await openEntry(c)
+    expect((q(c, '[data-testid="view-figure-first-typed"]') as HTMLInputElement).value).toBe('1 to 2')
+    expect(posts).toEqual([])
+  })
+
+  it('keeps a hidden dock’s figure Sheet open when Escape is pressed elsewhere', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    core(() => OFFER)
+    show(OFFER)
+    const { baseElement, rerender } = render(<><ViewChat dockVisible /><ViewComposer /></>)
+    await click(q(baseElement, '[data-testid="view-actions-button"]')!)
+    await openEntry(baseElement)
+    rerender(<><ViewChat dockVisible={false} /></>)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    rerender(<><ViewChat dockVisible /><ViewComposer /></>)
+    expect(entryPanel(baseElement)).not.toBeNull()
   })
 
   it('draws heading, question, feeds, ask, note and the show button exactly as core sends them', async () => {
@@ -217,6 +249,15 @@ describe('the side by side: both figures as given, on one axis, in core\'s words
     // Nothing adopted yet: no adopted row and no heading for it.
     expect(g.adopted).toBeNull()
     expect(q(drawer, '[data-ff="headings.adopted"]')).toBeNull()
+  })
+
+  it('puts the axis directly in the full-width body under the inset fold', () => {
+    show(RANGE)
+    const drawer = q(renderTab(), '[data-testid="view-figure-first-given"]')!
+    const axis = q(drawer, '[data-testid="view-figure-first-axis"]')!
+    expect(drawer.classList.contains('w-full')).toBe(true)
+    expect(drawer.classList.contains('ok-float')).toBe(true)
+    expect(axis.parentElement).toBe(q(drawer, '[data-panel-body]'))
   })
 
   it('one axis: Cy\'s single figure 2 sits exactly where Olumi\'s most likely 2 sits; Olumi\'s 1 to 3 spans both ends', () => {

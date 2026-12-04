@@ -1,3 +1,4 @@
+import { PANEL_FRAME } from '../../ds/panel/PanelSection'
 /** Supporting material stays out of the conversation: one quiet row, one bounded panel opened by a press. */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { focusDockedOlumi } from '../../../canvas/conversation/dockedOlumiFocus'
@@ -102,7 +103,7 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
 
   return <>
     {/* Keep every source mounted while folded: drafts survive switching chips, and the canvas always finds its note portal target. */}
-    <div ref={box} id={panelId} hidden={open === null} className="ok-float ok-pinned min-h-0 overflow-y-auto" data-testid="view-chat-pinned">
+    <div ref={box} id={panelId} hidden={open === null} className={`${PANEL_FRAME} ok-pinned min-h-0 overflow-y-auto`} data-testid="view-chat-pinned">
       {entries.map((source) => (
         <div key={source.id} data-foot-source={source.id} hidden={open !== source.id}
           {...(source.id === 'note' ? { [VIEW_NOTE_SLOT]: '' } : {})}>

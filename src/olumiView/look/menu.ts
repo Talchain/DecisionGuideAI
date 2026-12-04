@@ -1,3 +1,4 @@
+import { PANEL_FRAME } from '../ds/panel/PanelSection'
 import { DOCK_SELECTOR, SIDEBAR_SELECTOR, TOP_BAR_SELECTOR } from '../../canvas/utils/computeFitPadding'
 import { FOOT_CONTROLS, HEAD_CONTROLS, LENS_KEYS } from '../regions'
 import { openBoxes, regionFor } from './placeReaders'
@@ -15,8 +16,8 @@ export const MENU_SEPARATOR = 'my-1 border-t border-panel-border'
  * until someone has opened a picture of it (UI lead, 18 Nov). The two looks are named here, once, and the shared menu asks `menuLook`.
  */
 const OLDER_MENU = { shell: 'rounded-md border border-panel-border bg-panel py-2 shadow-2', row: `h-9 px-4 ${typography.panelBody}`, separator: 'mx-2 my-2' } as const
-const LANE_MENU = { shell: `ok-float ${lookType.body}`, row: MENU_ROW, separator: MENU_SEPARATOR } as const
-const PREVIOUS_LANE_MENU = { ...LANE_MENU, shell: `ok-float ${typography.viewPanelBody}` } as const
+const LANE_MENU = { shell: `${PANEL_FRAME} ${lookType.body}`, row: 'rounded-sm px-3 py-2', separator: MENU_SEPARATOR } as const
+const PREVIOUS_LANE_MENU = { ...LANE_MENU, row: MENU_ROW, shell: `ok-float ${typography.viewPanelBody}` } as const
 export const menuLook = (lane: boolean, newLookType = lane): { readonly shell: string; readonly row: string; readonly separator: string } => (lane ? (newLookType ? LANE_MENU : PREVIOUS_LANE_MENU) : OLDER_MENU)
 
 /** Free space beside the chrome, using the canvas's measured regions. */

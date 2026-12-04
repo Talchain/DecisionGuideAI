@@ -33,6 +33,27 @@ describe('shared panel parts', () => {
     expectTracks(2)
   })
 
+  it('uses one lane inset, a 16px section stack, a 4px header gap and 8px body gaps', () => {
+    const { getByTestId } = render(
+      <PanelTool lane testId="lane-tool">
+        <PanelSection lane heading="Factors" count={2} action={<button>Close</button>} foot={<p>Source</p>} data-testid="lane-section">
+          <p>Demand</p><p>Capacity</p>
+        </PanelSection>
+        <PanelSection lane data-testid="lane-section-two">Evidence</PanelSection>
+      </PanelTool>,
+    )
+    const tool = getByTestId('lane-tool')
+    const section = getByTestId('lane-section')
+    expect(tool).toHaveClass('p-3', 'gap-4')
+    expect(section).toHaveClass('gap-1', 'w-full')
+    expect(section).not.toHaveClass('p-3')
+    expect(section.querySelector('[data-panel-header]')).toContainElement(screen.getByRole('button', { name: 'Close' }))
+    expect(section.querySelector('[data-panel-body]')).toHaveClass('gap-2')
+    expect(section.querySelector('[data-panel-body]')?.children).toHaveLength(2)
+    expect(section.querySelector('[data-panel-foot]')).toHaveTextContent('Source')
+    expect(getByTestId('lane-section-two').querySelector('[data-panel-header]')).toBeNull()
+  })
+
   it('renders the tool header only when a slot is supplied', () => {
     const { container, rerender } = render(<PanelTool><p>Model factors</p></PanelTool>)
     const tool = container.querySelector('[data-ds="panel-tool"]')!

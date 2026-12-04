@@ -14,6 +14,7 @@ import { chipTextChrome } from '../../styles/controls'
 import { useId, useState, type ComponentType, type ReactNode } from 'react'
 import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS, icon } from '../../components/results/analysisNew/panelSurfaces'
+import { PanelSection } from '../ds/panel'
 import { Hover } from '../look/Hover'
 import { FoldChevron } from '../look/FoldChevron'
 
@@ -62,15 +63,16 @@ export function Door({ label, labelAt, count, testId, children }: { label: strin
   const [open, setOpen] = useState(false)
   const region = useId()
   return (
-    <section aria-label={label} data-testid={`view-reasoning-${testId}`} data-disclosure={open ? 'open' : 'closed'}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={open ? region : undefined} data-testid={`view-reasoning-${testId}-toggle`}
+    <PanelSection lane aria-label={label} data-testid={`view-reasoning-${testId}`} data-disclosure={open ? 'open' : 'closed'}
+      heading={<button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={open ? region : undefined} data-testid={`view-reasoning-${testId}-toggle`}
         className={`${chipTextChrome} ${lookType.controlCompact} ${ACTION_FOCUS} inline-flex items-center gap-2 text-left text-text-body hover:text-text-header`}>
         <FoldChevron open={open} className="text-text-light" />
         <span data-view={labelAt}>{label}</span>
         <Count n={count} />
-      </button>
-      {open ? <div id={region} className="mt-1" data-testid={`view-reasoning-${testId}-region`}>{children}</div> : null}
-    </section>
+      </button>}
+      bodyProps={open ? { id: region, 'data-testid': `view-reasoning-${testId}-region` } : { hidden: true }}>
+      {open ? children : null}
+    </PanelSection>
   )
 }
 

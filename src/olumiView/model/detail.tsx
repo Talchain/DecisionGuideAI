@@ -1,3 +1,4 @@
+import { PanelSection } from '../ds/panel'
 /**
  * ONE PRESS AWAY: A ROW'S DETAIL, AND THE HELD-CHANGE NOTICE (Paul 7 Nov: the advanced detail "toggled off with an expert view or in
  * progressive disclosure"). The crafted tab's detail region (legacy `ModelDetailRegion.tsx`), in its order and rendered only where it has
@@ -30,8 +31,9 @@ const SECTION = `${lookType.meta} m-0 mb-1 text-text-light`
 /** A registry icon beside words, in the quiet grey (decorative: the words beside it are its name, and a button around it is the one keyboard stop). */
 const icon = (id: IconId): ReactNode => <OkIcon id={id} size={14} decorative inherit className="flex-none text-text-light" />
 
-function Section({ title, children, at }: { title: string; children: ReactNode; at: string }) {
-  return <section aria-label={title} data-model-detail-section={at}><h4 className={SECTION}>{title}</h4>{children}</section>
+function Section({ heading, children, at }: { heading: string; children: ReactNode; at: string }) {
+  if (isOlumiCoreLane()) return <PanelSection lane headingLevel="h4" heading={heading || null} aria-label={heading} data-model-detail-section={at}>{children}</PanelSection>
+  return <section aria-label={heading} data-model-detail-section={at}><h4 className={SECTION}>{heading}</h4>{children}</section>
 }
 
 /** A detail action, as the crafted tab's group actions were: a quiet text action with its icon, never a boxed chip. A label that is a
@@ -57,12 +59,12 @@ function Whose({ card, expert, keyEntries }: { card: ViewCard; expert: boolean; 
     : a?.by === 'brief' ? icon('brief')
       : glyph === null ? null : <span aria-hidden="true" className="w-3.5 flex-none text-center text-text-light">{glyph}</span>
   return (
-    <Section title={W.whose} at="whose">
+    <Section heading={W.whose} at="whose">
       <p className="m-0 flex items-baseline gap-1.5 text-text-body">
         {mark}
         {a === null ? <span data-view={`${card.id}.olumi.title`}>{card.olumi!.title}</span> : <span data-view={`${card.id}.author.text`}>{a.text}</span>}
       </p>
-      {expert && a !== null && a.title !== '' ? <p className={`${lookType.meta} m-0 mt-0.5 break-words pl-5 text-text-light`} data-view={`${card.id}.author.title`}>{a.title}</p> : null}
+      {expert && a !== null && a.title !== '' ? <p className={`${lookType.meta} m-0 ${isOlumiCoreLane() ? '' : 'mt-0.5'} break-words pl-5 text-text-light`} data-view={`${card.id}.author.title`}>{a.title}</p> : null}
     </Section>
   )
 }
@@ -74,8 +76,8 @@ function Links({ model, card, expert }: { model: ViewModel; card: ViewCard; expe
   const lines = linksOf(model, card.id)
   if (lines.length === 0) return null
   return (
-    <Section title={W.links} at="links">
-      <ul className="m-0 list-none space-y-0.5 p-0">
+    <Section heading={W.links} at="links">
+      <ul className={`m-0 list-none p-0 ${isOlumiCoreLane() ? 'space-y-2' : 'space-y-0.5'}`}>
         {lines.map(({ l, i }) => {
           const out = l.from === card.id, other = out ? l.to : l.from
           return (
@@ -104,22 +106,23 @@ function Science({ card }: { card: ViewCard }) {
   const W = useModelWords()!
   if (card.driver === null) return null
   return (
-    <Section title={W.whatWouldChange} at="science">
+    <Section heading={W.whatWouldChange} at="science">
       <Hover as="p" words={card.driver.title} className={`${lookType.meta} m-0 break-words text-text-body`} data-view={`${card.id}.driver.text`}>{card.driver.text}</Hover>
     </Section>
   )
 }
 
 export function CardDetail({ model, card }: { model: ViewModel; card: ViewCard }) {
+  const lane = isOlumiCoreLane()
   const W = useModelWords()!
   const expert = useModelTab((s) => s.expert)
   const { base } = useModelEdit()
   const canEdit = base !== null
   const target = canEdit ? targetCardOf(model, card) : null
   return (
-    <div id={`model-detail-${card.id}`} role="region" aria-label={card.heading} className="mb-2 ml-8 mr-2 mt-0.5 space-y-2.5" data-model-detail={card.id}
+    <div id={`model-detail-${card.id}`} role="region" aria-label={card.heading} className={`mb-2 ml-8 mr-2 ${lane ? 'mt-1 space-y-4' : 'mt-0.5 space-y-2.5'}`} data-model-detail={card.id}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); useModelTab.getState().close(card.id) } }}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5" data-model-actions={card.id}>
+      <div className={`flex flex-wrap items-center gap-x-3 ${lane ? 'gap-y-1' : 'gap-y-0.5'}`} data-model-actions={card.id}>
         {canEdit && card.figure?.edit != null ? <Action at="figure" icon={icon('edit')} label={W.changeFigure} onPress={() => openEditor({ row: card.id, what: 'figure', quantity: card.id })} /> : null}
         {target === null ? null : <Action at="target" icon={icon('edit')} label={card.family === 'limit' ? W.changeLimit : W.changeTarget} onPress={() => openEditor({ row: card.id, what: 'figure', quantity: target.id })} />}
         {canEdit && (!isOlumiCoreLane() || canRenameCard(card)) ? <Action at="rename" icon={icon('model-rename')} label={W.rename} onPress={() => openEditor({ row: card.id, what: 'rename' }, card.heading)} /> : null}
@@ -147,7 +150,7 @@ export function LinkDetail({ model, link, row }: { model: ViewModel; link: ViewL
   return (
     <div id={`model-detail-${row}`} role="region" aria-label={`${linkEndHeading(model, link.from)} → ${linkEndHeading(model, link.to)}`} className="mb-2 ml-8 mr-2 mt-1 space-y-3" data-model-detail={row}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); useModelTab.getState().close(row) } }}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5" data-model-actions={row}>
+      <div className={`flex flex-wrap items-center gap-x-3 ${lane ? 'gap-y-1' : 'gap-y-0.5'}`} data-model-actions={row}>
         {strength === null ? null : <Action at="strength" icon={icon('edit')} label={W.changeStrength} onPress={() => {
           if (lane) {
             const current = useViewStore.getState().view?.model

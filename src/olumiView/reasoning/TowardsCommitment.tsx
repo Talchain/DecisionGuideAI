@@ -1,3 +1,4 @@
+import { PanelSection } from '../ds/panel'
 /**
  * Towards commitment (Reasoning, Paul 18 Nov: Reasoning holds the move from uncertainty to commitment; reworked after the Codex critique,
  * overnight/analysis/REASONING-CRITIQUE.md). The tab's last section, in three parts, then one press:
@@ -40,7 +41,6 @@ export const COMMITMENT_WORDS = {
   happened: 'What happened',
 } as const
 
-const H = `${lookType.heading} m-0 text-text-header`
 const SUB = `${lookType.meta} m-0 text-text-light`
 const BUTTON = `${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1.5 ${controls.act}`
 const PRESS = 'flex w-full items-start gap-2 rounded-sm px-1 py-2.5 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
@@ -65,8 +65,8 @@ function Recorded({ k, view }: { k: Commitment; view: View }) {
   const last = (k.outcomes ?? [])[0]
   return (
     <li className="flex items-start gap-2 px-1" data-commitment={k.id}>
-      <OkIcon id="commit-action" size={14} className="mt-0.5" decorative />
-      <span className="min-w-0 flex-1 space-y-0.5">
+      <OkIcon id="commit-action" size={14} className="h-5" decorative />
+      <span className="min-w-0 flex-1 space-y-1">
         <span className={`${lookType.body} block whitespace-pre-wrap break-words text-text-header`}>{k.action}</span>
         {k.option == null ? null : <span className={`${lookType.meta} block break-words text-text-light`} data-commitment-option={k.id}>{k.option.heading}</span>}
         <Line label={COMMITMENT_WORDS.owner} text={k.owner} testId={`reasoning-commitment-owner-${k.id}`} />
@@ -99,8 +99,7 @@ export function TowardsCommitment({ view }: { view: View }) {
   }
   if (reach === null && records + differ.length === 0) return null
   return (
-    <section className="space-y-4" data-testid="reasoning-commitment" aria-label={COMMITMENT_WORDS.heading}>
-      <h3 className={H}>{COMMITMENT_WORDS.heading}</h3>
+    <PanelSection lane heading={COMMITMENT_WORDS.heading} data-testid="reasoning-commitment" aria-label={COMMITMENT_WORDS.heading}>
       {differ.length === 0 || differences === null ? null : (
         <div className="space-y-2" data-testid="reasoning-commitment-differ">
           <p className={SUB}>{differences.heading}</p>
@@ -130,7 +129,7 @@ export function TowardsCommitment({ view }: { view: View }) {
             {dissent.map((d) => (
               <li key={d.id} data-dissent={d.id}>
                 <button type="button" className={`${PRESS} ${lookType.body} text-text-body`} onClick={() => pressCard(d.id)}>
-                  <OkIcon id="challenged" size={14} className="mt-0.5" decorative />
+                  <OkIcon id="challenged" size={14} className="h-5" decorative />
                   <span className="min-w-0 flex-1 break-words">{d.holder === '' ? null : <span className="text-text-header">{d.holder}: </span>}{d.confirmed?.words ?? d.position}</span>
                 </button>
               </li>
@@ -149,6 +148,6 @@ export function TowardsCommitment({ view }: { view: View }) {
           <OkIcon id="commit-action" size={14} decorative />{COMMIT_WORDS.heading}
         </button>
       )}
-    </section>
+    </PanelSection>
   )
 }

@@ -10,11 +10,12 @@ export interface PanelToolProps extends PanelPass {
   /** The tab sits in a wrapper that already pads it (a `padding: 'shell'` surface, or a padded body): no padding of its own. Otherwise
    *  Reasoning's own: 16px sides, 12px top and bottom. */
   flush?: boolean
+  lane?: boolean
 }
 
-export function PanelTool({ picker, actions, children, testId, flush = false, ...pass }: PanelToolProps) {
+export function PanelTool({ picker, actions, children, testId, flush = false, lane = false, ...pass }: PanelToolProps) {
   return (
-    <div {...pass} data-ds="panel-tool" data-testid={testId} className={`mx-auto grid grid-cols-1 w-full min-w-0 ${PANEL_MEASURE} gap-5${flush ? '' : ' px-4 py-3'}`}>
+    <div {...pass} data-ds="panel-tool" data-testid={testId} className={`mx-auto grid grid-cols-1 w-full min-w-0 ${PANEL_MEASURE} ${lane ? 'gap-4' : 'gap-5'}${flush ? '' : lane ? ' p-3' : ' px-4 py-3'}`}>
       {(picker != null || actions != null) && (
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">{picker}</div>

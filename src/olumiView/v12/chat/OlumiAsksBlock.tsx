@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useWriteSending } from '../../../olumiCore/team/writes'
 import { controls, chipTextChrome } from '../../../styles/controls'
 import { lookType } from '../../../styles/typography'
+import { PanelSection } from '../../ds/panel'
 import { FigureEdit } from '../../FigureEdit'
 import { chatQuestionsAllOf } from '../../layout'
 import { FoldChevron } from '../../look/FoldChevron'
@@ -91,59 +92,60 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const disabled = held || sending
   const showFigure = q.id !== null && hasFigure && (q.edit?.route !== 'size' || canOpenSize)
   return (
-    <section ref={block} tabIndex={-1} className={`${lookType.body} flex flex-col gap-2 rounded-md border border-panel-border bg-panel p-3`}
+    <PanelSection lane frame headingLevel="h2" sectionRef={block} tabIndex={-1}
       data-testid="view-model-question" aria-label="Olumi asks" aria-busy={sending} onFocus={(e) => {
         const panel = e.currentTarget.closest('[data-testid="view-chat-float"]')
         focusHome.current = (panel ?? document).querySelector<HTMLElement>('#view-chat-text')
-      }}>
-      <div className="flex items-start gap-2">
-        <h2 className="m-0 min-w-0 flex-1">
-          <button type="button" aria-expanded={bodyOpen} aria-controls={bodyId}
-            aria-disabled={keepExpanded || undefined} data-testid="view-question-toggle"
-            className="flex w-full min-w-0 items-center justify-between gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-text-header"
-            onClick={(e) => {
-              if (keepExpanded) return
-              if (bodyOpen) {
-                // FigureEdit owns its error. Keep the editor visible while it is showing one.
-                if (body.current?.querySelector('[role="alert"]')) return
-                setExpanded(false)
-                e.currentTarget.focus({ preventScroll: true })
-              } else {
-                focusOnExpand.current = true
-                setExpanded(true)
-              }
-            }}>
-            <span className={`${lookType.meta} shrink-0 ${bodyOpen ? 'text-text-header' : 'text-text-light'}`}>Olumi asks</span>
-            {bodyOpen ? null : <span className="min-w-0 flex-1 truncate text-text-header">{q.text}</span>}
-            <FoldChevron open={bodyOpen} className="text-text-light" />
-          </button>
-        </h2>
-        <OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}
-          onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />
-      </div>
-      <div ref={body} id={bodyId} hidden={!bodyOpen} className="space-y-2">
-        <p className={`m-0 ${lookType.body} whitespace-pre-wrap text-text-header`} data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
-        {showFigure && q.id !== null ? (
-          <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
-        ) : null}
-        {choices.length === 0 ? null : (
-          <div role="group" aria-label={q.text} className="flex flex-wrap items-center gap-2">
-            {choices.map(({ id, label }) => (
-              <button key={id} type="button" className={`${chipTextChrome} ${lookType.control} border border-panel-border text-text-body`}
-                data-choice={id} disabled={disabled} onClick={() => void send(id)}>{label}</button>
-            ))}
-          </div>
-        )}
-        {!canType ? null : (
-          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
-            <textarea rows={2} value={typed} disabled={disabled} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
-              data-testid="view-question-answer" onChange={(e) => draft(e.target.value)}
-              className="min-w-0 flex-1 resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body focus-visible:ring-2 focus-visible:ring-text-header" />
-            <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : 'Answer'}</button>
-          </form>
-        )}
-        {notice === null ? null : <p role="alert">{notice}</p>}
-      </div>
-    </section>
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !bodyOpen || keepExpanded || body.current?.querySelector('[role="alert"]')) return
+        event.preventDefault()
+        setExpanded(false)
+        block.current?.querySelector<HTMLButtonElement>('[data-testid="view-question-toggle"]')?.focus({ preventScroll: true })
+      }}
+      heading={<button type="button" aria-expanded={bodyOpen} aria-controls={bodyId}
+        aria-disabled={keepExpanded || undefined} data-testid="view-question-toggle"
+        className="flex w-full min-w-0 items-center justify-between gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-text-header"
+        onClick={(e) => {
+          if (keepExpanded) return
+          if (bodyOpen) {
+            // FigureEdit owns its error. Keep the editor visible while it is showing one.
+            if (body.current?.querySelector('[role="alert"]')) return
+            setExpanded(false)
+            e.currentTarget.focus({ preventScroll: true })
+          } else {
+            focusOnExpand.current = true
+            setExpanded(true)
+          }
+        }}>
+        <span className={`${lookType.meta} shrink-0 ${bodyOpen ? 'text-text-header' : 'text-text-light'}`}>Olumi asks</span>
+        {bodyOpen ? null : <span className={`${lookType.body} min-w-0 flex-1 truncate text-text-header`}>{q.text}</span>}
+        <FoldChevron open={bodyOpen} className="text-text-light" />
+      </button>}
+      action={<OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}
+          onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />}
+      bodyRef={body} bodyProps={{ id: bodyId, hidden: !bodyOpen }}>
+      <p className={`m-0 ${lookType.body} whitespace-pre-wrap text-text-header`} data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
+      {showFigure && q.id !== null ? (
+        <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
+      ) : null}
+      {choices.length === 0 ? null : (
+        <div role="group" aria-label={q.text} className="flex flex-wrap items-center gap-2">
+          {choices.map(({ id, label }) => (
+            <button key={id} type="button" className={`${chipTextChrome} ${lookType.control} border border-panel-border text-text-body`}
+              data-choice={id} disabled={disabled} onClick={() => void send(id)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {!canType ? null : (
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
+          <textarea rows={2} value={typed} disabled={disabled} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
+            data-testid="view-question-answer" onChange={(e) => draft(e.target.value)}
+            className="min-w-0 flex-1 resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body focus-visible:ring-2 focus-visible:ring-text-header" />
+          <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : 'Answer'}</button>
+        </form>
+      )}
+      {notice === null ? null : <p role="alert">{notice}</p>}
+    </PanelSection>
   )
 }

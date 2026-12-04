@@ -1,3 +1,4 @@
+import { PanelSection } from './ds/panel'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ViewModel, ViewRun } from './client'
 import { FigureEdit } from './FigureEdit'
@@ -27,7 +28,6 @@ export const REASONING_LABELS = {
   fill: CHECK_FILL,
   show: CHECK_SHOW,
 } as const
-const H = `${lookType.heading} m-0 text-text-header`
 const MORE = `${chipTextChrome} ${lookType.controlCompact} text-text-light underline underline-offset-2 hover:text-text-header`
 /** Figures drawn per group at rest (every group is drawn): core orders them by share, so the first is the one that carries most of that group's uncertainty. */
 const REST_FIGURES = 1
@@ -56,9 +56,9 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
   const firstWithFigures = shownGroups.findIndex(({ r }) => figuresOf(r).length > 0)
   const whose = new Set(shownGroups.flatMap(({ r }) => (all ? figuresOf(r) : figuresOf(r).slice(0, REST_FIGURES)).map(({ f }) => f.whose)))
   return (
-    <section className="space-y-2" data-testid="reasoning-rests" aria-label={run.rests_heading || REASONING_LABELS.rests}>
-      {headed ? <h3 className={H} data-view={run.rests_heading ? 'run.rests_heading' : undefined}>{run.rests_heading || REASONING_LABELS.rests}</h3> : null}
-      <div className="space-y-3" id={moreId} data-testid="reasoning-rests-groups">
+    <PanelSection lane data-testid="reasoning-rests" aria-label={run.rests_heading || REASONING_LABELS.rests}
+      heading={headed && run.rests_heading ? <span data-view="run.rests_heading">{run.rests_heading}</span> : null}>
+      <div className="space-y-4" id={moreId} data-testid="reasoning-rests-groups">
       {shownGroups.map(({ r, k }, g) => {
         const option = model.cards.find((c) => c.id === r.option), aim = model.cards.find((c) => c.id === r.aim)
         return (
@@ -105,7 +105,7 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
           <span key={w} className="inline-flex items-center gap-1"><ShareKeyMark whose={w} />{w === 'olumi' ? REASONING_LABELS.olumi : w === 'theirs' ? REASONING_LABELS.yours : REASONING_LABELS.mixed}</span>
         ))}
       </p>
-    </section>
+    </PanelSection>
   )
 }
 
@@ -153,7 +153,7 @@ export function ViewReasoning({ model, stated = false }: { model: ViewModel; bri
     target.scrollIntoView?.({ block: 'nearest' })
   })
   return (
-    <div ref={panel} className={`${lookType.body} flex-1 min-h-0 olumi-scrollbar overflow-y-auto space-y-5 p-3`} data-testid="view-reasoning">
+    <div ref={panel} className={`${lookType.body} flex-1 min-h-0 olumi-scrollbar overflow-y-auto space-y-4 p-3`} data-testid="view-reasoning">
       <WhatIfShown model={model} labelled={!stated} />
       <CheckList model={model} view={view} sid={sid} />
       {rests === 0 ? null : <Door key={`${sid}:rests`} label={run?.rests_heading || REASONING_LABELS.rests} labelAt={run?.rests_heading ? 'run.rests_heading' : undefined} count={rests} testId="rests">
