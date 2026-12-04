@@ -311,7 +311,15 @@ describe('6. one type scale: 12/18 reading, 12/16 meta, 12px medium heading, 14p
   })
   it('panel text follows the scale, with the 14px token reserved for the reply lead', () => {
     const q3 = golden('s_ce285b3617bb')
-    for (const v of [session('after-find-first'), golden('proposal'), q3]) { cleanup(); expect(sizes(mount(v))).toEqual([]) }
+    for (const v of [session('after-find-first'), golden('proposal'), q3]) {
+      cleanup()
+      const c = mount(v)
+      expect(sizes(c)).toEqual([])
+      // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+      const toggle = q(c, 'view-question-toggle')
+      if (toggle !== null) fireEvent.click(toggle)
+      expect(sizes(c)).toEqual([])
+    }
     const probe = document.createElement('div'); probe.innerHTML = '<p class="text-[14px]">x</p><p class="text-base">y</p><p class="text-lg">z</p>'
     expect(sizes(probe)).toHaveLength(3) // CONTRAST: the check does see off-scale classes
   })
@@ -350,19 +358,26 @@ describe('7. Olumi asks', () => {
       const reworded = { ...view, model: { ...view.model!, coaching_questions: [`${first.text} (reworded)`, ...questions.slice(1)] } }
       expect(chatQuestionsOf(reworded.model)[0]?.key).toBe(first.key)
       act(() => useViewStore.setState({ view: reworded }))
-      expect(q(c2, 'view-model-question-text')).toHaveTextContent(`${first.text} (reworded)`)
+      // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+      expect(q(c2, 'view-question-toggle')).toHaveAccessibleName(`Olumi asks ${first.text} (reworded)`)
     } finally { resetRemovedQuestions() }
   })
 
   // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
-  it('renders one question at rest with no list or foot disclosure', () => {
+  it('renders one question toggle at rest and one answer path on press, with no list or foot disclosure', () => {
     const view = asked()
     const c = mount(view)
     const card = q(c, 'view-model-question')!
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    const toggle = q(card, 'view-question-toggle')!
+    expect(toggle).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
     expect(card.querySelectorAll('[data-view^="model.coaching_questions"]')).toHaveLength(1)
     expect(q(card, 'view-model-question-text')?.textContent).toBe(chatQuestionsOf(view.model)[0]!.text)
     expect(q(card, 'view-question-answer')).not.toBeNull()
-    for (const id of ['view-question-toggle', 'view-question-list', 'view-question-skip', 'view-chat-foot-asks']) {
+    expect(hued(card)).toEqual([])
+    for (const id of ['view-question-list', 'view-question-skip', 'view-chat-foot-asks']) {
       expect(q(c, id)).toBeNull()
     }
     // CHANGED BY DESIGN (P2 r4 scope (a), DL 4 Dec: Olumi asks block on the panel border token, no blue utility)
@@ -383,6 +398,8 @@ describe('7. Olumi asks', () => {
     const view = asked(), qs = view.model!.coaching_questions!
     const c = mount(view)
     const card = q(c, 'view-model-question')!
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(card, 'view-question-toggle')!)
     expect((q(card, 'view-question-use') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'By the end of June' } })
     const use = q(card, 'view-question-use') as HTMLButtonElement
@@ -409,6 +426,8 @@ describe('7. Olumi asks', () => {
     const view = asked(), qs = view.model!.coaching_questions!
     ;(view.model as unknown as { questions: unknown[] }).questions = qs.map((text, i) => ({ id: `qid${i}`, text, target: null, role: null, unit: null }))
     let card = q(mount(view), 'view-model-question')!
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(card, 'view-question-toggle')!)
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'Twelve weeks' } })
     let op: string | undefined
     await act(async () => {
@@ -422,6 +441,8 @@ describe('7. Olumi asks', () => {
     expect(mine.map((c) => [c.url.endsWith('/answer'), (JSON.parse(c.body) as { question_id?: string }).question_id])).toEqual([[true, 'qid0']])
     cleanup(); calls.length = 0; useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null, gone: null, armed: null }); resetDrafts()
     card = q(mount(asked()), 'view-model-question')!
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(card, 'view-question-toggle')!)
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: 'Twelve weeks' } })
     await act(async () => { fireEvent.click(q(card, 'view-question-use')!) })
     await vi.waitFor(() => expect(calls.some((c) => c.body.includes('Twelve weeks'))).toBe(true))
@@ -435,6 +456,8 @@ describe('7. Olumi asks', () => {
     ;(view.model as unknown as { questions: unknown[] }).questions = qs.map((text, i) => ({ id: `qX${i}`, text, target: null, role: null, unit: null }))
     const c = mount(view)
     let card = q(c, 'view-model-question')!
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(card, 'view-question-toggle')!)
     fireEvent.change(q(card, 'view-question-answer')!, { target: { value: '12' } })
     // Core re-mints the question at the same place with the same words (e.g. its target's unit changed): a new typed id.
     const next = structuredClone(view)
@@ -452,6 +475,8 @@ describe('7. Olumi asks', () => {
     const view = asked(), qs = view.model!.coaching_questions!
     const c = mount(view)
     const box = () => q(q(c, 'view-model-question')!, 'view-question-answer') as HTMLTextAreaElement
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(c, 'view-question-toggle')!)
     fireEvent.change(box(), { target: { value: 'By the end of June' } })
     act(() => useViewStore.setState({ view: { ...view, chat: [...view.chat] } }))
     expect(box().value).toBe('By the end of June') // CONTRAST: the same scenario and the same question: the draft is kept
@@ -460,6 +485,9 @@ describe('7. Olumi asks', () => {
     act(() => useViewStore.setState({ view }))
     expect(box().value).toBe('By the end of June') // the first question again: its own draft
     act(() => useViewStore.setState({ view: { ...view, id: 's_another0000' } }))
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    expect(q(c, 'view-question-toggle')).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(q(c, 'view-question-toggle')!)
     expect(box().value).toBe('') // another scenario: nothing carried over
     expect(draftKeyOf('s_a', { key: 'c:0', text: 'x' })).not.toBe(draftKeyOf('s_b', { key: 'c:0', text: 'x' }))
   })

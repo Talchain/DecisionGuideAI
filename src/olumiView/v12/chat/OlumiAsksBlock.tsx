@@ -1,9 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useWriteSending } from '../../../olumiCore/team/writes'
 import { controls } from '../../../styles/controls'
 import { typography } from '../../../styles/typography'
 import { FigureEdit } from '../../FigureEdit'
 import { chatQuestionsAllOf } from '../../layout'
+import { FoldChevron } from '../../look/FoldChevron'
 import { OkIconButton } from '../../look/icons'
+import { editKey } from '../../model/editing'
 import { useViewStore } from '../../store'
 import { draftKeyOf, type AskHandlers, useOlumiAsks } from './OlumiAsks'
 import { clearQuestionAsk, useQuestionAsk } from './proposalAsk'
@@ -15,12 +18,13 @@ const removed = new Set<string>()
 export const resetRemovedQuestions = (): void => removed.clear()
 
 const focusAnswer = (block: HTMLElement) => {
-  const control = block.querySelector<HTMLElement>('textarea:not(:disabled), input:not(:disabled), button:not(:disabled):not([data-testid="view-question-remove"])')
+  const control = block.querySelector<HTMLElement>('textarea:not(:disabled), input:not(:disabled), button:not(:disabled):not([data-testid="view-question-remove"]):not([data-testid="view-question-toggle"])')
   const target = control ?? block
   target.focus({ preventScroll: true })
 }
 
 export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandlers & { scope: string; held: boolean; visible: boolean }) {
+  const sid = useViewStore((s) => s.sid)
   const viewer = useViewStore((s) => s.view?.you_id ?? null)
   const typedQuestions = useViewStore((s) => s.view?.model?.questions)
   const trialQuestions = useViewStore((s) => s.view?.model?.trial_questions)
@@ -35,9 +39,17 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const isRemoved = removed.has(setKey)
   const [, setRemovalRevision] = useState(0)
   const { q, open, mine, choices, hasFigure, canType, typed, draft, request, submit, sending, notice } = useOlumiAsks(questions, scope, held, handlers)
+  const figureId = hasFigure ? q?.id : null
+  const figureSending = useWriteSending(editKey.figure(sid, figureId ?? ''))
+  const [expanded, setExpanded] = useState(false)
+  const keepExpanded = sending || figureSending || notice !== null
+  const bodyOpen = expanded || keepExpanded
+  const bodyId = useId()
   const key = useQuestionAsk((s) => s.key)
   const revision = useQuestionAsk((s) => s.n)
   const block = useRef<HTMLElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const focusOnExpand = useRef(false)
   const focusHome = useRef<HTMLElement | null>(null)
   const requested = open.some((item) => item.key === key)
   useLayoutEffect(() => {
@@ -48,19 +60,26 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
       return
     }
     if (q?.key !== key) { request(key); return }
+    if (!expanded) { setExpanded(true); return }
     if (block.current !== null) {
       block.current.scrollIntoView?.({ block: 'nearest' })
       focusAnswer(block.current)
     }
     clearQuestionAsk()
-  }, [visible, key, revision, q?.key, requested, request, isRemoved, setKey])
+  }, [visible, key, revision, q?.key, requested, request, isRemoved, setKey, expanded])
+  useLayoutEffect(() => {
+    if (!bodyOpen || !focusOnExpand.current) return
+    focusOnExpand.current = false
+    if (block.current !== null) focusAnswer(block.current)
+  }, [bodyOpen])
 
   const restoreFocus = () => requestAnimationFrame(() => {
     if (!visible || useViewStore.getState().view?.id !== scope) return
     const active = document.activeElement
     if (active !== document.body && !block.current?.contains(active)) return
-    if (block.current !== null) focusAnswer(block.current)
-    else if (focusHome.current?.isConnected) focusHome.current.focus({ preventScroll: true })
+    if (block.current !== null) {
+      if (body.current?.hidden === false) focusAnswer(block.current)
+    } else if (focusHome.current?.isConnected) focusHome.current.focus({ preventScroll: true })
   })
   const send = async (choice?: Parameters<typeof submit>[0]) => {
     const restore = block.current?.contains(document.activeElement) === true
@@ -72,13 +91,37 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const disabled = held || sending
   const showFigure = q.id !== null && hasFigure && (q.edit?.route !== 'size' || canOpenSize)
   return (
-    <section ref={block} tabIndex={-1} className={`${typography.viewPanelBody} relative rounded-md border border-panel-border bg-panel p-3`}
+    <section ref={block} tabIndex={-1} className={`${typography.viewPanelBody} flex flex-col gap-2 rounded-md border border-panel-border bg-panel p-3`}
       data-testid="view-model-question" aria-label="Olumi asks" aria-busy={sending} onFocus={(e) => {
         const panel = e.currentTarget.closest('[data-testid="view-chat-float"]')
         focusHome.current = (panel ?? document).querySelector<HTMLElement>('#view-chat-text')
       }}>
-      <div className="space-y-2">
-        <h2 className={`${typography.viewPanelMeta} m-0 pr-8 font-medium text-text-header`}>Olumi asks</h2>
+      <div className="flex items-start gap-2">
+        <h2 className="m-0 min-w-0 flex-1">
+          <button type="button" aria-expanded={bodyOpen} aria-controls={bodyId}
+            aria-disabled={keepExpanded || undefined} data-testid="view-question-toggle"
+            className="flex w-full min-w-0 items-center justify-between gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-text-header"
+            onClick={(e) => {
+              if (keepExpanded) return
+              if (bodyOpen) {
+                // FigureEdit owns its error. Keep the editor visible while it is showing one.
+                if (body.current?.querySelector('[role="alert"]')) return
+                setExpanded(false)
+                e.currentTarget.focus({ preventScroll: true })
+              } else {
+                focusOnExpand.current = true
+                setExpanded(true)
+              }
+            }}>
+            <span className={`${typography.viewPanelMeta} shrink-0 ${bodyOpen ? 'font-medium text-text-header' : 'text-text-light'}`}>Olumi asks</span>
+            {bodyOpen ? null : <span className="min-w-0 flex-1 truncate text-text-header">{q.text}</span>}
+            <FoldChevron open={bodyOpen} className="text-text-light" />
+          </button>
+        </h2>
+        <OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}
+          onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />
+      </div>
+      <div ref={body} id={bodyId} hidden={!bodyOpen} className="space-y-2">
         <p className="m-0 whitespace-pre-wrap text-text-header" data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
         {showFigure && q.id !== null ? (
           <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
@@ -100,10 +143,6 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
           </form>
         )}
         {notice === null ? null : <p role="alert">{notice}</p>}
-      </div>
-      <div className="absolute right-3 top-1.5">
-        <OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}
-          onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />
       </div>
     </section>
   )

@@ -395,6 +395,8 @@ describe('3 and 4. nothing said twice; one input for one thing', () => {
     const c = show({ ...view, model: { ...view.model!, trial_questions: trial } } as unknown as View)
     expect(q(c, 'view-next-step'), 'the UI chooses no figure step of its own (system spec P2)').toBeNull()
     expect(q(c, 'next-figure-edit-' + item.id)).toBeNull()
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(q(c, 'view-question-toggle')!)
     expect(c.querySelectorAll(`[data-question-id="${item.id}"]`)).toHaveLength(1)
     expect(q(c, 'view-model-question-text')).toHaveTextContent(trial[0]!.title)
     expect(c.querySelectorAll('[data-question-id="flour_price"]')).toHaveLength(0)
@@ -445,11 +447,15 @@ describe('the conversation ends at its newest turn', () => {
     const block = q(c, 'view-model-question')!
     expect(block).toBeVisible()
     expect(q(c, 'view-chat-foot-asks')).toBeNull()
-    expect(q(block, 'view-model-question-text')).toHaveTextContent(firstQuestion.text)
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    const toggle = q(block, 'view-question-toggle')!
+    expect(toggle).toHaveAccessibleName(`Olumi asks ${firstQuestion.text}`)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     act(() => useQuestionAsk.setState(({ n }) => ({ key: `q:${requested.id}`, n: n + 1 })))
 
     expect(qa(c, 'view-model-question')).toEqual([block])
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(q(block, 'view-model-question-text')).toHaveTextContent(requested.text)
     expect(c).not.toHaveTextContent(firstQuestion.text)
     const answer = block.querySelector('[data-choice="c1"]')

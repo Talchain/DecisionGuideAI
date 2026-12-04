@@ -293,6 +293,8 @@ describe('surfaces step 5: the other controls that open a figure editor ask for 
     install({ ...current, model: { ...current.model!, trial_questions: [{ id: PLAIN, title: question, edit, text: '', answer: true, unknown: null }] } })
     render(<><OlumiAsksBlock scope={current.id} held={false} visible onAnswer={async () => { throw new Error('expected the figure write') }} /><Layer /></>)
     const panel = screen.getByRole('region', { name: 'Olumi asks' })
+    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
+    fireEvent.click(screen.getByTestId('view-question-toggle'))
     const field = screen.getByTestId(`view-question-typed-${PLAIN}`)
     expect(panel).toContainElement(field)
     expect(screen.getAllByText(question, { exact: true })).toHaveLength(1)
