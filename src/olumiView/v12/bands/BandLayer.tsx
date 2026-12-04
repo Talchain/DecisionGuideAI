@@ -3,10 +3,10 @@
  * each band's first row, the unlinked mark (a quiet icon, its words on hover) on a figure no link touches (in the row gap over the card's top right corner, clear of its frame and its kind marker), and the fold control for 15 or more inputs. Positions are read from the
  * nodes as placed; no word here is core's: they are the boards' fixed notation chrome.
  */
-import { controls } from '../../../styles/controls'
+import { chipIconChrome } from '../../../styles/controls'
 import { useMemo, type CSSProperties } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { useStore, ViewportPortal, type Node } from '@xyflow/react'
 import { OkIcon } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
@@ -83,12 +83,12 @@ export function BandLayer() {
       <div className="pointer-events-none" data-testid="view-band-layer">
         {labels.map(({ band, x, y }) => (
           <div key={band} data-band-label={band} style={{ '--band-x': `${x}px`, '--band-y': `${y - SIMPLE_LABEL_GAP}px`, '--band-marker-overhang': `${KIND_GLYPH_PX / 2}px`, '--o-s': scale } as CSSProperties}
-            className={`${typography.viewPanelMeta} ok-band-label pointer-events-none absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-canvas pr-1 leading-tight`}>
+            className={`ok-band-label pointer-events-none absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-canvas pr-1`}>
             <span className="inline-flex shrink-0 items-center gap-0.5">
               {band === 'ideas' ? <IdeaMark /> : bandKindsOf(band, model).map((kind) => <NodeShapeIndicator key={kind} nodeKind={kind} size={14} />)}
             </span>
             {bandLabelOf(band, model)}
-            {band === 'inputs' && expanded ? <HoverButton type="button" data-testid="view-inputs-unfold" className={`${controls.chipIcon} pointer-events-auto ml-1 inline-flex items-center justify-center border border-panel-border`}
+            {band === 'inputs' && expanded ? <HoverButton type="button" data-testid="view-inputs-unfold" className={`${chipIconChrome} ${lookType.controlCompact} pointer-events-auto ml-1 inline-flex items-center justify-center border border-panel-border`}
               words="Fold these inputs into one group" aria-label="Fold these inputs into one group" onClick={() => { if (sid !== null) setInputsOpen(sid, false) }}><OkIcon id="fold-group" variant="alt" size={14} decorative inherit /></HoverButton> : null}
           </div>
         ))}

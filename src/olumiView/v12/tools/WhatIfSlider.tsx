@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useState } from 'react'
 import { unitIsDisplayable } from '../../../utils/unitClassifier'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { View, ViewRun } from '../../client'
 import { optionCards } from '../../layout'
 import { Hover } from '../../look/Hover'
@@ -19,7 +19,7 @@ export const WHAT_IF_SLIDER_WORDS = {
   unavailable: 'Olumi could not read this what-if.',
 } as const
 
-const META = `${typography.viewPanelMeta} text-text-body`
+const META = `${lookType.meta} text-text-body`
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
 const RELEASE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']
 
@@ -118,7 +118,7 @@ function SliderPreview({ view, base, quantity, input }: {
               if (event.key === 'Enter') { event.preventDefault(); release(event.currentTarget.valueAsNumber) }
             }}
             onBlur={(event) => { release(event.currentTarget.valueAsNumber); setDraft(null) }}
-            className={`${typography.viewPanelBody} ${FOCUS} min-w-0 grow rounded-sm border border-panel-border bg-panel px-2 text-text-body`} />
+            className={`${lookType.body} ${FOCUS} min-w-0 grow rounded-sm border border-panel-border bg-panel px-2 text-text-body`} />
           <span id={`${id}-unit`} className={META}>{range.unit}</span>
         </div>
       ) : <input id={id} type="range" min={range.low} max={range.high} step="any"
@@ -140,7 +140,7 @@ function SliderPreview({ view, base, quantity, input }: {
         {status}
       </div>
       {variant != null && (
-        <div className={`${typography.viewPanelBody} grid gap-1 text-text-body`} aria-label={WHAT_IF_SLIDER_WORDS.preview}>
+        <div className={`${lookType.body} grid gap-1 text-text-body`} aria-label={WHAT_IF_SLIDER_WORDS.preview}>
           <div className={META}>{WHAT_IF_SLIDER_WORDS.preview}</div>
           {edit && <div>{edit.words}</div>}
           {variant.stopped == null && variant.blocked == null && (
@@ -151,7 +151,7 @@ function SliderPreview({ view, base, quantity, input }: {
                 if (rows.length === 0 && !variant.size?.some((size) => size.option === card.id)) return null
                 return (
                   <div key={card.id}>
-                    <div className={typography.viewPanelHeading}>{card.heading}</div>
+                    <div className={lookType.heading}>{card.heading}</div>
                     {rows.map((row, i) => <Row key={i} card={{ ...card, id: `whatif.${id}.${card.id}` }} row={row} i={i} />)}
                     <WhatIfSizeLines variant={variant} option={card.id} />
                   </div>

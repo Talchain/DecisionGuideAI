@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /**
  * SURFACES STEP B (18 Nov): the lane's one Tip. On the lane it stands in for the right-click menu's own tooltip (a second look, which the older look keeps). Bound here: what a menu row's tip says
  * (a label the row cut is said whole, then the row's own note), the one look, and that where it stands is two custom properties, never an inline
@@ -64,9 +65,10 @@ describe('the one Tip', () => {
     expect([tip.style.getPropertyValue('--tip-x'), tip.style.getPropertyValue('--tip-y')], 'right of its row, level with it').toEqual([`${100 + 220 + TIP_GAP}px`, '200px'])
   })
   it('one layout: the first line is the title, the rest the body, and the words still read as one string; a lone line is plain', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const { unmount } = render(<Tip text={'Title\nBody line'} anchorRect={rect(0, 0, 10, 10)} />)
     expect([screen.getByRole('tooltip').querySelector('[data-tip-title]')!.textContent, screen.getByRole('tooltip').querySelector('[data-tip-body]')!.textContent]).toEqual(['Title', 'Body line'])
-    expect(screen.getByRole('tooltip').querySelector('[data-tip-title]')!.className).toBe('ok-tip-title') // the weight and ink are olumiLook.css's recipe, not a class here
+    expect(screen.getByRole('tooltip').querySelector('[data-tip-title]')).toHaveClass('ok-tip-title', lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     unmount()
     render(<Tip text="Just words" anchorRect={rect(0, 0, 10, 10)} />)
     expect([screen.getByRole('tooltip').querySelector('[data-tip-body]'), screen.getByRole('tooltip').querySelector('[data-tip-title]')!.className]).toEqual([null, ''])
@@ -192,6 +194,7 @@ describe('the one Tip', () => {
     }
   })
   it('a tip is never interactive: a long body renders WHOLE (every word in the DOM), with no overflow or height style and no scroll recipe in the stylesheet', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const body = Array.from({ length: 200 }, (_, i) => `word${i}`).join(' ')
     render(<Tip text={`Title\n${body}`} anchorRect={rect(100, 100, 20, 20)} />)
     const tip = screen.getByRole('tooltip')
@@ -201,7 +204,7 @@ describe('the one Tip', () => {
     const css = readFileSync(path.resolve('src/olumiView/look/olumiLook.css'), 'utf8')
     const rule = css.match(/\.ok-tip\s*\{([^}]*)\}/)?.[1] ?? ''
     expect([/max-width:\s*min\(240px,\s*calc\(100vw/.test(rule), /max-height|overflow/.test(rule)]).toEqual([true, false])
-    expect(css).toMatch(/\.ok-tip-title\s*\{[^}]*font-weight:\s*500[^}]*var\(--text-header\)/)
+    expect(css).toMatch(/\.ok-tip\[data-olumi-look-portal\] \.ok-tip-title\s*\{[^}]*var\(--text-header\)/) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   })
   it('nothing is drawn with no words or no row to stand beside', () => {
     render(<><Tip text="" anchorRect={rect(0, 0, 10, 10)} /><Tip text="words" anchorRect={null} /></>)

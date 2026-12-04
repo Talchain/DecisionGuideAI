@@ -1,3 +1,4 @@
+import { lookType } from '../styles/typography'
 /**
  * A card's badge: the records core folded into it, as core words them. Pressing it opens or closes them, a new read of the View with what
  * the person has opened (`?open=` card id → the record ids the badge holds, exactly as the View handed them out); nothing is re-folded
@@ -5,14 +6,14 @@
  * as core's page marks it: outlined, with core's change glyphs (`badge.change`, `+` added, `↻` changed) beside its text, so a change
  * behind a fold is seen before it is approved (final review 00004 #3).
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { useEffect, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { HoverButton } from './look/Hover'
 import { placeFloat } from './look/placeFloat'
 import type { ViewCard } from './client'
 import { useViewStore } from './store'
-import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { ChangeList } from './v12/changes/ChangeList'
 import { badgeChangeLines, reviewBrief, type ReviewChange } from './v12/changes/changeRows'
 import { useEscapeLayer } from './v12/edit/escapeLayers'
@@ -73,7 +74,7 @@ export function BadgePreview({ cardId, badge, button, words, summary, children }
         onClick={(event) => event.stopPropagation()}>
         {preview ? <>
           <ChangeList changes={changes} lines={lines} model={view?.model} brief={brief} at={at} testId="view-badge-changes" scroll />
-          <button type="button" className={VIEW_CHIP_CLASS} {...{ popovertarget: id, popovertargetaction: 'hide' }}
+          <button type="button" className={LOOK_CHIP_CLASS} {...{ popovertarget: id, popovertargetaction: 'hide' }}
             onClick={() => void toggleBadge(cardId, badge)}>
             {badge.open ? 'Hide on the board' : 'Show on the board'}
           </button>
@@ -110,7 +111,7 @@ export function Badge({ cardId, badge, at }: { cardId: string; badge: BadgeT; at
   const title = face !== null && said(badge.words) ? (said(badge.title) ? `${badge.words}\n${badge.title}` : badge.words) : badge.title
   const button: ComponentPropsWithoutRef<'button'> & { 'data-proposed'?: boolean; 'data-badge-words'?: string } = {
     type: 'button',
-    className: `nodrag nopan inline-flex ${lane ? controls.chipText : 'min-h-[24px] min-w-[24px]'} items-center cursor-pointer text-left underline-offset-2 hover:underline ${badge.proposed ? `border border-dashed border-info ${lane ? '' : 'rounded-sm px-1'}` : ''}`,
+    className: `nodrag nopan inline-flex ${lane ? `${chipTextChrome} ${lookType.controlCompact}` : 'min-h-[24px] min-w-[24px]'} items-center cursor-pointer text-left underline-offset-2 hover:underline ${badge.proposed ? `border border-dashed border-info ${lane ? '' : 'rounded-sm px-1'}` : ''}`,
     'aria-label': badge.label,
     'aria-expanded': badge.open,
     'data-proposed': badge.proposed || undefined,

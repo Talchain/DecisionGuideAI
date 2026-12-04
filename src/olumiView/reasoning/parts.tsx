@@ -10,11 +10,10 @@
  * open or closed region carries `data-disclosure`, so the audit reads it as disclosure. Nothing here words a model value: the labels are
  * the tab's own (`REASONING_LABELS`), the counts are how many rows are drawn, and every row's words come in from the caller.
  */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import { useId, useState, type ComponentType, type ReactNode } from 'react'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS, icon } from '../../components/results/analysisNew/panelSurfaces'
-import { TYPE } from '../port/type'
 import { Hover } from '../look/Hover'
 import { FoldChevron } from '../look/FoldChevron'
 
@@ -24,7 +23,7 @@ type Glyph = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true
 export function ZoneTitle({ children, acts = null, testId }: { children: string; acts?: ReactNode; testId?: string }) {
   return (
     <div className="flex min-h-7 items-center justify-between gap-3">
-      <h3 className={`${typography.panelHeader} m-0 text-text-header`} data-testid={testId}>{children}</h3>
+      <h3 className={`${lookType.heading} m-0 text-text-header`} data-testid={testId}>{children}</h3>
       {acts}
     </div>
   )
@@ -32,7 +31,7 @@ export function ZoneTitle({ children, acts = null, testId }: { children: string;
 
 /** How many rows a disclosure holds: structure (a count of what is drawn), never a View value. */
 function Count({ n, testId }: { n: number; testId?: string }) {
-  return n > 0 ? <span className={`${TYPE.meta} shrink-0 tabular-nums text-text-light`} data-count data-testid={testId}>{n}</span> : null
+  return n > 0 ? <span className={`${lookType.meta} shrink-0 tabular-nums text-text-light`} data-count data-testid={testId}>{n}</span> : null
 }
 
 /**
@@ -46,9 +45,9 @@ export function SectionRow({ title, Icon, count, defaultOpen = false, testId, ch
     <section aria-label={title} data-testid={`view-reasoning-${testId}`} data-disclosure={open ? 'open' : 'closed'}>
       <h3 className="m-0">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={open ? region : undefined} data-testid={`view-reasoning-${testId}-toggle`}
-          className={`${controls.chipText} flex w-full items-center gap-3 text-left hover:opacity-80 ${ACTION_FOCUS}`}>
+          className={`${chipTextChrome} ${lookType.controlCompact} flex w-full items-center gap-3 text-left hover:opacity-80 ${ACTION_FOCUS}`}>
           {Icon === undefined ? null : <span className="flex h-6 w-6 shrink-0 items-center justify-center"><Icon className={`${icon('row')} text-text-light`} aria-hidden={true} /></span>}
-          <span className={`${typography.panelHeader} min-w-0 flex-1 text-text-header`}>{title}</span>
+          <span className={`${lookType.heading} min-w-0 flex-1 text-text-header`}>{title}</span>
           <Count n={count} testId={`view-reasoning-${testId}-count`} />
           <FoldChevron open={open} className="text-text-light" />
         </button>
@@ -65,7 +64,7 @@ export function Door({ label, labelAt, count, testId, children }: { label: strin
   return (
     <section aria-label={label} data-testid={`view-reasoning-${testId}`} data-disclosure={open ? 'open' : 'closed'}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={open ? region : undefined} data-testid={`view-reasoning-${testId}-toggle`}
-        className={`${controls.chipText} ${ACTION_FOCUS} inline-flex items-center gap-2 text-left text-text-body hover:text-text-header`}>
+        className={`${chipTextChrome} ${lookType.controlCompact} ${ACTION_FOCUS} inline-flex items-center gap-2 text-left text-text-body hover:text-text-header`}>
         <FoldChevron open={open} className="text-text-light" />
         <span data-view={labelAt}>{label}</span>
         <Count n={count} />
@@ -88,7 +87,7 @@ export function Clamped({ long, labels, children, testId, lines = 2 }: { long: b
     <span className="block min-w-0" data-disclosure={open ? 'open' : 'closed'} data-testid={testId}>
       {/* `line-clamp-2` brings its own display (-webkit-box); a `block` beside it would win and undo the clamp. */}
       <span id={bodyId} className={open ? 'block' : lines === 1 ? 'line-clamp-1' : 'line-clamp-2'}>{children}</span>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={bodyId} className={`${controls.chipText} ${ACTION_FOCUS} inline-flex items-center gap-1 text-text-body hover:text-text-header`} data-testid={`${testId}-more`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={bodyId} className={`${chipTextChrome} ${lookType.controlCompact} ${ACTION_FOCUS} inline-flex items-center gap-1 text-text-body hover:text-text-header`} data-testid={`${testId}-more`}>
         {open ? labels.less : labels.more}
       </button>
     </span>
@@ -98,7 +97,7 @@ export function Clamped({ long, labels, children, testId, lines = 2 }: { long: b
 /** One row in the crafted SignalRow grid: core's mark in the 16px column, the line, and an end slot (core's Olumi mark). */
 export function SignalRow({ mark, children, end = null, words, ...data }: { mark: ReactNode; children: ReactNode; end?: ReactNode; words?: string } & Record<`data-${string}`, string>) {
   return (
-    <div className={`${TYPE.meta} grid grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-2 py-1`} {...data}>
+    <div className={`${lookType.meta} grid grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-2 py-1`} {...data}>
       <span className="text-center text-text-light" aria-hidden="true">{mark}</span>
       <Hover as="p" words={words} className="m-0 min-w-0 text-text-body">{children}</Hover>
       {end === null ? <span aria-hidden="true" /> : <span className="shrink-0">{end}</span>}

@@ -39,8 +39,8 @@
  *   - `disabled:opacity-40 disabled:pointer-events-none` — the settled /
  *     spent state, visually distinct without inventing a second style.
  */
-import { typography } from '../../styles/typography'
-import { controls } from '../../styles/controls'
+import { typography, lookType } from '../../styles/typography'
+import { chipIconChrome, chipTextChrome, controls } from '../../styles/controls'
 
 export const CHIP_CLASS = [
   // `text-left`: a label that wraps reads as a sentence, not a centred poem.
@@ -128,3 +128,13 @@ export const CHIP_DISMISS_LINK_CLASS = [
   'disabled:opacity-40 disabled:pointer-events-none',
   'transition-colors duration-200',
 ].join(' ')
+
+/** Decision 13 recipes. The legacy recipes above keep their original type. */
+export const LOOK_CHIP_CONTROL_CLASS = `${LANE_BASE} ${chipTextChrome} ${lookType.control} gap-1 text-left ${LANE_GHOST}`
+export const LOOK_CHIP_TRY_ONLY_CLASS = `${LANE_BASE} ${chipTextChrome} ${lookType.control} gap-1 text-left ${LANE_PRIMARY}`
+export const LOOK_CHIP_CLASS = `${LANE_BASE} ${chipTextChrome} ${lookType.controlCompact} gap-1 text-left ${LANE_GHOST}`
+export const LOOK_CHIP_OUTLINE_CLASS = `inline-flex items-center border border-field cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header focus-visible:ring-offset-1 gap-1 text-left ${chipTextChrome} ${lookType.controlCompact} ${LANE_GHOST}`
+export const LOOK_CHIP_PRIMARY_CLASS = `${LANE_BASE} ${chipTextChrome} ${lookType.controlCompact} gap-1 text-left ${LANE_PRIMARY}`
+export const LOOK_CHIP_ACTION_CLASS = `${LANE_BASE} ${chipTextChrome} ${lookType.action} gap-1 text-left ${LANE_PRIMARY}`
+export const LOOK_ICON_BUTTON_PRIMARY_CLASS = `${LANE_BASE} ${chipIconChrome} ${lookType.controlCompact} ${LANE_PRIMARY}`
+export const LOOK_ICON_BUTTON_CLASS = `${LANE_BASE} ${chipIconChrome} ${lookType.controlCompact} ${LANE_GHOST_SURFACE}`

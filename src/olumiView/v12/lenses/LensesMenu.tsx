@@ -3,13 +3,13 @@
  * layer on. Production's lens list for power users, drawn from core's View only (`layers.ts`). Chrome words are the layers' names and the table's column
  * heads; everything about the scenario is the View's, verbatim. Olumi's own contributions stay Olumi's: a figure's author line is core's words.
  */
-import { controls } from '../../../styles/controls'
+import { chipIconChrome } from '../../../styles/controls'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { OkIcon } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
 import { useAnchoredTip } from '../../look/Tip'
-import { TOOLBAR_RAIL_ICON } from '../../look/toolbar'
-import { typography } from '../../../styles/typography'
+import { LOOK_TOOLBAR_RAIL_ICON } from '../../look/toolbar'
+import { lookType } from '../../../styles/typography'
 import { CANVAS_LAYER_CLASS } from '../../../canvas/layers'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../../look/Menu.tsx'
 import { canvasChromeMenuBoundary } from '../../look/menu'
@@ -37,7 +37,7 @@ const NO_LAYER_LABEL = 'Layers'
 export const LENSES_TESTID = 'v12-layers'
 /** A layer's reading panel stands beside the rail. */
 const at = `absolute left-full top-0 ml-3 nodrag nopan ${CANVAS_LAYER_CLASS.chromeMenu}`
-const pop = `ok-float ${at} grid auto-rows-max grid-cols-1 ${typography.viewPanelBody}`
+const pop = `ok-float ${at} grid auto-rows-max grid-cols-1 ${lookType.body}`
 
 export function LensesMenu(): JSX.Element | null {
   const view = useViewStore((s) => s.view)
@@ -55,7 +55,7 @@ export function LensesMenu(): JSX.Element | null {
 
   return (
     <div className="relative flex flex-col nodrag nopan" data-testid={LENSES_TESTID}>
-      <HoverButton ref={trigger} words={NO_LAYER_LABEL} type="button" className={TOOLBAR_RAIL_ICON} aria-label={NO_LAYER_LABEL} aria-haspopup="menu" aria-expanded={menu} aria-pressed={on}
+      <HoverButton ref={trigger} words={NO_LAYER_LABEL} type="button" className={LOOK_TOOLBAR_RAIL_ICON} aria-label={NO_LAYER_LABEL} aria-haspopup="menu" aria-expanded={menu} aria-pressed={on}
           data-testid={`${LENSES_TESTID}-button`}
           onClick={(event) => { if (!dismissMenuFromOpener(event.currentTarget)) { setPanel(false); setMenu(true) } }}>
         <OkIcon id="lenses" size={14} decorative inherit />
@@ -87,16 +87,16 @@ export function LensesMenu(): JSX.Element | null {
   )
 }
 
-const th = `${typography.viewPanelMeta} border-b border-panel-border px-2 py-2.5 text-left font-medium text-text-header`
-const td = `${typography.viewPanelTabular} border-b border-panel-border px-2 py-2.5 align-top`
+const th = `${lookType.meta} border-b border-panel-border px-2 py-2.5 text-left text-text-header`
+const td = `${lookType.tabular} border-b border-panel-border px-2 py-2.5 align-top`
 
 function Head({ title, tag = null, count = null, onClose }: { title: string; tag?: string | null; count?: string | null; onClose: () => void }): JSX.Element {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-panel-border">
-      <h2 className={`${typography.viewPanelBody} min-w-0 flex-1 font-medium text-text-header`}>{title}</h2>
-      {tag === null ? null : <span data-testid={`${LENSES_TESTID}-tag`} className={`${typography.viewPanelMeta} rounded-full border border-panel-border px-1.5 text-text-light`}>{tag}</span>}
-      {count === null ? null : <span data-testid={`${LENSES_TESTID}-count`} className={`${typography.viewPanelMeta} text-text-light`}>{count}</span>}
-      <HoverButton type="button" words="Close" aria-label="Close" onClick={onClose} className={`${controls.chipIcon} inline-flex cursor-pointer items-center justify-center hover:bg-panel-hover focus-visible:outline focus-visible:outline-2`}>
+      <h2 className={`${lookType.heading} min-w-0 flex-1 text-text-header`}>{title}</h2>
+      {tag === null ? null : <span data-testid={`${LENSES_TESTID}-tag`} className={`${lookType.meta} rounded-full border border-panel-border px-1.5 text-text-light`}>{tag}</span>}
+      {count === null ? null : <span data-testid={`${LENSES_TESTID}-count`} className={`${lookType.meta} text-text-light`}>{count}</span>}
+      <HoverButton type="button" words="Close" aria-label="Close" onClick={onClose} className={`${chipIconChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center justify-center hover:bg-panel-hover focus-visible:outline focus-visible:outline-2`}>
         <OkIcon id="cancel-close" size={14} decorative inherit />
       </HoverButton>
     </div>
@@ -139,14 +139,14 @@ function LinkTable({ model, rows }: { model: ViewModel; rows: readonly EdgeRow[]
               <LinkTableRow key={r.index} index={r.index} edgeId={id} role={r.role ?? undefined} words={r.hover} on={on} onSelect={() => select(id)}
                 className={`cursor-pointer hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 ${on ? 'bg-panel-hover' : ''}`}>
                 <td className={td}>{r.from}</td><td className={td}>{r.to}</td>
-                <td className={td}>{r.sign === null ? <span data-edge-na>n/a</span> : <><span aria-hidden="true">{SIGN_GLYPH[r.sign]}</span> <span className={r.sign === 'unknown' ? '' : 'sr-only'}>{SIGN_WORDS[r.sign]}</span></>}{r.by !== null ? <span className={`${typography.viewPanelMeta} block`} data-edge-author>{r.by}</span> : null}{r.disputed ? <span className={`${typography.viewPanelMeta} block`}>Disputed</span> : null}</td>
+                <td className={td}>{r.sign === null ? <span data-edge-na>n/a</span> : <><span aria-hidden="true">{SIGN_GLYPH[r.sign]}</span> <span className={r.sign === 'unknown' ? '' : 'sr-only'}>{SIGN_WORDS[r.sign]}</span></>}{r.by !== null ? <span className={`${lookType.meta} block`} data-edge-author>{r.by}</span> : null}{r.disputed ? <span className={`${lookType.meta} block`}>Disputed</span> : null}</td>
                 <td className={td}>{r.strength ?? ''}</td>
               </LinkTableRow>
             )
           })}
         </tbody>
       </table>
-      <p className={`${typography.viewPanelMeta} mt-2 text-text-light`} data-testid={`${LENSES_TESTID}-legend`}>{LINK_LEGEND}{baseline.map((c) => ` ${c.heading} is the baseline and has no link of its own.`).join('')}</p>
+      <p className={`${lookType.meta} mt-2 text-text-light`} data-testid={`${LENSES_TESTID}-legend`}>{LINK_LEGEND}{baseline.map((c) => ` ${c.heading} is the baseline and has no link of its own.`).join('')}</p>
     </div>
   )
 }
@@ -160,9 +160,9 @@ function FigureList({ view, ids }: { view: View; ids: ReadonlyMap<string, readon
         const c = model.cards.find((x) => x.id === id)!
         return (
           <li key={id} data-layer-row={id}>
-            <p className="text-text-header">{c.heading}{c.figure !== null ? <Hover className={`${typography.viewPanelTabular} ml-2 text-text-body`} words={c.figure.title}>{c.figure.text}</Hover> : null}</p>
-            {c.author != null ? <Hover as="p" className={`${typography.viewPanelMeta} ${c.author.by === 'olumi' || c.author.by === 'mixed' ? 'text-info' : 'text-text-body'}`} words={c.author.title}>{c.author.text}</Hover> : null}
-            <p className={typography.viewPanelMeta}>{options.map((o) => o.heading).join(' · ')}</p>
+            <p className="text-text-header">{c.heading}{c.figure !== null ? <Hover className={`${lookType.tabular} ml-2 text-text-body`} words={c.figure.title}>{c.figure.text}</Hover> : null}</p>
+            {c.author != null ? <Hover as="p" className={`${lookType.meta} ${c.author.by === 'olumi' || c.author.by === 'mixed' ? 'text-info' : 'text-text-body'}`} words={c.author.title}>{c.author.text}</Hover> : null}
+            <p className={lookType.meta}>{options.map((o) => o.heading).join(' · ')}</p>
           </li>
         )
       })}
@@ -186,14 +186,14 @@ export function LayerPanel({ view, layer, onClose }: { view: View; layer: LayerI
     const words = c?.headline?.text ?? c?.driver?.text ?? null
     body = (
       <div className="space-y-3">
-        {words === null ? null : <p className={typography.viewPanelMeta}>{words}</p>}
-        <p className={typography.viewPanelMeta}>Cards this option sets, what each leads to, and what it rests on.</p>
+        {words === null ? null : <p className={lookType.meta}>{words}</p>}
+        <p className={lookType.meta}>Cards this option sets, what each leads to, and what it rests on.</p>
       </div>
     )
   } else if (layer === 'sensitivity') {
     body = (
       <div className="space-y-3">
-        {model.run !== null ? <Hover as="p" className={typography.viewPanelMeta} words={model.run.sensitivity.title}>{model.run.sensitivity.text}</Hover> : null}
+        {model.run !== null ? <Hover as="p" className={lookType.meta} words={model.run.sensitivity.title}>{model.run.sensitivity.text}</Hover> : null}
         {model.cards.filter((c) => c.driver != null && c.status === null).map((c) => <p key={c.id} data-layer-row={c.id}><span className="text-text-header">{c.heading}</span><br /><Hover words={c.driver!.title}>{c.driver!.text}</Hover></p>)}
       </div>
     )
@@ -210,13 +210,13 @@ export function LayerPanel({ view, layer, onClose }: { view: View; layer: LayerI
     const by = (b: Basis) => figureCards(model).filter((c) => e.basis.get(c.id) === b)
     body = (
       <div className="space-y-4">
-        <p className={typography.viewPanelMeta} data-testid={`${LENSES_TESTID}-evidence-summary`}>{e.grounded} of {e.figures} figures rest on supporting evidence.{e.challenged > 0 ? ` ${e.challenged} ${e.challenged === 1 ? 'is' : 'are'} challenged by evidence.` : ''}{e.olumiLinks > 0 ? ` ${e.olumiLinks} links carry Olumi’s direction.` : ''}</p>
+        <p className={lookType.meta} data-testid={`${LENSES_TESTID}-evidence-summary`}>{e.grounded} of {e.figures} figures rest on supporting evidence.{e.challenged > 0 ? ` ${e.challenged} ${e.challenged === 1 ? 'is' : 'are'} challenged by evidence.` : ''}{e.olumiLinks > 0 ? ` ${e.olumiLinks} links carry Olumi’s direction.` : ''}</p>
         {BASIS_ORDER.map((b) => {
           const items = by(b)
           return items.length === 0 ? null : (
             <section key={b} data-basis={b} className="space-y-2">
-              <h3 className={`${typography.viewPanelMeta} font-medium text-text-header`}>{BASIS_LABEL[b]}</h3>
-              <ul className="space-y-3">{items.map((c) => { const id = c.id; return <li key={id} data-layer-row={id}>{c.heading}{c.author != null ? <Hover className={`${typography.viewPanelMeta} ml-2 ${b === 'assumed' ? 'text-info' : b === 'challenged' ? 'text-text-header' : ''}`} words={c.author.title}>{c.author.text}</Hover> : null}</li> })}</ul>
+              <h3 className={`${lookType.meta} text-text-header`}>{BASIS_LABEL[b]}</h3>
+              <ul className="space-y-3">{items.map((c) => { const id = c.id; return <li key={id} data-layer-row={id}>{c.heading}{c.author != null ? <Hover className={`${lookType.meta} ml-2 ${b === 'assumed' ? 'text-info' : b === 'challenged' ? 'text-text-header' : ''}`} words={c.author.title}>{c.author.text}</Hover> : null}</li> })}</ul>
             </section>
           )
         })}

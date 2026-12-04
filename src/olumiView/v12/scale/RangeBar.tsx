@@ -1,3 +1,4 @@
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 /**
  * V12 input range: a figure's low-high band on its own true scale. An Olumi estimate is a blue dotted band; a person's
  * figure a solid dark bar. A gold deadline tick only where the range is in the aim's unit AND core's `input` link runs from this card to the aim's
@@ -6,7 +7,7 @@
 import type { CSSProperties } from 'react'
 import '../../look/olumiLook.css'
 import type { View, ViewCard, ViewModel } from '../../client'
-import { typography } from '../../../styles/typography'
+import { typography, lookType } from '../../../styles/typography'
 import { figureRange, linkRole } from '../contract'
 import { aimOf, axisOf, fmt, modelOf, pctOf } from './axis'
 
@@ -38,7 +39,7 @@ export function RangeBar({ card, view, tried, showFlat = false, byOlumi, ends = 
         {t !== null && <span data-testid="range-tried" data-at={t} className="ok-scale-tried" style={{ '--scale-x': `${pctOf(axis, t)}%` } as CSSProperties} />}
       </div>
       {ends && range.unit !== '' && (
-        <div className={`ok-scale-card-ends ${typography.viewLabel} text-text-light tabular-nums`} data-testid="range-ends">
+        <div className={`ok-scale-card-ends ${isOlumiCoreLane() ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-text-light tabular-nums`} data-testid="range-ends">
           <span data-testid="range-min">{fmt(axis.min)}</span>
           <span className="min-w-0 break-words text-right" data-testid="range-max">{fmt(axis.max)} {range.unit}</span>
         </div>

@@ -4,7 +4,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating, type Placement, type VirtualElement } from '@floating-ui/react'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
 import { MenuTooltip } from '../../canvas/contextMenu/MenuTooltip'
 import { OkIcon } from './icons'
@@ -32,6 +32,7 @@ interface MenuProps {
   placement?: Placement
   look?: Look
   iconColumn?: boolean
+  newLookType?: boolean
   testId?: string
   gap?: number
   repairHeldFocus?: boolean
@@ -40,6 +41,7 @@ interface MenuProps {
 
 interface Chain {
   look: Look
+  newLookType: boolean
   inModal: boolean
   boundary?: MenuBoundary
   repairHeldFocus: boolean
@@ -66,7 +68,7 @@ const rowsOf = (menu: HTMLElement, skipHeld = false) => {
   return enabled.length || !skipHeld ? enabled : rows
 }
 
-export function Menu({ anchor, label, onClose, opener, request = anchor, boundary, placement = 'bottom-start', look = 'lane', iconColumn = true, testId, gap = 0, repairHeldFocus = false, children }: MenuProps) {
+export function Menu({ anchor, label, onClose, opener, request = anchor, boundary, placement = 'bottom-start', look = 'lane', newLookType = look === 'lane', iconColumn = true, testId, gap = 0, repairHeldFocus = false, children }: MenuProps) {
   const surfaces = useRef(new Set<Surface>()).current
   const returnTo = useRef<HTMLElement | null>(null)
   const [dismissed, setDismissed] = useState<object | null>(null)
@@ -76,7 +78,7 @@ export function Menu({ anchor, label, onClose, opener, request = anchor, boundar
     if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true })
   }
   const chain: Chain = {
-    look, boundary, surfaces, gap, repairHeldFocus,
+    look, newLookType, boundary, surfaces, gap, repairHeldFocus,
     inModal: anchor instanceof HTMLElement && anchor.closest('[aria-modal="true"]') !== null,
     dismiss: (reason) => {
       if (reason === 'escape' || reason === 'tab' || reason === 'opener') restore()
@@ -291,7 +293,7 @@ function MenuSurface({ anchor, label, placement, iconColumn, request, id, testId
     next?.focus()
   }
 
-  const look = menuLook(chain.look === 'lane')
+  const look = menuLook(chain.look === 'lane', chain.newLookType)
   const layer = chain.inModal ? CANVAS_LAYER_CLASS.modalMenu : nested ? CANVAS_LAYER_CLASS.submenu : CANVAS_LAYER_CLASS.contextMenu
   return createPortal(
     <MenuLevel.Provider value={{ iconColumn, nested, current, setCurrent: (id) => {
@@ -352,7 +354,7 @@ export function MenuItem(props: MenuItemProps) {
 
 function MenuRow({ id, icon, label, trailing, content, description, checked, href, meta, danger, disabled, disabledReason, tip, onSelect, closeOnSelect = true,
   expanded, controls, onActivate, onMouseEnter, onMouseLeave }: RowProps) {
-  const { look, dismiss, restoreAfterAction, repairHeldFocus } = useContext(MenuChain)
+  const { look, newLookType, dismiss, restoreAfterAction, repairHeldFocus } = useContext(MenuChain)
   const { iconColumn, nested, current, setCurrent, enterRow } = useContext(MenuLevel)
   const lane = look === 'lane'
   const tooltipId = useId()
@@ -371,23 +373,23 @@ function MenuRow({ id, icon, label, trailing, content, description, checked, hre
     : lane ? `cursor-pointer hover:bg-panel-hover ${danger ? 'text-warning-ink' : 'text-text-body'}`
       : focused ? `cursor-pointer bg-panel-hover ${danger ? 'text-danger' : 'text-text-body'}`
         : 'cursor-pointer text-text-body hover:bg-panel-hover'
-  const row = menuLook(lane).row
+  const row = menuLook(lane, newLookType).row
   const rowClass = lane
-    ? `group flex w-full min-w-0 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-header ${row} ${ink} ${checked ? 'bg-panel-hover font-medium' : ''}`
+    ? `group flex w-full min-w-0 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text-header ${row} ${newLookType ? lookType.control + ' ' : ''}${ink} ${checked ? (newLookType ? 'bg-panel-hover' : /* @look-type-older */ 'bg-panel-hover font-medium') : ''}`
     : `group flex ${row} w-full items-center ${nested ? 'gap-1.5' : 'justify-between gap-2'} outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset transition-colors ${ink}`
   const iconInk = lane || disabled ? 'text-text-light'
     : focused ? 'text-text-body' : 'text-text-light group-hover:text-text-body'
   const labelGroup = <>
     {icon || iconColumn ? <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center ${iconInk} ${lane ? 'size-3.5' : 'size-4'}`}>{icon}</span> : null}
     {lane ? (
-      <span className="min-w-0 flex-1 truncate" data-menu-label={id}>{content ?? label}{description && <span className={`${typography.viewPanelMeta} text-text-light`}> · {description}</span>}</span>
-    ) : content || description ? (
+      <span className="min-w-0 flex-1 truncate" data-menu-label={id}>{content ?? label}{description && <span className={`${newLookType ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} text-text-light`}> · {description}</span>}</span>
+    ) : /* @look-type-older */ content || description ? (
       <span className="min-w-0 flex-1 break-words">
         <span data-menu-label={id}>{content ?? label}</span>
         {description && <span className={`block ${typography.viewPanelMeta} text-text-light`}>{description}</span>}
       </span>
     ) : <span className={`min-w-0 truncate ${lane ? 'flex-1' : nested ? 'flex-1 text-left' : ''}`} data-menu-label={id}>{label}</span>}
-    {!lane && disabled && disabledReason ? <span className={`${typography.panelMeta} text-text-light`}>({disabledReason})</span> : null}
+    {!lane && disabled && disabledReason ? /* @look-type-older */ <span className={`${typography.panelMeta} text-text-light`}>({disabledReason})</span> : null}
   </>
   const Row = href ? 'a' : 'button'
   return (
@@ -429,7 +431,7 @@ function MenuRow({ id, icon, label, trailing, content, description, checked, hre
         }}
       >
         {lane || nested ? labelGroup : <span className="flex min-w-0 items-center gap-1.5">{labelGroup}</span>}
-        {trailing || checked ? <span className={`shrink-0 ${lane ? 'whitespace-nowrap' : ''} ${typography.viewPanelMeta} text-text-light`}>{trailing ?? <OkIcon id="trigger-taken" size={14} decorative />}</span> : null}
+        {trailing || checked ? <span className={`shrink-0 ${lane ? 'whitespace-nowrap' : ''} ${newLookType ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} text-text-light`}>{trailing ?? <OkIcon id="trigger-taken" size={14} decorative />}</span> : null}
       </Row>
       {activeTooltip && createPortal(lane
         ? <Tip id={tooltipId} text={activeTooltip.text} anchorRect={activeTooltip.rect} />
@@ -440,7 +442,8 @@ function MenuRow({ id, icon, label, trailing, content, description, checked, hre
 }
 
 export function MenuLabel({ children, as: Element = 'div' }: { children: ReactNode; as?: 'div' | 'p' }) {
-  return <Element className={`px-3 pb-2 ${typography.viewPanelMeta} font-medium text-text-light`} role="presentation">{children}</Element>
+  const newLookType = useContext(MenuChain)?.newLookType === true
+  return <Element className={`px-3 pb-2 ${newLookType ? lookType.meta : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-light`} role="presentation">{children}</Element>
 }
 
 export function MenuSeparator() {

@@ -34,7 +34,7 @@ import { Hover, HoverButton } from '../../../olumiView/look/Hover'
 import { OkIcon, type IconId } from '../../../olumiView/look/icons'
 import { TAB_COUNT_CLASS, useLaneTabCount } from '../../../olumiView/shell/tabCounts'
 import type { OutputTab } from '../../../stores/uiStore'
-import { typography } from '../../../styles/typography'
+import { typography, lookType } from '../../../styles/typography'
 import { VersionsTrigger } from '../../versions/VersionsTrigger'
 import { usePanelWidth } from './usePanelWidth'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
@@ -56,7 +56,7 @@ import {
 
 const rowIconControl = (lane: boolean) =>
   `inline-flex items-center justify-center ${lane ? 'w-7 h-7' : 'w-6 h-6'} rounded border border-field ` +
-  `${lane ? typography.viewPanelMeta : typography.panelMeta} text-text-header hover:bg-panel shrink-0 ${HIT_44}`
+  `${lane ? lookType.controlCompact : /* @look-type-older */ typography.panelMeta} text-text-header hover:bg-panel shrink-0 ${HIT_44}`
 
 /**
  * The DOM id of a dock tab, and of the panel they all control. Both halves of
@@ -439,7 +439,7 @@ export function WorkspaceShellTabStrip({
       style={coreLane ? { minHeight: SHELL_TABSTRIP_HEIGHT_PX } : { height: SHELL_TABSTRIP_HEIGHT_PX }}
       data-testid="outputs-dock-tabstrip"
     >
-      <span className={`sr-only ${typography.viewPanelBody}`} aria-live="polite">
+      <span className={`sr-only ${coreLane ? lookType.body : /* @look-type-older */ typography.viewPanelBody}`} aria-live="polite">
         {surfaces.find(s => s.id === activeTab)?.label ?? ''}
       </span>
       {/* ⚠⚠ THE TABLIST IS A CHILD OF THE `<nav>`, NOT THE `<nav>` ITSELF, AND
@@ -571,7 +571,7 @@ export function WorkspaceShellTabStrip({
               // the slack — not `flex-1`, see above) spreads the tabs across the
               // row with even gaps; the `before:` rule is the small divider
               // (1px × 14px, border token) at each tab's left edge, none on the first.
-              className={`relative ${laneWrapped ? 'flex-none before:hidden' : coreLane ? `before:hidden ${narrowLane ? 'flex-auto shrink-0' : 'flex-auto'}` : narrowLane ? 'flex-auto shrink-0' : 'flex-auto'} ${surface.id === 'olumi' ? 'min-w-6' : 'min-w-0'} ${coreLane ? 'px-0' : isCompact ? 'px-1' : 'px-2'} rounded-none border-0 before:absolute before:content-[''] before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-3.5 before:w-px before:bg-panel-border first:before:hidden ${coreLane ? `${typography.viewPanelMeta} focus-visible:ring-text-header` : `${typography.panelMeta} focus-visible:ring-info`} focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${
+              className={`relative ${laneWrapped ? 'flex-none before:hidden' : coreLane ? `before:hidden ${narrowLane ? 'flex-auto shrink-0' : 'flex-auto'}` : narrowLane ? 'flex-auto shrink-0' : 'flex-auto'} ${surface.id === 'olumi' ? 'min-w-6' : 'min-w-0'} ${coreLane ? 'px-0' : isCompact ? 'px-1' : 'px-2'} rounded-none border-0 before:absolute before:content-[''] before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-3.5 before:w-px before:bg-panel-border first:before:hidden ${coreLane ? `${lookType.controlCompact} focus-visible:ring-text-header` : /* @look-type-older */ `${typography.panelMeta} focus-visible:ring-info`} focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${
                 // DL ruling 8 Nov (Paul's look rule, "blue only for Olumi", outranks this locked shell contract): the selected tab is
                 // ink, medium weight, on the contract tint; hover darkens to ink. Never the info blue, which means Olumi.
                 isActive
@@ -579,7 +579,7 @@ export function WorkspaceShellTabStrip({
                   // P1 (the comp's .ptab.on, DL 10 Nov): on the olumi-core lane the 44 px button stays clear and the selection is drawn on the
                   // label's 32 px rounded pill below, never a full-height box. The pill carries the strip's own padding (4 px a side compact, 8 px
                   // otherwise) and the button none, so every label keeps the width it had (a 282 px compact strip truncated at +6 px).
-                  ? (coreLane ? 'text-text-header' : 'text-text-header font-medium bg-[var(--panel-tab-active-bg)]')
+                  ? (coreLane ? 'text-text-header' : /* @look-type-older */ 'text-text-header font-medium bg-[var(--panel-tab-active-bg)]')
                   : 'text-text-body hover:text-text-header'
               }`}
               // The olumi-core lane's tab is a 44 px target (Paul's look rule).
@@ -632,7 +632,7 @@ export function WorkspaceShellTabStrip({
                   // deliberately NOT used: a static label on a tab, not a live
                   // announcement.)
                   <Hover focusable={false} words={coreLane ? verifyWords : undefined}
-                    className={`inline-flex items-center justify-center rounded-full bg-warning text-text-on-color shrink-0 ${coreLane ? typography.viewPanelMeta : typography.panelMeta}`}
+                    className={`inline-flex items-center justify-center rounded-full bg-warning text-text-on-color shrink-0 ${coreLane ? lookType.meta : /* @look-type-older */ typography.panelMeta}`}
                     style={{ minWidth: 16, height: 16, padding: '0 4px' }}
                     title={coreLane ? undefined : verifyWords}
                     aria-label={verifyWords}
@@ -654,7 +654,7 @@ export function WorkspaceShellTabStrip({
           keypress. */}
       {/* The prototype's `.tabbar>.iconbtn`: the ⓘ sits first after the tabs. */}
       {inspectControl}
-      {coreLane ? null : isCompact ? (
+      {coreLane ? null : /* @look-type-older */ isCompact ? (
         <TabStripOverflowMenu
           expertMode={expertMode}
           onToggleExpertMode={onToggleExpertMode}

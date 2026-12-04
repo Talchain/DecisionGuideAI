@@ -1,8 +1,9 @@
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import type { CSSProperties } from 'react'
 import '../../look/olumiLook.css'
 import type { ViewCard } from '../../client'
 import type { TippingLine } from '../../tipping'
-import { typography } from '../../../styles/typography'
+import { typography, lookType } from '../../../styles/typography'
 import { figureRange } from '../contract'
 import { fmtAt, fmtTip, pctOf, spanAxisOf } from './axis'
 
@@ -28,7 +29,7 @@ export function TipPoint({ tipping, card }: { tipping: TippingLine; card: ViewCa
 
   return (
     <div aria-hidden="true" data-testid="tip-point" data-by={olumi ? 'olumi' : 'person'} data-form="CH-tip"
-      className={`ok-scale ok-scale-tip ${typography.viewPanelMeta} text-text-light`}>
+      className={`ok-scale ok-scale-tip ${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} text-text-light`}>
       <div className="ok-scale-track ok-scale-tip-track">
         <span data-testid="tip-region" className="ok-scale-tip-region"
           style={{ '--scale-x': `${regionStart}%`, '--scale-width': `${regionEnd - regionStart}%` } as CSSProperties} />

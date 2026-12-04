@@ -8,7 +8,7 @@
 import { canRenameCard } from '../v12/edit/renameCard'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { useEffect, useState, type ReactNode } from 'react'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import { TeamApiError } from '../../olumiCore/team/api'
@@ -26,7 +26,7 @@ import { HELD_PREFIX, heldRow, useModelTab } from './state'
 import { linkEndPath, linksOf, strengthCardOf, targetCardOf } from './targets'
 import { AskOlumi, RemoveLink, useMounted } from './structure'
 
-const SECTION = `${typography.viewPanelMeta} m-0 mb-1 text-text-light`
+const SECTION = `${lookType.meta} m-0 mb-1 text-text-light`
 /** A registry icon beside words, in the quiet grey (decorative: the words beside it are its name, and a button around it is the one keyboard stop). */
 const icon = (id: IconId): ReactNode => <OkIcon id={id} size={14} decorative inherit className="flex-none text-text-light" />
 
@@ -62,7 +62,7 @@ function Whose({ card, expert, keyEntries }: { card: ViewCard; expert: boolean; 
         {mark}
         {a === null ? <span data-view={`${card.id}.olumi.title`}>{card.olumi!.title}</span> : <span data-view={`${card.id}.author.text`}>{a.text}</span>}
       </p>
-      {expert && a !== null && a.title !== '' ? <p className={`${typography.viewPanelMeta} m-0 mt-0.5 break-words pl-5 text-text-light`} data-view={`${card.id}.author.title`}>{a.title}</p> : null}
+      {expert && a !== null && a.title !== '' ? <p className={`${lookType.meta} m-0 mt-0.5 break-words pl-5 text-text-light`} data-view={`${card.id}.author.title`}>{a.title}</p> : null}
     </Section>
   )
 }
@@ -88,7 +88,7 @@ function Links({ model, card, expert }: { model: ViewModel; card: ViewCard; expe
                 <span className="min-w-0 flex-1 break-words">
                   <span data-view={linkEndPath(model, other)}>{linkEndHeading(model, other)}</span>
                   {l.label !== '' ? <span className="text-text-light">{' '}<span data-view={`links.${i}.label`}>{l.label}</span></span> : null}
-                  {expert && l.effect != null ? <Hover words={l.effect.title} focusable={false} className={`${typography.viewPanelMeta} block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{l.effect.text}</Hover> : null}
+                  {expert && l.effect != null ? <Hover words={l.effect.title} focusable={false} className={`${lookType.meta} block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{l.effect.text}</Hover> : null}
                 </span>
               </HoverButton>
             </li>
@@ -105,7 +105,7 @@ function Science({ card }: { card: ViewCard }) {
   if (card.driver === null) return null
   return (
     <Section title={W.whatWouldChange} at="science">
-      <Hover as="p" words={card.driver.title} className={`${typography.viewPanelMeta} m-0 break-words text-text-body`} data-view={`${card.id}.driver.text`}>{card.driver.text}</Hover>
+      <Hover as="p" words={card.driver.title} className={`${lookType.meta} m-0 break-words text-text-body`} data-view={`${card.id}.driver.text`}>{card.driver.text}</Hover>
     </Section>
   )
 }
@@ -210,8 +210,8 @@ export function HeldNotice() {
   return (
     <div className="space-y-2 rounded-lg border border-panel-border bg-panel p-3" data-testid="view-model-held">
       <p className="m-0 text-text-header">{W.heldLead}</p>
-      <p className={`${typography.viewPanelMeta} m-0 text-text-light`}><span data-view="proposal.heading">{held.heading}</span> · <span data-view="proposal.on">{held.on}</span></p>
-      <p className={`${typography.viewPanelMeta} m-0 text-text-body`}>{W.heldBody}</p>
+      <p className={`${lookType.meta} m-0 text-text-light`}><span data-view="proposal.heading">{held.heading}</span> · <span data-view="proposal.on">{held.on}</span></p>
+      <p className={`${lookType.meta} m-0 text-text-body`}>{W.heldBody}</p>
       {said === null ? null : <p role="alert" className={RECIPE.error} data-testid="view-model-held-error">{said}</p>}
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">

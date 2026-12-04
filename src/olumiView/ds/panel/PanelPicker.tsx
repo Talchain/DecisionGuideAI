@@ -1,5 +1,6 @@
+import { lookType } from '../../../styles/typography'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 
 export interface PanelPickerProps {
   label: string
@@ -44,7 +45,7 @@ export function PanelPicker({ label, items, pressed, onPress, buttonRef, kind }:
             tabIndex={segmented ? (index === Math.max(0, selectedIndex) ? 0 : -1) : undefined}
             onKeyDown={segmented ? (event) => move(event, index) : undefined}
             onClick={() => onPress(key)}
-            className={`${controls.chipText} inline-flex items-center gap-1 border border-panel-border hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header ${active ? 'bg-panel-hover text-text-header' : 'bg-panel text-text-body'}`}>
+            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1 border border-panel-border hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header ${active ? 'bg-panel-hover text-text-header' : 'bg-panel text-text-body'}`}>
             {lead}
             <span data-view={at}>{text}</span>
           </button>

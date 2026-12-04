@@ -10,7 +10,6 @@ import { comparedGroupsOf, notesBesideTiming } from '../layout'
 import { ChanceChart } from './ChanceChart'
 import { LikelyOutcome } from './LikelyOutcome'
 import { cardOf, chartGroupsOf, limitGroupsOf, tabStateOf } from './pick'
-import { TYPE } from './type'
 import { FailureAfterYours, TippingPerOption } from './AnalysisReaders'
 import { WhatMovesIt } from './WhatMovesIt'
 import { checkItemsOf } from '../check/items'
@@ -21,7 +20,7 @@ import { COMMITMENT_WORDS } from '../reasoning/TowardsCommitment'
 import { displayedDissent } from '../reasoning/dissent'
 import { useReasoningFocus } from '../reasoning/focusRequest'
 import { useUIStore } from '../../stores/uiStore'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { useAnchoredTip } from '../look/Tip'
 import { GlyphMark, Hover } from '../look/Hover'
 
@@ -58,7 +57,7 @@ function LeavesOut({ notes, timing }: ReturnType<typeof visibleReadingItems>) {
   if (notes.length === 0 && timing.length === 0) return null
   return (
     <section data-testid="analysis-leaves-out">
-      <ul className="ok-an-notes">
+      <ul className="ok-an-notes" data-olumi-look-portal="">
         {timing.map(({ t, i }) => <TimingLine key={t.quantity} t={t} i={i} />)}
         {notes.map(({ n, i }) => <NoteLine key={i} n={n} i={i} />)}
       </ul>
@@ -84,10 +83,10 @@ function Limits({ model }: { model: ViewModel }) {
                     { text: row.value, at: `${card.id}.rows.${i}.value` },
                     { text: row.olumi?.title ?? '', at: `${card.id}.rows.${i}.olumi.title` },
                   ]}
-                  className={`${TYPE.body} flex min-h-7 w-full items-baseline gap-2 px-1 py-1`}>
+                  className={`${lookType.body} flex min-h-7 w-full items-baseline gap-2 px-1 py-1`}>
                   <span className="min-w-0 flex-1 text-text-header" data-view={`${card.id}.heading`}>{card.heading}</span>
-                  {row.state_text == null || row.state_text === '' ? null : <span className={`${TYPE.meta} shrink-0 text-text-body`} data-view={`${card.id}.rows.${i}.state_text`}>{row.state_text}</span>}
-                  {row.olumi == null ? null : <GlyphMark mark={row.olumi} tip={false} className={`${TYPE.meta} shrink-0 text-info`} view={`${card.id}.rows.${i}.olumi.glyph`} />}
+                  {row.state_text == null || row.state_text === '' ? null : <span className={`${lookType.meta} shrink-0 text-text-body`} data-view={`${card.id}.rows.${i}.state_text`}>{row.state_text}</span>}
+                  {row.olumi == null ? null : <GlyphMark mark={row.olumi} tip={false} className={`${lookType.meta} shrink-0 text-info`} view={`${card.id}.rows.${i}.olumi.glyph`} />}
                 </OptionRow>
               </li>
             ))}
@@ -136,7 +135,7 @@ function WhyThisReading({ model }: { model: ViewModel }) {
     <PanelSection heading={ANALYSIS_WORDS.why} fold="closed" open={open} onToggle={() => setOpen((o) => !o)}
       data-testid="analysis-why" data-disclosure={open ? 'open' : 'closed'}>
       {!open ? null : (
-        <div className={`${TYPE.meta} grid gap-2 text-text-body`} data-testid="analysis-why-region">
+        <div className={`${lookType.meta} grid gap-2 text-text-body`} data-testid="analysis-why-region">
           <LeavesOut notes={notes} timing={timing} />
           {ml == null ? null : (
             <p className="m-0" data-testid="analysis-why-most-likely">
@@ -161,7 +160,7 @@ function ToReasoning({ model }: { model: ViewModel }) {
   return (
     <PanelRow data-testid="analysis-to-reasoning"
       label={key === 'commitment' ? COMMITMENT_WORDS.heading : CHECK_WORDS.title}
-      value={key === 'commitment' ? null : <span className={`${TYPE.meta} tabular-nums text-text-light`} data-count>{items.length}</span>}
+      value={key === 'commitment' ? null : <span className={`${lookType.meta} tabular-nums text-text-light`} data-count>{items.length}</span>}
       onPress={() => {
         const { sid } = useViewStore.getState()
         useReasoningFocus.setState({ request: sid === null || key === null ? null : { sid, key } })
@@ -182,7 +181,7 @@ function ChanceResults({ model }: { model: ViewModel }) {
     <>
       {lead == null || lead === '' ? null : (
         <Hover as="h3" words={run.lenses?.[lens]?.title} wordsAt={lens < 0 ? undefined : `run.lenses.${lens}.title`}
-          className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view="run.lead">{lead}</Hover>
+          className={`${lookType.body} m-0 text-text-header`} data-view="run.lead">{lead}</Hover>
       )}
       {groups.length <= 1 ? null : (
         <PanelPicker kind="single" label="Aim" pressed={[group.aimId]} onPress={setAim}
@@ -204,7 +203,7 @@ export function PortAnalysis({ model, stated = false }: { model: ViewModel; stat
   // Analysis shares the dock's padded wrapper with the older view.
   return (
     <PanelTool flush testId="port-analysis-tab" data-analysis-state={state}>
-      <div className={`${TYPE.body} empty:hidden`}><WhatIfShown model={model} labelled={!stated} /></div>
+      <div className={`${lookType.body} empty:hidden`}><WhatIfShown model={model} labelled={!stated} /></div>
       {state === 'chance' ? <ChanceResults key={sid} model={model} /> : null}
       <Limits model={model} />
       {state === 'chance' ? <FailureAfterYours model={model} /> : null}

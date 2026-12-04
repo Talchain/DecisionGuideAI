@@ -1,3 +1,5 @@
+import { lookType } from '../../styles/typography'
+import { isOlumiCoreLane } from '../../olumiCore/lane'
 /**
  * HOW A WORKED-OUT FIGURE IS WORKED OUT, STEP BY STEP (DL-529 slice 2). Read from the View's own structure, never from its prose: the links
  * into this card that carry a relation record (core `links[].records`, the relation `collab.records[]` names), one step per link:
@@ -84,7 +86,7 @@ function Operand({ s, option, coefficient = false }: { s: Omit<CoreStep, 'role'>
   return (
     <>
       <span className="ok-step-name" data-step-coefficient={coefficient ? editId : undefined}>{s.label}</span>{' '}
-      <Hover as="b" data-step-coefficient-figure={coefficient ? '' : undefined} words={coefficient ? fig.title : undefined}>{fig.text}</Hover>
+      <Hover as="b" className={isOlumiCoreLane() ? lookType.cardFigure : undefined} data-step-coefficient-figure={coefficient ? '' : undefined} words={coefficient ? fig.title : undefined}>{fig.text}</Hover>
       {author == null || author.text === '' ? null : <Hover className={`ok-step-by ${author.by === 'olumi' ? 'ok-by-olumi' : ''}`} words={author.title} data-step-by={author.by}> · {author.text}</Hover>}
       {edit == null ? null : <>{' '}<span className="ok-edit" data-figure-edit-wrap=""><FigureEdit id={editId} edit={edit} place="view-step" glyph label="Change figure" words={false} /></span></>}
     </>
@@ -157,7 +159,7 @@ export function WorkedSteps({ view, id, mine, option, open, inline, floating }: 
               return (
                 <Hover as="li" key={`${link.from}:${i}`} words={link.title} data-step={base ? 'base' : 'term'} data-step-from={link.from} data-step-own={mine?.has(link.from) ? '' : undefined} className={mine?.has(link.from) ? 'ok-step-own' : undefined}>
                   <span className="ok-step-name">{from?.heading ?? link.from}</span>{' '}
-                  <b className="font-medium">{base ? from?.figure?.text ?? '' : effect?.text ?? ''}</b>
+                  <b className={isOlumiCoreLane() ? lookType.cardFigure : /* @look-type-older */ 'font-medium'}>{base ? from?.figure?.text ?? '' : effect?.text ?? ''}</b>
                   {mark === null ? null : <span className={`ok-step-by ${mark.olumi ? 'ok-by-olumi' : ''}`}> · {mark.text}</span>}
                   {own !== null && edit != null ? <>{' '}<span className="ok-edit" data-figure-edit-wrap=""><FigureEdit id={own.id} edit={edit} place="view-step" glyph label="Change figure" words={false} /></span></> : null}
                 </Hover>

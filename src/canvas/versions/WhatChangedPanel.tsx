@@ -37,9 +37,9 @@ import { History, Save, Trash2 } from 'lucide-react'
 import { CANVAS_LAYER_CLASS } from '../layers'
 import { PanelShell } from '../panels/_shared/PanelShell'
 import { PanelSection } from '../panels/_shared/PanelSection'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { useDialogFocus } from '../../olumiView/look/useDialogFocus'
-import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { buildVersionLabelIndex, describeChangeset } from './describeChange'
 import { ServerVersionsSection } from './ServerVersionsSection'
 import { coreLaneHasAccounts, isOlumiCoreLane } from '../../olumiCore/lane'
@@ -149,8 +149,8 @@ export function WhatChangedPanel({ isOpen, onClose }: WhatChangedPanelProps) {
         onKeyDown={onKeyDown} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
         <div className="ok-float flex min-h-0 w-full max-w-[420px] flex-col">
           <header className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className={`${typography.panelHeader} text-text-header`}>Version history</h2>
-            <button ref={cancel} type="button" onClick={onClose} className={VIEW_CHIP_CLASS}>Close</button>
+            <h2 className={`${lookType.heading} text-text-header`}>Version history</h2>
+            <button ref={cancel} type="button" onClick={onClose} className={LOOK_CHIP_CLASS}>Close</button>
           </header>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
             {/* Catch up: how the conclusions moved, what is open, commitments, history (olumiView/v12/journey), above core's versions. */}
@@ -177,7 +177,7 @@ export function WhatChangedPanel({ isOpen, onClose }: WhatChangedPanelProps) {
   // offered; the shared list (`ServerVersionsSection`) below is the versions surface for these sessions.
   const localVersionsOffered = !isThinClientSession()
 
-  return (
+  /* @look-type-older */ return (
     <div className={DRAWER_CLASS} data-testid="what-changed-panel">
       <PanelShell
         icon={<History className="w-5 h-5" />}

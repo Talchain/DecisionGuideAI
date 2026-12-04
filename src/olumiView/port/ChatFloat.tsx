@@ -1,4 +1,6 @@
-import { controls } from '../../styles/controls'
+import { isOlumiCoreLane } from '../../olumiCore/lane'
+import { lookType } from '../../styles/typography'
+import { chipIconChrome } from '../../styles/controls'
 import { HIT_44 } from '../../styles/hitArea'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -15,7 +17,7 @@ export const CHAT_POPOUT_LABEL = 'Open Olumi in floating panel'
 export const CHAT_POPOUT_TITLE = 'Open in floating window'
 // Previous FloatingOlumiPanel's dock control (A2 stop/float, DL 10 Nov).
 const DOCK_LABEL = 'Dock to panel'
-const TARGET = `${controls.chipIcon} ${HIT_44} inline-flex items-center justify-center text-text-light hover:text-text-body hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
+const TARGET = `${chipIconChrome} ${lookType.controlCompact} ${HIT_44} inline-flex items-center justify-center text-text-light hover:text-text-body hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
 
 type Position = { x: number; y: number }
 type Viewport = { width: number; height: number }
@@ -183,7 +185,7 @@ export function ChatFloatHost({ children, composer }: { children: ReactNode; com
   const still = position === null ? standing ?? defaultPlace(box) : null
   const size = still === null ? sizeOf(box, kept) : { ...sizeOf(box), height: still.height }, placed = still ?? contained(position!, box, kept)
   return <>{createPortal(
-    <div ref={panel} role="dialog" aria-label="Olumi conversation" data-testid="view-chat-float"
+    <div ref={panel} role="dialog" aria-label="Olumi conversation" data-testid="view-chat-float" data-olumi-look-portal={isOlumiCoreLane() ? '' : undefined}
       className={`ok-float ok-chat-float fixed flex flex-col overflow-hidden text-text-body ${CANVAS_LAYER_CLASS.chatFloat}`}
       style={{
         '--chat-float-x': `${placed.x}px`,

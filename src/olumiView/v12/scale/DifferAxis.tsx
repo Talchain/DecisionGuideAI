@@ -1,5 +1,5 @@
 import type { Difference } from '../../../olumiCore/team/differences'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { View } from '../../client'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
@@ -64,13 +64,13 @@ export function DifferAxis({ view, d, at: id, showWords = false, focusDescriptio
           </>
         )
         return onFocusCard === undefined ? (
-          <Hover as="li" key={s.holder_id} className={`${ROW} ${typography.viewPanelMeta} ${FOCUS}`} data-difference-side={s.holder_id} words={s.title}>
+          <Hover as="li" key={s.holder_id} className={`${ROW} ${lookType.meta} ${FOCUS}`} data-difference-side={s.holder_id} words={s.title}>
             {contents}
           </Hover>
         ) : (
           <li key={s.holder_id} className={ROW} data-difference-side={s.holder_id}>
             <Hover as="button" type="button" words={s.title} aria-describedby={focusDescriptionId} onClick={onFocusCard}
-              className={`${ROW} ${typography.viewPanelMeta} ${FOCUS} text-left hover:bg-panel-hover`}>
+              className={`${ROW} ${lookType.meta} ${FOCUS} text-left hover:bg-panel-hover`}>
               {contents}
             </Hover>
           </li>

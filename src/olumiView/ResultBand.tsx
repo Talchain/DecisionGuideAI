@@ -1,10 +1,12 @@
+import { lookType } from '../styles/typography'
+import { isOlumiCoreLane } from '../olumiCore/lane'
 /**
  * An option's chance drawn as a track: the fill to the chance (as before), core's range as a band behind it, the chance marked, and the range
  * in core's own words as the track's tip on hover and focus (UI-BRIEF-20261115; it was a caption beneath). And, under it, how much of the result rests on Olumi's estimates, as a two-tone fill that opens the Rests on
  * view. Everything is read from the View (resultRange.ts); Olumi's estimates take Olumi's blue, the person's own figures the ink, and what
  * core does not attribute (`unassigned`) its own grey segment, never counted as the person's. The words are core's own line for the entry, whatever the split (restWordsOf), held to two lines on the card with the whole line in the button's Tip and in the Rests on view, or a neutral link where it serves none; the shares set the bar widths only. Entries of kind 'limit' are deliberately not drawn on the card, and the first goal entry for the option and aim is the one used (restsShareOf). The track keeps its 3 px height and margins: the band and the mark are drawn out of flow.
  */
-import { controls } from '../styles/controls'
+import { controls, chipTextChrome } from '../styles/controls'
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
 import { Hover, HoverButton } from './look/Hover'
@@ -52,7 +54,7 @@ export function RestsShareFill({ card }: { card: ViewCard }): JSX.Element | null
   const w = shareWidths(share)
   return (
     <span className="ok-share-wrap" data-rests-wrap={card.id}>
-      <HoverButton type="button" data-node-tooltip={whole ? true : undefined} className={`${controls.chipText} ok-share nodrag nopan`} data-rests-share={card.id} data-rests-basis={said.basis} words={whole} aria-expanded={open}
+      <HoverButton type="button" data-node-tooltip={whole ? true : undefined} className={`${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText} ok-share nodrag nopan`} data-rests-share={card.id} data-rests-basis={said.basis} words={whole} aria-expanded={open}
         onClick={() => { setOpen((o) => !o); useViewLens.setState({ lens: 'rests_on' }) }}>
         <span className="ok-share-bar" aria-hidden="true">
           <i className="ok-share-olumi" data-share-olumi={card.id} style={{ '--chart-width': `${w.olumi}%` } as CSSProperties} />

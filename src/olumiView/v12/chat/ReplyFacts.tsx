@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { OkIconButton } from '../../look/icons'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { AboutChips, type AboutCard } from './AboutChip'
 import { RESULTS_REST_ON } from '../../ResultReceipts'
 
@@ -39,8 +39,8 @@ export function ReplyFacts({ at, about, rests, why, held, heldHeading, children,
       {afterRow}
       {!open || parts.length === 0 ? null : (
         <div id={body} className="ok-section ok-stack" data-reply-more={at} data-testid="view-reply-rests-body">
-          {rests === null ? null : <section className="ok-stack" aria-label={RESULTS_REST_ON}><p className={`${typography.viewPanelHeading} text-text-header`}>{RESULTS_REST_ON}</p>{rests}</section>}
-          {why === null ? null : <section className="ok-stack" aria-label={WHY_AND_WHAT_MOVES_IT}><p className={`${typography.viewPanelHeading} text-text-header`}>{WHY_AND_WHAT_MOVES_IT}</p>{why}</section>}
+          {rests === null ? null : <section className="ok-stack" aria-label={RESULTS_REST_ON}><p className={`${lookType.heading} text-text-header`}>{RESULTS_REST_ON}</p>{rests}</section>}
+          {why === null ? null : <section className="ok-stack" aria-label={WHY_AND_WHAT_MOVES_IT}><p className={`${lookType.heading} text-text-header`}>{WHY_AND_WHAT_MOVES_IT}</p>{why}</section>}
           {held == null ? null : held}
         </div>
       )}

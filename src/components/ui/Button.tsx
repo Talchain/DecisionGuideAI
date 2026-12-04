@@ -17,7 +17,7 @@
  */
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { typo } from '../../styles/typography'
-import { controls } from '../../styles/controls'
+import { chipTextChrome, controls } from '../../styles/controls'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'md' | 'sm' | 'chip'
@@ -25,6 +25,7 @@ export type ButtonSize = 'md' | 'sm' | 'chip'
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
+  typeless?: boolean
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -42,7 +43,7 @@ const SIZE_CLASSES: Record<Exclude<ButtonSize, 'chip'>, { typo: 'button' | 'butt
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', className = '', type = 'button', ...rest },
+  { variant = 'primary', size = 'md', className = '', typeless = false, type = 'button', ...rest },
   ref,
 ) {
   const base = `whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${className}`
@@ -51,7 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
-      className={s === null ? `${controls.chipText} font-medium ${base}` : typo(s.typo, `rounded-full ${s.pad} ${base}`)}
+      className={s === null ? `${typeless ? chipTextChrome : /* @look-type-older */ `${controls.chipText} font-medium`} ${base}` : typeless ? `rounded-full ${s.pad} ${base}` : /* @look-type-older */ typo(s.typo, `rounded-full ${s.pad} ${base}`)}
       {...rest}
     />
   )

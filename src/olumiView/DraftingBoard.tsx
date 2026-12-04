@@ -15,11 +15,11 @@
  * under the press. No sentence here is the page's. The press starts a draft, and the drafting state above takes the board.
  */
 import { PanelSection } from './ds/panel'
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { HoverButton } from './look/Hover'
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { Button } from '../components/ui/Button'
 import { useBesideZoom } from './BelowCue'
@@ -63,12 +63,12 @@ export function LayingBoard(): JSX.Element | null {
   return (
     <div className={WRAP} style={{ '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-laying-board" data-state={state}>
       <div role="status" aria-live="polite" className="pointer-events-auto grid justify-items-center gap-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm">
-        <p className={`${typography.panelHeader} flex items-center justify-center gap-2 text-text-header`}>
+        <p className={`${lookType.body} flex items-center justify-center gap-2 text-text-header`}>
           {state === 'laying' ? <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-info motion-safe:animate-pulse" /> : null}
           {state === 'laying' ? LAYING_WORDS.laying : LAYING_WORDS.failed}
         </p>
         {state === 'failed' ? <button type="button" data-testid="view-laying-again" onClick={retryFirstDraw}
-          className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover`}>{LAYING_WORDS.again}</button> : null}
+          className={`${chipTextChrome} ${lookType.controlCompact} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover`}>{LAYING_WORDS.again}</button> : null}
       </div>
     </div>
   )
@@ -77,15 +77,15 @@ export function LayingBoard(): JSX.Element | null {
 const WRAP = 'pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock-inset)] z-[5] flex items-center justify-center px-6'
 /** Secondary: beside the viewport controls and above the foot notices. */
 const WRAP_SECONDARY = 'pointer-events-none fixed bottom-[88px] left-[var(--board-prompt-left)] right-[var(--board-dock-inset)] z-[5] flex items-end justify-start'
-const DRAFT_ACTION_CLASS = `${controls.chipText} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent`
+const DRAFT_ACTION_CLASS = `${chipTextChrome} ${lookType.action} ${HIT_44_TALL} justify-self-start border border-panel-border bg-transparent text-text-header hover:bg-panel-hover aria-disabled:hover:bg-transparent aria-disabled:text-text-light aria-disabled:cursor-not-allowed disabled:text-text-light disabled:cursor-not-allowed disabled:hover:bg-transparent`
 
 function BuildOffer({ offer, secondary }: { offer: { label: string; title: string }; secondary: boolean }): JSX.Element {
   const busy = useViewChat((s) => s.busy), right = useDockInset(), left = useBesideZoom()
   return (
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-build-board" data-secondary={secondary ? '' : undefined}>
       <div className={secondary ? 'pointer-events-auto grid max-w-[320px] justify-items-start gap-1 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left' : 'pointer-events-auto grid max-w-[420px] justify-items-center gap-2 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center shadow-sm'}>
-        <Button size="chip" disabled={busy} data-view="build_model.label" data-testid="view-build-board-go" onClick={() => void buildModel()}>{offer.label}</Button>
-        {offer.title === '' ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-view="build_model.title" data-testid="view-build-board-title">{offer.title}</p>}
+        <Button size="chip" typeless className={lookType.action} disabled={busy} data-view="build_model.label" data-testid="view-build-board-go" onClick={() => void buildModel()}>{offer.label}</Button>
+        {offer.title === '' ? null : <p className={`${lookType.meta} text-text-light`} data-view="build_model.title" data-testid="view-build-board-title">{offer.title}</p>}
       </div>
     </div>
   )
@@ -105,12 +105,12 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
     <div className={secondary ? WRAP_SECONDARY : WRAP} style={{ '--board-prompt-left': secondary ? `${left}px` : undefined, '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-drafting-board" data-draft={draft.status} data-secondary={secondary ? '' : undefined}>
       <div className={`pointer-events-auto grid w-full min-w-0 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-panel-border bg-panel px-6 py-4 text-left shadow-sm ${secondary ? 'max-h-[40vh] max-w-[360px]' : `max-h-[80vh] ${early === null ? 'max-w-[420px]' : 'max-w-[560px]'}`}`}>
         <div role="status" aria-live="polite" className="space-y-2">
-          <p className={`${typography.panelHeader} flex items-center justify-start gap-2 text-text-header`}>
+          <p className={`${lookType.body} flex items-center justify-start gap-2 text-text-header`}>
             {running ? <span aria-hidden="true" data-testid="view-drafting-mark" className="inline-block h-2 w-2 rounded-full bg-info" /> : null}
             <span data-view="draft.words" data-testid="view-drafting-words">{draft.words}</span>
           </p>
           {early === null ? null : <EarlyAnswer text={early} testid="view-drafting-early" />}
-          {early === null || running ? null : <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
+          {early === null || running ? null : <p className={`${lookType.body} text-text-body`} data-testid="view-drafting-early-failed">{EARLY_FAILED}</p>}
         </div>
         {secondary && check != null ? (
           <PanelSection key={checkKey} variant="quiet" fold="closed" fitToggle heading={check.copy.heading} toggle={{ 'data-view': 'review_check.copy.heading' }}>
@@ -128,7 +128,7 @@ function Drafting({ draft, secondary }: { draft: BoardDraft; secondary: boolean 
               className={DRAFT_ACTION_CLASS}>Try again</button>}
         {typeof brief !== 'string' || brief.trim() === '' ? null : (
           <PanelSection variant="quiet" fold="closed" fitToggle heading="Your brief" data-testid="view-draft-brief">
-            <p className={`${typography.bodySmall} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
+            <p className={`${lookType.body} max-h-[28vh] overflow-y-auto whitespace-pre-wrap text-left`}>{brief}</p>
           </PanelSection>
         )}
       </div>

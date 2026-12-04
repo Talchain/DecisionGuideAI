@@ -1,7 +1,7 @@
 import type { View } from '../../client'
 import { OkIcon } from '../../look/icons'
 import { HoverButton } from '../../look/Hover'
-import { TOOLBAR_BAR_SEPARATOR, TOOLBAR_ICON } from '../../look/toolbar'
+import { TOOLBAR_BAR_SEPARATOR, LOOK_TOOLBAR_ICON } from '../../look/toolbar'
 import { revealedForYou } from './differGroups'
 import { useViewsMarks } from './viewsMarks'
 import { useCompare } from './useCompare'
@@ -22,12 +22,12 @@ export function ViewsToggle({ view, marks }: { view: View | null; /** The cards 
     <>
       <span aria-hidden="true" className={TOOLBAR_BAR_SEPARATOR} />
       {marks ? (
-        <HoverButton type="button" aria-pressed={on} aria-label="Views" data-testid="views-toggle" className={TOOLBAR_ICON}
+        <HoverButton type="button" aria-pressed={on} aria-label="Views" data-testid="views-toggle" className={LOOK_TOOLBAR_ICON}
           words={on ? 'Hide the marks for each person’s view' : 'Show each person’s view on the canvas'} onClick={() => set(!on)}>
           <OkIcon id="views" size={14} variant={on ? undefined : 'alt'} decorative inherit />
         </HoverButton>
       ) : null}
-      <HoverButton type="button" aria-pressed={centred} aria-label={COMPARE_WORDS.control} data-testid="views-compare" className={TOOLBAR_ICON}
+      <HoverButton type="button" aria-pressed={centred} aria-label={COMPARE_WORDS.control} data-testid="views-compare" className={LOOK_TOOLBAR_ICON}
         words="Each person’s view side by side, then where you differ" onClick={() => (centred ? useCompare.getState().hide() : useCompare.getState().show())}>
         <OkIcon id="compare-views" size={14} decorative inherit />
       </HoverButton>

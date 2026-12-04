@@ -11,9 +11,9 @@
  * A section core sends nothing for is not drawn (absence is drawn as absence). What the previous sections showed that core has no field
  * for is listed for the engine in BUILD-LEDGER (A4 gaps), never made up here. No model word is composed, rounded or formatted.
  */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import type { ReactNode } from 'react'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import type { View, ViewModel } from '../client'
@@ -26,15 +26,15 @@ import { PanelSection } from '../ds/panel'
 export const MODEL_SECTION_LABELS = { limits: 'Limits', aimsAndLimits: 'Aims and limits', structure: 'Structural issues', card: 'Model card', audit: 'History of this model', changed: 'Changed in this version', removed: 'Removed' } as const
 
 const uniq = (xs: readonly string[]): string[] => [...new Set(xs)]
-const HEAD = `${typography.panelHeader} m-0 text-text-header`
-const LINE = `${typography.viewPanelBody} m-0 break-words text-text-body`
-const QUIET = `${typography.viewPanelMeta} m-0 break-words text-text-light`
+const HEAD = `${lookType.heading} m-0 text-text-header`
+const LINE = `${lookType.body} m-0 break-words text-text-body`
+const QUIET = `${lookType.controlCompact} m-0 break-words text-text-light`
 
 /** A card's heading as a way to it: pressing puts its card in front on the canvas (the outline rows' own focus). */
 function CardLink({ id, children }: { id: string; children: ReactNode }) {
   return (
     <button type="button" data-model-section-card={id} onClick={() => focusNodeById(id)}
-      className={`${controls.chipText} text-left text-text-header underline-offset-2 hover:underline ${ACTION_FOCUS}`}>{children}</button>
+      className={`${chipTextChrome} ${lookType.controlCompact} text-left text-text-header underline-offset-2 hover:underline ${ACTION_FOCUS}`}>{children}</button>
   )
 }
 

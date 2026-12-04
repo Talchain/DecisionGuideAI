@@ -1,3 +1,4 @@
+import { lookType } from '../../styles/typography'
 /**
  * Strategy lane, slice 1: one person's qualitative views on the model, inside their block in the reveal dock (RevealDock.tsx `Person`, after
  * their figures, by agreement with the V11 build, 7 Nov): per card, core's pill ("Observed, two rollouts") and the card's name, then their
@@ -8,7 +9,7 @@
  * RevealDock's name row) and its line drops the card's name, which the panel's heading already says; their words for it show only when they
  * differ from the view's words above.
  */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import { useState } from 'react'
 import { BODY, META } from '../../olumiCore/team/ui'
 import type { View } from '../client'
@@ -19,7 +20,7 @@ export function StrategyHerePill({ view, v, card }: { view: View; v: { id: numbe
   if (card === null) return null
   const l = viewLinesOf(view, v.id).find((x) => x.about.id === card)
   if (l === undefined) return null
-  return <span className={`${META} rounded-full border border-panel-border px-2 py-0.5 font-normal text-text-body`} data-testid={`strategy-pill-${l.view}-${l.about.id}`}>{l.pill}</span>
+  return <span className={`${META} rounded-full border border-panel-border px-2 py-0.5 text-text-body`} data-testid={`strategy-pill-${l.view}-${l.about.id}`}>{l.pill}</span>
 }
 
 export function StrategyViewLines({ view, v, card = null }: { view: View; v: { id: number; text: string; by: string }; card?: string | null }): JSX.Element | null {
@@ -46,7 +47,7 @@ export function StrategyViewLines({ view, v, card = null }: { view: View; v: { i
     </ul>
     {rest.length === 0 ? null : (
       <button type="button" aria-expanded={more} data-testid={`strategy-view-more-${v.id}`} onClick={() => setMore((m) => !m)}
-        className={`${controls.chipText} inline-flex cursor-pointer items-center justify-self-start text-text-body underline underline-offset-2 hover:text-text-header`}>
+        className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center justify-self-start text-text-body underline underline-offset-2 hover:text-text-header`}>
         {more ? `Only this card from ${v.by}` : `${rest.length} more from ${v.by}`}
       </button>
     )}

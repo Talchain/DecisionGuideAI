@@ -12,7 +12,7 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CANVAS_LAYER_CLASS } from '../../canvas/layers'
 import { useSurfaceOpen } from './surfaceOpen'
@@ -21,7 +21,9 @@ import { placeFloat } from './placeFloat'
 export { TIP_GAP } from './placeFloat'
 export const TIP_DELAY = 150
 export const BOARD_NOTE_DELAY = 400
-export const TIP_CLASS = `pointer-events-none fixed left-[var(--tip-x,0px)] top-[var(--tip-y,0px)] ${CANVAS_LAYER_CLASS.menuTooltip} ok-tip whitespace-pre-line break-words ${typography.viewPanelMeta} text-text-body`
+const TIP_CHROME = `pointer-events-none fixed left-[var(--tip-x,0px)] top-[var(--tip-y,0px)] ${CANVAS_LAYER_CLASS.menuTooltip} ok-tip whitespace-pre-line break-words`
+export const TIP_CLASS = `${TIP_CHROME} ${typography.viewPanelMeta} text-text-body`
+const LOOK_TIP_CLASS = `${TIP_CHROME} ${lookType.body} text-text-body`
 
 export type TipSpacing = 'peek' | 'list'
 export type TipLine = { text: string; at: string; heading?: { text: string; at: string }; markAt?: string; mark?: ReactNode }
@@ -40,7 +42,7 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
   }, [anchorRect, anchor, text, spacing, icon, lines])
   if (anchorRect === null || (text === '' && !lines?.length)) return null
   if (note !== undefined) return (
-    <div ref={el} id={id} role="tooltip" data-testid="board-note" data-note-for={note} className={`${TIP_CLASS} ok-float flex flex-col`}>
+    <div ref={el} id={id} role="tooltip" data-testid="board-note" data-note-for={note} data-olumi-look-portal="" className={`${LOOK_TIP_CLASS} ok-float flex flex-col`}>
       {lines?.map((line) => <span key={line.markAt ?? line.at} className="flex items-start gap-1">{line.mark}<span className="min-w-0">
         {line.heading === undefined ? null : <><span data-view={line.heading.at}>{line.heading.text}</span><span>{' · '}</span></>}
         <span data-view={line.at}>{line.text}</span>
@@ -55,8 +57,8 @@ export function Tip({ id, text, anchorRect, anchor, spacing, icon, at, lines, no
     ? `ok-float ${stacked ? 'flex flex-col' : 'ok-tip-compact'}`
     : `rounded-sm border border-panel-border bg-panel shadow-1 ${stacked ? `flex flex-col p-3 ${spacing === 'list' ? 'gap-2' : 'gap-3'}` : 'px-2 py-1'}`
   return (
-    <div ref={el} id={id} role="tooltip" data-view={at} data-testid="lane-tip" className={`${TIP_CLASS} ${shell}`}>
-      <span data-tip-title="" data-view={lines?.[0]?.at} className={[body === '' ? '' : 'ok-tip-title', icon ? 'flex items-start gap-1.5' : ''].filter(Boolean).join(' ')}>
+    <div ref={el} id={id} role="tooltip" data-view={at} data-testid="lane-tip" data-olumi-look-portal={lane ? '' : undefined} className={`${lane ? LOOK_TIP_CLASS : TIP_CLASS} ${shell}`}>
+      <span data-tip-title="" data-view={lines?.[0]?.at} className={[body === '' ? '' : lane ? `ok-tip-title ${lookType.heading}` : 'ok-tip-title', icon ? 'flex items-start gap-1.5' : ''].filter(Boolean).join(' ')}>
         {icon ? <><span className="shrink-0">{icon}</span><span className="min-w-0">{head}</span></> : head}
       </span>
       {body === '' ? null : <>{'\n'}<span data-tip-body="" className={stacked ? `flex flex-col ${lane ? 'gap-2' : 'gap-3'}` : undefined}>

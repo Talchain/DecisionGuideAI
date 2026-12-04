@@ -13,7 +13,7 @@ import { typography } from '../styles/typography'
 import { controls } from '../styles/controls'
 import { MENU_ROW, MENU_SHELL } from './look/menu'
 import { HoverButton } from './look/Hover'
-import { OLDER_TOOLBAR_RAIL_ICON, TOOLBAR_RAIL_ICON } from './look/toolbar'
+import { OLDER_TOOLBAR_RAIL_ICON, LOOK_TOOLBAR_RAIL_ICON, TOOLBAR_RAIL_ICON } from './look/toolbar'
 import { TeamApiError } from '../olumiCore/team/api'
 import { runWrite, useWriteSending } from '../olumiCore/team/writes'
 import { isForThisPage, useMe } from '../olumiCore/me'
@@ -121,7 +121,7 @@ export function AddFigure(): JSX.Element | null {
   return (
     <div className="relative flex flex-col nodrag nopan">
       {why !== null ? (
-        <HoverButton ref={opener} type="button" words={why} className={TOOLBAR_RAIL_ICON} disabled={view.proposal == null}
+        <HoverButton ref={opener} type="button" words={why} className={lane ? LOOK_TOOLBAR_RAIL_ICON : TOOLBAR_RAIL_ICON} disabled={view.proposal == null}
           aria-label={`Add to model: ${why}`} data-testid="canvas-add-to-model-held" onClick={askProposalReview}>
           <OkIcon id="add" size={14} decorative inherit />
         </HoverButton>
@@ -138,7 +138,7 @@ export function AddFigure(): JSX.Element | null {
             onClick={() => { setBase(live); setError(null); setMenu(false); useLaneInspector.getState().show({ kind: 'add', busyKey: key }) }}>{ADD_FIGURE_WORDS.open}</button>
         </div>
       </FloatingFocusManager> : null}
-      {!lane && open ? (
+      {!lane && open ? /* @look-type-older */ (
         <form className={`absolute left-full top-0 ml-3 nodrag nopan w-[260px] space-y-2 rounded-lg border border-panel-border bg-panel p-3 shadow-2 ${typography.viewPanelBody}`} data-testid="view-add-figure-form"
           onSubmit={(e) => { e.preventDefault(); void add() }}>
           <label className="block space-y-1"><span className={typography.viewPanelMeta}>{ADD_FIGURE_WORDS.name}</span>

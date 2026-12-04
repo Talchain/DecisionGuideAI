@@ -23,7 +23,7 @@ import { HoverButton } from '../look/Hover'
 import { TIP_DELAY } from '../look/Tip'
 import { CoreCard } from '../previous/CoreCard'
 import { levelOf, setDefaultLevel } from '../v12/simpleStore'
-import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../../v5/blocks/chipClass'
 
 vi.mock('@xyflow/react', async () => ({ ...(await vi.importActual<object>('@xyflow/react')), Handle: () => null }))
 
@@ -123,7 +123,8 @@ describe('✎ while a proposal is held: set aside, then edit on the base core re
 
   it('uses the secondary chip for Cancel in the Simple footer confirmation', async () => {
     const { cancel } = await openSimpleFooter(userEvent.setup())
-    expect(cancel).toHaveClass(VIEW_CHIP_CLASS)
+    // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expect(cancel).toHaveClass(LOOK_CHIP_CLASS)
     expect(cancel).not.toHaveClass('underline')
   })
 

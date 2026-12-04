@@ -1,3 +1,4 @@
+import { lookType } from '../../../../styles/typography'
 /**
  * V12 refinement spec §1 and §6: `**x**` is weight 500 with no asterisks, a bare http(s) address is a safe link, and a long reply folds to its
  * first two blocks behind "Show the whole first answer", and only where core marks the split (Codex 16:48Z): any other reply is drawn whole.
@@ -16,7 +17,7 @@ describe('reply text marks', () => {
   it('draws **x** as weight 500 without asterisks, and a bare address as a safe link without its trailing full stop', () => {
     const { container } = render(<Blocks parts={T('Try **the cheaper route** first, see https://example.com/a?b=1.')} at="chat.0.answer.answer" />)
     const strong = container.querySelector('strong')!
-    expect([strong.textContent, strong.className]).toEqual(['the cheaper route', 'font-medium'])
+    expect([strong.textContent, strong.className]).toEqual(['the cheaper route', lookType.heading]) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     const a = container.querySelector('a')!
     expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel'), a.className]).toEqual(['https://example.com/a?b=1', '_blank', 'noopener noreferrer', expect.stringContaining('text-info')])
     expect(container.textContent).toBe('Try the cheaper route first, see https://example.com/a?b=1.')
@@ -114,7 +115,7 @@ describe('a "## " line is a lead-in in the early answer too (Line reviewer F1)',
     const { container } = render(<EarlyAnswer text={text} bare />)
     const leadIns = [...container.querySelectorAll('[data-reply-lead-in]')]
     expect(leadIns.map((e) => e.textContent)).toEqual(['Fees first'])
-    expect(leadIns[0]!.className).toContain('font-medium')
+    expect(leadIns[0]!.className).toContain(lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(container.textContent).not.toContain('## Fees first') // the lead-in's hashes are gone (the seven-hash contrast below keeps its own)
     expect(container.textContent).toContain('# One hash stays.')
     expect(container.textContent).toContain('####### Seven stay.')

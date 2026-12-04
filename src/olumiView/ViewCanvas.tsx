@@ -9,7 +9,7 @@
  * pan or zoom. The dock, the note and the zoom controls are the legacy canvas's own components, unchanged.
  */
 import { openFaceRename } from './v12/edit/renameCard'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties } from 'react'
 import {
   Background, BackgroundVariant, ReactFlow, ReactFlowProvider, getNodesBounds, useReactFlow, useStore, useStoreApi, type Node, type NodeChange, type Viewport,
 } from '@xyflow/react'
@@ -93,7 +93,8 @@ import { installCanvasFocus } from './focus/canvas'
 // UI restore, 11 Nov (Paul: "the previous UI plugged into the alpha data model"): each card and the question are drawn on the previous
 // product's card frame with core's words (./previous/CoreCard), on this canvas, so none of the previous canvas's own hooks run.
 const nodeTypes = { [VIEW_CARD]: CoreCard, [VIEW_QUESTION]: CoreCard, [VIEW_IDEA]: IdeaCard, [VIEW_FOLD]: FoldCard }
-const edgeTypes = { [VIEW_LINK]: ViewLinkEdge, [ROOT_LINK]: RootLinkEdge, [GROUP_LINK]: GroupLinkEdge }
+const LaneViewLinkEdge = (props: ComponentProps<typeof ViewLinkEdge>) => <ViewLinkEdge {...props} newLookType />
+const edgeTypes = { [VIEW_LINK]: LaneViewLinkEdge, [ROOT_LINK]: RootLinkEdge, [GROUP_LINK]: GroupLinkEdge }
 // The lane opens details for any model card. The older look opens them for options only.
 function opensCardDetails(id: string): boolean {
   const card = useViewStore.getState().view?.model?.cards.find((c) => c.id === id)

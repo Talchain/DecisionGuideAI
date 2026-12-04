@@ -1,6 +1,6 @@
 import { controls } from '../../../styles/controls'
-import { typography } from '../../../styles/typography'
-import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
+import { lookType } from '../../../styles/typography'
+import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
 import { FindingLine } from '../../FindingLine'
 import { useFindingSurface } from '../../findingSurface'
@@ -58,27 +58,27 @@ function AimRow({ card, model, canEdit, onClose }: {
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-9 px-3 py-2" data-testid={`frame-card-${card.id}`} data-olumi-card={card.olumi != null ? '' : undefined}>
       <span aria-hidden="true" className={`size-[9px] shrink-0 ${card.family === 'limit' ? FRAME_LIMIT_MARKER : KIND_SHAPE.aim}`} data-view={`${card.id}.family`} />
-      <span className={`${typography.viewPanelHeadline} min-w-0 flex-[1_1_12rem] break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
+      <span className={`${lookType.heading} min-w-0 flex-[1_1_12rem] break-words text-text-header`} data-frame="heading" data-view={`${card.id}.heading`}>{card.heading}</span>
       {bound == null ? null : (
-        <span className={`${typography.viewPanelBody} inline-flex min-w-0 flex-[0_1_auto] items-center gap-1 text-text-light`} data-frame="bound">
+        <span className={`${lookType.body} inline-flex min-w-0 flex-[0_1_auto] items-center gap-1 text-text-light`} data-frame="bound">
           <Hover className="min-w-0 break-words" words={bound.title} wordsAt={`${boundAt}.title`} data-view={`${boundAt}.text`}>{bound.text}</Hover>
           {boundAuthor == null ? null : <span data-view={`${card.bound != null ? boundAt : bar?.id}.olumi.title`}><OlumiMark words={boundAuthor.title} /></span>}
         </span>
       )}
       {dueQuestion === undefined ? null : (
-        <button type="button" className={VIEW_CHIP_CLASS} data-testid={`frame-due-${card.id}`}
+        <button type="button" className={LOOK_CHIP_CLASS} data-testid={`frame-due-${card.id}`}
           onClick={() => askQuestion(`q:${dueQuestion.id}`)}>
           Not confirmed: confirm or correct
         </button>
       )}
       {bound == null && editTarget === null && (
-        <HoverButton type="button" className={VIEW_CHIP_CLASS} disabled words={FRAME_WORDS.pendingEdit}
+        <HoverButton type="button" className={LOOK_CHIP_CLASS} disabled words={FRAME_WORDS.pendingEdit}
           aria-label={`${FRAME_WORDS.setTarget}: ${card.heading}`}>
           {FRAME_WORDS.setTarget}
         </HoverButton>
       )}
       {!canEdit ? null : (
-        <button type="button" className={VIEW_CHIP_CLASS}
+        <button type="button" className={LOOK_CHIP_CLASS}
           data-testid={`frame-edit-${card.id}`} data-view={editTarget === null ? undefined : `${editTarget.id}.figure.edit`} aria-label={`${label}: ${card.heading}`}
           onClick={openAim}>
           {label}
@@ -112,12 +112,12 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl content-start gap-4 px-4 pb-4 pt-16 lg:px-6">
           <section className="grid min-w-0 gap-1" aria-label={FRAME_WORDS.decision}>
-            <span className={`${typography.viewPanelHeading} text-text-light`}>{FRAME_WORDS.decision}</span>
+            <span className={`${lookType.meta} text-text-light`}>{FRAME_WORDS.decision}</span>
             <div className="flex min-w-0 items-start gap-2">
-              <h2 className={`${typography.h5} m-0 min-w-0 flex-1 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
+              <h2 className={`${lookType.heading} m-0 min-w-0 flex-1 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
                 {question ?? view.title}
               </h2>
-              <HoverButton type="button" className={`${VIEW_CHIP_CLASS} shrink-0`} disabled
+              <HoverButton type="button" className={`${LOOK_CHIP_CLASS} shrink-0`} disabled
                 data-testid="frame-edit-question" aria-label={FRAME_WORDS.editDecision} words={FRAME_WORDS.pendingEdit}>
                 <OkIcon id="edit" size={14} decorative inherit />
               </HoverButton>
@@ -126,10 +126,10 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
           </section>
           <section className="grid min-w-0 gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>
-                {FRAME_WORDS.success}{' '}<span className={`${typography.viewPanelMeta} font-normal text-text-light`}>{aims.length}</span>
+              <h3 className={`${lookType.heading} m-0 text-text-header`}>
+                {FRAME_WORDS.success}{' '}<span className={`${lookType.meta} text-text-light`}>{aims.length}</span>
               </h3>
-              <HoverButton type="button" className={`${VIEW_CHIP_CLASS} shrink-0`} disabled words={FRAME_WORDS.pendingEdit}>
+              <HoverButton type="button" className={`${LOOK_CHIP_CLASS} shrink-0`} disabled words={FRAME_WORDS.pendingEdit}>
                 <OkIcon id="add" size={14} decorative inherit />{FRAME_WORDS.addAim}
               </HoverButton>
             </div>
@@ -145,10 +145,10 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2 lg:px-6">
-          <span className={`${typography.viewPanelMeta} whitespace-nowrap text-text-light`} data-testid="frame-card-count" data-view="model.cards">
+          <span className={`${lookType.meta} whitespace-nowrap text-text-light`} data-testid="frame-card-count" data-view="model.cards">
             {model.cards.length} {model.cards.length === 1 ? 'card' : 'cards'}
           </span>
-          <button type="button" className={`${typography.viewPanelHeadline} ${controls.actColours} ml-auto inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
+          <button type="button" className={`${lookType.action} ${controls.actColours} ml-auto inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}
             data-testid="frame-full-graph" onClick={onClose}>
             {FRAME_WORDS.explore}<OkIcon id="model-link-to" size={14} decorative inherit />
           </button>

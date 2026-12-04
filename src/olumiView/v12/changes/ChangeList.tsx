@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { ViewModel } from '../../client'
 import { PanelSection } from '../../ds/panel'
 import { Hover } from '../../look/Hover'
@@ -46,23 +46,23 @@ type ChangeListProps = {
 export function ChangeList({ changes, model, at, lines, brief, selection, testId = 'view-changes', labelledBy, scroll, showBrief = true, bulkSelection }: ChangeListProps) {
   const groups = useMemo(() => groupChangeRows(model, changes, lines), [model, changes, lines])
   return (
-    <div className={`${typography.viewPanelBody} min-w-0 break-words text-text-body${scroll ? ' max-h-80 overflow-y-auto' : ''}`}
+    <div className={`${lookType.body} min-w-0 break-words text-text-body${scroll ? ' max-h-80 overflow-y-auto' : ''}`}
       role={labelledBy ? 'region' : undefined} tabIndex={scroll || labelledBy ? 0 : undefined} data-testid={testId} aria-labelledby={labelledBy}>
       {brief && showBrief ? (
         <div className="mb-2 grid gap-1 rounded-md border border-panel-border bg-panel px-4 py-3" data-change-brief="">
-          <p className={`${typography.viewPanelHeading} m-0 flex items-center gap-2 text-text-header`}>
+          <p className={`${lookType.heading} m-0 flex items-center gap-2 text-text-header`}>
             <PersonMark />{brief.by ? <span><span data-view="brief_by">{brief.by}</span>’s brief</span> : 'Brief'}
           </p>
-          <blockquote className={`${typography.panelQuestion} m-0 whitespace-pre-wrap`} data-view="brief">“{brief.text}”</blockquote>
+          <blockquote className={`${lookType.body} m-0 whitespace-pre-wrap`} data-view="brief">“{brief.text}”</blockquote>
         </div>
       ) : null}
       {bulkSelection}
       <div className="divide-y divide-panel-border">
         {groups.map(({ kind, rows }) => (
           <section key={kind} data-change-kind={kind} className="py-2">
-            <h3 className={`${typography.viewPanelHeading} m-0 flex items-center gap-2 text-text-header`}>
+            <h3 className={`${lookType.heading} m-0 flex items-center gap-2 text-text-header`}>
               {kind === 'links' ? <OkIcon id="model-relationship" size={14} decorative /> : <NodeShapeIndicator nodeKind={SHAPES[kind]} />}
-              {HEADINGS[kind]} <span className={`${typography.viewPanelTabular} text-text-light`}>{rows.length}</span>
+              {HEADINGS[kind]} <span className={`${lookType.tabular} text-text-light`}>{rows.length}</span>
             </h3>
             <ul className="m-0 list-none p-0 pl-5">
               {rows.map(({ change, index, row }) => (

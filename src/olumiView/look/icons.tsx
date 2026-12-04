@@ -55,9 +55,9 @@ import {
 import { CheckCircle2, FileDiff, Gauge, LayoutList, LockKeyhole, PlusSquare, Unlink2 } from 'lucide-react'
 import { useAnchoredTip } from './Tip'
 import { HIT_44 } from '../../styles/hitArea'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS, VIEW_ICON_BUTTON_CLASS, VIEW_ICON_BUTTON_PRIMARY_CLASS } from '../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS, LOOK_ICON_BUTTON_CLASS, LOOK_ICON_BUTTON_PRIMARY_CLASS } from '../../v5/blocks/chipClass'
 import { OlumiAiIcon } from '../../components/results/analysisNew/OlumiAiIcon'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
 
@@ -501,8 +501,8 @@ export function OkIconButton({ id, onClick, words, hover, variant, active, press
   const lane = isOlumiCoreLane()
   const compact = lane || tone !== undefined
   const chip = count !== undefined && lane
-    ? tone === 'primary' ? VIEW_CHIP_PRIMARY_CLASS : VIEW_CHIP_CLASS
-    : tone === 'primary' ? VIEW_ICON_BUTTON_PRIMARY_CLASS : VIEW_ICON_BUTTON_CLASS
+    ? tone === 'primary' ? LOOK_CHIP_PRIMARY_CLASS : LOOK_CHIP_CLASS
+    : tone === 'primary' ? LOOK_ICON_BUTTON_PRIMARY_CLASS : LOOK_ICON_BUTTON_CLASS
   const token = active && entry.activeColour ? entry.activeColour : entry.colour
   return (
     <>
@@ -520,7 +520,7 @@ export function OkIconButton({ id, onClick, words, hover, variant, active, press
       className={`ok-icon-btn${tone === 'primary' ? ' ok-icon-btn-primary' : ''} ${HIT_44} ${compact ? chip : 'inline-flex shrink-0 items-center justify-center disabled:text-text-light'}${tone === 'primary' ? '' : ` ${colourClass(token)}`}${count === undefined || lane ? '' : ' gap-1 px-1.5'}${className ? ` ${className}` : ''}`}
     >
       <Glyph id={id} size={size} variant={variant} />
-      {count === undefined ? null : <span className={`${typography.caption} tabular-nums`} data-testid={testid === undefined ? undefined : `${testid}-count`} aria-hidden="true">{count}</span>}
+      {count === undefined ? null : <span className={`${lookType.meta} tabular-nums`} data-testid={testid === undefined ? undefined : `${testid}-count`} aria-hidden="true">{count}</span>}
     </button>
     {tip}
     </>

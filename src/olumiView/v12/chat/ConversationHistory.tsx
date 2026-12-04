@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { FoldChevron } from '../../look/FoldChevron'
 
-export const quietChatLink = `${typography.viewPanelMeta} inline-flex max-w-full items-center gap-1 rounded-sm text-left text-text-light no-underline disabled:opacity-60 hover:text-text-header focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header`
+export const quietChatLink = `${lookType.controlCompact} inline-flex max-w-full items-center gap-1 rounded-sm text-left text-text-light no-underline disabled:opacity-60 hover:text-text-header focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header`
 
 export function ConversationHistory({ earlier, children, onOpen }: {
   earlier: readonly string[]

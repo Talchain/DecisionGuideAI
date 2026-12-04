@@ -1,3 +1,4 @@
+import { lookType } from '../styles/typography'
 /**
  * V11 change 1, the evidence chain in the dock: one piece of the team's evidence, opened from its mark on a card (./RevealMarks.tsx), as a
  * chain from what was seen to what the model uses. Every word and value is core's, the step names and the dock's own words too (N3).
@@ -6,7 +7,7 @@
  * established", estimate "unchanged", ...). Until core sends it, what core has: the words and source as given; each card it concerns with
  * that card's figure and the person's stance; and Olumi's reply when asked to consider it (`considered.why`), or the proposal it led to.
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { OkIcon, OkIconButton } from './look/icons'
 import { Hover } from './look/Hover'
@@ -29,7 +30,7 @@ export function evidenceDockShown(view: View | null, open: number | null): boole
 function Step({ label, children, at }: { label: string; children: ReactNode; at: string }): JSX.Element {
   return (
     <li className="grid gap-1.5" data-evidence-step={at}>
-      <p className={`${META} font-medium`}>{label}</p>
+      <p className={`${META}`}>{label}</p>
       {children}
     </li>
   )
@@ -41,7 +42,7 @@ function Seen({ e }: { e: Evidence }): JSX.Element {
   const link = e.link === null ? null : linkOf(e.link)
   return (
     <div className={CARD} data-testid="evidence-dock-seen">
-      <p className={`${BODY} flex items-center gap-2 font-medium text-text-header`}><span aria-hidden="true" className={AVATAR}>{initial(e.by)}</span>{e.by}</p>
+      <p className={`${META} flex items-center gap-2 text-text-header`}><span aria-hidden="true" className={AVATAR}>{initial(e.by)}</span>{e.by}</p>
       <p className={`${BODY} whitespace-pre-wrap break-words`} data-testid="evidence-dock-words">{e.text}</p>
       {e.source === null ? null : link !== null
         ? <a className={`${META} break-all underline underline-offset-2 hover:text-text-body`} href={link} target="_blank" rel="noreferrer noopener" data-testid="evidence-dock-source">{e.source}</a>
@@ -69,7 +70,7 @@ function Chain({ view, e, steps }: { view: View; e: Evidence; steps: readonly Ch
       {seen.length === 0 ? null : (
         <Step label={STEP.observation} at="observation">
           <div className={CARD} data-testid="evidence-dock-seen">
-            <p className={`${BODY} flex items-center gap-2 font-medium text-text-header`}><span aria-hidden="true" className={AVATAR}>{initial(e.by)}</span>{e.by}</p>
+            <p className={`${META} flex items-center gap-2 text-text-header`}><span aria-hidden="true" className={AVATAR}>{initial(e.by)}</span>{e.by}</p>
             {seen.map((st, i) => (i === 0
               ? <p key={i} className={`${BODY} whitespace-pre-wrap break-words`} data-testid="evidence-dock-words">{st.text}</p>
               : link !== null && i === seen.length - 1
@@ -83,7 +84,7 @@ function Chain({ view, e, steps }: { view: View; e: Evidence; steps: readonly Ch
           <div className={`${CARD} gap-1.5`}>
             {heading(st.card) === null ? null : <p className={`${META} text-text-header`} data-evidence-step-card="">{heading(st.card)}</p>}
             <p className={BODY}>{st.text}</p>
-            {st.status === null ? null : <p className={`${META} font-medium text-text-header`} data-evidence-status="">{st.status}</p>}
+            {st.status === null ? null : <p className={`${META} text-text-header`} data-evidence-status="">{st.status}</p>}
           </div>
         </Step>
       ))}
@@ -106,7 +107,7 @@ function BearsOn({ view, e }: { view: View; e: Evidence }): JSX.Element | null {
     <div className={`${CARD} gap-2`} data-testid="evidence-dock-bears">
       {rows.map(({ id, label, card }) => (
         <div key={id} className="grid gap-0.5" data-evidence-record={id} data-evidence-card={card?.id}>
-          <p className={`${BODY} font-medium text-text-header`}>{label}</p>
+          <p className={`${META} text-text-header`}>{label}</p>
           {card === null ? null : card.id === id
             ? (card.figure === null ? null : <Hover as="p" words={card.figure.title} className={META}>{card.figure.text}</Hover>)
             : <p className={META}>{card.heading}</p>}
@@ -141,7 +142,7 @@ function AlsoHere({ view, e, card, chip, ids }: { view: View; e: Evidence; card:
     <div className="flex flex-wrap items-center gap-3" data-testid="evidence-dock-also">
       {rest.map((x) => (
         <button key={x.id} type="button" data-evidence-also={x.id} onClick={() => select(x.id, card, chip)}
-          className={`${controls.chipText} inline-flex cursor-pointer items-center gap-1.5 text-text-body underline underline-offset-2 hover:text-text-header`}>
+          className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center gap-1.5 text-text-body underline underline-offset-2 hover:text-text-header`}>
           <span aria-hidden="true" className={AVATAR}>{initial(x.by)}</span>{x.switch_text}
         </button>
       ))}

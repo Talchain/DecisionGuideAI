@@ -1,4 +1,5 @@
-import { controls } from '../../styles/controls'
+import { lookType } from '../../styles/typography'
+import { chipTextChrome } from '../../styles/controls'
 import { useState } from 'react'
 import type { View, ViewModel } from '../client'
 import { optionCards } from '../layout'
@@ -8,7 +9,6 @@ import { figureRange } from '../v12/contract'
 import { useHasShowCamera } from '../v12/showInWorkspace/cameraPort'
 import { recordReach, showRecord } from '../v12/showInWorkspace/show'
 import { cardOf, findOutOf } from './pick'
-import { TYPE } from './type'
 import { FindOutRanking, type Whose } from './WhatMovesIt'
 
 const ESTIMATE_AUTHORS: readonly Whose[] = ['olumi', 'mixed']
@@ -77,13 +77,13 @@ export function CheckFirst({ view, place }: { view: View; place: Place }) {
       {inputs.map(({ at, text, refs }) => {
         const target = refs.length === 1 ? cardOf(model, refs[0]) : null
         const reach = target === null || !canvas ? null : recordReach(target.id)
-        if (target === null || reach === null) return <p key={at} className={`${TYPE.meta} m-0 text-text-body`} data-check-first-input="" data-view={`${at}.next_test`}>{text}</p>
+        if (target === null || reach === null) return <p key={at} className={`${lookType.meta} m-0 text-text-body`} data-check-first-input="" data-view={`${at}.next_test`}>{text}</p>
         const { id } = target
         const ring = () => ringFrom('check-first', [id])
         const clear = () => ringFrom('check-first', [])
         return (
           <Hover key={at} as="button" type="button" words={undefined}
-            className={`${controls.chipText} block text-left text-text-body underline-offset-2 hover:underline`}
+            className={`${chipTextChrome} ${lookType.controlCompact} block text-left text-text-body underline-offset-2 hover:underline`}
             data-check-first-target={id} data-view={`${at}.next_test`}
             onClick={() => {
               const now = recordReach(id)
@@ -96,10 +96,10 @@ export function CheckFirst({ view, place }: { view: View; place: Place }) {
       })}
       {estimates.length === 0 ? null : (
         <>
-          <p className={`${TYPE.meta} m-0 text-text-light`} data-testid="check-first-unranked">{NOT_RANKED_YET}</p>
+          <p className={`${lookType.meta} m-0 text-text-light`} data-testid="check-first-unranked">{NOT_RANKED_YET}</p>
           <ul className="m-0 list-none space-y-1 p-0">
             {estimates.map(({ i, card }) => (
-              <li key={i} className={`${TYPE.meta} text-text-body`}>
+              <li key={i} className={`${lookType.meta} text-text-body`}>
                 <span data-view={`${card.id}.heading`}>{card.heading}</span>
                 <span className="ok-an-detail" data-view={`${card.id}.figure.text`}>{card.figure?.text}</span>
               </li>

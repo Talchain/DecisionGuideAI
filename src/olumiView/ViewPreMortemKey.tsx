@@ -12,14 +12,14 @@
  */
 import { Hover, HoverButton } from './look/Hover'
 import { OkIcon } from './look/icons'
-import { TOOLBAR_ICON, TOOLBAR_LABEL, TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
-import { typography } from '../styles/typography'
-import { controls } from '../styles/controls'
+import { LOOK_TOOLBAR_ICON, LOOK_TOOLBAR_LABEL, LOOK_TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
+import { lookType } from '../styles/typography'
+import { controls, chipIconChrome } from '../styles/controls'
 import { LENS_KEY_COPY } from '../canvas/artefacts/lensKeyCopy'
 import { revealOlumiSurface } from '../canvas/conversation/revealOlumi'
 import { askMethod, giveReasons, showOlumisNow, useViewChat } from './ViewChat'
 import { useFailureStories, useMineWritten, usePreMortemGate, useViewLens, WRITE_MINE_DRAFT } from './lens'
-import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { useViewStore } from './store'
 import type { ViewPreMortem } from './client'
 
@@ -59,39 +59,39 @@ export function ViewPreMortemKey(): JSX.Element | null {
       className={`${TOOLBAR_TRAY} w-[26rem] max-w-full`}>
       <header className="flex items-center gap-2">
         <OkIcon id="lens-premortem" size={14} decorative inherit className="flex-none text-text-light" />
-        <h2 className={`${TOOLBAR_TITLE} min-w-0 flex-1`} data-view={entry === null ? undefined : 'session.pre_mortem.heading'}>{entry === null ? label : entry.heading}</h2>
+        <h2 className={`${LOOK_TOOLBAR_TITLE} min-w-0 flex-1`} data-view={entry === null ? undefined : 'session.pre_mortem.heading'}>{entry === null ? label : entry.heading}</h2>
         <HoverButton type="button" onClick={() => useViewLens.setState({ lens: 'full' })} aria-label={LENS_KEY_COPY.close} words={LENS_KEY_COPY.close} data-testid="view-premortem-key-close"
-          className={TOOLBAR_ICON}>
+          className={LOOK_TOOLBAR_ICON}>
           <OkIcon id="cancel-close" size={14} decorative inherit />
         </HoverButton>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-auto">
         {entry !== null ? <PreMortemEntry gate={entry} /> : !mine ? (
           <>
-            <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-premortem-first">{typed ? PREMORTEM_COPY.waiting : PREMORTEM_COPY.first}</p>
+            <p className={`${lookType.body} text-text-body`} data-testid="view-premortem-first">{typed ? PREMORTEM_COPY.waiting : PREMORTEM_COPY.first}</p>
             <button type="button" onClick={writeMine} data-testid="view-premortem-write-mine"
-              className={TOOLBAR_LABEL}>
+              className={LOOK_TOOLBAR_LABEL}>
               {PREMORTEM_COPY.label}
             </button>
           </>
         ) : stories.length === 0 ? (
           <>
-            <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-premortem-empty">{LENS_KEY_COPY.premortemEmpty}</p>
+            <p className={`${lookType.body} text-text-body`} data-testid="view-premortem-empty">{LENS_KEY_COPY.premortemEmpty}</p>
             {offered
               ? <button type="button" onClick={() => void askMethod(MOVE)} data-testid="view-premortem-ask"
-                  className={TOOLBAR_LABEL}>{LENS_KEY_COPY.premortemAsk}</button>
-              : <p className={`${typography.viewPanelBody} text-text-light`}>{LENS_KEY_COPY.premortemNeedsRun}</p>}
+                  className={LOOK_TOOLBAR_LABEL}>{LENS_KEY_COPY.premortemAsk}</button>
+              : <p className={`${lookType.body} text-text-light`}>{LENS_KEY_COPY.premortemNeedsRun}</p>}
           </>
         ) : (
           <ol className="space-y-3" data-testid="view-premortem-stories">
             {stories.map((st) => (
               <li key={st.n} data-story={st.n} className="space-y-3">
-                <p className={`${typography.viewPanelBody} text-text-body`}>
+                <p className={`${lookType.body} text-text-body`}>
                   <Hover role="img" className="text-info" words={st.olumi.title} aria-label={st.olumi.title}>{st.olumi.glyph}{st.n} </Hover>
                   <span data-testid="view-premortem-story-text">{st.text}</span>
                 </p>
-                {st.control === null ? null : <p className={`${typography.chatMeta} text-info`} data-testid="view-premortem-control">{st.control}</p>}
-                <p className={`${typography.chatMeta} text-text-light`} data-testid="view-premortem-rests">{PREMORTEM_COPY.restsOn}: {st.cards.map((c) => c.heading).join(', ')}</p>
+                {st.control === null ? null : <p className={`${lookType.controlCompact} text-info`} data-testid="view-premortem-control">{st.control}</p>}
+                <p className={`${lookType.meta} text-text-light`} data-testid="view-premortem-rests">{PREMORTEM_COPY.restsOn}: {st.cards.map((c) => c.heading).join(', ')}</p>
               </li>
             ))}
           </ol>
@@ -108,21 +108,21 @@ function PreMortemEntry({ gate }: { gate: ViewPreMortem }): JSX.Element {
   const empty = text.trim() === ''
   return (
     <div className="space-y-2" data-testid="view-premortem-entry">
-      {gate.held ? <p className={`${typography.viewPanelBody} text-text-body`} data-testid="view-premortem-gate" data-view="session.pre_mortem.gate">{gate.gate}</p> : null}
-      <p id="view-pm-question" className={`${typography.viewPanelBody} text-text-body`} data-view="session.pre_mortem.question">{gate.question}</p>
+      {gate.held ? <p className={`${lookType.body} text-text-body`} data-testid="view-premortem-gate" data-view="session.pre_mortem.gate">{gate.gate}</p> : null}
+      <p id="view-pm-question" className={`${lookType.body} text-text-body`} data-view="session.pre_mortem.question">{gate.question}</p>
       <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (!busy && !empty) void giveReasons() }}>
         <textarea aria-labelledby="view-pm-question" rows={3} value={text} disabled={busy} data-testid="view-premortem-reasons"
-          className={`${typography.viewPanelBody} block w-full resize-none rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-info/50 disabled:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}
+          className={`${lookType.body} block w-full resize-none rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-info/50 disabled:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}
           onChange={(e) => usePreMortemGate.setState({ text: e.target.value, said: null })}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !busy && !empty) { e.preventDefault(); void giveReasons() } }} />
         <HoverButton type="submit" disabled={busy || empty} aria-label="Send" words={busy ? 'Sending your reasons' : empty ? 'Write your reasons first' : 'Send'} data-testid="view-premortem-send"
-          className={`${controls.chipIcon} inline-flex flex-none items-center justify-center ${controls.actColours} focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+          className={`${chipIconChrome} ${lookType.controlCompact} inline-flex flex-none items-center justify-center ${controls.actColours} focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
           <OkIcon id="send" size={14} decorative inherit />
         </HoverButton>
       </form>
       {said === null ? null : <p role="alert" className="text-danger" data-testid="view-premortem-said">{said}</p>}
-      <button type="button" disabled={busy} onClick={() => void showOlumisNow()} className={VIEW_CHIP_CLASS} data-testid="view-premortem-show" data-view="session.pre_mortem.show">{gate.show}</button>
-      <p className={`${typography.chatMeta} text-text-light`} data-view="session.pre_mortem.after">{gate.after}</p>
+      <button type="button" disabled={busy} onClick={() => void showOlumisNow()} className={LOOK_CHIP_CLASS} data-testid="view-premortem-show" data-view="session.pre_mortem.show">{gate.show}</button>
+      <p className={`${lookType.meta} text-text-light`} data-view="session.pre_mortem.after">{gate.after}</p>
     </div>
   )
 }

@@ -14,9 +14,8 @@ import { AnsweredList } from './reasoning/AnswerBox'
 import { StateStrip, useTabState } from './reasoning/StateStrip'
 import { ShareBar, ShareKeyMark } from './v12/scale/ShareBar'
 import { GlyphMark } from './look/Hover'
-import { TYPE } from './port/type'
-import { typography } from '../styles/typography'
-import { controls } from '../styles/controls'
+import { lookType } from '../styles/typography'
+import { chipTextChrome } from '../styles/controls'
 
 /** The tab's own labels, the only words not core's. */
 export const REASONING_LABELS = {
@@ -28,8 +27,8 @@ export const REASONING_LABELS = {
   fill: CHECK_FILL,
   show: CHECK_SHOW,
 } as const
-const H = `${typography.viewPanelHeading} m-0 text-text-header`
-const MORE = `${controls.chipText} text-text-light underline underline-offset-2 hover:text-text-header`
+const H = `${lookType.heading} m-0 text-text-header`
+const MORE = `${chipTextChrome} ${lookType.controlCompact} text-text-light underline underline-offset-2 hover:text-text-header`
 /** Figures drawn per group at rest (every group is drawn): core orders them by share, so the first is the one that carries most of that group's uncertainty. */
 const REST_FIGURES = 1
 /** At most this many rest groups at rest, in core's order (Paul's progressive-disclosure rule); the others sit behind the one existing "Show n more" press. */
@@ -64,7 +63,7 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
         const option = model.cards.find((c) => c.id === r.option), aim = model.cards.find((c) => c.id === r.aim)
         return (
           <div key={r.id} className="space-y-2" data-rest={r.id}>
-            <p className={`${TYPE.meta} m-0 text-text-light`}>
+            <p className={`${lookType.meta} m-0 text-text-light`}>
               {option === undefined ? null : <span data-view={`${option.id}.heading`}>{option.heading}</span>}
               {option !== undefined && aim !== undefined ? ' · ' : null}
               {aim === undefined ? null : <span data-view={`${aim.id}.heading`}>{aim.heading}</span>}
@@ -72,10 +71,10 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
             {/* Core's `hover` is its line plus what the people's ranges carry and the limit ("it is not a prediction"): drawn at rest, whole, so the limit
                 is never hover-only (science lead, 18 Nov). A row with no hover keeps its line. */}
             {(r.hover ?? '') !== ''
-              ? <p className={`${TYPE.meta} m-0 text-text-body`} data-testid="rests-sentence" data-view={`run.rests.${k}.hover`}>{r.hover}</p>
-              : <p className={`${TYPE.meta} m-0 text-text-body`} data-testid="rests-sentence" data-view={`run.rests.${k}.line`}>{r.line}</p>}
+              ? <p className={`${lookType.meta} m-0 text-text-body`} data-testid="rests-sentence" data-view={`run.rests.${k}.hover`}>{r.hover}</p>
+              : <p className={`${lookType.meta} m-0 text-text-body`} data-testid="rests-sentence" data-view={`run.rests.${k}.line`}>{r.line}</p>}
             {/* Core's label for the figure list (`run.rests_figures_heading`, when it sends one), said once, above the first group that has figures. */}
-            {g !== firstWithFigures || !run.rests_figures_heading ? null : <p className={`${TYPE.meta} m-0 text-text-light`} data-view="run.rests_figures_heading">{run.rests_figures_heading}</p>}
+            {g !== firstWithFigures || !run.rests_figures_heading ? null : <p className={`${lookType.meta} m-0 text-text-light`} data-view="run.rests_figures_heading">{run.rests_figures_heading}</p>}
             {figuresOf(r).length === 0 ? null : <ul className="m-0 list-none space-y-3 p-0" {...(run.rests_figures_heading ? { 'aria-label': run.rests_figures_heading } : {})}>
               {(all ? figuresOf(r) : figuresOf(r).slice(0, REST_FIGURES)).map(({ f, j }) => {
                 const give = f.give != null && !given.has(f.id)
@@ -83,7 +82,7 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
                 return (
                   <li key={f.id} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2" data-rest-figure={f.id}>
                     <ShareBar f={f} />
-                    <span className={`${TYPE.meta} min-w-0 text-text-body`}>
+                    <span className={`${lookType.meta} min-w-0 text-text-body`}>
                       {f.mark == null ? null : <><GlyphMark mark={f.mark} className="text-info" view={`run.rests.${k}.figures.${j}.mark.glyph`} />{' '}</>}
                       <span data-view={`run.rests.${k}.figures.${j}.line`}>{f.line}</span>
                     </span>
@@ -101,7 +100,7 @@ export function RestsOn({ model, run, headed = true }: { model: ViewModel; run: 
           {all ? REASONING_LABELS.fewer : REASONING_LABELS.more(folded)}
         </button>
       )}
-      <p className={`${TYPE.meta} m-0 flex flex-wrap items-center gap-3 text-text-light`} aria-hidden="true" data-testid="reasoning-rests-key">
+      <p className={`${lookType.meta} m-0 flex flex-wrap items-center gap-3 text-text-light`} aria-hidden="true" data-testid="reasoning-rests-key">
         {(['olumi', 'theirs', 'mixed'] as const).filter((w) => whose.has(w)).map((w) => (
           <span key={w} className="inline-flex items-center gap-1"><ShareKeyMark whose={w} />{w === 'olumi' ? REASONING_LABELS.olumi : w === 'theirs' ? REASONING_LABELS.yours : REASONING_LABELS.mixed}</span>
         ))}
@@ -154,7 +153,7 @@ export function ViewReasoning({ model, stated = false }: { model: ViewModel; bri
     target.scrollIntoView?.({ block: 'nearest' })
   })
   return (
-    <div ref={panel} className={`${TYPE.body} flex-1 min-h-0 olumi-scrollbar overflow-y-auto space-y-5 p-3`} data-testid="view-reasoning">
+    <div ref={panel} className={`${lookType.body} flex-1 min-h-0 olumi-scrollbar overflow-y-auto space-y-5 p-3`} data-testid="view-reasoning">
       <WhatIfShown model={model} labelled={!stated} />
       <CheckList model={model} view={view} sid={sid} />
       {rests === 0 ? null : <Door key={`${sid}:rests`} label={run?.rests_heading || REASONING_LABELS.rests} labelAt={run?.rests_heading ? 'run.rests_heading' : undefined} count={rests} testId="rests">

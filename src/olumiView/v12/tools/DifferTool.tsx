@@ -2,7 +2,7 @@ import { PanelSection } from '../../ds/panel'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import { differencesKey, useDifferences, type Difference } from '../../../olumiCore/team/differences'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { View } from '../../client'
 import { drawKindOf } from '../../layout'
 import { FoldChevron } from '../../look/FoldChevron'
@@ -22,7 +22,7 @@ export const DIFFER_TOOL_WORDS = { all: 'All differences', more: 'More on this d
 
 const RING_SOURCE = 'tool-differ'
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
-const ROW = `${typography.viewPanelBody} flex w-full items-start gap-1 rounded-sm border px-2 py-1 text-left text-text-header`
+const ROW = `${lookType.body} flex w-full items-start gap-1 rounded-sm border px-2 py-1 text-left text-text-header`
 const differenceId = (d: Difference): string => JSON.stringify([d.record, d.goal])
 
 function cardsFor(model: View['model'], d: Difference): readonly string[] {
@@ -46,9 +46,9 @@ function DifferenceRow({ model, difference, holdersId }: { model: View['model'];
       <span className="grid min-w-0 gap-1 break-words">
         <span>{difference.label}</span>
         {difference.goal_label ? (
-          <span className={`${typography.viewPanelMeta} text-text-light`}>{difference.goal_label}</span>
+          <span className={`${lookType.meta} text-text-light`}>{difference.goal_label}</span>
         ) : (
-          <span id={holdersId} className={`${typography.viewPanelMeta} flex flex-wrap gap-1 text-text-light`}>
+          <span id={holdersId} className={`${lookType.meta} flex flex-wrap gap-1 text-text-light`}>
             {difference.sides.map((side) => (
               <span key={side.holder_id} className="inline-flex min-w-0 items-center gap-1 rounded-sm border border-panel-border px-1">
                 <OkIcon id="person-mark" size={14} decorative inherit />
@@ -112,11 +112,11 @@ function RevealedTool({ sid, view, heading, differences }: { sid: string; view: 
 
   return (
     <section ref={tool} data-form="TT-differ" data-testid="tool-differ" aria-label={heading} className="grid gap-3">
-      <h2 className={`${typography.viewPanelHeading} text-text-header`}>{heading}</h2>
+      <h2 className={`${lookType.heading} text-text-header`}>{heading}</h2>
       <div className="grid gap-1">
         <button ref={picker} type="button" aria-expanded={expanded} aria-controls={pickerId}
           onClick={() => setExpanded(!expanded)}
-          className={`${typography.viewPanelMeta} ${FOCUS} flex items-center gap-1 justify-self-start rounded-sm px-2 py-1 text-text-body hover:bg-panel-hover`}>
+          className={`${lookType.meta} ${FOCUS} flex items-center gap-1 justify-self-start rounded-sm px-2 py-1 text-text-body hover:bg-panel-hover`}>
           <FoldChevron open={expanded} />{DIFFER_TOOL_WORDS.all} ({differences.length})
         </button>
         <div id={pickerId} hidden={!expanded}>
@@ -150,7 +150,7 @@ function RevealedTool({ sid, view, heading, differences }: { sid: string; view: 
       <DifferAxis view={view} d={chosen} at={RING_SOURCE} showWords focusDescriptionId={focusDescriptionId}
         onFocusCard={firstCard === undefined ? undefined : () => pressCard(firstCard)} />
       <PanelSection variant="quiet" fold="closed" heading={DIFFER_TOOL_WORDS.more}>
-        <ul className={`${typography.viewPanelMeta} m-0 grid list-none gap-1 break-words p-0 text-text-body`}>
+        <ul className={`${lookType.meta} m-0 grid list-none gap-1 break-words p-0 text-text-body`}>
           <li>{chosen.status_text}</li>
           {chosen.sides.map((s) => <li key={s.holder_id}>{s.title}</li>)}
           {chosen.settle.map((s, i) => <li key={i}>{s.text}</li>)}

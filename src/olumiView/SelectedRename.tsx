@@ -2,12 +2,12 @@
 import { Hover } from './look/Hover'
 import type { ReactNode } from 'react'
 import { isOlumiCoreLane } from '../olumiCore/lane'
-import { VIEW_CHIP_CLASS } from '../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../v5/blocks/chipClass'
 import { useModelEdit } from './model/editing'
 import { canRenameCard, openRenameCard } from './v12/edit/renameCard'
 import { Rename } from './Rename'
 import { useViewStore } from './store'
-import { typography } from '../styles/typography'
+import { typography, lookType } from '../styles/typography'
 import { SelectedExplain } from './look/SelectedExplain'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
 import { drawKindOf } from './layout'
@@ -28,8 +28,8 @@ export function CardWords({ id, ids, only }: { id: string; ids?: { author: strin
   const lane = isOlumiCoreLane()
   return (
     <>
-      {only === 'basis' || author === null ? null : <Hover className={`${typography.viewPanelMeta} ${author.by === 'olumi' ? 'text-info' : 'text-text-light'}`} words={lane ? author.title : undefined} title={lane ? undefined : author.title} data-view={here ? `${id}.author.text` : undefined} data-testid={ids?.author ?? 'selected-author'}>{author.text}</Hover>}
-      {only === 'author' || said === null || said === '' ? null : <p className={`${typography.viewPanelMeta} m-0 basis-full whitespace-pre-wrap break-words text-text-body`} data-view={here ? `${id}.headline.title` : undefined} data-testid={ids?.basis ?? 'selected-headline-title'}>{said}</p>}
+      {only === 'basis' || author === null ? null : <Hover className={`${lane ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} ${author.by === 'olumi' ? 'text-info' : 'text-text-light'}`} words={lane ? author.title : undefined} title={lane ? undefined : author.title} data-view={here ? `${id}.author.text` : undefined} data-testid={ids?.author ?? 'selected-author'}>{author.text}</Hover>}
+      {only === 'author' || said === null || said === '' ? null : <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.viewPanelMeta} m-0 basis-full whitespace-pre-wrap break-words text-text-body`} data-view={here ? `${id}.headline.title` : undefined} data-testid={ids?.basis ?? 'selected-headline-title'}>{said}</p>}
     </>
   )
 }
@@ -41,7 +41,7 @@ function LaneRenameShortcut({ id }: { id: string }): JSX.Element | null {
   const { base } = useModelEdit()
   const card = useViewStore((s) => s.view?.model?.cards.find((c) => c.id === id))
   const offered = base !== null && card !== undefined && canRenameCard(card)
-  return offered ? <button type="button" className={VIEW_CHIP_CLASS} onClick={() => openRenameCard(id)}>Rename</button> : null
+  return offered ? <button type="button" className={LOOK_CHIP_CLASS} onClick={() => openRenameCard(id)}>Rename</button> : null
 }
 
 function SelectionDetails({ id }: { id: string }): JSX.Element | null {
@@ -57,7 +57,7 @@ function SelectionDetails({ id }: { id: string }): JSX.Element | null {
       {/* Surfaces step 4: while THIS card's details stand open beside it the row is the chip alone (useDetailsOpenFor, SelectionPill `useQuiet`), because the
           panel draws its authorship, basis, next step and explanation (LaneInspector); closed, or selected another route, all of it is drawn here as before. */}
       <CardWords id={id} />
-      {add === null || add === '' ? null : <p className={`${typography.viewPanelMeta} m-0 basis-full whitespace-pre-wrap break-words text-text-body`} data-testid="selected-headline-add">{add}</p>}
+      {add === null || add === '' ? null : <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.viewPanelMeta} m-0 basis-full whitespace-pre-wrap break-words text-text-body`} data-testid="selected-headline-add">{add}</p>}
       {/* DL journey 3: a selected option's explanation, from core's fields (look/SelectedExplain.tsx). */}
       {view === null ? null : <SelectedExplain view={view} id={id} />}
     </>

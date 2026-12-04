@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /**
  * "Show in the workspace" under an Olumi reply: one quiet control that shows, on the canvas, the cards the reply is about (targets.ts),
  * unfolding what hides them, and then reads "Return to where you were" and puts the person back exactly there (show.ts). It points into
@@ -9,12 +10,12 @@
  *
  * Both labels are this control's chrome. Focus is the page's own neutral ring (`*:focus-visible`), not one of its own.
  */
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 import { useEffect, useMemo, useRef } from 'react'
 import { OkIcon } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
 import { useHasShowCamera } from './cameraPort'
-import { typography, useInputsOpen, useLevel, useViewStore } from './deps'
+import { useInputsOpen, useLevel, useViewStore } from './deps'
 import { leave, returnToBefore, showInWorkspace, useShown } from './show'
 import { planShow, type Next } from './targets'
 
@@ -47,7 +48,7 @@ export function ShowInWorkspace({ turn, next }: { turn: number; next: Next | nul
       <button ref={button} type="button" data-shown={shown || undefined} aria-busy={busy || undefined} data-testid="show-in-workspace-button"
         onClick={() => { dismiss(); void (shown ? returnToBefore() : showInWorkspace(turn, next)) }}
         {...handlers} aria-describedby={describedBy}
-        className={`${controls.chipText} inline-flex items-center gap-1 ${shown ? 'text-text-body' : 'text-text-light'} hover:bg-panel-hover hover:text-text-body`}>
+        className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1 ${shown ? 'text-text-body' : 'text-text-light'} hover:bg-panel-hover hover:text-text-body`}>
         {shown
           ? <OkIcon id="back" size={14} decorative />
           : <OkIcon id="show-in-workspace" size={14} decorative />}
@@ -55,7 +56,7 @@ export function ShowInWorkspace({ turn, next }: { turn: number; next: Next | nul
         <span className={shown ? '' : 'sr-only'}>{shown ? RETURN_TO_BEFORE : SHOW_IN_WORKSPACE}</span>
       </button>
       {tip}
-      {said === null ? null : <span role="status" className={`${typography.viewPanelMeta} text-text-body`} data-testid="show-in-workspace-said">{said}</span>}
+      {said === null ? null : <span role="status" className={`${lookType.meta} text-text-body`} data-testid="show-in-workspace-said">{said}</span>}
     </div>
   )
 }

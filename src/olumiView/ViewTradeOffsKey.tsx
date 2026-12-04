@@ -7,8 +7,8 @@
  */
 import { GlyphMark, Hover, HoverButton } from './look/Hover'
 import { OkIcon } from './look/icons'
-import { TOOLBAR_ICON, TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
-import { typography } from '../styles/typography'
+import { LOOK_TOOLBAR_ICON, LOOK_TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
+import { lookType } from '../styles/typography'
 import { LENS_KEY_COPY } from '../canvas/artefacts/lensKeyCopy'
 import type { ViewCard, ViewModel } from './client'
 import { optionCards } from './layout'
@@ -34,10 +34,10 @@ function Cell({ option, aim }: { option: ViewCard; aim: string }): JSX.Element {
   const mark = row === undefined || row.kind === 'none' || row.olumi === null ? null
     : <>{NBSP}<GlyphMark mark={row.olumi} view={`${at}.olumi.glyph`} /></>
   return (
-    <Hover as="td" className={`${typography.viewPanelBody} border border-panel-border px-2 py-2.5 align-top`} words={row?.title} data-view-row={row === undefined ? undefined : at}
+    <Hover as="td" className={`${lookType.body} border border-panel-border px-2 py-2.5 align-top`} words={row?.title} data-view-row={row === undefined ? undefined : at}
       data-tradeoff-cell={`${option.id}.${aim}`}>
       {row === undefined ? null : row.kind === 'none' ? <span data-view={`${at}.text`}>{row.text}</span>
-        : <span className={typography.viewPanelTabular}>{row.kind === 'chance' && row.approx !== '' ? <span data-view={`${at}.approx`}>{row.approx}</span> : null}<span data-view={`${at}.value`}>{row.value}</span>{mark}</span>}
+        : <span className={lookType.tabular}>{row.kind === 'chance' && row.approx !== '' ? <span data-view={`${at}.approx`}>{row.approx}</span> : null}<span data-view={`${at}.value`}>{row.value}</span>{mark}</span>}
     </Hover>
   )
 }
@@ -50,13 +50,13 @@ export function TradeOffsGrid({ model }: { model: ViewModel }): JSX.Element {
       <thead>
         <tr>
           <td className="border border-panel-border py-2.5" />
-          {aims.map((a) => <th key={a.id} scope="col" className={`${typography.viewPanelMeta} border border-panel-border px-2 py-2.5 align-bottom text-text-header`} data-tradeoff-aim={a.id}>{a.heading}</th>)}
+          {aims.map((a) => <th key={a.id} scope="col" className={`${lookType.meta} border border-panel-border px-2 py-2.5 align-bottom text-text-header`} data-tradeoff-aim={a.id}>{a.heading}</th>)}
         </tr>
       </thead>
       <tbody>
         {options.map((o) => (
           <tr key={o.id}>
-            <th scope="row" className={`${typography.viewPanelBody} border border-panel-border px-2 py-2.5 align-top text-text-header`} data-tradeoff-option={o.id}>{o.heading}</th>
+            <th scope="row" className={`${lookType.body} border border-panel-border px-2 py-2.5 align-top text-text-header`} data-tradeoff-option={o.id}>{o.heading}</th>
             {aims.map((a) => <Cell key={a.id} option={o} aim={a.id} />)}
           </tr>
         ))}
@@ -76,9 +76,9 @@ export function ViewTradeOffsKey(): JSX.Element | null {
       className={`${TOOLBAR_TRAY} w-fit max-w-[min(40rem,100%)]`}>
       <header className="flex items-center gap-2">
         <OkIcon id="lens-tradeoffs" size={14} decorative inherit className="flex-none text-text-light" />
-        <h2 className={`${TOOLBAR_TITLE} min-w-0 flex-1`}>{label}</h2>
+        <h2 className={`${LOOK_TOOLBAR_TITLE} min-w-0 flex-1`}>{label}</h2>
         <HoverButton type="button" onClick={() => useViewLens.setState({ lens: 'full' })} aria-label={LENS_KEY_COPY.close} words={LENS_KEY_COPY.close} data-testid="view-tradeoffs-key-close"
-          className={TOOLBAR_ICON}>
+          className={LOOK_TOOLBAR_ICON}>
           <OkIcon id="cancel-close" size={14} decorative inherit />
         </HoverButton>
       </header>

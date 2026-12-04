@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { FoldChevron } from '../../look/FoldChevron'
 import type { PanelPass } from './pass'
 
@@ -34,7 +34,7 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
       {marker}
       <span className="min-w-0">{title}</span>
       {count !== undefined && (
-        <span className={`${typography.viewPanelMeta} tabular-nums text-text-light`}>{count}</span>
+        <span className={`${lookType.meta} tabular-nums text-text-light`}>{count}</span>
       )}
     </>
   )
@@ -42,7 +42,7 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
   const quiet = variant === 'quiet'
   const press = (
     <button type="button" {...toggle} aria-expanded={open} aria-controls={bodyId}
-      className={`flex min-w-0 ${quiet ? 'items-start' : 'items-center'}${fitToggle ? ' justify-self-start -mx-2 px-2' : ''} gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${quiet ? ` ${typography.viewPanelMeta} text-text-header` : ''}`}
+      className={`flex min-w-0 ${quiet ? 'items-start' : 'items-center'}${fitToggle ? ' justify-self-start -mx-2 px-2' : ''} gap-1 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header${quiet ? ` ${lookType.controlCompact} text-text-header` : ` ${lookType.control}`}`}
       onClick={() => { if (onToggle) onToggle(); if (controlled === undefined) setOwn((wasOpen) => !wasOpen) }}>
       <FoldChevron open={open} />
       {heading}
@@ -59,10 +59,10 @@ export function PanelSection({ heading: title, count, fold = 'none', marker, met
   return (
     <section {...pass} data-ds="panel-section" className="grid grid-cols-1 min-w-0 gap-2">
       <div className="flex items-start justify-between gap-2">
-        <h3 className={`${typography.viewPanelHeading} flex min-w-0 items-center gap-1 text-text-header`}>
+        <h3 className={`${lookType.heading} flex min-w-0 items-center gap-1 text-text-header`}>
           {foldable ? press : heading}
         </h3>
-        {meta != null && <div className={`${typography.viewPanelMeta} text-text-light`}>{meta}</div>}
+        {meta != null && <div className={`${lookType.meta} text-text-light`}>{meta}</div>}
       </div>
       {note}
       <div id={foldable ? bodyId : undefined} hidden={!expanded} className={expanded ? 'grid grid-cols-1 gap-2' : 'hidden'}>

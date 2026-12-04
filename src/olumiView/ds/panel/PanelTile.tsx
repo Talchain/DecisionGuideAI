@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
 import { LetterChip } from '../../v12/cards/marks'
 import type { PanelPass } from './pass'
@@ -20,8 +20,8 @@ export function PanelTile({ icon, heading: title, meta, subjects, selected, onPr
       disabled={onPress === undefined} aria-pressed={selected}
       className="grid min-w-0 content-start gap-1 rounded-md border border-panel-border bg-panel p-3 text-left hover:bg-panel-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header aria-pressed:bg-panel-hover">
       {icon}
-      <span className={`${typography.viewPanelBody} line-clamp-2 text-text-header`}>{title}</span>
-      {meta != null && <span className={`${typography.viewPanelMeta} text-text-light`}>{meta}</span>}
+      <span className={`${lookType.body} line-clamp-2 text-text-header`}>{title}</span>
+      {meta != null && <span className={`${lookType.meta} text-text-light`}>{meta}</span>}
       {subjects && subjects.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {[...new Set(subjects)].map((letter) => <LetterChip key={letter} letter={letter} />)}

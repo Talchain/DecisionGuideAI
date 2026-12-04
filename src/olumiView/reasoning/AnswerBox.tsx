@@ -1,3 +1,4 @@
+import { lookType } from '../../styles/typography'
 /**
  * Answer in place (contract §3, `reasoning/answer.ts`): under one of Olumi's typed questions, the person's own answer box and ONE green press.
  * Their words go to core's answer route bound to that question's id (a message turn: core answers it in the conversation, binds a figure by
@@ -12,8 +13,7 @@ import type { View, ViewModel } from '../client'
 import { OkIcon } from '../look/icons'
 import { pressCard } from './tabRing'
 import { answerQuestion, examinedOf, type Examination, type Question } from './answer'
-import { TYPE } from '../port/type'
-import { controls } from '../../styles/controls'
+import { controls, chipTextChrome } from '../../styles/controls'
 import { Door } from './parts'
 
 export const ANSWER_WORDS = {
@@ -29,7 +29,7 @@ export const ANSWER_WORDS = {
   limits: 'Limits',
 } as const
 
-const GREEN = `${controls.chipText} font-medium inline-flex items-center gap-1.5 ${controls.act} disabled:cursor-not-allowed disabled:opacity-60`
+const GREEN = `${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1.5 ${controls.act} disabled:cursor-not-allowed disabled:opacity-60`
 
 /** Mount it keyed by `q.id` (callers do): the draft, the op and a pending answer belong to one question; another question gets its own box. */
 export function AnswerBox({ q }: { q: Question }) {
@@ -58,10 +58,10 @@ export function AnswerBox({ q }: { q: Question }) {
     <form className="mt-1 space-y-1" data-answer-for={q.id} onSubmit={(e) => { e.preventDefault(); void send() }}>
       <div className="flex items-center gap-2">
         <input value={text} readOnly={busy} aria-busy={busy} onChange={(e) => setText(e.target.value)} placeholder={ANSWER_WORDS.placeholder} aria-label={`${ANSWER_WORDS.placeholder}: ${q.text}`}
-          className={`${TYPE.body} min-h-8 min-w-0 flex-1 rounded-md border border-panel-border bg-panel px-2 text-text-header focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} data-testid="reasoning-answer-input" />
+          className={`${lookType.body} min-h-8 min-w-0 flex-1 rounded-md border border-panel-border bg-panel px-2 text-text-header focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} data-testid="reasoning-answer-input" />
         <button type="submit" className={GREEN} disabled={busy || text.trim() === ''} data-testid="reasoning-answer-send">{busy ? ANSWER_WORDS.sending : ANSWER_WORDS.send}</button>
       </div>
-      {error === null ? null : <p role="alert" className={`${TYPE.meta} m-0 text-text-body`} data-testid="reasoning-answer-error">{error}</p>}
+      {error === null ? null : <p role="alert" className={`${lookType.meta} m-0 text-text-body`} data-testid="reasoning-answer-error">{error}</p>}
     </form>
   )
 }
@@ -82,24 +82,24 @@ function Examined({ x, model, view }: { x: Examination; model: ViewModel; view: 
   const bound = turn === undefined ? null : card(x.bound)
   const applied = turn !== undefined && !turn.earlier && (turn.status ?? null) === null && view?.proposal?.id !== turn.id
   const mentioned = x.mentioned.flatMap((id) => { const c = card(id); return c === null ? [] : [c] })
-  const press = `${controls.chipText} text-left text-text-body hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
+  const press = `${chipTextChrome} ${lookType.controlCompact} text-left text-text-body hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`
   return (
     <li className="space-y-1 px-1 py-1.5" data-examined={x.id} data-examined-question={x.question_id}>
-      <p className={`${TYPE.body} m-0 flex items-start gap-2 text-text-header`}><OkIcon id="olumi-mark" size={14} className="mt-0.5" decorative /><span className="min-w-0 flex-1 break-words" data-testid="reasoning-examined-question">{x.question}</span></p>
+      <p className={`${lookType.body} m-0 flex items-start gap-2 text-text-header`}><OkIcon id="olumi-mark" size={14} className="mt-0.5" decorative /><span className="min-w-0 flex-1 break-words" data-testid="reasoning-examined-question">{x.question}</span></p>
       {/* The source turn's own version and status (core's words), for the whole examination: the finding and the binding alike, card or no card. */}
-      {turn === undefined ? null : <p className={`${TYPE.meta} m-0 pl-6 text-text-light`} data-testid="reasoning-examined-source">{turn.version}{turn.status == null ? '' : ` · ${turn.status}`}</p>}
-      <p className={`${TYPE.meta} m-0 break-words pl-6 text-text-body`} data-testid="reasoning-examined-supplied"><span className="text-text-light">{ANSWER_WORDS.supplied}: </span>{x.supplied.by === '' ? null : `${x.supplied.by}: `}{x.supplied.text}</p>
+      {turn === undefined ? null : <p className={`${lookType.meta} m-0 pl-6 text-text-light`} data-testid="reasoning-examined-source">{turn.version}{turn.status == null ? '' : ` · ${turn.status}`}</p>}
+      <p className={`${lookType.meta} m-0 break-words pl-6 text-text-body`} data-testid="reasoning-examined-supplied"><span className="text-text-light">{ANSWER_WORDS.supplied}: </span>{x.supplied.by === '' ? null : `${x.supplied.by}: `}{x.supplied.text}</p>
       {bound === null ? null : (
-        <p className={`${TYPE.meta} m-0 pl-6`} data-testid="reasoning-examined-binding" data-applied={applied ? 'yes' : 'no'}><span className="text-text-light">{applied ? ANSWER_WORDS.bound : ANSWER_WORDS.proposed}: </span>
+        <p className={`${lookType.meta} m-0 pl-6`} data-testid="reasoning-examined-binding" data-applied={applied ? 'yes' : 'no'}><span className="text-text-light">{applied ? ANSWER_WORDS.bound : ANSWER_WORDS.proposed}: </span>
           <button type="button" onClick={() => pressCard(bound.id)} className={press} data-testid="reasoning-examined-bound" data-view={`${bound.id}.heading`}>{bound.heading}</button>
 </p>
       )}
-      {x.finding === null ? null : <p className={`${TYPE.body} m-0 flex items-start gap-2 pl-6 text-text-body`} data-testid="reasoning-examined-finding"><OkIcon id="olumi-mark" size={14} className="mt-1" decorative /><span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{x.finding.text}</span></p>}
+      {x.finding === null ? null : <p className={`${lookType.body} m-0 flex items-start gap-2 pl-6 text-text-body`} data-testid="reasoning-examined-finding"><OkIcon id="olumi-mark" size={14} className="mt-1" decorative /><span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{x.finding.text}</span></p>}
       {mentioned.length === 0 ? null : (
-        <p className={`${TYPE.meta} m-0 flex flex-wrap items-center gap-x-2 pl-6`} data-testid="reasoning-examined-mentioned"><span className="text-text-light">{ANSWER_WORDS.mentioned}:</span>
+        <p className={`${lookType.meta} m-0 flex flex-wrap items-center gap-x-2 pl-6`} data-testid="reasoning-examined-mentioned"><span className="text-text-light">{ANSWER_WORDS.mentioned}:</span>
           {mentioned.map((c) => <button key={c.id} type="button" onClick={() => pressCard(c.id)} className={press} data-mentioned={c.id} data-view={`${c.id}.heading`}>{c.heading}</button>)}</p>
       )}
-      {x.limits === null ? null : <p className={`${TYPE.meta} m-0 break-words pl-6 text-text-light`} data-testid="reasoning-examined-limits">{ANSWER_WORDS.limits}: {x.limits}</p>}
+      {x.limits === null ? null : <p className={`${lookType.meta} m-0 break-words pl-6 text-text-light`} data-testid="reasoning-examined-limits">{ANSWER_WORDS.limits}: {x.limits}</p>}
     </li>
   )
 }

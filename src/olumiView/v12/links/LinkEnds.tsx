@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /** The small SVG pieces of a V12 link: the end of a line (arrowhead or filled dot), the not-settled badge and a size wire's label. */
 import { type LineEnd } from './styles'
 
@@ -10,6 +11,7 @@ export function EndMarker({ id, end }: { id: string; end: LineEnd }): JSX.Elemen
 }
 
 /** A size wire's word, set on the wire. */
-export function SizeLabel({ i, x, y, text }: { i: number; x: number; y: number; text: string }): JSX.Element {
-  return <text data-view-link-size-label={`links.${i}`} x={x} y={y - 4} textAnchor="middle" fontSize="12" fontWeight="400" className="ok-link-size-label">{text}</text>
+export function SizeLabel({ i, x, y, text, newLook = false }: { i: number; x: number; y: number; text: string; newLook?: boolean }): JSX.Element {
+  if (!newLook) /* @look-type-older */ return <text data-view-link-size-label={`links.${i}`} x={x} y={y - 4} textAnchor="middle" fontSize="12" fontWeight="400" className="ok-link-size-label">{text}</text>
+  return <text data-view-link-size-label={`links.${i}`} x={x} y={y - 4} textAnchor="middle" className={`ok-link-size-label ${lookType.meta}`}>{text}</text>
 }

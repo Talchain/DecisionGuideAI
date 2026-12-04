@@ -1,5 +1,5 @@
 /** The selected aim’s chances, conditional whiskers and Core’s words on one 0 to 100 axis. */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import { useId, useState } from 'react'
 import { FoldChevron } from '../look/FoldChevron'
 import type { ViewModel } from '../client'
@@ -9,8 +9,7 @@ import { GlyphMark, Hover } from '../look/Hover'
 import type { ViewCard } from '../client'
 import { FigureEdit } from '../FigureEdit'
 import { findOutOf, rangeOf, type ChartGroup, type ChartRow } from './pick'
-import { typography } from '../../styles/typography'
-import { TYPE } from './type'
+import { lookType } from '../../styles/typography'
 import { ChanceKeyMark, ChanceTrack } from '../v12/scale/ChanceTrack'
 import { ChanceDots } from '../v12/scale/ChanceDots'
 import { OptionRow } from './OptionRow'
@@ -23,7 +22,7 @@ const RING = 'analysis-chart'
 /** The 0 to 100 axis, over the first track (never between a bar and core's words for it): three equal columns, so 50% stands at the middle. */
 function Axis() {
   return (
-    <span className={`${TYPE.meta} mb-0.5 grid grid-cols-3 tabular-nums text-text-light`} aria-hidden="true" data-testid="analysis-chart-axis">
+    <span className={`${lookType.meta} mb-0.5 grid grid-cols-3 tabular-nums text-text-light`} aria-hidden="true" data-testid="analysis-chart-axis">
       <span className="text-left">{CHART_WORDS.axis[0]}</span><span className="text-center">{CHART_WORDS.axis[1]}</span><span className="text-right">{CHART_WORDS.axis[2]}</span>
     </span>
   )
@@ -45,7 +44,7 @@ function Marks({ marks }: { marks: readonly { glyph: string; title: string }[] }
  */
 function FigureLabel({ card, given }: { card: ViewCard; given: ReadonlySet<string> }) {
   return (
-    <span className={`${TYPE.meta} flex min-h-6 items-center gap-1 text-text-light`} data-chart-figure={card.id}>
+    <span className={`${lookType.meta} flex min-h-6 items-center gap-1 text-text-light`} data-chart-figure={card.id}>
       <OkIcon id="why-moves" size={14} decorative />
       <span className="min-w-0">
         <span data-view={`${card.id}.heading`}>{card.heading}</span>
@@ -72,14 +71,14 @@ function Bar({ card, row, i, figure, given, axis = false }: ChartRow & { figure:
       <OptionRow id={card.id} ring={RING} words={row.title} wordsAt={`${card.id}.rows.${i}.title`}
         picture={{
           label: <span className="flex min-w-0 flex-wrap items-baseline gap-1">
-            <span className={`${TYPE.body} min-w-0 text-text-header`} data-view={`${card.id}.heading`}>{card.heading}</span>
-            <span className={`${TYPE.meta} flex shrink-0 gap-1 text-text-light`}>
+            <span className={`${lookType.body} min-w-0 text-text-header`} data-view={`${card.id}.heading`}>{card.heading}</span>
+            <span className={`${lookType.meta} flex shrink-0 gap-1 text-text-light`}>
               {row.likely == null ? null : <GlyphMark mark={row.likely} tip={false} className="text-text-header" view={`${card.id}.rows.${i}.likely.glyph`} />}
               {row.olumi == null ? null : <GlyphMark mark={row.olumi} tip={false} className="text-info" view={`${card.id}.rows.${i}.olumi.glyph`} />}
             </span>
           </span>,
           value: <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 [&_[data-chance-dots]]:max-w-full [&_[data-chance-dots]]:flex-wrap">
-            <span className={`${TYPE.meta} min-w-0 text-text-body`} data-view={`${card.id}.rows.${i}.value`}>{row.value}</span>
+            <span className={`${lookType.meta} min-w-0 text-text-body`} data-view={`${card.id}.rows.${i}.value`}>{row.value}</span>
             <ChanceDots chance={fixedMiss || withheld ? null : chanceForDots(row)} />
           </span>,
           track: fixedMiss ? null : <>{axis ? <Axis /> : null}<ChanceTrack chance={row.chance!} range={range} /></>,
@@ -88,7 +87,7 @@ function Bar({ card, row, i, figure, given, axis = false }: ChartRow & { figure:
       {range === null || figure === null ? null : <span className="block px-1"><FigureLabel card={figure} given={given} /></span>}
       {/* Core's worst-tenth sentence for this option and aim (R7, `rows[].tail`, optional): supporting detail
           under its own bar, verbatim, never composed from its numbers and never a comparison across options. */}
-      {tail === null ? null : <p className={`${TYPE.meta} m-0 mt-1 px-1 text-text-light`} data-view={`${card.id}.rows.${i}.tail.text`}>{tail}</p>}
+      {tail === null ? null : <p className={`${lookType.meta} m-0 mt-1 px-1 text-text-light`} data-view={`${card.id}.rows.${i}.tail.text`}>{tail}</p>}
     </li>
   )
 }
@@ -125,18 +124,18 @@ export function ChanceChart({ model, group }: { model: ViewModel; group: ChartGr
     <section className="space-y-3" data-testid="analysis-chance-chart"
       aria-label={group.lead ? group.aim.text : undefined} aria-labelledby={group.lead ? undefined : headingId} onMouseLeave={() => ringFrom(RING, [])}>
       <div className="space-y-1" data-chart-aim={group.aimId}>
-        {group.lead ? null : <h3 id={headingId} className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view={group.aim.at}>{group.aim.text}</h3>}
-        {showTailNote ? <p className={`${TYPE.meta} m-0 px-1 text-text-light`} data-view="run.tail_note.text">{tailNote.text}</p> : null}
+        {group.lead ? null : <h3 id={headingId} className={`${lookType.heading} m-0 text-text-header`} data-view={group.aim.at}>{group.aim.text}</h3>}
+        {showTailNote ? <p className={`${lookType.meta} m-0 px-1 text-text-light`} data-view="run.tail_note.text">{tailNote.text}</p> : null}
         <ul className="m-0 list-none space-y-1 p-0">{group.rows.map((r, k) => <Bar key={r.card.id} {...r} figure={shared === null ? figureOf(r) : null} given={given} axis={k === axisAt} />)}</ul>
       </div>
       {/* At rest, under the bars: the figure every whisker is for (when it is one) and core's sentence for what the two ends ARE, never folded
           (Codex 008 item 3: folded, the ends could read as a confidence interval). Then ONE press (a button, reachable by touch and keyboard, never
           hover alone), offered whenever anything is folded: the low/high key and each mark's meaning in core's own title. */}
       {!ranged && marks.length === 0 ? null : (
-        <div className={`${TYPE.meta} space-y-0.5 px-1 text-text-light`} data-testid={ranged ? 'analysis-chart-key' : 'analysis-chart-marks'}>
+        <div className={`${lookType.meta} space-y-0.5 px-1 text-text-light`} data-testid={ranged ? 'analysis-chart-key' : 'analysis-chart-marks'}>
           {shared === null || !ranged ? null : <FigureLabel card={shared} given={given} />}
           {sentence === '' || !ranged ? null : <Hover as="p" words={run.sensitivity?.title} wordsAt="run.sensitivity.title" className="m-0 text-text-body" data-view="run.sensitivity.text" data-testid="analysis-chart-ends">{sentence}</Hover>}
-          <button type="button" onClick={() => setOpenAim(open ? null : group.aimId)} aria-expanded={open} aria-controls={open ? foldId : undefined} className={`${controls.chipText} -mx-1 inline-flex items-center gap-1 text-text-body hover:text-text-header`} data-testid="analysis-chart-more">
+          <button type="button" onClick={() => setOpenAim(open ? null : group.aimId)} aria-expanded={open} aria-controls={open ? foldId : undefined} className={`${chipTextChrome} ${lookType.controlCompact} -mx-1 inline-flex items-center gap-1 text-text-body hover:text-text-header`} data-testid="analysis-chart-more">
             <FoldChevron open={open} />{CHART_WORDS.more}
           </button>
           {!open ? null : (

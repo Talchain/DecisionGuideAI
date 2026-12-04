@@ -1,10 +1,11 @@
+import { lookType } from '../../styles/typography'
 /**
  * Strategy lane, slice 1: the strategy overview as a read-only projection of core's `strategy.overview` (the question, the aim, the routes
  * in play, claims with the crux first, assumptions, open questions, risks, the views given, evidence, commitments). Each line is a stored
  * word with core's state pill and its holders' initials; a section with nothing shows core's own sentence for that. Under the aim, core's definitional gate in
  * words. First in the Team tab's panel list (TeamTab.tsx, by agreement with the V11 build, 7 Nov), folded until opened; null without the key.
  */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import { HIT_44_TALL } from '../../styles/hitArea'
 import { useId, useState } from 'react'
 import { FoldChevron } from '../look/FoldChevron'
@@ -22,7 +23,7 @@ export function StrategyOverviewSection({ view }: { view: View | null }): JSX.El
   if (s === null) return null
   return (
     <section className={CARD} data-testid="strategy-overview" aria-label={s.overview.heading}>
-      <button type="button" aria-expanded={open} aria-controls={open ? body : undefined} data-testid="strategy-overview-toggle" onClick={() => setOpen((o) => !o)} className={`${controls.chipText} ${HIT_44_TALL} flex w-full cursor-pointer items-center gap-1.5 text-left`}>
+      <button type="button" aria-expanded={open} aria-controls={open ? body : undefined} data-testid="strategy-overview-toggle" onClick={() => setOpen((o) => !o)} className={`${chipTextChrome} ${lookType.controlCompact} ${HIT_44_TALL} flex w-full cursor-pointer items-center gap-1.5 text-left`}>
         <FoldChevron open={open} />
         {s.overview.heading}
       </button>
@@ -30,7 +31,7 @@ export function StrategyOverviewSection({ view }: { view: View | null }): JSX.El
         <div id={body} className="grid gap-3" data-testid="strategy-overview-body">
           {s.overview.sections.map((sec) => (
             <section key={sec.id} className="grid gap-1" data-testid={`strategy-overview-${sec.id}`} aria-label={sec.heading}>
-              <h3 className={`${META} m-0 font-medium text-text-header`}>{sec.heading}</h3>
+              <h3 className={`${lookType.heading} m-0 text-text-header`}>{sec.heading}</h3>
               {sec.lines.length === 0 ? <p className={META}>{sec.empty}</p> : (
                 <ul className="m-0 grid list-none gap-1 p-0">
                   {sec.lines.map((l) => (

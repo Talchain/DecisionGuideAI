@@ -11,7 +11,7 @@
  * Nothing here formats, rounds, orders or works out a value.
  */
 import { CardValueRow } from '../v12/inspect/ValueRow'
-import { controls } from '../../styles/controls'
+import { chipTextChrome, controls } from '../../styles/controls'
 import { earlierResultsOf } from '../v12/contract'
 import { FindingLine } from '../FindingLine'
 import { useFindingSurface } from '../findingSurface'
@@ -23,7 +23,7 @@ import { BaseNode } from '../../canvas/nodes/BaseNode'
 import { useCanvasStore } from '../../canvas/store'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { NODE_REGISTRY, type NodeType } from '../../canvas/domain/nodes'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import type { ViewCard, ViewModel } from '../client'
 import { barCardOf, CARD_WIDTH, chatQuestionsOf, drawKindOf, QUESTION, readingOf } from '../layout'
 import { useViewStore } from '../store'
@@ -230,7 +230,7 @@ function DetailedWithheldHeadline({ id, h, line, why, reason, blockers }: {
   const pointer = blockers.length === 0 ? undefined : ring.pointer
   return reason === undefined
     ? <Hover as="p" focusable={false} className="ok-quiet" words={why} {...pointer} data-view={`${id}.headline.${h.add != null && h.add !== '' ? 'add' : 'text'}`}>{line}</Hover>
-    : <Hover as="p" focusable={false} className={`ok-quiet ${typography.viewPanelMeta} text-text-light`} words={why} {...pointer} data-view={`${id}.headline.title`}>{reason}</Hover>
+    : <Hover as="p" focusable={false} className={`ok-quiet ${isOlumiCoreLane() ? lookType.cardLabel : /* @look-type-older */ typography.viewPanelMeta} text-text-light`} words={why} {...pointer} data-view={`${id}.headline.title`}>{reason}</Hover>
 }
 
 function CoreCardImpl(props: NodeProps): JSX.Element {
@@ -383,11 +383,11 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     : <span className={`inline-flex items-center ${tight}`}>{questionAbout === null ? null : <QuestionMark id={id} n={questionAbout.n} words={questionAbout.text} />}{ringMark}</span>
   // The figure tried on a copy, as the person typed it, on the card's corner (out of flow, no card moves), where it is not drawn in place.
   const driverMark = driverOf === null || lensWords === null ? null
-    : <Hover focusable={false} words={driverOf.map((o) => o.driver!.title).join('\n')} className={`inline-flex h-[18px] items-center self-start whitespace-nowrap rounded-sm border border-text-header bg-panel ${olumiLook ? 'ok-card-driver-inset' : 'px-1.5'} text-text-header ${typography.viewLabel}`} data-driver-mark={id} data-view-words="lens_words.label.what_changes">{lensWords.label.what_changes}</Hover>
+    : <Hover focusable={false} words={driverOf.map((o) => o.driver!.title).join('\n')} className={`inline-flex ${olumiLook ? '' : 'h-[18px] '}items-center self-start whitespace-nowrap rounded-sm border border-text-header bg-panel ${olumiLook ? 'ok-card-driver-inset ok-card-text-badge' : 'px-1.5'} text-text-header ${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel}`} data-driver-mark={id} data-view-words="lens_words.label.what_changes">{lensWords.label.what_changes}</Hover>
   const triedMark = tried === null || tryOn?.kind === 'tried' ? null
-    : <Hover focusable={false} words={tried} className={`max-w-[180px] break-words rounded-sm border border-panel-border bg-panel ${olumiLook ? 'ok-card-whatif-inset' : 'px-2 py-0.5'} text-text-header ${typography.viewLabel}`} data-whatif-mark={id}>{WHAT_IF_COPY.whatIf}: {tried}</Hover>
+    : <Hover focusable={false} words={tried} className={`max-w-[180px] break-words rounded-sm border border-panel-border bg-panel ${olumiLook ? 'ok-card-whatif-inset' : 'px-2 py-0.5'} text-text-header ${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel}`} data-whatif-mark={id}>{WHAT_IF_COPY.whatIf}: {tried}</Hover>
   const restsFar = restsOn === null ? null
-    : <Hover focusable={false} words={restsOn.olumi && card?.olumi ? card.olumi.title : undefined} className={`inline-flex flex-none items-center justify-center rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset' : 'px-1'} ok-card-far-mark tabular-nums ${typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-rests-on-far="">{restsOn.n}</Hover>
+    : <Hover focusable={false} words={restsOn.olumi && card?.olumi ? card.olumi.title : undefined} className={`inline-flex flex-none items-center justify-center rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset ok-look-far-mark' : 'px-1'} ok-card-far-mark tabular-nums ${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-rests-on-far="">{restsOn.n}</Hover>
   // THE DETAILED FACE (DL-529's nine faces, redrawn 17 Nov for Paul's "not overwhelming but truly valuable with rich data"), core's words
   // verbatim; nothing formatted, rounded or worked out here. Each fact is said once on the board (v12/detailed/said.ts), whose it is is a
   // mark, and what a sentence used to say is a visual where the View gives one:
@@ -557,17 +557,17 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
           </div>) : (
         <div className={`ok-face ${driverOf !== null ? 'rounded-sm ring-2 ring-text-header ring-offset-4' : ''}`} data-core-card={id} data-ok-family={familyOf(card)} data-ok-detailed={simple ? undefined : ''} data-detailed-set-aside={!simple && setAside ? '' : undefined}
           data-ok-shape={shape?.shape} data-ok-kind={dsKind} data-ok-assumption={isAssumptionShape(shape?.shape) ? '' : undefined} data-ok-condition={card.family === 'condition' ? '' : undefined} data-ok-state={shape?.state ?? undefined} data-option-letter={letter ?? undefined} data-driver-of={driverOf === null ? undefined : ''}>
-          {restsOn === null ? null : <Hover focusable={false} words={restsOn.olumi && card.olumi ? card.olumi.title : lensWords?.hint.rests_on || undefined} className={`inline-flex h-[18px] min-w-[18px] items-center justify-center self-start whitespace-nowrap rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset' : 'px-1'} tabular-nums ${typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-view-words={lensWords === null ? undefined : 'lens_words.label.rests_on'}>{lensWords === null ? restsOn.n : `${lensWords.label.rests_on} ${restsOn.n}`}</Hover>}
+          {restsOn === null ? null : <Hover focusable={false} words={restsOn.olumi && card.olumi ? card.olumi.title : lensWords?.hint.rests_on || undefined} className={`inline-flex ${olumiLook ? '' : 'h-[18px] min-w-[18px] '}items-center justify-center self-start whitespace-nowrap rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset ok-card-text-badge' : 'px-1'} tabular-nums ${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-view-words={lensWords === null ? undefined : 'lens_words.label.rests_on'}>{lensWords === null ? restsOn.n : `${lensWords.label.rests_on} ${restsOn.n}`}</Hover>}
           {/* What would change's label: the face's first line, as Rests on's number is (the lenses are exclusive), read whole (lead's 1232 look at 38ebeed7). */}
           {driverMark}
           {simple ? <SimpleFace card={card} model={model} olumiLook={olumiLook} noted={openNote !== undefined || notedLabel !== null} notedWords={openNote ? liveNote?.note?.title : notedLabel} onOpenNote={openNote} kind={shape ?? undefined} extra={simpleFootExtra} below={notesOpenOn(model) || people.length > 1 ? <>{notesOpenOn(model) ? <RestsOn card={card} open /> : null}<CardSplit card={card} people={people} /></> : null}
             trying={tryOn?.kind !== 'tried' ? undefined : (
               // What if, in Simple: the figure tried, as typed, and the saved figure named beside it (Codex 006); nothing is saved.
               <div className={`nodrag grid min-w-0 flex-1 ${stack}`} data-card-try={id} data-simple-try={id}>
-                <Hover as="p" focusable={false} className={`${typography.viewValue} break-words text-text-header`} words={tryOn.words}>{WHAT_IF_COPY.trying(tryOn.typed)}</Hover>
+                <Hover as="p" focusable={false} className={`${olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} break-words text-text-header`} words={tryOn.words}>{WHAT_IF_COPY.trying(tryOn.typed)}</Hover>
                 {card.figure == null || card.figure.text === '' ? null
-                  : <Hover as="p" focusable={false} className={`${typography.viewLabel} break-words text-text-light`} words={card.figure.title !== '' ? card.figure.title : card.figure.text} data-simple-saved={id}>{WHAT_IF_COPY.saved}: {card.figure.text}<NotSavedTag id={id} /></Hover>}
-                {tryOn.said === null ? null : <p className={`${typography.viewLabel} break-words text-text-body`} data-card-try-said={id}>{tryOn.said}</p>}
+                  : <Hover as="p" focusable={false} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} break-words text-text-light`} words={card.figure.title !== '' ? card.figure.title : card.figure.text} data-simple-saved={id}>{WHAT_IF_COPY.saved}: {card.figure.text}<NotSavedTag id={id} newLook={olumiLook} /></Hover>}
+                {tryOn.said === null ? null : <p className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} break-words text-text-body`} data-card-try-said={id}>{tryOn.said}</p>}
               </div>
             )} /> : <>
           {/* A card core no longer holds as live (`status`, e.g. "ruled out"): core's word, once, where the card's state is said; its name goes light (olumiLook.css).
@@ -592,31 +592,31 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
             // TM-27: the figure tried, as the person typed it, in place on its card (core's words for the edit on hover); core's own sentence
             // when the copy could not run; and the way back, which drops the try (nothing was saved). The person's act: ink, never Olumi's blue.
             <div className={`nodrag grid ${stack} rounded-md border border-panel-border bg-panel ${olumiLook ? 'ok-card-inset' : 'p-3'}`} data-card-try={id}>
-              <Hover as="p" focusable={false} className={`${typography.viewValue} text-text-header`} words={tryOn.words}>{WHAT_IF_COPY.trying(tryOn.typed)}<NotSavedTag id={id} /></Hover>
-              {tryOn.said === null ? null : <p className={`${typography.viewLabel} text-text-body`} data-card-try-said={id}>{tryOn.said}</p>}
+              <Hover as="p" focusable={false} className={`${olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} text-text-header`} words={tryOn.words}>{WHAT_IF_COPY.trying(tryOn.typed)}<NotSavedTag id={id} newLook={olumiLook} /></Hover>
+              {tryOn.said === null ? null : <p className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-text-body`} data-card-try-said={id}>{tryOn.said}</p>}
               <button type="button" onClick={clearWhatIf} data-testid={`card-try-back-${id}`}
-                className={`${controls.chipText} inline-flex w-fit cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>{WHAT_IF_COPY.back(versionN)}</button>
+                className={`${olumiLook ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText} inline-flex w-fit cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>{WHAT_IF_COPY.back(versionN)}</button>
             </div>
           )}
           {tryOn?.kind !== 'option' ? null : (
             // TM-27: the try's chance for this option under its saved one, in core's row words; core's words for the edit and the row on hover.
-            <Hover as="p" focusable={false} className={`${typography.viewLabel} text-text-body`} words={`${tryOn.words}\n${tryOn.row.title}`} data-option-try={id}>
-              {WHAT_IF_COPY.whatIf}: <span className="font-medium text-text-header" data-view={`whatif.${id}.chance`}>{tryOn.row.value}</span>
+            <Hover as="p" focusable={false} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-text-body`} words={`${tryOn.words}\n${tryOn.row.title}`} data-option-try={id}>
+              {WHAT_IF_COPY.whatIf}: <span className={`${olumiLook ? lookType.cardFigure : /* @look-type-older */ 'font-medium'} text-text-header`} data-view={`whatif.${id}.chance`}>{tryOn.row.value}</span>
             </Hover>
           )}
           {card.family === 'option' ? <><OptionMarkLine card={id} />{setAside ? null : <ConditionalBar card={card} />}</> : null}
           {/* The team's revealed views, its evidence and core's strategy mark on the card they are about (./RevealMarks, ./strategy). */}
           <span className={`flex flex-wrap items-center ${stack} empty:hidden`}>
-            {card.committed == null ? null : <Hover focusable={false} className={`${typography.viewLabel} text-text-light`} words={`Committed by: ${card.committed.by} · ${card.committed.at}`} data-committed={id}>Committed by: <span data-view={`${id}.committed.by`}>{card.committed.by}</span></Hover>}
+            {card.committed == null ? null : <Hover focusable={false} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-text-light`} words={`Committed by: ${card.committed.by} · ${card.committed.at}`} data-committed={id}>Committed by: <span data-view={`${id}.committed.by`}>{card.committed.by}</span></Hover>}
             {/* K5 If it failed: one mark per Olumi failure story resting on this card, core's number with Olumi's glyph, the story on hover; on an
                 option, the story most within the team's control, in core's words. All Olumi's (../k5.ts). */}
             {failedOf(card).map((f, j) => (
-              <Hover focusable={false} key={`f${f.n}`} className={`${typography.viewLabel} text-info`} words={`${f.olumi.title} · ${f.title}`} aria-label={`${f.olumi.title} · ${f.title}`} data-failed={`${id}.${f.n}`}>
+              <Hover focusable={false} key={`f${f.n}`} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-info`} words={`${f.olumi.title} · ${f.title}`} aria-label={`${f.olumi.title} · ${f.title}`} data-failed={`${id}.${f.n}`}>
                 <span data-view={`${id}.failed.${j}.olumi.glyph`}>{f.olumi.glyph}</span>{f.n}
               </Hover>
             ))}
             {(() => { const r = failedReasonOf(card); return r === null ? null : (
-              <Hover focusable={false} className={`${typography.viewLabel} text-info`} words={`${r.olumi.title} · ${r.title}`} aria-label={`${r.olumi.title} · ${r.text} · ${r.title}`} data-failed-reason={id}>
+              <Hover focusable={false} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-info`} words={`${r.olumi.title} · ${r.title}`} aria-label={`${r.olumi.title} · ${r.text} · ${r.title}`} data-failed-reason={id}>
                 <span data-view={`${id}.failed_reason.olumi.glyph`}>{r.olumi.glyph}</span> <span data-view={`${id}.failed_reason.text`}>{r.text}</span>
               </Hover>
             ) })()}

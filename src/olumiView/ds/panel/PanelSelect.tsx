@@ -1,11 +1,12 @@
 import { Fragment, forwardRef, useEffect, useId, useState } from 'react'
 import { controls } from '../../../styles/controls'
-import { typography } from '../../../styles/typography'
+import { lookType, typography } from '../../../styles/typography'
 import { FoldChevron } from '../../look/FoldChevron'
 import { Menu, MenuItem, MenuLabel } from '../../look/Menu.tsx'
 import type { PanelPass } from './pass'
 
 export interface PanelSelectProps extends Omit<PanelPass, 'onChange'> {
+  newLook?: boolean
   id?: string
   label: string
   value: string
@@ -15,7 +16,7 @@ export interface PanelSelectProps extends Omit<PanelPass, 'onChange'> {
 }
 
 export const PanelSelect = forwardRef<HTMLButtonElement, PanelSelectProps>(function PanelSelect(
-  { id, label, value, options, onChange, disabled, onClick, onKeyDown, 'aria-describedby': describedBy, ...pass }, ref,
+  { newLook = true, id, label, value, options, onChange, disabled, onClick, onKeyDown, 'aria-describedby': describedBy, ...pass }, ref,
 ) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const valueId = useId()
@@ -43,12 +44,12 @@ export const PanelSelect = forwardRef<HTMLButtonElement, PanelSelectProps>(funct
           event.preventDefault()
           setAnchor(event.currentTarget)
         }}
-        className={`${controls.editableField} ${typography.viewPanelBody} flex min-w-0 items-center justify-between gap-1 text-left text-text-body focus-visible:ring-2 focus-visible:ring-text-header`}>
+        className={`${controls.editableField} ${newLook ? lookType.control : /* @look-type-older */ typography.viewPanelBody} flex min-w-0 items-center justify-between gap-1 text-left text-text-body focus-visible:ring-2 focus-visible:ring-text-header`}>
         <span id={valueId} className="min-w-0 break-words">{selected?.text}</span>
         <FoldChevron open={open} className="text-text-light" />
       </button>
       {anchor && (
-        <Menu anchor={anchor} label={label} look="lane" iconColumn={false} onClose={() => setAnchor(null)}>
+        <Menu newLookType={newLook} anchor={anchor} label={label} look="lane" iconColumn={false} onClose={() => setAnchor(null)}>
           {options.map(({ key, text, disabled: held, group }, index) => (
             <Fragment key={key}>
               {group !== undefined && group !== options[index - 1]?.group && <MenuLabel>{group}</MenuLabel>}

@@ -1,3 +1,4 @@
+import { lookType } from '../../../../styles/typography'
 /**
  * Codex 008e items 1 and 2, on the real canvas: kept ideas stay on the main workspace with NO current model (after the first proposal is set aside,
  * and on a cold reopen), and an opened idea is usable for the next thought. Fixture: the in-repo after-find-first View, with `kept[]` rows added by
@@ -189,7 +190,7 @@ describe('a kept idea draws its words as the conversation draws the reply (DL, p
     expect([...text(lead).querySelectorAll('strong')].map((s) => s.textContent)).toEqual(['An invented lead.'])
     expect(text(heading).textContent).toBe('An invented heading')
     expect(text(heading).querySelector('[data-reply-lead-in]')?.textContent).toBe('An invented heading')
-    expect(lead).toHaveClass('text-[length:calc(12px*var(--o-s,1))]')
+    expect(lead).toHaveClass(lookType.cardLabel) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect([...text(lead).querySelectorAll('*')].filter((e) => /(^|\s)text-(xs|sm|base|lg)(\s|$)/.test(e.className))).toEqual([])
     const leadTip = await tipOf(lead)
     expect(leadTip).not.toMatch(/\*\*|##/)

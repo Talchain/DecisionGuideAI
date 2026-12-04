@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_CONTROL_CLASS, LOOK_CHIP_TRY_ONLY_CLASS, LOOK_CHIP_ACTION_CLASS } from '../../../v5/blocks/chipClass'
 import { useUIStore } from '../../../stores/uiStore'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { useWriteSending } from '../../../olumiCore/team/writes'
@@ -144,11 +144,11 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
   const moved = pinned !== null && live !== null && pinned !== live
   const note2 = sizeEdit === null ? null : sizeEdit.note
 
-  const receipt = note == null ? null : <p role="status" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-text-body`}>{note}</p>
+  const receipt = note == null ? null : <p role="status" data-testid="inspector-figure-note" className={`${lookType.meta} text-text-body`}>{note}</p>
   return (
     <>
       {face === undefined ? null : <button hidden={active !== null} type="button" data-testid={`face-value-${face}`} aria-disabled={live === null || undefined}
-        className={`nodrag nopan ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2`}
+        className={`nodrag nopan ${face === undefined ? lookType.heading : lookType.cardFigure} cursor-pointer text-left underline decoration-dotted underline-offset-2`}
         onClick={(e) => {
           e.stopPropagation()
           if (live !== null && prepareFaceEdit()) start(e.currentTarget)
@@ -166,10 +166,10 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
               editor.release(true)
             }
           }}>
-          {fresh ? <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-aside">{ASIDE_WORDS.done}</p> : null}
+          {fresh ? <p className={`${lookType.meta} text-text-light`} data-testid="inspector-figure-aside">{ASIDE_WORDS.done}</p> : null}
           {fields.map((f, i) => (
             <div key={f.key} className={`grid ${face === undefined ? 'gap-2' : 'ok-card-gap-stack'}`}>
-              <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${face ?? kind}-${id}-${f.key}` }} className={`${typography.viewPanelMeta} font-medium text-text-header`} words={f.hint}>{f.label}</Hover>
+              <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${face ?? kind}-${id}-${f.key}` }} className={`${lookType.meta} text-text-header`} words={f.hint}>{f.label}</Hover>
               <input id={`inspector-figure-${face ?? kind}-${id}-${f.key}`} ref={i === 0 ? first : undefined} data-testid={`inspector-figure-${f.key}`} autoComplete="off" spellCheck={false} value={values[f.key] ?? ''} readOnly={sending} placeholder={size ? f.hint : undefined}
                 onFocus={(e) => {
                   if (active !== null || face !== undefined) return
@@ -184,24 +184,24 @@ export function ValueRow({ item, face, opener }: { item: ValueItem; face?: strin
                   if (active === null && !start()) return
                   set(f.key, e.target.value)
                 }}
-                className={`${face === undefined ? typography.viewPanelBody : typography.viewValue} w-full rounded-sm border border-field bg-panel text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${face === undefined ? 'px-2 py-1' : 'ok-card-badge-inset'}`} />
+                className={`${face === undefined ? lookType.body : lookType.cardFigure} w-full rounded-sm border border-field bg-panel text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header ${face === undefined ? 'px-2 py-1' : 'ok-card-badge-inset'}`} />
             </div>
           ))}
-          {note2 === null ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="inspector-figure-core-note">{note2}</p>}
-          {error != null ? <p role="alert" data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} text-warning-ink`}>{error}</p>
+          {note2 === null ? null : <p className={`${lookType.meta} text-text-light`} data-testid="inspector-figure-core-note">{note2}</p>}
+          {error != null ? <p role="alert" data-testid="inspector-figure-note" className={`${lookType.meta} text-warning-ink`}>{error}</p>
             : receipt}
-          {heldNote === null ? null : <p role="status" className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-held" data-view="model_words.withdrawnHeld">{heldNote}</p>}
+          {heldNote === null ? null : <p role="status" className={`${lookType.meta} text-text-body`} data-testid="inspector-figure-held" data-view="model_words.withdrawnHeld">{heldNote}</p>}
           {moved ? (
-            <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-figure-moved">{MOVED_ON}{' '}
-              <button type="button" disabled={sending} data-testid="inspector-figure-rebase" className={`nodrag ${VIEW_CHIP_CLASS}`}
+            <p className={`${lookType.meta} text-text-body`} data-testid="inspector-figure-moved">{MOVED_ON}{' '}
+              <button type="button" disabled={sending} data-testid="inspector-figure-rebase" className={`nodrag ${LOOK_CHIP_CLASS}`}
                 onClick={() => { store({ ...values, [BASE_KEY]: String(live) }); setError(null) }}>{USE_LATEST}</button></p>
           ) : null}
           {/* The buttons are drawn once there is something to send: a Set (or Try) beside an empty field is a control dimmed at rest with no reason. Enter in the field still submits. */}
           {!typedAny ? null : (
             <div className={`flex flex-wrap ${face === undefined ? 'gap-2' : 'ok-card-gap-stack'}`}>
-              {tryOnly ? null : <button type="submit" data-testid="inspector-figure-set" disabled={!can} className={VIEW_CHIP_PRIMARY_CLASS}>
+              {tryOnly ? null : <button type="submit" data-testid="inspector-figure-set" disabled={!can} className={LOOK_CHIP_ACTION_CLASS}>
                 {size ? VALUE_WORDS.save : item.olumis === true ? VALUE_WORDS.changeOlumi : VALUE_WORDS.change}</button>}
-              {size ? null : <button type={tryOnly ? 'submit' : 'button'} data-testid="inspector-figure-try" disabled={!can} onClick={tryOnly ? undefined : () => void tryIt()} className={tryOnly ? VIEW_CHIP_PRIMARY_CLASS : VIEW_CHIP_CLASS}>{VALUE_WORDS.tryIt}</button>}
+              {size ? null : <button type={tryOnly ? 'submit' : 'button'} data-testid="inspector-figure-try" disabled={!can} onClick={tryOnly ? undefined : () => void tryIt()} className={tryOnly ? LOOK_CHIP_TRY_ONLY_CLASS : LOOK_CHIP_CONTROL_CLASS}>{VALUE_WORDS.tryIt}</button>}
             </div>
           )}
         </form>

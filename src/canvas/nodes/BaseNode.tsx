@@ -1,4 +1,4 @@
-import { controls } from '../../styles/controls'
+import { chipIconChrome } from '../../styles/controls'
 import type { OptionChanceCell } from '../runView/runView'
 import { useSwitchFactorNodes } from '../hooks/useSwitchFactorNodes'
 /**
@@ -53,7 +53,7 @@ import {
   restingCardWidthForKind,
 } from '../utils/nodeLayoutConstants'
 import { nodeColors } from './colors'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { useNodeDisplayMetadata } from '../hooks/useNodeDisplayMetadata'
 import { isFactorNeedsInput } from '../utils/observedStateHelpers'
 import { useAnalysisReadinessAuthority } from '../state/analysisStateSelector'
@@ -1063,7 +1063,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
   const titleStrong = isCoreCard ? 'font-medium' : 'font-semibold'
   const titleInk = isCoreCard ? 'text-text-header' : 'text-text-body'
   const titleTypeWide = isCoreCard ? typography.viewTitle : typography.nodeTitleWide
-  const labelType = isCoreCard ? typography.viewLabel : typography.nodeLabel
+  const labelType = olumiLook ? lookType.cardLabel : /* @look-type-older */ isCoreCard ? typography.viewLabel : typography.nodeLabel
   // A core heading can be a paragraph (the fresh draft's challenge: 280 characters, no face line); the card's accessible name keeps it whole and
   // the title's hover too (Codex PL-500, DL 12 Nov). Core's words are never rewritten.
   // V12 Simple (`data.compact`): a compact card with type at the board's own scale.
@@ -2801,7 +2801,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
             <div
               data-testid="node-title-rename"
               className="nodrag nopan"
-              style={{ fontWeight: titleWeight }}
+              style={olumiLook ? undefined : /* @look-type-older */ { fontWeight: titleWeight }}
               onPointerDown={(e) => e.stopPropagation()}
               // A click into the field (placing the caret) is the editor's, never the card's: it must not open the
               // inspector or complete a reconnect under the user's typing.
@@ -2813,7 +2813,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
                 onSave={(next) => useCanvasStore.getState().updateNodeLabel(id, next)}
                 autoEdit
                 onEditEnd={() => setRenamingOnCard(false)}
-                className={`${isAnchorCard ? titleTypeWide : titleType} ${titleInk}`}
+                className={`${olumiLook ? lookType.cardTitle : isAnchorCard ? titleTypeWide : titleType} ${titleInk}`}
                 counterClassName={labelType}
                 wrap
               />
@@ -2849,9 +2849,9 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
               /* R6 (16 Nov): the one deliberate exception to "no title is cut": below the legibility floor (0.45) that the person zooms to themselves, V12 Simple
                  frames at 0.5 at the lowest, so never on arrival. The whole title is the card's hover (`title` above). */
               lodBodyHidden
-                ? `${FAR_TITLE_TYPE} break-words ${lodBoostTitle || isAnchorCard ? `${titleStrong} text-text-header line-clamp-1` : `${titleInk} line-clamp-2`}`
+                ? `${olumiLook ? lookType.cardTitle : FAR_TITLE_TYPE} break-words ${lodBoostTitle || isAnchorCard ? `${olumiLook ? '' : titleStrong} text-text-header line-clamp-1` : `${titleInk} line-clamp-2`}`
                 : lodBoostTitle
-                ? `${titleType} ${titleStrong} ${titleInk} break-words ${titleClamp}`
+                ? `${olumiLook ? lookType.cardTitle : `${titleType} ${titleStrong}`} ${titleInk} break-words ${titleClamp}`
                 /* ⭐ THE ANCHORS TAKE THEIR EMPHASIS AT EVERY ZOOM, NOT ONLY BELOW
                    THE FLOOR (contract v3.1 ANC-04: `.node h3{font-weight:610}`,
                    the wide card's title one step above the others). The note
@@ -2865,8 +2865,8 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
                    (`.node` sets no title colour; #3F3F3E). The anchors were
                    #262626 at the repeated cards' 14px; the step is now size. */
                 : isAnchorCard
-                  ? `${titleTypeWide} ${titleStrong} ${titleInk} break-words ${titleClamp}`
-                  : `${titleType} ${titleInk} break-words ${titleClamp}`
+                  ? `${olumiLook ? lookType.cardTitle : `${titleTypeWide} ${titleStrong}`} ${titleInk} break-words ${titleClamp}`
+                  : `${olumiLook ? lookType.cardTitle : titleType} ${titleInk} break-words ${titleClamp}`
             )}
             /* ⭐ CONTRACT `.node h3{font-weight:610}` — EVERY card's title, set
                inline so it cannot lose a cascade race with the size token's
@@ -2874,7 +2874,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
                all five starters, 87 titles): 0 card-height changes, 0 title
                line-count changes, 0 titles cut. Anchors keep their ink
                (`text-text-header`) as the hierarchy step. */
-            style={{ visibility: lodHideTitle ? 'hidden' : undefined, fontWeight: olumiLook ? undefined : titleWeight }}
+            style={olumiLook ? { visibility: lodHideTitle ? 'hidden' : undefined } : /* @look-type-older */ { visibility: lodHideTitle ? 'hidden' : undefined, fontWeight: titleWeight }}
           >
             {/* Gap 11: a right float one title line tall keeps LINE 1 clear of
                 the corner marks, or — where they cannot share it with the
@@ -2992,7 +2992,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
               onClick={handleExpandToggle}
               onPointerDown={(e) => e.stopPropagation()}
               {...(isCoreCard ? { 'data-card-action': '' } : {})}
-              className={`nodrag nopan shrink-0 ${isOlumiCoreLane() && olumiLook ? controls.chipIcon : olumiLook ? 'ok-card-description-toggle rounded' : 'p-0.5 rounded'} text-text-light hover:bg-info/10 hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info transition-colors`}
+              className={`nodrag nopan shrink-0 ${isOlumiCoreLane() && olumiLook ? `${chipIconChrome} ${lookType.controlCompact}` : olumiLook ? 'ok-card-description-toggle rounded' : 'p-0.5 rounded'} text-text-light hover:bg-info/10 hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info transition-colors`}
               aria-label={isExpanded ? 'Collapse description' : 'Expand description'}
               data-testid="node-description-toggle"
             >
@@ -3147,7 +3147,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
           {/* The person's model holds this item; the calculation does not include it yet (`livingModelCanvas.ts`). One
               quiet line, in the words the goal card's list used to carry. */}
           {livingOnly !== null && (
-            <div data-testid={NOT_IN_CALCULATION_TEST_ID} className={`${isCoreCard ? typography.viewLabel : typography.edgeLabel} text-text-light ${olumiLook ? 'ok-card-not-in-calculation' : 'mt-1'}`}>
+            <div data-testid={NOT_IN_CALCULATION_TEST_ID} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ isCoreCard ? typography.viewLabel : typography.edgeLabel} text-text-light ${olumiLook ? 'ok-card-not-in-calculation' : 'mt-1'}`}>
               {notInCalculationWords(livingOnly)}
             </div>
           )}
@@ -3166,7 +3166,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
               <BottomCardMark><Target size={9} data-testid="factor-constraint-mark" className={`text-text-light shrink-0 ${CANVAS_GLYPH_SIZE_CLASSES[9]}`} aria-hidden="true" /></BottomCardMark>
               {constraintLines.map((text, i) => (
                 <div key={i} className={`flex items-start ${olumiLook ? 'ok-card-gap-tight' : 'gap-1'}`}>
-                  <span className={`${isCoreCard ? typography.viewLabel : typography.edgeLabel} text-text-body`}>
+                  <span className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ isCoreCard ? typography.viewLabel : typography.edgeLabel} text-text-body`}>
                     {/* "Limit" names what the number IS. The formatter supplies
                         the operator, the unit and any "· Inferred limit"
                         provenance; nothing here re-derives them. */}
@@ -3219,7 +3219,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
                 data-testid="node-lod-line-text"
                 // `!leading-tight`: one line whose box fits the blanked body's
                 // one-body-line height exactly (see `LOD_BLANKED_BODY_STYLE`).
-                className={`${lodMetricIsValue ? typography.viewValue : labelType} !leading-tight text-text-body truncate`}
+                className={`${lodMetricIsValue ? (olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue) : labelType}${olumiLook ? '' : /* @look-type-older */ ' !leading-tight'} text-text-body truncate`}
               >
                 {lodBodyLine}
               </span>
@@ -3247,7 +3247,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
                      muted beside a body-ink number — the disclosure fainter
                      than the figure, the defect this line exists to close.
                      On the white card body ink is 10.4:1, muted 5.2:1. */
-                  className={`${labelType} !leading-tight text-text-body italic shrink-0`}
+                  className={`${labelType}${olumiLook ? '' : /* @look-type-older */ ' !leading-tight'} text-text-body italic shrink-0`}
                 >
                   {UNCONFIRMED_ESTIMATE_TOKEN}
                 </Hover>

@@ -1,5 +1,5 @@
-import { typography } from '../../../styles/typography'
-import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
+import { lookType } from '../../../styles/typography'
+import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
 import { Hover, HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
@@ -20,10 +20,10 @@ function RouteCard({ card, onClose }: { card: ViewCard; onClose: () => void }): 
     <li className="min-w-0">
       <Hover as="button" type="button" words={headline?.title} wordsAt={`${card.id}.headline.title`}
         data-testid={`frame-route-${card.id}`} onClick={openRoute}
-        className={`${typography.viewPanelHeadline} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+        className={`${lookType.body} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-panel-border bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
         <span aria-hidden="true" className={`size-[9px] shrink-0 ${KIND_SHAPE.option}`} data-view={`${card.id}.family`} />
         <span className="line-clamp-2 min-w-0 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
-        {headline?.text ? <span className={`${typography.viewPanelMeta} ml-auto min-w-0 max-w-[55%] grow basis-0 truncate text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
+        {headline?.text ? <span className={`${lookType.meta} ml-auto min-w-0 max-w-[55%] grow basis-0 truncate text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
         {card.olumi == null ? null : (
           <span className="shrink-0" data-view={`${card.id}.olumi.title`}>
             {headline?.title ? (
@@ -56,15 +56,15 @@ export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
   return (
     <section className="grid min-w-0 gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>
-          {heading}{' '}<span className={`${typography.viewPanelMeta} font-normal text-text-light`}>{routes.length}</span>
+        <h3 className={`${lookType.heading} m-0 text-text-header`}>
+          {heading}{' '}<span className={`${lookType.meta} text-text-light`}>{routes.length}</span>
         </h3>
-        <HoverButton type="button" className={`${VIEW_CHIP_CLASS} shrink-0`} disabled={!gate.ok}
+        <HoverButton type="button" className={`${LOOK_CHIP_CLASS} shrink-0`} disabled={!gate.ok}
           words={gate.ok ? undefined : gate.why} onClick={addRoute}>
           <OkIcon id="add" size={14} decorative inherit />{addLabel}
         </HoverButton>
       </div>
-      {blockers.map(({ text, at }) => <p key={at} className={`${typography.viewPanelMeta} m-0 text-text-light`} data-view={at}>{text}</p>)}
+      {blockers.map(({ text, at }) => <p key={at} className={`${lookType.meta} m-0 text-text-light`} data-view={at}>{text}</p>)}
       {routes.length > 0 && (
         <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
           {routes.map((card) => <RouteCard key={card.id} card={card} onClose={onClose} />)}

@@ -4,7 +4,7 @@ import { OkIcon, OkIconButton } from '../../olumiView/look/icons'
 import { useAnchoredTip } from '../../olumiView/look/Tip'
 import { Hover } from '../../olumiView/look/Hover'
 import { useCanvasStore } from '../store'
-import { typo } from '../../styles/typography'
+import { typo, lookType } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { useGuidanceStore } from '../stores/guidanceStore'
@@ -136,7 +136,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
       <div className="flex flex-wrap items-center gap-1 px-2 pt-1.5" data-testid="ai-panel-selection-pill" data-selection-kind={selection.kind} data-selection-actionable={canAsk ? 'true' : 'false'}>
         {/* D2 (independent review of 833c1609): "About: <label>" is a label, never a button that sends; asking is its own visible control beside it
             (the registry's ask-about-this, neutral, with its hover), keeping the chip's test id. The card's own kind shape leads the label. */}
-        <span className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-panel-border bg-panel-hover pl-2 ${typo(meta, 'text-text-body')}`} data-testid="selection-chip">
+        <span className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-panel-border bg-panel-hover pl-2 ${isOlumiCoreLane() ? `${lookType.meta} text-text-body` : /* @look-type-older */ typo(meta, 'text-text-body')}`} data-testid="selection-chip">
           {shape == null ? null : <span aria-hidden="true" className="inline-flex flex-none">{shape}</span>}
           <Hover words={label} className="line-clamp-2 min-w-0 break-words" data-testid="selection-chip-label">About: {label}</Hover>
           {canAsk ? <OkIconButton id="ask-about-this" words={`Ask about ${label}`} testid="selection-ask-chip" size={14} className={isOlumiCoreLane() ? 'hover:text-text-header' : 'h-6 w-6 hover:text-text-header'} onClick={ask} /> : null}
@@ -146,6 +146,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
       </div>
     )
   }
+  const selectionLabelClass = (classes: string) => isOlumiCoreLane() ? `${lookType.controlCompact} ${classes}` : /* @look-type-older */ typo(meta, classes)
   return (
     <div
       // DL-538 (the target's selected card): on the olumi-core lane the row is drawn as a card (olumiLook.css `.ok-selected`).
@@ -154,7 +155,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
       data-selection-kind={selection.kind}
       data-selection-actionable={canAsk ? 'true' : 'false'}
     >
-      <span className={typo(meta, 'text-text-light')}>Selected:</span>
+      <span className={isOlumiCoreLane() ? `${lookType.meta} text-text-light` : /* @look-type-older */ typo(meta, 'text-text-light')}>Selected:</span>
       {canAsk ? (
         <button
           type="button"
@@ -164,8 +165,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
           // intact and lets the row grow; the previous `truncate max-w-[220px]`
           // cut names mid-word, which is the same artefact the confirm card was
           // criticised for.
-          className={typo(
-            meta,
+          className={selectionLabelClass(
             'text-text-body text-left break-words underline decoration-dotted underline-offset-2 hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info rounded-sm',
           )}
           aria-label={`Ask about ${label}`}
@@ -175,7 +175,7 @@ export const SelectionPill = memo(function SelectionPill({ after, mark, chip = f
           {label}
         </button>
       ) : (
-        <span className={typo(meta, 'text-text-body break-words')}>{label}</span>
+        <span className={selectionLabelClass('text-text-body break-words')}>{label}</span>
       )}
       {canAsk && (
         <button

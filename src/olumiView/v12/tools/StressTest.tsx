@@ -1,6 +1,6 @@
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import type { View, ViewCard, ViewModel, ViewRow } from '../../client'
 import { FigureEdit } from '../../FigureEdit'
@@ -49,7 +49,7 @@ type DriverFigure = { record: string; label: string; card: ViewCard; ordinal?: n
 
 const STEPS: readonly BaseStep[] = ['low', 'saved', 'high']
 const RING_SOURCE = 'tool-stress'
-const META = `${typography.viewPanelMeta} text-text-light`
+const META = `${lookType.meta} text-text-light`
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
 const MOTION = 'motion-safe:transition-colors motion-safe:duration-fast'
 const DOT_MOTION = 'motion-safe:[&_[data-chance-dot]]:transition-colors motion-safe:[&_[data-chance-dot]]:duration-fast'
@@ -82,7 +82,7 @@ function TrialForm({ scope, pending, isCurrent, onTrial }: {
         <div className="min-w-0 flex-1"><PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={pending}
           onChange={(event) => setTyped(event.target.value)} /></div>
         <button type="submit" disabled={pending || typed.trim() === ''}
-          className={`${controls.chipText} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`}>
+          className={`${chipTextChrome} ${lookType.controlCompact} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`}>
           {pending ? STRESS_WORDS.trying : STRESS_WORDS.try}
         </button>
       </div>
@@ -230,9 +230,9 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
                   <PanelRow
                     label={canTry && card.family === 'quantity'
                       ? <button type="button" aria-pressed={chosenFigure?.id === card.id}
-                          className={`${typography.viewPanelHeading} ${FOCUS} break-words text-left text-text-header hover:bg-panel-hover`}
+                          className={`${lookType.heading} ${FOCUS} break-words text-left text-text-header hover:bg-panel-hover`}
                           onClick={() => { setFallbackRecord(card.id); pressCard(card.id) }}>{card.heading}</button>
-                      : <span className={`${typography.viewPanelHeading} break-words text-text-header`}>{card.heading}</span>}
+                      : <span className={`${lookType.heading} break-words text-text-header`}>{card.heading}</span>}
                     value={showSlider ? undefined : unknown ? <PanelEmpty scope="cell" reason={figure?.title ?? ''} />
                       : range !== null ? <span className="inline-block w-24"><RangeBar card={card} view={model} showFlat /></span>
                       : <Hover words={figure.title} className={`${META} break-words`}>{figure.text}</Hover>}
@@ -300,7 +300,7 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
                 lead: <span className="olumi-look contents" aria-hidden="true"><LetterChip letter={letters.get(option.id)!} /></span>,
                 cells: {
                   option: <button type="button" onClick={() => pressCard(option.id)}
-                    className={`${controls.chipText} ${FOCUS} ${MOTION} cursor-pointer break-words text-left text-text-header hover:bg-panel-hover`}>
+                    className={`${chipTextChrome} ${lookType.controlCompact} ${FOCUS} ${MOTION} cursor-pointer break-words text-left text-text-header hover:bg-panel-hover`}>
                     {option.heading}
                   </button>,
                   reading: computed === 'true' ? (
@@ -329,11 +329,11 @@ export function StressTest({ model, view }: { model: ViewModel; view: View }) {
         <div className="grid gap-2">
           {moving.map(({ id, aim, rows }, index) => (
             <div key={id} role="group" aria-labelledby={`${aimHeading}-details-${index}`} className="grid gap-1">
-              <h3 id={`${aimHeading}-details-${index}`} className={`${typography.viewPanelHeading} m-0 text-text-header`}>{aim}</h3>
-              <ul className={`${typography.viewPanelBody} m-0 grid list-none gap-2 p-0 text-text-body`}>
+              <h3 id={`${aimHeading}-details-${index}`} className={`${lookType.heading} m-0 text-text-header`}>{aim}</h3>
+              <ul className={`${lookType.body} m-0 grid list-none gap-2 p-0 text-text-body`}>
                 {rows.map(({ option, row }) => (
                   <li key={option.id} className="grid gap-1">
-                    <span className={`${typography.viewPanelHeading} text-text-header`}>{option.heading}</span>
+                    <span className={`${lookType.heading} text-text-header`}>{option.heading}</span>
                     <span>{selected.label}</span>
                     <span>{row.title}</span>
                     {step !== 'saved' && <div><div className={META}>{STRESS_WORDS.savedLabel}</div><div>{row.value}</div></div>}

@@ -3,7 +3,7 @@
  * It says what the current model implies and what it turns on. The figure it moves most with
  * is one press away on the canvas; `needs` is a second, quieter line. Absent or null in the View: nothing drawn.
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { flushSync } from 'react-dom'
 import type { ViewModel } from './client'
 import { newestFindingsSaid, newestLeadDrawn } from './early'
@@ -13,7 +13,7 @@ import { findingOf, hasAnyResult } from './v12/contract'
 import type { FindingSurface } from './findingSurface'
 import { useFrameStage } from './v12/frame/useFrameStage'
 import { recordReach, showRecord } from './v12/showInWorkspace/show'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { OkIcon } from './look/icons'
 import { useAnchoredTip } from './look/Tip'
 import { Hover } from './look/Hover'
@@ -42,10 +42,10 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
   if (!sentence && card === null && f.needs === null) return null
   return (
     <div className="grid min-w-0 gap-0.5" data-finding={at}>
-      {sentence ? <Hover as="p" words={f.title} className={`${at === 'question' ? typography.viewLabel : typography.viewPanelBody} m-0 break-words text-text-body`} data-view="run.finding">{f.text}</Hover> : null}
+      {sentence ? <Hover as="p" words={f.title} className={`${at === 'question' ? lookType.cardLabel : lookType.body} m-0 break-words text-text-body`} data-view="run.finding">{f.text}</Hover> : null}
       {card === null ? null
         : <>
-          <button type="button" className={`${controls.chipText} nodrag m-0 flex w-fit max-w-full items-center gap-1 text-left text-text-light underline-offset-2 hover:underline`} aria-label={figureWords} aria-describedby={figure.describedBy}
+          <button type="button" className={`${chipTextChrome} ${lookType.controlCompact} nodrag m-0 flex w-fit max-w-full items-center gap-1 text-left text-text-light underline-offset-2 hover:underline`} aria-label={figureWords} aria-describedby={figure.describedBy}
             onClick={() => {
               const reach = recordReach(card.id)
               if (at !== 'question' && reach === null) return
@@ -64,7 +64,7 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
           </button>
           {figure.tip}
         </>}
-      {f.needs === null || needsSaid ? null : <p className={`${typography.viewLabel} m-0 break-words text-text-light`} data-view="run.finding.needs">{f.needs}</p>}
+      {f.needs === null || needsSaid ? null : <p className={`${at === 'question' ? lookType.cardLabel : lookType.body} m-0 break-words text-text-light`} data-view="run.finding.needs">{f.needs}</p>}
     </div>
   )
 }

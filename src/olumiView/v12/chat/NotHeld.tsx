@@ -4,7 +4,7 @@
  * ours. A writer is named only when it is not the viewer (core names the writer by display name, as `you`). Nothing is drawn without items.
  */
 import type { View } from '../../client'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 
 type NotHeldOf = NonNullable<View['chat'][number]['not_held']>
 
@@ -12,7 +12,7 @@ type NotHeldOf = NonNullable<View['chat'][number]['not_held']>
 export const notHeldOf = (n: NotHeldOf | undefined): NotHeldOf | null => (n === undefined || n.shown.length + n.more === 0 ? null : n)
 
 export function NotHeldLine({ n, at }: { n: NotHeldOf; at: string }): JSX.Element {
-  return <p className={`${typography.viewPanelMeta} text-text-light m-0 ok-not-held`} data-testid="view-not-held" data-view={`${at}.not_held`}>{n.heading} <span data-testid="view-not-held-count">{n.shown.length + n.more}</span></p>
+  return <p className={`${lookType.meta} text-text-light m-0 ok-not-held`} data-testid="view-not-held" data-view={`${at}.not_held`}>{n.heading} <span data-testid="view-not-held-count">{n.shown.length + n.more}</span></p>
 }
 
 export function NotHeldItems({ n, you, at }: { n: NotHeldOf; you: string | null; at: string }): JSX.Element {

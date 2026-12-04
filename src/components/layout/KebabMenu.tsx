@@ -17,9 +17,9 @@
  * Requires ToastProvider in an ancestor (the dialogs use useToast).
  */
 
-import { controls } from '../../styles/controls'
+import { chipIconChrome } from '../../styles/controls'
 import { HoverButton } from '../../olumiView/look/Hover'
-import { TOOLBAR_ICON } from '../../olumiView/look/toolbar'
+import { LOOK_TOOLBAR_ICON } from '../../olumiView/look/toolbar'
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../../olumiView/look/Menu.tsx'
 import { dismissMenuFromOpener } from '../../olumiView/look/menuArbiter'
@@ -34,7 +34,7 @@ import { SnapshotManager } from '../../canvas/components/SnapshotManager'
 import { useSettingsStore } from '../../canvas/settingsStore'
 import { useCanvasStore } from '../../canvas/store'
 import styles from './TopBar.module.css'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { coreLaneAllows, lanePreviousControl, isOlumiCoreLane } from '../../olumiCore/lane'
 import { useViewStore } from '../../olumiView/store'
 import { ScenarioTitleDialog } from '../../olumiView/ScenarioTitleDialog'
@@ -194,7 +194,7 @@ export function KebabMenu({
             aria-valuenow={gridSize}
             aria-valuetext={`${gridSize} pixels`}
           />
-          <div className={`${typography.viewPanelMeta} flex justify-between text-text-light`} aria-hidden="true">
+          <div className={`${lane ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} flex justify-between text-text-light`} aria-hidden="true">
             <span>8px</span>
             <span>16px</span>
             <span>24px</span>
@@ -243,7 +243,7 @@ export function KebabMenu({
     <>
       <div className={styles.menuDropdown} ref={menuRef}>
         {lane ? (
-          <HoverButton ref={setOpener} type="button" words="More options" className={TOOLBAR_ICON}
+          <HoverButton ref={setOpener} type="button" words="More options" className={LOOK_TOOLBAR_ICON}
             onClick={(event) => {
               if (!dismissMenuFromOpener(event.currentTarget)) { setSettingsOpen(false); onToggle() }
             }}
@@ -292,11 +292,11 @@ export function KebabMenu({
 
         {lane && settingsOpen && (
           <form ref={settingsForm} aria-label="Canvas settings" onSubmit={(event) => { event.preventDefault(); closeSettings() }}
-            className={`ok-float absolute right-0 top-full mt-2 grid max-h-[60vh] auto-rows-max grid-cols-1 w-56 max-w-[calc(100vw-1rem)] overflow-auto ${CANVAS_LAYER_CLASS.chromeMenu} ${typography.viewPanelBody}`}>
+            className={`ok-float absolute right-0 top-full mt-2 grid max-h-[60vh] auto-rows-max grid-cols-1 w-56 max-w-[calc(100vw-1rem)] overflow-auto ${CANVAS_LAYER_CLASS.chromeMenu} ${lookType.body}`}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className={`${typography.viewPanelHeadline} text-text-header`}>Canvas settings</h2>
+              <h2 className={`${lookType.heading} text-text-header`}>Canvas settings</h2>
               <HoverButton type="button" words="Close canvas settings" aria-label="Close canvas settings" onClick={closeSettings}
-                className={`${controls.chipIcon} text-text-light hover:bg-panel-hover focus-visible:ring-2 focus-visible:ring-text-header`}>
+                className={`${chipIconChrome} ${lookType.controlCompact} text-text-light hover:bg-panel-hover focus-visible:ring-2 focus-visible:ring-text-header`}>
                 <OkIcon id="cancel-close" size={14} decorative inherit />
               </HoverButton>
             </div>
@@ -305,7 +305,7 @@ export function KebabMenu({
         )}
 
         {!lane && isOpen && (
-          <div className={`${typography.viewPanelMeta} absolute right-0 top-full z-50 mt-2 w-56 space-y-4 rounded-lg border border-panel-border bg-panel p-3 shadow-2`} role="menu">
+          <div className={`${/* @look-type-older */ typography.viewPanelMeta} absolute right-0 top-full z-50 mt-2 w-56 space-y-4 rounded-lg border border-panel-border bg-panel p-3 shadow-2`} role="menu">
             <div className="space-y-2">
               {/* Model group (Paul, 14 Aug 2026: "decision" -> "model") */}
               <div className={menuLabel}>Model</div>

@@ -4,13 +4,13 @@
  * brief route exactly as it did from the dock. No attach and no "Structure it": core has no route for either on a first brief. It leaves
  * the moment the brief is sent (the board then says the draft is running, DraftingBoard) or a model or proposal exists.
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { useViewStore } from './store'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { useCanvasStore } from '../canvas/store'
 import type { View } from './client'
 import { boardDraftOf } from './boardDraft'
@@ -58,10 +58,10 @@ export function ViewWelcome(): JSX.Element | null {
   const [again, setAgain] = useState(false)
   if (reading !== null) return (
     <div className="pointer-events-none fixed inset-y-0 left-0 right-[var(--board-dock-inset)] z-[5] flex items-center justify-center px-6" style={{ '--board-dock-inset': `${right}px` } as CSSProperties} data-testid="view-reading" data-reading={reading}>
-      <div role={reading === 'error' ? 'alert' : 'status'} aria-live="polite" className={`${typography.viewPanelBody} pointer-events-auto max-w-[420px] space-y-3 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center text-text-body shadow-sm`}>
+      <div role={reading === 'error' ? 'alert' : 'status'} aria-live="polite" className={`${lookType.body} pointer-events-auto max-w-[420px] space-y-3 rounded-lg border border-panel-border bg-panel px-6 py-5 text-center text-text-body shadow-sm`}>
         <p data-testid="view-reading-words">{reading === 'error' ? error ?? READ_FAILED_WORDS : READING_WORDS}</p>
         {reading === 'error' ? (
-          <button type="button" disabled={again} data-testid="view-reading-again" className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:cursor-not-allowed`}
+          <button type="button" disabled={again} data-testid="view-reading-again" className={`${chipTextChrome} ${lookType.controlCompact} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:cursor-not-allowed`}
             onClick={() => { setAgain(true); void useViewStore.getState().refresh().finally(() => setAgain(false)) }}>Try again</button>
         ) : null}
       </div>

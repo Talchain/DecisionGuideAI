@@ -7,14 +7,14 @@
  */
 import { useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { TeamApiError } from '../olumiCore/team/api'
 import { accountsApi } from '../olumiCore/accounts/api'
 import { useViewStore } from './store'
 import { CANVAS_LAYER_CLASS } from '../canvas/layers'
 import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { useDialogFocus } from './look/useDialogFocus'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 
 export const TITLE_WORDS = {
   heading: 'Rename scenario', label: 'Your title for this scenario', note: 'Only you see this title. Everyone else on it keeps theirs. Leave it empty to use the scenario\'s own.',
@@ -54,23 +54,23 @@ export function ScenarioTitleDialog({ onClose }: { onClose: () => void }): JSX.E
   }
 
   return createPortal(
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={TITLE_WORDS.heading} data-testid="scenario-title-dialog"
+    <div ref={dialogRef} data-olumi-look-portal="" tabIndex={-1} role="dialog" aria-modal="true" aria-label={TITLE_WORDS.heading} data-testid="scenario-title-dialog"
       className={`fixed inset-y-0 left-0 right-[var(--dock-right-offset,0rem)] ${CANVAS_LAYER_CLASS.modalBackdrop} flex items-start justify-center overflow-y-auto bg-[var(--backdrop)] px-3 pt-24`}
       onMouseDown={(e) => { if (e.target === e.currentTarget && !sending) onClose() }}
       onKeyDown={onKeyDown}>
       <form onSubmit={(e) => void save(e)} className="ok-float grid w-full max-w-[420px]">
-        <h2 className={`${typography.panelHeader} m-0 text-text-header`}>{TITLE_WORDS.heading}</h2>
-        <label htmlFor="scenario-title-input" className={typography.viewLabel}>{TITLE_WORDS.label}</label>
+        <h2 className={`${lookType.heading} m-0 text-text-header`}>{TITLE_WORDS.heading}</h2>
+        <label htmlFor="scenario-title-input" className={lookType.meta}>{TITLE_WORDS.label}</label>
         <input id="scenario-title-input" ref={inputRef} data-testid="scenario-title-input" autoComplete="off" maxLength={200} value={typed} disabled={sending}
           onChange={(e) => { setTyped(e.target.value); if (error) setError(null) }}
-          className={`${typography.viewLabel} min-h-7 w-full rounded-sm border border-field bg-panel px-2 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} />
-        <p className={`${typography.viewLabel} m-0 text-text-light`}>{TITLE_WORDS.note}</p>
-        {error && <p role="alert" data-testid="scenario-title-error" className={`${typography.viewLabel} m-0 text-warning-ink`}>{error}</p>}
+          className={`${lookType.body} min-h-7 w-full rounded-sm border border-field bg-panel px-2 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} />
+        <p className={`${lookType.body} m-0 text-text-light`}>{TITLE_WORDS.note}</p>
+        {error && <p role="alert" data-testid="scenario-title-error" className={`${lookType.meta} m-0 text-warning-ink`}>{error}</p>}
         <div className="flex gap-3">
           <button type="submit" data-testid="scenario-title-save" disabled={sending}
-            className={VIEW_CHIP_PRIMARY_CLASS}>{TITLE_WORDS.save}</button>
+            className={LOOK_CHIP_PRIMARY_CLASS}>{TITLE_WORDS.save}</button>
           <button type="button" disabled={sending} onClick={onClose}
-            className={VIEW_CHIP_CLASS}>{TITLE_WORDS.cancel}</button>
+            className={LOOK_CHIP_CLASS}>{TITLE_WORDS.cancel}</button>
         </div>
       </form>
     </div>,

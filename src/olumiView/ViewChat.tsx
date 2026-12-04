@@ -29,8 +29,8 @@ import { useCanvasStore } from '../canvas/store'
 import { setCurrentScenarioId } from '../canvas/store/scenarios'
 import { scenarioIdWrite } from '../canvas/stores/unboundModelBinding'
 import { ThinkingIndicator } from '../canvas/conversation/zones/ThinkingIndicator'
-import { typography } from '../styles/typography'
-import { controls } from '../styles/controls'
+import { lookType, LOOK_BODY_LINE_PX } from '../styles/typography'
+import { controls, chipTextChrome, chipIconChrome } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { useGuidanceStore, withOlumiReveal } from '../canvas/stores/guidanceStore'
 import { takeAskTargetBinding } from '../canvas/ui/inspector-v2/askTargetBinding'
@@ -47,7 +47,7 @@ import { endRing, pointRing, restRing } from './ring'
 import { storiesHeadingOf, storiesOf } from './k5'
 import { FIGURE_FIRST_CLOSED, FigureFirstEntryPanel, FigureFirstShownPanel, FigureFirstSideBySide, useFigureFirst } from './ViewFigureFirst'
 import { noteSaved, noticeWords, useModelNotice } from './notice'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import './look/olumiLook.css'
 import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
 import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
@@ -119,7 +119,7 @@ export function Words({ parts, at, first = 1 }: { parts: Said; at: string; first
   return (
     <>
       {parts.map((p, i) => ('cite' in p
-        ? <Hover key={i} as="sup" words={p.cite} className={typography.viewPanelMeta} data-view-cite={`${at}.${i}.cite`} aria-label={p.cite}>{n++}</Hover>
+        ? <Hover key={i} as="sup" words={p.cite} className={lookType.meta} data-view-cite={`${at}.${i}.cite`} aria-label={p.cite}>{n++}</Hover>
         : <span key={i} data-view={`${at}.${i}.text`}>{p.text}</span>))}
     </>
   )
@@ -154,7 +154,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
   parts.forEach((p, i) => { if ('cite' in p) citeNo.set(i, first + citeNo.size) })
   // `strip`: the line's own marker, which is layout, not words: a list line's "- ", or a lead-in's two to six hashes (LEAD_IN).
   const draw = (line: Piece[], strip: RegExp | null) => line.map((x, j) => {
-    if (x.kind === 'cite') return preview ? null : <Hover key={j} as="sup" words={x.cite} className={typography.viewPanelMeta} data-view-cite={`${at}.${x.i}.cite`} aria-label={x.cite}>{citeNo.get(x.i)}</Hover>
+    if (x.kind === 'cite') return preview ? null : <Hover key={j} as="sup" words={x.cite} className={lookType.meta} data-view-cite={`${at}.${x.i}.cite`} aria-label={x.cite}>{citeNo.get(x.i)}</Hover>
     const s = strip !== null && j === 0 ? x.s.replace(strip, '') : x.s
     return <span key={j} data-view={x.k === 0 ? `${at}.${x.i}.text` : `${at}.${x.i}.text.${x.k}`}>{richText(s)}</span>
   })
@@ -172,7 +172,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
     if (!breakBefore && last && !last.leadIn && last.list === list) last.lines.push(line); else groups.push({ list, lines: [line] })
     breakBefore = false
   }
-  // How long the reply reads, in lines of the panel (about 44 characters to a line at 12 px): an estimate, never a measure.
+  // Estimate the original fold at 44 characters per line. The 14px line needs a measured fit before changing the estimate.
   const chars = (l: Piece[]) => l.reduce((n, x) => n + (x.kind === 'text' ? x.s.length : 2), 0)
   const linesIn = (gs: typeof groups) => gs.reduce((n, g) => n + g.lines.reduce((m, l) => m + Math.max(1, Math.ceil(chars(l) / 44)), 0), 0)
   // Core's own label and heading lines, by the words core sent on this turn (replyLabels.ts): drawn apart from the prose, and the label is not
@@ -215,14 +215,14 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
     const shown = folded && gi < head ? rest.get(gi) ?? 0 : g.lines.length
     if (shown === 0) return null
     const open = preview || (gi === o && opening !== null) ? { 'data-reply-opening': '' } : {}
-    if (g.leadIn) return <p key={gi} className={`m-0 mt-2 ${typography.viewPanelHeading} text-text-header`} data-reply-lead-in="">{draw(g.lines[0]!, LEAD_IN)}</p>
+    if (g.leadIn) return <p key={gi} className={`m-0 mt-2 ${lookType.heading} text-text-header`} data-reply-lead-in="">{draw(g.lines[0]!, LEAD_IN)}</p>
     return lineOf(g) === 'label'
-      ? <p key={gi} className={`m-0 ${typography.viewPanelMeta} text-text-light`} data-reply-label="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
+      ? <p key={gi} className={`m-0 ${lookType.meta} text-text-light`} data-reply-label="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
       : lineOf(g) === 'heading'
-      ? <p key={gi} className={`m-0 mt-2 ${typography.viewPanelHeading} text-text-header`} data-reply-heading="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
+      ? <p key={gi} className={`m-0 mt-2 ${lookType.heading} text-text-header`} data-reply-heading="">{g.lines[0]!.map((x) => (x.kind === 'text' ? x.s : '')).join('')}</p>
       : (g.list
-      ? <ul key={gi} data-reply-list="" {...open}>{g.lines.slice(0, shown).map((l, li) => { const w = item === undefined ? null : everyLine ? lineWords(l) : approachOf(l.map((x) => (x.kind === 'cite' ? { cite: x.cite } : { text: x.s }))); return <li key={li} className="group/item relative before:absolute before:-left-3 before:top-[7px] before:h-1 before:w-1 before:rounded-full before:content-['']">{draw(l, ITEM_MARK)}{w === null ? null : item!(w)}</li> })}</ul>
-      : <p key={gi} className={preview || (bigLead && gi === o) ? `m-0 ${typography.viewPanelHeadline} text-text-header` : 'm-0'} data-reply-para="" {...open}>{g.lines.map((l, li) => { const w = item === undefined || !everyLine ? null : lineWords(l); return <span key={li} className={w === null ? undefined : 'group/item'}>{li > 0 ? <br /> : null}{draw(l, null)}{w === null ? null : item!(w)}</span> })}</p>)
+      ? <ul key={gi} data-reply-list="" {...open}>{g.lines.slice(0, shown).map((l, li) => { const w = item === undefined ? null : everyLine ? lineWords(l) : approachOf(l.map((x) => (x.kind === 'cite' ? { cite: x.cite } : { text: x.s }))); return <li key={li} className="group/item relative before:absolute before:-left-3 before:top-[calc(0.5lh_-_2px)] before:h-1 before:w-1 before:rounded-full before:content-['']">{draw(l, ITEM_MARK)}{w === null ? null : item!(w)}</li> })}</ul>
+      : <p key={gi} className={preview || (bigLead && gi === o) ? `m-0 ${lookType.body} text-text-header` : `m-0 ${lookType.body}`} data-reply-para="" {...open}>{g.lines.map((l, li) => { const w = item === undefined || !everyLine ? null : lineWords(l); return <span key={li} className={w === null ? undefined : 'group/item'}>{li > 0 ? <br /> : null}{draw(l, null)}{w === null ? null : item!(w)}</span> })}</p>)
   }
   if (preview) {
     const hasCheck = coreLines !== null && head < groups.length - 1
@@ -236,7 +236,7 @@ export function Blocks({ parts, at, first = 1, item, everyLine = false, fold = f
       {groups.slice(0, head).map((g, gi) => groupEl(g, gi))}
       {foldable
         ? <button type="button" aria-expanded={!folded} data-testid="view-reply-fold" onClick={() => setWhole(!whole)}
-            className={`${controls.chipText} inline-flex items-center gap-1 self-start text-text-light hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{folded ? (coreLines === null ? SHOW_WHOLE_REPLY : SHOW_WHOLE_FIRST) : SHOW_LESS}<FoldChevron open={!folded} /></button>
+            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1 self-start text-text-light hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{folded ? (coreLines === null ? SHOW_WHOLE_REPLY : SHOW_WHOLE_FIRST) : SHOW_LESS}<FoldChevron open={!folded} /></button>
         : null}
       {groups.slice(head).map((g, gi) => groupEl(g, head + gi))}
     </>
@@ -257,7 +257,7 @@ function Stories({ answer, at }: { answer: NonNullable<ViewTurn['answer']>; at: 
   const headingOf = (id: string) => model?.cards.find((c) => c.id === id)?.heading ?? null
   return (
     <section data-testid="view-chat-stories" aria-label={heading}>
-      <p className={`${typography.viewPanelHeading} text-text-header`} data-view={`${at}.answer.stories_heading`}>{heading}</p>
+      <p className={`${lookType.heading} text-text-header`} data-view={`${at}.answer.stories_heading`}>{heading}</p>
       <ol className="space-y-2">
         {stories.map((st, i) => {
           const option = st.option === null ? null : headingOf(st.option)
@@ -265,8 +265,8 @@ function Stories({ answer, at }: { answer: NonNullable<ViewTurn['answer']>; at: 
           return (
             <li key={i} data-story={i}>
               <p>{olumi === null ? null : <Hover words={olumi.text} className="text-info" aria-label={olumi.text} data-story-mark="">{olumi.glyph} </Hover>}<span data-view={`${at}.answer.stories.${i}.text`}>{st.text}</span></p>
-              {option === null ? null : <p className={`${typography.chatMeta} text-text-light`} data-story-option="">Option: <span>{option}</span></p>}
-              {rests.length === 0 ? null : <p className={`${typography.chatMeta} text-text-light`} data-story-rests="">Rests on: <span>{rests.join(', ')}</span></p>}
+              {option === null ? null : <p className={`${lookType.meta} text-text-light`} data-story-option="">Option: <span>{option}</span></p>}
+              {rests.length === 0 ? null : <p className={`${lookType.meta} text-text-light`} data-story-rests="">Rests on: <span>{rests.join(', ')}</span></p>}
             </li>
           )
         })}
@@ -297,12 +297,12 @@ function PressedLine({ press, at }: { press: TurnPress; at: string }): JSX.Eleme
   const heading = pressHeading(press, view)
   // Core's build press (L47b): the person who pressed, then Core's label verbatim; the item itself is the host's line, so no bubble names an author.
   if (press.kind === 'build') return (
-    <p className={typography.viewPanelBody} data-testid="view-chat-press" data-press="build">
+    <p className={lookType.body} data-testid="view-chat-press" data-press="build">
       <span data-view={`${at}.press.by`}>{press.by}</span> · <span data-view={`${at}.press.label`}>{press.label}</span>
     </p>
   )
   return (
-    <p className={typography.viewPanelBody} data-testid="view-chat-press" data-press={press.kind} data-press-card={press.card ?? undefined}>
+    <p className={lookType.body} data-testid="view-chat-press" data-press={press.kind} data-press-card={press.card ?? undefined}>
       <span data-view={`${at}.press.label`}>{press.label}</span>{heading === null ? null : <> · <span data-view={`${at}.press.card`}>{heading}</span></>}
     </p>
   )
@@ -348,7 +348,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
   // DL-538 (the target panel): the bubble names whose words it holds (core's `by`). The viewer's own name is kept for screen readers only
   // while they are the only member (Paul, 17 and 25 Nov). A turn core names no one for has none.
   const other = me !== undefined && t.by_id !== null && t.by_id !== me
-  const by = t.by_id === null || t.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && !other ? ' sr-only' : ''}`} data-view={`${at}.by`} data-testid="view-said-by">{t.by}</p>
+  const by = t.by_id === null || t.by === '' ? null : <p className={`ok-said-by ${lookType.meta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && !other ? ' sr-only' : ''}`} data-view={`${at}.by`} data-testid="view-said-by">{t.by}</p>
   const early = earlyOf(t)
   const lead = drawnLeadOf(t)
   const history = t.answer?.history ?? null
@@ -378,8 +378,8 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
   const pressed = asked === 'challenge' || asked === 'method' ? asked : asked !== null ? null : pressOf(whole?.draft, t)
   const typed = pressFieldOf(t)
   const said = typed?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={typed} at={at} /></div> : <div className="ok-said" data-testid="view-chat-said-bubble">{by}{typed !== null ? <PressedLine press={typed} at={at} /> : pressed !== null
-    ? <p className={`${typography.viewPanelBody} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={pressed}><OkIcon id="method-mark" size={14} decorative />{pressed === 'method' && asked === 'method' ? <MethodPress said={t.said} about={t.about} at={at} /> : PRESSED_WORDS}</p>
-    : <p className={typography.viewPanelBody} data-view={`${at}.said`}>{method === null ? null : <MethodMark id={method.id} />}{t.said}</p>}</div>
+    ? <p className={`${lookType.body} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={pressed}><OkIcon id="method-mark" size={14} decorative />{pressed === 'method' && asked === 'method' ? <MethodPress said={t.said} about={t.about} at={at} /> : PRESSED_WORDS}</p>
+    : <p className={lookType.body} data-view={`${at}.said`}>{method === null ? null : <MethodMark id={method.id} />}{t.said}</p>}</div>
   // Olumi's reply carries Olumi's own mark (core's key item for Olumi, by its id: layout.ts olumiKey), in the margin beside its words.
   const olumi = whole?.model == null ? null : olumiKey(whole.model)
   // UI-BRIEF-20261115 step 2, answer first (Paul, 15 Nov: "so much text"): a reply leads with its answer, whole, as core wrote it
@@ -412,7 +412,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
       why={t.answer === null || !leads ? null
         : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}
       afterRow={!hasHistory || !historyOpen ? null : (
-        <ul id={historyId} className={typography.viewPanelMeta} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
+        <ul id={historyId} className={lookType.meta} data-testid="view-chat-history" data-view={`${at}.answer.history`}>
           {history.lines.map((l, j) => <li key={j} data-view={`${at}.answer.history.lines.${j}`}>{l}</li>)}
         </ul>
       )}>
@@ -432,7 +432,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
   </>
   const retry = t.answer === null && t.problem !== null && t.said !== '' ? <AskAgain words={t.said} /> : null
   const earlyAnswer = early === null ? null : <EarlyAnswer text={early} testid="view-chat-early" />
-  const floorAnswer = floor == null ? null : <div data-floor-job={floor.job}><p className={typography.viewPanelMeta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>
+  const floorAnswer = floor == null ? null : <div data-floor-job={floor.job}><p className={lookType.meta}>Olumi’s initial reply</p><EarlyAnswer text={floor.text} testid="view-floor-reply-text" bare /></div>
   const answer = t.answer
   const lines = answer === null ? null : firstAnswerOf(answer)
   const full = (actions: ReactNode) => answer === null ? null : <>
@@ -441,12 +441,12 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
     <Blocks parts={answer.answer} at={`${at}.answer.answer`} item={keepEach} lines={lines} />
     <p tabIndex={about.length ? 0 : undefined} data-testid="view-chat-next" onMouseEnter={() => ring(true)}
       onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) ring(false) }} onFocus={() => ring(true)} onBlur={() => ring(false)}>
-      {move === null ? <><span className={`${typography.viewPanelHeading} text-text-header`} data-view={`${at}.answer.next.label`}>{answer.next.label}</span>{' '}</> : null}
+      {move === null ? <><span className={`${lookType.heading} text-text-header`} data-view={`${at}.answer.next.label`}>{answer.next.label}</span>{' '}</> : null}
       <Words parts={answer.next.text} at={`${at}.answer.next.text`} first={nextFirst} />
     </p>
     {actions}
     <Stories answer={answer} at={at} />
-    {leadNotHeld === null ? null : <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeld}</p>}
+    {leadNotHeld === null ? null : <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeld}</p>}
     {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
     {tools}
   </>
@@ -454,15 +454,15 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
     <li id={id} hidden={hidden} data-view-turn={at} data-testid={latest ? 'view-chat-latest' : undefined} className="space-y-4">
       {said}
       {/* K1/K6 (core d903f2af, `chat[].receipt`): why code filled nothing in from this person's answer, served on their own turn only; one quiet line under their words, core's words verbatim. */}
-      {t.receipt === undefined ? null : <p className={`${typography.viewPanelMeta} text-text-light m-0`} data-testid="view-receipt" data-receipt={t.receipt.why} data-view={`${at}.receipt`}>{t.receipt.words}</p>}
+      {t.receipt === undefined ? null : <p className={`${lookType.meta} text-text-light m-0`} data-testid="view-receipt" data-receipt={t.receipt.why} data-view={`${at}.receipt`}>{t.receipt.words}</p>}
       {answer === null ? <>
         {earlyAnswer}
         {floorAnswer}
-        {reply === null ? null : <p role="status" aria-live="polite" className={`${typography.viewPanelMeta} ${reply.status === 'running' ? 'text-text-light' : 'text-text-body'}`} data-testid="view-chat-reply" data-reply={reply.status}><span data-view="reply.words">{reply.words}</span></p>}
+        {reply === null ? null : <p role="status" aria-live="polite" className={`${lookType.meta} ${reply.status === 'running' ? 'text-text-light' : 'text-text-body'}`} data-testid="view-chat-reply" data-reply={reply.status}><span data-view="reply.words">{reply.words}</span></p>}
         {failure}
         {retry}
       </> : <>
-        <div className={`${typography.viewPanelBody} ok-reply space-y-2 pl-6`} data-testid="view-chat-answer">
+        <div className={`${lookType.body} ok-reply space-y-2 pl-6`} data-testid="view-chat-answer">
           {olumi === null ? null : <Hover words={olumi.text} className="ok-reply-mark" role="img" aria-label={olumi.text} data-view={`${at}.answer.mark`}>{olumi.glyph}</Hover>}
           <DegradedLine of={t} at={at} />
           <LeadActions lead={lead} at={`${at}.answer`} move={move}>
@@ -481,7 +481,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
 /** The conversation, oldest first, as the View holds it. */
 export function ViewTurns({ chat }: { chat: View['chat'] }) {
   return (
-    <ol className={`${typography.viewPanelBody} space-y-4`} data-testid="view-chat-turns">
+    <ol className={`${lookType.body} space-y-4`} data-testid="view-chat-turns">
       {chat.map((t, i) => <Turn key={t.id} t={t} at={`chat.${i}`} />)}
     </ol>
   )
@@ -535,7 +535,7 @@ function AskAgain({ words }: { words: string }) {
 function DegradedLine({ of, at }: { of: unknown; at: string }): JSX.Element | null {
   const d = (of as { degraded?: { text?: unknown; title?: unknown } | null }).degraded
   if (typeof d?.text !== 'string' || d.text === '') return null
-  return <Hover as="p" words={typeof d.title === 'string' ? d.title : d.text} className={`${typography.viewPanelMeta} m-0 text-text-light`} data-view={`${at}.degraded.text`} data-testid="view-chat-turn-degraded">{d.text}</Hover>
+  return <Hover as="p" words={typeof d.title === 'string' ? d.title : d.text} className={`${lookType.meta} m-0 text-text-light`} data-view={`${at}.degraded.text`} data-testid="view-chat-turn-degraded">{d.text}</Hover>
 }
 /** One exchange of the model-less floor (`view.floor[i]`, 14 Nov): the person's words and Olumi's plain reply, drawn as an ordinary turn (no label,
  *  no model-grounded parts: there is no model). The words are core's, verbatim. */
@@ -564,25 +564,25 @@ function FloorLine({ f, me, latest, id, hidden }: {
   </section>
   const notHeld = lead?.not_held ?? f.lead_not_held
   const detail = <>{text}{notHeld === undefined ? null : (
-    <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.lead.not_held`}>{notHeld}</p>
+    <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.lead.not_held`}>{notHeld}</p>
   )}</>
   return (
     <li id={id} hidden={hidden} data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
       {f.press?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={f.press} at={`floor.${f.job}`} /></div> : (
       <div className="ok-said" data-testid="view-floor-said-bubble" data-latest-floor={latest && un !== undefined && un.words === null ? '' : undefined}>
         {/* The bubble names its author. The viewer's own name is kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
-        {f.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && f.by_id !== '' && !other ? ' sr-only' : ''}`} data-testid="view-said-by">{f.by}</p>}
-        {f.press === undefined ? <p className={typography.viewPanelBody} data-testid="view-floor-said">{f.said}</p> : <PressedLine press={f.press} at={`floor.${f.job}`} />}
+        {f.by === '' ? null : <p className={`ok-said-by ${lookType.meta} ${other ? 'text-text-body' : 'text-text-light'}${alone && me != null && f.by_id !== '' && !other ? ' sr-only' : ''}`} data-testid="view-said-by">{f.by}</p>}
+        {f.press === undefined ? <p className={lookType.body} data-testid="view-floor-said">{f.said}</p> : <PressedLine press={f.press} at={`floor.${f.job}`} />}
       </div>
       )}
       {/* Contract 3 (Codex 15 Nov): the newest floor exchange's marker is on Olumi's reply, so the thread rests on the reply's first line,
           never on a long brief drawn above it in the same exchange. */}
       {un !== undefined
         ? <>
-            {un.words === null ? null : <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="view-floor-unanswered" data-view={`floor.${f.job}.unanswered.words`} data-latest-floor={latest ? '' : undefined}>{un.words}</p>}
+            {un.words === null ? null : <p className={`${lookType.meta} text-text-body`} data-testid="view-floor-unanswered" data-view={`floor.${f.job}.unanswered.words`} data-latest-floor={latest ? '' : undefined}>{un.words}</p>}
             {f.said === '' ? null : <AskAgain words={f.said} />}
           </>
-        : <div className={`${typography.viewPanelBody} ok-reply space-y-2 pl-6`} data-testid="view-floor-reply" data-latest-floor={latest ? '' : undefined}>
+        : <div className={`${lookType.body} ok-reply space-y-2 pl-6`} data-testid="view-floor-reply" data-latest-floor={latest ? '' : undefined}>
             <OkIcon id="olumi-mark" size={14} className="absolute left-0 top-0" />
             <DegradedLine of={f} at={at} />
             {lead === undefined
@@ -622,7 +622,7 @@ export function ViewConversation({ chat, floor = [], draft, moves = false, me, a
   })
   const earlier = exchanges.filter(({ staysOpen }) => !staysOpen).map(({ key }) => key)
   return (
-    <ol className={`${typography.viewPanelBody} space-y-4`} data-testid="view-chat-turns">
+    <ol className={`${lookType.body} space-y-4`} data-testid="view-chat-turns">
       <ConversationHistory earlier={earlier} onOpen={onEarlierOpen}>
         {(open, rowId) => exchanges.map(({ row, turn, key, staysOpen }) => {
           const id = staysOpen ? undefined : rowId(key)
@@ -666,26 +666,26 @@ export function TurnInFlight({ turn, me, view, shown = false, replyVisible = fal
   const parsed = turn === null ? NaN : Date.parse(turn.started)
   const from = Number.isFinite(parsed) ? parsed : sent, secs = Math.max(0, Math.floor((now - from) / 1000))
   return (
-    <ol className={`${typography.viewPanelBody} space-y-4`} data-testid="view-chat-turn-job" data-turn={turn?.status ?? 'answering'} data-shown={shown ? '' : undefined} data-reply-visible={replyVisible ? '' : undefined}>
+    <ol className={`${lookType.body} space-y-4`} data-testid="view-chat-turn-job" data-turn={turn?.status ?? 'answering'} data-shown={shown ? '' : undefined} data-reply-visible={replyVisible ? '' : undefined}>
       <li className="space-y-1">
         {/* DL-538: the bubble names its author. The viewer's own name is kept for screen readers only while they are the only member (Paul, 17 and 25 Nov).
             With no words, a colleague's name stands alone.
             The bubble keeps 24 px clear of the waiting line, one 18 px line more than the 4 px it had; the two margins collapse, so the larger one is the gap (Paul, 25 Nov). */}
         {shown || replyVisible || turn === null ? null : turn.said === null
-          ? (turn.by_id === me ? null : <p className={typography.viewPanelMeta} data-view="turn.by">{turn.by}</p>)
+          ? (turn.by_id === me ? null : <p className={lookType.meta} data-view="turn.by">{turn.by}</p>)
           : pressFieldOf(turn)?.kind === 'build' ? <div className="mb-6" data-testid="view-chat-action"><PressedLine press={pressFieldOf(turn)!} at="turn" /></div>
-          : <div className="ok-said mb-6">{turn.by === '' ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${turn.by_id === me ? 'text-text-light' : 'text-text-body'}${alone && me != null && turn.by_id === me ? ' sr-only' : ''}`} data-view="turn.by" data-testid="view-said-by">{turn.by}</p>}{pressFieldOf(turn) !== null ? <PressedLine press={pressFieldOf(turn)!} at="turn" /> : turn.ask === 'challenge' || turn.ask === 'method'
-            ? <p className={`${typography.viewPanelBody} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={turn.ask}><OkIcon id="method-mark" size={14} decorative />{turn.ask === 'method' ? <MethodPress said={turn.said} about={turn.about} at="turn" /> : PRESSED_WORDS}</p>
-            : <p className={typography.viewPanelBody} data-view="turn.said">{turn.said}</p>}</div>}
+          : <div className="ok-said mb-6">{turn.by === '' ? null : <p className={`ok-said-by ${lookType.meta} ${turn.by_id === me ? 'text-text-light' : 'text-text-body'}${alone && me != null && turn.by_id === me ? ' sr-only' : ''}`} data-view="turn.by" data-testid="view-said-by">{turn.by}</p>}{pressFieldOf(turn) !== null ? <PressedLine press={pressFieldOf(turn)!} at="turn" /> : turn.ask === 'challenge' || turn.ask === 'method'
+            ? <p className={`${lookType.body} inline-flex items-center gap-1.5`} data-testid="view-chat-pressed" data-pressed={turn.ask}><OkIcon id="method-mark" size={14} decorative />{turn.ask === 'method' ? <MethodPress said={turn.said} about={turn.about} at="turn" /> : PRESSED_WORDS}</p>
+            : <p className={lookType.body} data-view="turn.said">{turn.said}</p>}</div>}
         {shown || replyVisible ? null : (
-          <p role="status" aria-live="polite" className={`${typography.viewPanelBody} m-0 ok-waiting`} data-testid="view-chat-turn-wait">
+          <p role="status" aria-live="polite" className={`${lookType.body} m-0 ok-waiting`} data-testid="view-chat-turn-wait">
             {running ? <span aria-hidden="true" data-testid="view-chat-turn-loader"><ThinkingIndicator kinds={boardKindsOf(view)} /></span> : null}
             <span {...(turn === null ? {} : { 'data-view': 'turn.words' })} className={running ? 'ok-thinking-words' : 'text-text-body'} data-testid="view-chat-turn-words">{turn === null ? THINKING_WORDS : turn.words}</span>
-            {running && secs >= 5 ? <span aria-hidden="true" className={`${typography.viewPanelMeta} whitespace-nowrap tabular-nums text-text-light`} data-testid="view-chat-turn-seconds"> {secs} s</span> : null}
+            {running && secs >= 5 ? <span aria-hidden="true" className={`${lookType.meta} whitespace-nowrap tabular-nums text-text-light`} data-testid="view-chat-turn-seconds"> {secs} s</span> : null}
           </p>
         )}
         {running || turn === null || turn.said === null || turn.by_id !== me || turn.ask !== 'message' ? null
-          : <button type="button" disabled={busy} data-testid="view-chat-turn-again" onClick={() => void sayAgain()} className={`${controls.chipText} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
+          : <button type="button" disabled={busy} data-testid="view-chat-turn-again" onClick={() => void sayAgain()} className={`${chipTextChrome} ${lookType.controlCompact} ${HIT_44_TALL} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`}>Try again</button>}
       </li>
     </ol>
   )
@@ -914,9 +914,9 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
     void act(() => writes.approve(p.id, p.base, body).then((answer) => { unsure.current = null; setChoice({}); noteSaved(answer) }, (e: unknown) => { if (e instanceof TeamApiError && e.uncertain) unsure.current = sent; setMissing(refusedNeedsOf(e)); throw e }), true, setSaid)
   }
   return (
-    <div ref={root} className={`${typography.viewPanelBody} space-y-2`} data-testid="view-chat-proposal">
+    <div ref={root} className={`${lookType.body} space-y-2`} data-testid="view-chat-proposal">
       {closed ? null : inRow ? (p.removed === null ? null : <div><Hover words={p.removed.title} data-view="proposal.removed.text">{p.removed.text}</Hover></div>)
-        : <div><span className={`${typography.viewPanelHeading} text-text-header`} data-view="proposal.heading">{p.heading}</span>{p.on === '' ? null : <> · <span data-view="proposal.on">{p.on}</span></>}
+        : <div><span className={`${lookType.heading} text-text-header`} data-view="proposal.heading">{p.heading}</span>{p.on === '' ? null : <> · <span data-view="proposal.on">{p.on}</span></>}
         {p.removed === null ? null : <> <Hover words={p.removed.title} data-view="proposal.removed.text">{p.removed.text}</Hover></>}</div>}
       {/* Who asked and the evidence it rests on stay in view with the closed card: Approve is never offered without its basis. */}
       {from === null ? null : (
@@ -970,7 +970,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
       {changes.length === 0 || closed || read?.noted == null ? null : (
         <div className="grid gap-1" data-testid="view-noted">
           <p className="m-0 text-text-light"><span data-view="proposal.to_read.noted.text">{read.noted.text}</span>
-            {notedHeld ? null : <> <button type="button" aria-expanded={notedOpen} onClick={() => setShowNoted((o) => !o)} className={`${controls.chipText} text-text-body underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} data-testid="view-noted-show-all">{notedOpen ? NOTED_SHOW_FEWER : NOTED_SHOW_ALL}</button></>}</p>
+            {notedHeld ? null : <> <button type="button" aria-expanded={notedOpen} onClick={() => setShowNoted((o) => !o)} className={`${chipTextChrome} ${lookType.controlCompact} text-text-body underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`} data-testid="view-noted-show-all">{notedOpen ? NOTED_SHOW_FEWER : NOTED_SHOW_ALL}</button></>}</p>
           {notedOpen ? <ChangeList changes={changes} model={model} at="proposal.changes" lines={read.noted.lines} brief={brief} showBrief={false} selection={selection} testId="view-noted-lines" /> : null}
         </div>
       )}
@@ -978,7 +978,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
           and no Approve; the person may still set it aside. */}
       {verdict === undefined || (closed && verdict.supported) ? null : (
         <div className="grid gap-1" data-testid="view-proposal-verdict" data-supported={verdict.supported}>
-          <p className={verdict.supported ? 'text-text-body' : 'font-medium text-text-header'}>{verdict.text}</p>
+          <p className={verdict.supported ? 'text-text-body' : `${lookType.heading} text-text-header`}>{verdict.text}</p>
           {verdict.asks === null ? null : <p className="text-text-light" data-testid="view-proposal-verdict-asks">{verdict.asks}</p>}
         </div>
       )}
@@ -1006,7 +1006,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
       {said === null ? null : <p role="alert" data-testid="view-proposal-said">{said}</p>}
       {/* Core's refusal named lines by id: they are marked in the list, and ONE press of the person's ticks the required ones (with what those need). */}
       {closed || !missing.some((n) => pressable(n)) ? null : (
-        <button type="button" disabled={busy} className={VIEW_CHIP_CLASS} data-testid="view-tick-needed" onClick={() => { const add = missing.flatMap((n) => (pressable(n) ? withPartners(records.get(n.id)!) : [])); setMissing([]); setTicked((t) => { const n = new Set(t); set(n, add, true); return settle(n) }) }}>{TICK_NEEDED}</button>
+        <button type="button" disabled={busy} className={LOOK_CHIP_CLASS} data-testid="view-tick-needed" onClick={() => { const add = missing.flatMap((n) => (pressable(n) ? withPartners(records.get(n.id)!) : [])); setMissing([]); setTicked((t) => { const n = new Set(t); set(n, add, true); return settle(n) }) }}>{TICK_NEEDED}</button>
       )}
       {/* DL-538: the actions stay in view at the card's foot however long its list (olumiLook.css). PANEL-SPEC 1: one filled button, the others
           quiet text links. With the review closed, Approve is in view at rest; where it waits on the person's choice of Olumi's readings, or core does
@@ -1017,7 +1017,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
       <div className={`ok-actions flex ${lead === undefined || !closed ? 'flex-wrap' : 'flex-nowrap'} items-center gap-x-2 gap-y-0`} data-testid="view-proposal-actions">
         {lead}
         {closed && (readingIds.length > 0 || verdict?.supported === false || heldTicks)
-          ? (onOpen === undefined ? null : <button type="button" disabled={busy} className={VIEW_CHIP_PRIMARY_CLASS} data-testid="view-review-changes" onClick={onOpen}>{REVIEW_CHANGES}</button>)
+          ? (onOpen === undefined ? null : <button type="button" disabled={busy} className={LOOK_CHIP_PRIMARY_CLASS} data-testid="view-review-changes" onClick={onOpen}>{REVIEW_CHANGES}</button>)
           : verdict?.supported === false ? null : followsTicks ? approveTicked : approveWhole}
         {closed || verdict?.supported === false ? null : followsTicks ? approveWhole : approveTicked}
         {/* Set aside sends the readings the person chose to keep the original for (core's discard contract, approval.ts: a reading carried from
@@ -1659,7 +1659,7 @@ export function MoveTap({ turn, next }: { turn: number; next: Next; arrow: true 
   if (!moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, turn, next.move))) return null
   return (
     <HoverButton words={next.label} type="button" data-testid="view-next-move" data-move={next.move} disabled={busy} onClick={() => void takeMove(turn, next)} aria-label={next.label}
-      className={`${controls.chipIcon} inline-flex flex-none items-center justify-center ${controls.act}`}><OkIcon id="move-tap" size={14} decorative /></HoverButton>
+      className={`${chipIconChrome} ${lookType.controlCompact} inline-flex flex-none items-center justify-center ${controls.act}`}><OkIcon id="move-tap" size={14} decorative /></HoverButton>
   )
 }
 
@@ -1901,9 +1901,9 @@ export function ProposalReview({ p, busy, view }: { p: NonNullable<View['proposa
       <Hover words={p.on === '' ? p.heading : `${p.heading} · ${p.on}`} className="flex min-h-7 min-w-0 flex-[1_1_12rem] items-center gap-2 text-left" data-testid="view-proposal-row">
         <OkIcon id="olumi-mark" size={14} decorative />
         {/* One flowing run: the heading, the dot and the version wrap together, never three flex columns (DL look at 1500x904 at 1.33). It wraps and is never cut: Paul, 19 Nov. */}
-        <span className="min-w-0 flex-1 break-words" data-testid="view-proposal-words"><span className={`${typography.viewPanelHeading} text-text-header`} data-view="proposal.heading">{p.heading}</span>{p.on === '' ? null : <> · <span data-view="proposal.on">{p.on}</span></>}</span>
+        <span className="min-w-0 flex-1 break-words" data-testid="view-proposal-words"><span className={`${lookType.heading} text-text-header`} data-view="proposal.heading">{p.heading}</span>{p.on === '' ? null : <> · <span data-view="proposal.on">{p.on}</span></>}</span>
       </Hover>
-      <button type="button" className={VIEW_CHIP_CLASS}
+      <button type="button" className={LOOK_CHIP_CLASS}
         data-testid="view-proposal-review-toggle" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
         {REVIEW_LABEL}<FoldChevron open={open} />
       </button>
@@ -1938,11 +1938,11 @@ function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versi
 
   const body = `view-version-body-${version.id}`
   return (
-    <div className={`${typography.viewPanelBody} space-y-2`} data-testid="view-version-review" data-open={open ? 'true' : 'false'}>
+    <div className={`${lookType.body} space-y-2`} data-testid="view-version-review" data-open={open ? 'true' : 'false'}>
       <div className="flex min-h-7 items-center gap-2">
         <OkIcon id="version-tag" size={14} decorative />
-        <span className={`${typography.viewPanelHeading} min-w-0 flex-1 break-words text-text-header`} data-view="version.label" id={`view-version-label-${version.id}`}>{version.label}</span>
-        <button type="button" className={VIEW_CHIP_CLASS}
+        <span className={`${lookType.heading} min-w-0 flex-1 break-words text-text-header`} data-view="version.label" id={`view-version-label-${version.id}`}>{version.label}</span>
+        <button type="button" className={LOOK_CHIP_CLASS}
           data-testid="view-version-review-toggle" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)}>
           {REVIEW_LABEL}<FoldChevron open={open} />
         </button>
@@ -1978,7 +1978,7 @@ export function runTool(id: ToolId): void {
 function NextStepCard({ view, busy }: { view: View; busy: boolean }) {
   const p = view.proposal!
   return (
-    <section className={`${typography.viewPanelBody} space-y-2`} data-testid="view-next-step" data-step="approve" aria-label="Next step">
+    <section className={`${lookType.body} space-y-2`} data-testid="view-next-step" data-step="approve" aria-label="Next step">
       <ProposalReview key={p.id} p={p} busy={busy} view={view} />
     </section>
   )
@@ -2002,15 +2002,15 @@ function SessionGoal({ session, held }: { session: Session; held: boolean }) {
   if (goal !== null && !changing) {
     return (
       <div className="flex" data-testid="view-session-goal">
-        <span className={`inline-flex items-center gap-1 rounded-lg border border-field bg-panel pl-2.5 pr-1 ${typography.viewPanelBody}`} data-testid="view-session-goal-chip">
+        <span className={`inline-flex items-center gap-1 rounded-lg border border-field bg-panel pl-2.5 pr-1 ${lookType.body}`} data-testid="view-session-goal-chip">
           <OkIcon id="goal" size={14} decorative />
           <HoverButton words={session.set_by === null ? undefined : `Set by ${session.set_by}`} type="button" disabled={held} onClick={() => setChanging(true)}
             aria-label={`${GOAL_QUESTION} ${goal.text}. Change it`} data-testid="view-session-goal-change"
-            className={`${controls.chipText} text-text-body hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:text-text-light aria-disabled:cursor-not-allowed`}>
+            className={`${chipTextChrome} ${lookType.controlCompact} text-text-body hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:text-text-light aria-disabled:cursor-not-allowed`}>
             <span data-view="session.goal.text">{goal.text}</span>
           </HoverButton>
           <HoverButton words={`Clear: ${goal.text}`} type="button" disabled={held} onClick={() => choose(null)} aria-label={`Clear: ${goal.text}`} data-testid="view-session-goal-clear"
-            className={`${controls.chipIcon} inline-flex items-center justify-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:text-text-light aria-disabled:cursor-not-allowed`}>
+            className={`${chipIconChrome} ${lookType.controlCompact} inline-flex items-center justify-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:text-text-light aria-disabled:cursor-not-allowed`}>
             <OkIcon id="clear-goal" size={14} decorative inherit />
           </HoverButton>
         </span>
@@ -2209,7 +2209,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
   } : footAsk?.source === 'version' ? clearVersionAsk : clearProposalAsk
   const editBase = view?.model?.edit_base
   const chat = (
-    <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat">
+    <div ref={tab} className="flex flex-1 min-h-0 flex-col" data-testid="view-chat" data-olumi-look-portal="">
       {/* Catch up (overnight/journey SYNTHESIS item 4): one quiet row of counts at the very top, one press to the scenario record in the
           history panel; drawn only when there is something to catch up on. It repeats nothing below it (no Next step, no conclusion words). */}
       <CatchUp />
@@ -2224,8 +2224,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
             {error === null ? null : <p role="alert" data-testid="view-chat-unread">{error}</p>}
             {sentBrief === null ? null : <div className="ok-said" data-testid="view-chat-sent-brief">
               {/* The viewer's own brief says "You", kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
-              {briefName === null ? null : <p className={`ok-said-by ${typography.viewPanelMeta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
-              <p className={`${typography.viewPanelBody} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
+              {briefName === null ? null : <p className={`ok-said-by ${lookType.meta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
+              <p className={`${lookType.body} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </div>}
             {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id}
               activeJob={view.turn?.job} activeReply={view.reply?.proposal}
@@ -2283,7 +2283,7 @@ function ModelNoticeLine() {
   // changed, and each chance that moved, in core's words), where core's comparison is of this very version. Nothing is computed here.
   return (
     <div className="space-y-2" data-testid="view-model-notice-block">
-      <p role="status" className={`${typography.viewPanelMeta} text-text-header`} data-testid="view-model-notice" data-notice={notice.kind}>{noticeWords(notice)}</p>
+      <p role="status" className={`${lookType.meta} text-text-header`} data-testid="view-model-notice" data-notice={notice.kind}>{noticeWords(notice)}</p>
       {since === null || since.to.n !== notice.n ? null : <SinceVersion since={since} movedFirst dense />}
     </div>
   )
@@ -2337,7 +2337,7 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
     if (el === null) return
     el.style.height = 'auto'
     const css = getComputedStyle(el)
-    const cap = (parseFloat(css.lineHeight) || 24) * 6 + (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0)
+    const cap = (parseFloat(css.lineHeight) || LOOK_BODY_LINE_PX) * 6 + (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0)
     el.style.height = shownText === '' ? '' : `${Math.min(el.scrollHeight, cap)}px`
     const grows = el.scrollHeight > cap && shownText !== ''
     el.classList.toggle('overflow-y-auto', grows)
@@ -2385,20 +2385,20 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   const intro = brief && !drafting && waitingBrief === null
   const placeholder = briefLabel ? BRIEF_EXAMPLE : COMPOSER_PLACEHOLDER
   return (
-    <div className={`${typography.viewPanelBody} p-3 space-y-2`} data-testid="view-composer">
+    <div className={`${lookType.body} p-3 space-y-2`} data-testid="view-composer">
       {said === null ? null : <p role="alert" data-testid="view-chat-said">{said}</p>}
       {/* While a write is in flight the composer is held: it says why (lane audit 5.7), in core's page's words. */}
       {past === null ? null : (
         <p className="flex flex-wrap items-center gap-2" data-testid="view-composer-past">
           <span>{PAST_HELD}</span>
-          <button type="button" className={`${controls.chipText} border border-panel-border`} data-testid="view-composer-back" onClick={() => void useViewStore.getState().look(null)}>Back to the latest</button>
+          <button type="button" className={`${chipTextChrome} ${lookType.controlCompact} border border-panel-border`} data-testid="view-composer-back" onClick={() => void useViewStore.getState().look(null)}>Back to the latest</button>
         </p>
       )}
-      <label className={briefLabel ? `${typography.viewPanelHeading} text-text-header` : 'sr-only'} htmlFor="view-chat-text">{briefLabel ? 'Your brief' : 'Message Olumi'}</label>
-      {sendingBrief ? <p role="status" aria-live="polite" className={`${typography.viewPanelBody} m-0 ok-waiting`} data-testid="view-brief-sending">
+      <label className={briefLabel ? `${lookType.heading} text-text-header` : 'sr-only'} htmlFor="view-chat-text">{briefLabel ? 'Your brief' : 'Message Olumi'}</label>
+      {sendingBrief ? <p role="status" aria-live="polite" className={`${lookType.body} m-0 ok-waiting`} data-testid="view-brief-sending">
         <span aria-hidden="true"><ThinkingIndicator kinds={boardKindsOf(view)} /></span>
         <span className="ok-thinking-words">{SENDING_BRIEF}</span>
-        {briefSeconds >= 5 ? <span aria-hidden="true" className={`${typography.viewPanelMeta} whitespace-nowrap tabular-nums text-text-light`}> {briefSeconds} s</span> : null}
+        {briefSeconds >= 5 ? <span aria-hidden="true" className={`${lookType.meta} whitespace-nowrap tabular-nums text-text-light`}> {briefSeconds} s</span> : null}
       </p> : intro ? <p id="view-brief-intro" className="text-text-body" data-testid="view-brief-intro">{BRIEF_INTRO}</p> : null}
       {/* Keep the first line compact as the brief or message grows (pre-screen 4b92d394 row 13). */}
       <div className="relative bg-panel border border-panel-border rounded-md transition-colors focus-within:border-text-light">
@@ -2409,8 +2409,8 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
             subject={{ id: askedCard.id, label: askedCard.heading, kind: 'node' }}
             onClear={asked.tried === undefined ? () => { useCanvasStore.getState().clearSelection(); useViewChat.setState({ asked: undefined }) } : undefined} />}
         {/* A challenge waiting for its card says so here, in words (the pressed icon alone is not enough on touch or by keyboard). */}
-        {armed === null || waitingBrief !== null ? null : <p role="status" className={`${typography.viewPanelMeta} m-0 px-3 pt-2 text-text-light`} data-testid="view-composer-armed">{V10_METHODS.find((m) => m.key === armed)!.label}: {PICK_A_CARD}</p>}
-        <textarea ref={box} id="view-chat-text" className={`${typography.viewPanelBody} block w-full resize-none overflow-y-hidden bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
+        {armed === null || waitingBrief !== null ? null : <p role="status" className={`${lookType.meta} m-0 px-3 pt-2 text-text-light`} data-testid="view-composer-armed">{V10_METHODS.find((m) => m.key === armed)!.label}: {PICK_A_CARD}</p>}
+        <textarea ref={box} id="view-chat-text" className={`${lookType.body} block w-full resize-none overflow-y-hidden bg-transparent outline-none text-text-body placeholder:text-text-light pt-2 pb-1 px-3`}
           // The brief's example is what to write: shown whole until something is typed (it wraps; one row cut it mid-sentence at 1232, DL 10 Nov).
           rows={intro && !busy && text === '' ? 3 : 1} value={shownText} placeholder={placeholder} aria-describedby={intro && !busy ? 'view-brief-intro' : undefined}
           disabled={held && !briefReadOnly} readOnly={briefReadOnly} aria-readonly={briefReadOnly || undefined}
@@ -2447,13 +2447,13 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
           {/* Words-start (17 Nov): the one deliberate choice for a new brief, beside Send; Send still builds a model (the default). */}
           {!brief ? null : (
             <HoverButton words={TALK_FIRST_HOVER} type="button" disabled={sendHeld} data-testid="view-composer-talk-first" onClick={() => { if (!sendHeld) void send(true) }}
-              className={`${controls.chipText} inline-flex items-center gap-1.5 text-text-light hover:text-text-body hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:cursor-default`}>
+              className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1.5 text-text-light hover:text-text-body hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header aria-disabled:cursor-default`}>
               <OkIcon id="talk-first" size={14} inherit />{TALK_FIRST}
             </HoverButton>
           )}
           <button type="button" disabled={sendHeld} aria-label="Send" data-testid="view-composer-send" onClick={submit}
             onMouseDown={(event) => { if (brief && event.button === 0 && document.activeElement === box.current) event.preventDefault() }}
-            className={`${controls.chipIcon} inline-flex items-center justify-center ${controls.act}`}>
+            className={`${chipIconChrome} ${lookType.controlCompact} inline-flex items-center justify-center ${controls.act}`}>
             <OkIcon id="send" inherit decorative /><span className="sr-only">Send</span>
           </button>
         </div>

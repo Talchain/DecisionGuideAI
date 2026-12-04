@@ -1,4 +1,5 @@
-import { controls } from '../../../styles/controls'
+import { lookType } from '../../../styles/typography'
+import { chipIconChrome } from '../../../styles/controls'
 import { OkIcon } from '../../look/icons'
 import { HoverButton } from '../../look/Hover'
 import { useViewStore } from '../../store'
@@ -26,7 +27,7 @@ export function CommittedMark({ card }: { card: string }): JSX.Element | null {
   return (
     <HoverButton type="button" aria-label={words} words={words} data-committed-mark={card} data-commitment={open.id}
       onClick={(e) => { e.stopPropagation(); goToOutcome(sid, open.id) }}
-      className={`${controls.chipIcon} nodrag pointer-events-auto inline-grid cursor-pointer place-items-center border border-panel-border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header`}>
+      className={`${chipIconChrome} ${lookType.controlCompact} nodrag pointer-events-auto inline-grid cursor-pointer place-items-center border border-panel-border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header`}>
       <OkIcon id="committed" size={14} decorative />
     </HoverButton>
   )

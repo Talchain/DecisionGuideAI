@@ -52,6 +52,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
 import postcss from 'postcss'
+import { lookCssValue, lookTypeProperty, readLookManifest, scanLookType } from './lib/ds-look-type.mjs'
 import { scanLaneSource, scanLaneStylesheet } from './lib/ds-lane-rules.mjs'
 import { stripComments, isColourValuePosition, isAmbiguousNumericHex } from './lib/ds-token-context.mjs'
 
@@ -102,12 +103,15 @@ const V12_CSS = [
   ['colour', /(?<!var\(--[\w-]+,\s*)#[0-9a-fA-F]{3,8}\b/g, null],
   ['radius', /\bborder-radius:\s*(?:calc\()?(\d+(?:\.\d+)?)px/g, (n) => !V12_RADII.has(n)],
 ]
-const v12Tokens = (rules) => (code) => {
+const v12Tokens = (rules) => (code, _file, legacyAt = () => true) => {
   const out = []
   for (const [rule, re, bad] of rules) {
     re.lastIndex = 0
     let m
-    while ((m = re.exec(code)) !== null) if (bad === null || bad(m[1])) out.push(`${rule}: ${m[0].trim()}`)
+    while ((m = re.exec(code)) !== null) {
+      if ((rule === 'size' || rule === 'weight') && !legacyAt(m.index)) continue
+      if (bad === null || bad(m[1])) out.push(`${rule}: ${m[0].trim()}`)
+    }
   }
   return out
 }
@@ -141,6 +145,8 @@ const laneSourceClass = (id, description, { mode = 'ratchet', tsxOnly = false } 
 })
 
 const CLASSES = [
+  { id: 'look-type-source', mode: 'ratchet', description: 'Decision 13 text uses lookType roles', inScope: () => false },
+  { id: 'look-type-css', mode: 'ratchet', description: 'Decision 13 CSS reads type custom properties', inScope: () => false },
   {
     id: 'legacy-tailwind-token',
     mode: 'ratchet',
@@ -312,6 +318,7 @@ function sigKey(classId, relPath, token) {
 /** Scan a root dir → { [classId]: { total, byFile:{f:n}, signatures:{sig:{count,file,token,sample}} } } */
 async function scan(rootDir) {
   const result = {}
+  const lookManifest = await readLookManifest(rootDir)
   for (const c of CLASSES) result[c.id] = { total: 0, byFile: {}, signatures: {} }
   for await (const abs of walk(rootDir)) {
     const rel = path.relative(ROOT, abs).split(path.sep).join('/')
@@ -333,6 +340,20 @@ async function scan(rootDir) {
       if (!bucket.signatures[sig]) bucket.signatures[sig] = { count: 0, file: rel, token, sample: lines[line].trim().slice(0, 120) }
       bucket.signatures[sig].count++
     }
+    const lookScope = lookManifest.get(scopeRel)
+    const lookSource = lookScope && /\.tsx?$/.test(scopeRel) ? scanLookType(scopeRel, text, lookScope) : null
+    const lookCss = lookScope && scopeRel.endsWith('.css') ? postcss.parse(text, { from: abs }) : null
+    if (lookCss && lookScope.branch !== lookCss.type) {
+      throw new Error(`Unknown look-type selector "${lookScope.branch}" in ${scopeRel}`)
+    }
+    const legacyCssTypeLines = new Set()
+    if (lookCss) lookCss.walkDecls((declaration) => {
+      if (!lookTypeProperty(declaration.prop)) return
+      const line = declaration.source.start.line - 1
+      if (lookScope.olderSelectors?.includes(declaration.parent.selector)) legacyCssTypeLines.add(line)
+      else if (!lookCssValue(declaration.value, declaration.prop)) record('look-type-css', `${declaration.prop}: ${declaration.value}`, line)
+    })
+    for (const { token, line } of lookSource?.hits ?? []) record('look-type-source', token, line)
     for (const c of CLASSES) {
       // Decide scope relative to the scan root so the same rules apply to fixtures.
       if (!c.inScope(scopeRel)) continue
@@ -343,7 +364,7 @@ async function scan(rootDir) {
         continue
       }
       if (c.laneSource) {
-        laneHits ??= scopeRel.endsWith('.css') ? scanLaneStylesheet(scopeRel, text) : scanLaneSource(scopeRel, text)
+        laneHits ??= scopeRel.endsWith('.css') ? scanLaneStylesheet(scopeRel, text) : scanLaneSource(scopeRel, text, lookSource?.isLegacy)
         for (const { token, line } of laneHits[c.id] ?? []) record(c.id, token, line)
         continue
       }
@@ -357,10 +378,15 @@ async function scan(rootDir) {
         }
         scanLines = stripped
       }
+      let offset = 0
       for (let i = 0; i < scanLines.length; i++) {
-        for (const token of c.lineTokens(scanLines[i], scopeRel)) {
+        const legacyAt = c.id === 'v12-scale-tsx' && lookSource ? (column) => lookSource.isLegacy(offset + column)
+          : c.id === 'v12-scale-css' && lookCss ? () => legacyCssTypeLines.has(i)
+            : undefined
+        for (const token of c.lineTokens(scanLines[i], scopeRel, legacyAt)) {
           record(c.id, token, i)
         }
+        offset += lines[i].length + 1
       }
     }
   }

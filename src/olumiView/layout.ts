@@ -1,3 +1,4 @@
+import { LOOK_CARD_LABEL_PX } from '../styles/typography'
 /**
  * THE ONE LAYOUT MODULE (View API design §3). The only place in src/olumiView/ that may pick, place or measure View values: which cards a
  * surface draws, and coordinate arithmetic. It never writes a word, formats a figure, orders what the View ordered, or joins strings:
@@ -252,7 +253,7 @@ export async function causalPlaces(model: ViewModel, size: ReadonlyMap<string, S
  */
 export const SIMPLE_GAP_X = BOARD_SPACE_6, SIMPLE_GAP_Y = BOARD_SPACE_12
 /** The zoom at which 12 px type at the counter-scale cap draws 11 px (the card text floor on screen): the board is laid out to fit across at it. */
-export const SIMPLE_READABLE_ZOOM = 11 / (12 * LABEL_COUNTER_SCALE_CAP)
+export const SIMPLE_READABLE_ZOOM = 11 / (LOOK_CARD_LABEL_PX * LABEL_COUNTER_SCALE_CAP)
 /** Where a band's label stands above its first row: this far over the row's top, clear of the kind marker's overhang and of an arrow head arriving
  *  at the row's top (BandLayer; 18 Nov audit: at 4 the green head landed on the words). */
 export const SIMPLE_LABEL_GAP = 10
@@ -1302,7 +1303,7 @@ export const sizeLinesOf = <T extends { option: string; line: string }>(size: re
 /** The narrowest a card is drawn when the stage is narrow (DL-538: the target at 1128 draws five options across at about 145px). */
 export const CARD_MIN_W = 140
 /** The readable floor the row is sized for (camera.ts READABLE_WHOLE_ZOOM: 11px text over 12px), kept here so layout does not import the camera. */
-const READABLE_FLOOR = 11 / 12
+const READABLE_FLOOR = 11 / LOOK_CARD_LABEL_PX
 /**
  * DL-538: preserve the stage's card widths, wrapping and question bar span when packing the rows at the s8 gap.
  */

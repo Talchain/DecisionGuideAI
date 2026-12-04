@@ -11,8 +11,8 @@ import { useEffect, useId, useState } from 'react'
 import { PanelSelect } from './ds/panel'
 import { OkIcon } from './look/icons'
 import { Hover, HoverButton } from './look/Hover'
-import { TOOLBAR_ACTION, TOOLBAR_BAR_SEPARATOR, TOOLBAR_FOCUS, TOOLBAR_ICON, TOOLBAR_LABEL, TOOLBAR_STATUS, TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
-import { typography } from '../styles/typography'
+import { LOOK_TOOLBAR_ACTION, TOOLBAR_BAR_SEPARATOR, TOOLBAR_FOCUS, LOOK_TOOLBAR_ICON, LOOK_TOOLBAR_LABEL, LOOK_TOOLBAR_STATUS, LOOK_TOOLBAR_TITLE, TOOLBAR_TRAY } from './look/toolbar'
+import { lookType } from '../styles/typography'
 import { controls } from '../styles/controls'
 import { LENS_KEY_COPY } from '../canvas/artefacts/lensKeyCopy'
 import { WHAT_IF_COPY } from '../canvas/artefacts/whatIfCopy'
@@ -65,35 +65,35 @@ export function ViewWhatIfKey(): JSX.Element | null {
   }
   const keepReason = current === null ? WHAT_IF_BAR.tryFirst : triedCard === undefined ? WHAT_IF_BAR.unavailable : null
   const legend = current === null
-    ? <p className={`${typography.viewPanelBody} text-text-body`}>{WHAT_IF_COPY.legendEmpty}</p>
-    : <>{current.variant.edits.map((e, i) => <p key={e.quantity} className={`${typography.viewPanelBody} text-text-body`} data-view={`whatif.edits.${i}.words`}>{e.words}</p>)}
-      <p className={`${typography.viewPanelMeta} text-text-light`}>{WHAT_IF_COPY.nothingSaved}</p></>
+    ? <p className={`${lookType.body} text-text-body`}>{WHAT_IF_COPY.legendEmpty}</p>
+    : <>{current.variant.edits.map((e, i) => <p key={e.quantity} className={`${lookType.body} text-text-body`} data-view={`whatif.edits.${i}.words`}>{e.words}</p>)}
+      <p className={`${lookType.meta} text-text-light`}>{WHAT_IF_COPY.nothingSaved}</p></>
 
   return (
     <section aria-label={view.lens_words.label.what_if} data-testid="view-whatif-key"
       className={`${TOOLBAR_TRAY} w-80 max-w-full`}>
       <header className="flex items-center gap-2">
         <OkIcon id="what-if" size={14} decorative inherit className="text-text-light" />
-        <h2 className={`${TOOLBAR_TITLE} min-w-0 flex-1`}>{view.lens_words.label.what_if}</h2>
+        <h2 className={`${LOOK_TOOLBAR_TITLE} min-w-0 flex-1`}>{view.lens_words.label.what_if}</h2>
         <HoverButton type="button" onClick={() => setFolded((f) => !f)} aria-label={folded ? LENS_KEY_COPY.unfold : LENS_KEY_COPY.fold} aria-expanded={!folded}
-          words={folded ? LENS_KEY_COPY.unfold : LENS_KEY_COPY.fold} data-testid="view-whatif-key-fold" className={TOOLBAR_ICON}>
+          words={folded ? LENS_KEY_COPY.unfold : LENS_KEY_COPY.fold} data-testid="view-whatif-key-fold" className={LOOK_TOOLBAR_ICON}>
           <OkIcon id="fold-tray" variant={folded ? 'alt' : undefined} size={14} decorative inherit />
         </HoverButton>
         <HoverButton type="button" onClick={() => useViewLens.setState({ lens: 'full' })} aria-label={LENS_KEY_COPY.close}
-          words={LENS_KEY_COPY.close} data-testid="view-whatif-key-close" className={TOOLBAR_ICON}>
+          words={LENS_KEY_COPY.close} data-testid="view-whatif-key-close" className={LOOK_TOOLBAR_ICON}>
           <OkIcon id="cancel-close" size={14} decorative inherit />
         </HoverButton>
       </header>
       <div role="group" aria-label={view.lens_words.label.what_if} data-testid="view-whatif-bar" className="flex flex-wrap items-center">
-        <span data-testid="view-whatif-bar-proposed" className={TOOLBAR_STATUS}>{WHAT_IF_BAR.proposed}</span>
+        <span data-testid="view-whatif-bar-proposed" className={LOOK_TOOLBAR_STATUS}>{WHAT_IF_BAR.proposed}</span>
         <span aria-hidden="true" className={TOOLBAR_BAR_SEPARATOR} />
-        <button type="button" data-testid="view-whatif-bar-discard" onClick={clearWhatIf} className={TOOLBAR_LABEL}>{WHAT_IF_BAR.discard}</button>
+        <button type="button" data-testid="view-whatif-bar-discard" onClick={clearWhatIf} className={LOOK_TOOLBAR_LABEL}>{WHAT_IF_BAR.discard}</button>
         <HoverButton type="button" words={keepReason} disabled={keepReason !== null} aria-describedby={keepReason === null ? undefined : reasonId}
-          data-testid="view-whatif-bar-keep" onClick={keep} className={`${TOOLBAR_ACTION} ${controls.actColours}`}>{WHAT_IF_BAR.keep}</HoverButton>
+          data-testid="view-whatif-bar-keep" onClick={keep} className={`${LOOK_TOOLBAR_ACTION} ${controls.actColours}`}>{WHAT_IF_BAR.keep}</HoverButton>
       </div>
-      {keepReason === null ? null : <p id={reasonId} data-testid="view-whatif-bar-reason" className={`${typography.viewPanelMeta} text-text-light`}>{keepReason}</p>}
+      {keepReason === null ? null : <p id={reasonId} data-testid="view-whatif-bar-reason" className={`${lookType.meta} text-text-light`}>{keepReason}</p>}
       {error === null ? null : <p role="alert" data-testid="view-whatif-key-error" className="text-danger">{error}</p>}
-      <div className={`${typography.viewPanelBody} min-h-0 flex-1 space-y-4 overflow-y-auto`}>
+      <div className={`${lookType.body} min-h-0 flex-1 space-y-4 overflow-y-auto`}>
         {legend}
         {folded ? null : picked === null ? <p data-testid="view-whatif-key-none">{WHAT_IF_COPY.noFactors}</p> : (
           <form className="grid gap-3" data-testid="view-whatif-key-form" onSubmit={(e) => { e.preventDefault(); void run() }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}>
@@ -113,7 +113,7 @@ export function ViewWhatIfKey(): JSX.Element | null {
             <div>
               <HoverButton type="submit" data-testid="view-whatif-key-run" disabled={running || typed.trim() === ''}
                 words={running ? WHAT_IF_COPY.running : typed.trim() === '' ? 'Enter a value to try' : undefined}
-                className={TOOLBAR_LABEL}>{running ? WHAT_IF_COPY.running : WHAT_IF_COPY.run}</HoverButton>
+                className={LOOK_TOOLBAR_LABEL}>{running ? WHAT_IF_COPY.running : WHAT_IF_COPY.run}</HoverButton>
             </div>
           </form>
         )}

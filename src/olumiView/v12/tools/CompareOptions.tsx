@@ -1,4 +1,5 @@
-import { controls } from '../../../styles/controls'
+import { lookType } from '../../../styles/typography'
+import { chipTextChrome } from '../../../styles/controls'
 import { useEffect, useId, useRef } from 'react'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { PanelEmpty, PanelPicker, PanelSection, PanelTable } from '../../ds/panel'
@@ -7,7 +8,6 @@ import { GlyphMark, Hover } from '../../look/Hover'
 import { colourClass, OkIcon } from '../../look/icons'
 import '../../look/olumiLook.css'
 import { cardOf, chartGroupsOf } from '../../port/pick'
-import { TYPE } from '../../port/type'
 import { pressCard, ringFrom } from '../../reasoning/tabRing'
 import { chanceForDots } from '../../resultRange'
 import { useViewStore } from '../../store'
@@ -45,7 +45,7 @@ function readingOf({ card, row }: OptionEntry) {
   const likely = row.kind === 'chance' ? row.likely : null
   const ifApproved = row.kind === 'chance' ? row.if_approved : null
   return (
-    <Hover words={row.title} className={`${TYPE.meta} grid justify-items-start gap-1 text-text-body`}>
+    <Hover words={row.title} className={`${lookType.meta} grid justify-items-start gap-1 text-text-body`}>
       {row.kind === 'chance' && <ChanceDots chance={dotsOf(card, row)} />}
       <span>
         {likely == null ? null : <><GlyphMark mark={likely} className="text-text-header" />{' '}</>}
@@ -69,7 +69,7 @@ function AimDetails({ model, entries, headingId }: { model: ViewModel; entries: 
 
   return (
     <PanelSection fold="closed" heading={COMPARE_OPTIONS_CHROME.more} toggle={{ 'aria-describedby': headingId }}>
-      <div className={`${TYPE.meta} grid gap-2 py-1 text-text-light`}>
+      <div className={`${lookType.meta} grid gap-2 py-1 text-text-light`}>
         {details.map(({ card, letter, explanation, outcome, tail, figure }) => (
           <div key={card.id} className="flex min-w-0 items-baseline">
             <span className="olumi-look contents"><LetterChip letter={letter} /></span>
@@ -127,7 +127,7 @@ function AimGroup({ model, aimId, entries }: {
       cells: {
         option: <div className="grid justify-items-start">{group.map(({ card }) => (
           <button key={card.id} type="button" onClick={() => pressCard(card.id)}
-            className={`${controls.chipText} min-w-0 text-left text-text-header`}>
+            className={`${chipTextChrome} ${lookType.controlCompact} min-w-0 text-left text-text-header`}>
             {card.heading}
           </button>
         ))}</div>,

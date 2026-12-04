@@ -1,3 +1,4 @@
+import { lookType } from '../styles/typography'
 /**
  * V11: the revealed views on one card, opened from its chip on the canvas (./RevealMarks.tsx), in the dock, as Paul approved (7 Nov v2.1):
  * the people's views first, in their own words with a stance word; Olumi's reading, unconfirmed and correctable; Olumi's one question at
@@ -10,7 +11,7 @@
  * figures do to their chance (`marks[].options`, ./RevealMarks.tsx OptionMarkLine). The panel does not repeat it, and holds no try of its
  * own: one primary action and a quiet second one (approved v2.1).
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { HIT_44_TALL } from '../styles/hitArea'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button'
@@ -66,7 +67,7 @@ export function Figures({ v, at = 'reveal-dock' }: { v: Shared; at?: string }): 
       {v.figures.map((f) => (
         <Hover key={f.quantity} as="div" words={f.title} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
           <dt className={META}>{f.label}</dt>
-          <dd className={`${META} m-0 font-medium text-text-header tabular-nums`}>{f.text}</dd>
+          <dd className={`${lookType.heading} m-0 text-text-header tabular-nums`}>{f.text}</dd>
         </Hover>
       ))}
     </dl>
@@ -102,12 +103,12 @@ function Person({ v, card = null }: { v: Shared; card?: string | null }): JSX.El
     <article className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-2.5" data-testid={`reveal-dock-view-${v.id}`}>
       <span aria-hidden="true" className={AVATAR}>{initial(v.by)}</span>
       <div className="grid min-w-0 gap-1">
-        <p className={`${BODY} flex flex-wrap items-center gap-2 font-medium text-text-header`}>
+        <p className={`${lookType.heading} flex flex-wrap items-center gap-2 text-text-header`}>
           {v.by}
           {/* P1 (the comp): opened on a card, their pill for THIS card ("Observed, two rollouts") is the one beside their name; else the view's
               own stance word. */}
           {here ? <StrategyHerePill view={view} v={v} card={card} />
-            : stance === null ? null : <span className={`${META} rounded-full border border-panel-border px-2 py-0.5 font-normal text-text-body`} data-testid={`reveal-dock-stance-${v.id}`}>{stance}</span>}
+            : stance === null ? null : <span className={`${META} rounded-full border border-panel-border px-2 py-0.5 text-text-body`} data-testid={`reveal-dock-stance-${v.id}`}>{stance}</span>}
         </p>
         <p className={`${BODY} whitespace-pre-wrap break-words`} data-testid="reveal-dock-words">{v.text}</p>
         <Figures v={v} />
@@ -237,9 +238,9 @@ export function RevealDock({ view }: { view: View }): JSX.Element | null {
           <Next view={view} chip={chip} />
           {/* One row, as the comp: the primary action and the quiet one side by side. */}
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="chip" variant="primary" className="min-h-[44px]" data-testid="reveal-dock-bring-evidence" onClick={() => bringEvidence(() => { select(null); forgetLanded() })}>{view.reveal_words.bringEvidence}</Button>
+            <Button size="chip" typeless variant="primary" className={`${lookType.action} min-h-[44px]`} data-testid="reveal-dock-bring-evidence" onClick={() => bringEvidence(() => { select(null); forgetLanded() })}>{view.reveal_words.bringEvidence}</Button>
             {difference && difference.status !== 'pending' ? <button type="button" data-testid="reveal-dock-keep-open" onClick={() => void keep()} disabled={busy || kept} aria-pressed={kept}
-              className={`${controls.chipText} ${HIT_44_TALL} inline-flex cursor-pointer items-center text-text-body hover:text-text-header disabled:opacity-60`}>{differences?.headings.dissent}</button> : null}
+              className={`${chipTextChrome} ${lookType.controlCompact} ${HIT_44_TALL} inline-flex cursor-pointer items-center text-text-body hover:text-text-header disabled:opacity-60`}>{differences?.headings.dissent}</button> : null}
           </div>
         </div>
       </div>

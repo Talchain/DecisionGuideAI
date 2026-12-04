@@ -13,8 +13,8 @@
 import { useRef, useState, useLayoutEffect, type KeyboardEvent, type ReactNode } from 'react'
 import { OkIcon, type IconId } from './look/icons'
 import { HoverButton } from './look/Hover'
-import { TOOLBAR_BAR, TOOLBAR_COUNTED_ICON, TOOLBAR_ICON } from './look/toolbar'
-import { typography } from '../styles/typography'
+import { TOOLBAR_BAR, LOOK_TOOLBAR_COUNTED_ICON, LOOK_TOOLBAR_ICON } from './look/toolbar'
+import { lookType } from '../styles/typography'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { TOP_PILL_HEIGHT_PX, TOP_PILL_TOP_PX } from '../components/layout/TopBar'
 import { TIGHT_MAX } from '../components/layout/useTopBarFit'
@@ -101,10 +101,10 @@ export function ViewLensBar({ extra }: { extra?: ReactNode } = {}): JSX.Element 
               aria-checked={selected} aria-disabled={waiting || undefined} tabIndex={selected ? 0 : -1} data-testid={`${LENS_BAR_TESTID}-${id}`} words={waiting ? W.needsRun : W.label[id]}
               aria-label={id === 'rests_on' ? W.rests_on_label : W.label[id]}
               onClick={() => { if (!waiting) useViewLens.setState({ lens: id }) }}
-              className={count > 0 ? TOOLBAR_COUNTED_ICON : TOOLBAR_ICON}>
+              className={count > 0 ? LOOK_TOOLBAR_COUNTED_ICON : LOOK_TOOLBAR_ICON}>
               <OkIcon id={LENS_GLYPH[id]} size={14} decorative inherit />
-              <span className={`sr-only ${typography.viewPanelMeta}`} data-lens-label={id}>{W.label[id]}</span>
-              {count > 0 ? <span data-testid={`${LENS_BAR_TESTID}-${id}-count`} className={`${typography.viewPanelMeta} tabular-nums`}>{count}</span> : null}
+              <span className={`sr-only ${lookType.meta}`} data-lens-label={id}>{W.label[id]}</span>
+              {count > 0 ? <span data-testid={`${LENS_BAR_TESTID}-${id}-count`} className={`${lookType.meta} tabular-nums`}>{count}</span> : null}
             </HoverButton>
           )
         })}

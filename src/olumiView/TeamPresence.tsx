@@ -5,12 +5,12 @@
  * Nothing while there is no View, or when the scenario has one member and core names no one else.
  */
 import { HoverButton } from './look/Hover'
-import { TOOLBAR_ICON, TOOLBAR_LABEL } from './look/toolbar'
+import { LOOK_TOOLBAR_ICON, LOOK_TOOLBAR_LABEL } from './look/toolbar'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OkIcon } from './look/icons'
 import { measureDockInset } from '../canvas/components/FloatingOlumiPanel'
 import { useUIStore } from '../stores/uiStore'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { useViewStore } from './store'
 import { othersOf } from './layout'
 import type { View } from './client'
@@ -39,7 +39,7 @@ export function TeamPresence() {
         // An action (DL 9 Nov: the person must be able to do something about it): pressing core's sentence opens Team with the invite form
         // holding the first name core lists, ready to make that person's link. The words stay core's; the press is the page's.
         <HoverButton type="button" words={unjoined.text} onClick={() => inviteUnjoined(sid ?? view.id, unjoined.names[0] ?? '')}
-          aria-label={`${unjoined.text}. Invite ${unjoined.names[0] ?? ''}`} className={TOOLBAR_ICON} data-testid="team-presence-unjoined">
+          aria-label={`${unjoined.text}. Invite ${unjoined.names[0] ?? ''}`} className={LOOK_TOOLBAR_ICON} data-testid="team-presence-unjoined">
           <OkIcon id="invite" size={14} decorative inherit /><span className="sr-only" data-view="team_presence.unjoined.text">{unjoined.text}</span>
         </HoverButton>
       )}
@@ -107,7 +107,7 @@ function Discs({ view, others }: { view: View; others: ReturnType<typeof othersO
       aria-label={view.team_presence.label}
       words={view.team_presence.title}
       onClick={() => useUIStore.getState().forceActivateOutputTab('team')}
-      className={TOOLBAR_LABEL}
+      className={LOOK_TOOLBAR_LABEL}
     >
       <span className="inline-flex items-center">
         {others.slice(0, now).map((m) => (
@@ -116,13 +116,13 @@ function Discs({ view, others }: { view: View; others: ReturnType<typeof othersO
             aria-hidden="true"
             data-presence-disc=""
             data-testid={`team-presence-${m.id}`}
-            className={`-ml-1.5 first:ml-0 inline-grid h-6 w-6 flex-none place-items-center rounded-full border border-panel-border bg-canvas ${typography.viewPanelMeta} text-text-header shadow-1`}
+            className={`-ml-1.5 first:ml-0 inline-grid h-6 w-6 flex-none place-items-center rounded-full border border-panel-border bg-canvas ${lookType.meta} text-text-header shadow-1`}
           >
             {m.name.slice(0, 1).toUpperCase()}
           </span>
         ))}
         {now < total ? (
-          <span aria-hidden="true" data-testid="team-presence-more" className={`-ml-1.5 first:ml-0 inline-grid h-6 min-w-6 flex-none place-items-center rounded-full border border-panel-border bg-canvas px-1 ${typography.viewPanelMeta} text-text-header shadow-1`}>+{total - now}</span>
+          <span aria-hidden="true" data-testid="team-presence-more" className={`-ml-1.5 first:ml-0 inline-grid h-6 min-w-6 flex-none place-items-center rounded-full border border-panel-border bg-canvas px-1 ${lookType.meta} text-text-header shadow-1`}>+{total - now}</span>
         ) : null}
       </span>
     </HoverButton>

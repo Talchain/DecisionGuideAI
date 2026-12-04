@@ -3,10 +3,10 @@
  * figure and the two actions. Every word about the scenario is the View's; the chrome is the board's named labels. Olumi's estimate stays marked
  * as Olumi's, and the person's figure goes through the one set-figure path (`setFigure`), never a write of its own.
  */
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 import type { CSSProperties } from 'react'
 import { useState, type ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { typography, lookType } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { isForThisPage, useMe } from '../../../olumiCore/me'
@@ -34,7 +34,7 @@ function Bar({ label, p }: { label: string; p: number }): JSX.Element {
     <div className="flex items-center gap-2" data-moves-bar={label}>
       <span className="w-12 flex-none text-text-light">{label}</span>
       <span className="relative h-1.5 flex-1 rounded-full bg-panel-border" aria-hidden="true"><span className={`absolute left-0 top-0 w-[var(--chart-width)] ${bar}`} style={{ '--chart-width': `${Math.max(0, Math.min(100, p * 100))}%` } as CSSProperties} /></span>
-      <span className={`${typography.viewPanelTabular} w-20 flex-none text-right text-text-header`}>{sampledChanceWords(p)}</span>
+      <span className={`${isOlumiCoreLane() ? lookType.tabular : /* @look-type-older */ typography.viewPanelTabular} w-20 flex-none text-right text-text-header`}>{sampledChanceWords(p)}</span>
     </div>
   )
 }
@@ -45,13 +45,13 @@ export function WhatItMoves({ figure }: { figure: string }): JSX.Element | null 
   if (rows.length === 0) return null
   return (
     <section aria-label={INSPECTOR_WORDS.moves} data-testid="inspector-moves" className="space-y-3">
-      <h3 className={`${typography.viewPanelMeta} font-medium text-text-header`}>{INSPECTOR_WORDS.moves}</h3>
+      <h3 className={`${isOlumiCoreLane() ? lookType.heading : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-header`}>{INSPECTOR_WORDS.moves}</h3>
       {rows.map((r) => (
         <div key={r.id} data-moves-option={r.id} className="space-y-2">
           <p className="text-text-header">{r.option}</p>
           {r.high !== null && r.low !== null ? (
             <>{r.now === null ? null : <Bar label={INSPECTOR_WORDS.now} p={r.now} />}<Bar label={INSPECTOR_WORDS.ifHigh} p={r.high} /><Bar label={INSPECTOR_WORDS.ifLow} p={r.low} /></>
-          ) : <p className={`${typography.viewPanelMeta} text-text-body`} data-testid="inspector-moves-words">{r.words}</p>}
+          ) : <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.viewPanelMeta} text-text-body`} data-testid="inspector-moves-words">{r.words}</p>}
         </div>
       ))}
     </section>
@@ -84,15 +84,15 @@ export function YourFigure({ card }: { card: ViewCard }): JSX.Element | null {
   }
   return (
     <form className="grid gap-2" data-testid="inspector-your-figure" onSubmit={(e) => { e.preventDefault(); void save() }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}>
-      <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${card.id}` }} className={`${typography.viewPanelMeta} font-medium text-text-header`} words={edit.ask}>{INSPECTOR_WORDS.yourFigure}: {edit.prompt}</Hover>
+      <Hover as="label" focusable={false} {...{ htmlFor: `inspector-figure-${card.id}` }} className={`${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-header`} words={edit.ask}>{INSPECTOR_WORDS.yourFigure}: {edit.prompt}</Hover>
       <input id={`inspector-figure-${card.id}`} data-testid="inspector-figure-typed" autoComplete="off" spellCheck={false} value={typed} disabled={busy}
         onChange={(e) => { setTyped(e.target.value); if (note !== null) setNote(null) }}
         className={`rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 ${lane ? 'focus-visible:ring-text-header' : 'focus-visible:ring-info/50'}`} />
-      {note === null ? null : <p role={note.ok ? 'status' : 'alert'} data-testid="inspector-figure-note" className={`${typography.viewPanelMeta} ${note.ok ? 'text-text-body' : lane ? 'text-warning-ink' : 'text-danger'}`}>{note.text}</p>}
+      {note === null ? null : <p role={note.ok ? 'status' : 'alert'} data-testid="inspector-figure-note" className={`${lane ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} ${note.ok ? 'text-text-body' : lane ? 'text-warning-ink' : 'text-danger'}`}>{note.text}</p>}
       {/* Drawn once the field has text: a Set beside an empty field read as a greyed second input (audit canvas-details-change-figure-twice-and-looks-disabled). Enter still saves. */}
       {typed.trim() === '' ? null : (
         <button type="submit" data-testid="inspector-figure-set" disabled={busy || base === null}
-          className={`${lane ? controls.chipText : `${typography.viewPanelMeta} min-h-[32px] rounded-sm px-2`} cursor-pointer border border-panel-border text-left text-text-body hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-50`}>
+          className={`${lane ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ `${typography.viewPanelMeta} min-h-[32px] rounded-sm px-2`} cursor-pointer border border-panel-border text-left text-text-body hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-50`}>
           {isOlumis(card) ? INSPECTOR_WORDS.changeOlumi : INSPECTOR_WORDS.change}</button>
       )}
     </form>
@@ -108,7 +108,7 @@ export function FigureInspector({ card, range, onAsk, onClose }: { card: ViewCar
   if (model === null || card.figure === null) return null
   const r = figureRange(card)
   const canTry = triableCards(model).some((c) => c.id === card.id)
-  const btn = `${isOlumiCoreLane() ? controls.chipText : `${typography.viewPanelMeta} min-h-[32px] rounded-sm px-2`} cursor-pointer border border-panel-border text-text-body hover:bg-panel-hover`
+  const btn = `${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ `${typography.viewPanelMeta} min-h-[32px] rounded-sm px-2`} cursor-pointer border border-panel-border text-text-body hover:bg-panel-hover`
   return (
     <div className="space-y-3" data-testid="inspector-figure">
       {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(card, r)}</div>}

@@ -26,7 +26,7 @@ import { aboutCountWords } from '../AboutChip'
 import { draftKeyOf } from '../OlumiAsks'
 import { REMOVE_QUESTIONS, resetRemovedQuestions } from '../OlumiAsksBlock'
 import { chatQuestionsAllOf, chatQuestionsOf } from '../../../layout'
-import { typography } from '../../../../styles/typography'
+import { lookType } from '../../../../styles/typography'
 import { setOpen } from '../../../__tests__/reviewRow'
 import { TIP_DELAY } from '../../../look/Tip'
 import { tipOnFocus } from '../../../__tests__/tipHelpers'
@@ -300,16 +300,14 @@ describe('5. icons carry no hue (Paul, 17 Nov: "that\'s one less thing that\'s b
   })
 })
 
-describe('6. one type scale: 12/18 reading, 12/16 meta, 12px medium heading, 14px medium reply lead', () => {
-  const OFF = /^(?:[a-z-]+:)*text-(?:sm|base|xl|2xl|3xl|\[(?:11|13|14|15|16)px\]|\[length:calc\((?:13|14|15|16)px.*)$/
+describe('6. one type scale: 12/16 and 14/20, at weights 400 and 600', () => {
+  // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+  const OFF = /(?:^|:)(?:text-(?:base|lg|xl|[2-9]xl)|text-\[(?!(?:12|14)px\])\d+(?:\.\d+)?px\]|font-(?:medium|bold))$/
   const sizes = (root: Element): string[] => everything(root).flatMap((el) => {
     const toks = (el.getAttribute('class') ?? '').split(/\s+/)
-    const replyLead = el.matches('[data-reply-opening], [data-reply-para]') &&
-      typography.viewPanelHeadline.split(' ').every((token) => toks.includes(token))
-    const bad = toks.filter((t) => (OFF.test(t) && !(t === 'text-sm' && replyLead)) || (/^text-lg$/.test(t) && !toks.includes('font-medium')))
-    return bad.map((t) => `${el.tagName}.${t}`)
+    return toks.filter((token) => OFF.test(token)).map((token) => `${el.tagName}.${token}`)
   })
-  it('panel text follows the scale, with the 14px token reserved for the reply lead', () => {
+  it('panel text follows the decision 13 scale', () => {
     const q3 = golden('s_ce285b3617bb')
     for (const v of [session('after-find-first'), golden('proposal'), q3]) {
       cleanup()
@@ -320,13 +318,13 @@ describe('6. one type scale: 12/18 reading, 12/16 meta, 12px medium heading, 14p
       if (toggle !== null) fireEvent.click(toggle)
       expect(sizes(c)).toEqual([])
     }
-    const probe = document.createElement('div'); probe.innerHTML = '<p class="text-[14px]">x</p><p class="text-base">y</p><p class="text-lg">z</p>'
+    const probe = document.createElement('div'); probe.innerHTML = '<p class="text-[13px]">x</p><p class="text-base">y</p><p class="text-lg">z</p>'
     expect(sizes(probe)).toHaveLength(3) // CONTRAST: the check does see off-scale classes
   })
-  it('the question text is viewPanelBody, the same as every reading text', () => {
+  it('the question uses the body role', () => {
     const c = mount(golden('s_ce285b3617bb'))
     const card = q(c, 'view-model-question')!
-    expect(card.className).toContain(typography.viewPanelBody)
+    expect(q(card, 'view-model-question-text')).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   })
 })
 

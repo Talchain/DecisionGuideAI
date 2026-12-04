@@ -20,9 +20,8 @@ import { WhereYouDiffer } from '../../olumiCore/team/CardDispute'
 import type { Difference } from '../../olumiCore/team/differences'
 import { useViewStore } from '../store'
 import { COMMIT_WORDS, openCommitDraft } from '../v12/team/CommitForm'
-import { TYPE } from '../port/type'
-import { typography } from '../../styles/typography'
-import { controls } from '../../styles/controls'
+import { lookType } from '../../styles/typography'
+import { controls, chipTextChrome } from '../../styles/controls'
 import { Door } from './parts'
 import { displayedDissent } from './dissent'
 
@@ -41,9 +40,9 @@ export const COMMITMENT_WORDS = {
   happened: 'What happened',
 } as const
 
-const H = `${typography.viewPanelHeading} m-0 text-text-header`
-const SUB = `${TYPE.meta} m-0 text-text-light`
-const BUTTON = `${controls.chipText} font-medium inline-flex items-center gap-1.5 ${controls.act}`
+const H = `${lookType.heading} m-0 text-text-header`
+const SUB = `${lookType.meta} m-0 text-text-light`
+const BUTTON = `${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1.5 ${controls.act}`
 const PRESS = 'flex w-full items-start gap-2 rounded-sm px-1 py-2.5 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
 
 type Commitment = View['collab']['commitments'][number]
@@ -51,7 +50,7 @@ type Commitment = View['collab']['commitments'][number]
 /** One labelled line of a record, drawn only when the team wrote it. */
 function Line({ label, text, testId }: { label: string; text: string | null | undefined; testId: string }) {
   if (text == null || text === '') return null
-  return <span className={`${TYPE.meta} block whitespace-pre-wrap break-words text-text-body`} data-testid={testId}><span className="text-text-light">{label}: </span>{text}</span>
+  return <span className={`${lookType.meta} block whitespace-pre-wrap break-words text-text-body`} data-testid={testId}><span className="text-text-light">{label}: </span>{text}</span>
 }
 
 function Recorded({ k, view }: { k: Commitment; view: View }) {
@@ -68,13 +67,13 @@ function Recorded({ k, view }: { k: Commitment; view: View }) {
     <li className="flex items-start gap-2 px-1" data-commitment={k.id}>
       <OkIcon id="commit-action" size={14} className="mt-0.5" decorative />
       <span className="min-w-0 flex-1 space-y-0.5">
-        <span className={`${TYPE.body} block whitespace-pre-wrap break-words text-text-header`}>{k.action}</span>
-        {k.option == null ? null : <span className={`${TYPE.meta} block break-words text-text-light`} data-commitment-option={k.id}>{k.option.heading}</span>}
+        <span className={`${lookType.body} block whitespace-pre-wrap break-words text-text-header`}>{k.action}</span>
+        {k.option == null ? null : <span className={`${lookType.meta} block break-words text-text-light`} data-commitment-option={k.id}>{k.option.heading}</span>}
         <Line label={COMMITMENT_WORDS.owner} text={k.owner} testId={`reasoning-commitment-owner-${k.id}`} />
         <Line label={COMMITMENT_WORDS.expect} text={k.expect} testId={`reasoning-commitment-expect-${k.id}`} />
         <Line label={COMMITMENT_WORDS.reconsider} text={k.reconsider} testId={`reasoning-commitment-reconsider-${k.id}`} />
         {kept.map((t, i) => <Line key={i} label={COMMITMENT_WORDS.keeps} text={t} testId={`reasoning-commitment-keep-${k.id}-${i}`} />)}
-        {k.trigger == null || k.trigger.text === '' ? null : <span className={`${TYPE.meta} block break-words text-text-body`} data-testid={`reasoning-commitment-trigger-${k.id}`}>{k.trigger.text}</span>}
+        {k.trigger == null || k.trigger.text === '' ? null : <span className={`${lookType.meta} block break-words text-text-body`} data-testid={`reasoning-commitment-trigger-${k.id}`}>{k.trigger.text}</span>}
         <Line label={COMMITMENT_WORDS.review} text={k.review_on} testId={`reasoning-commitment-review-${k.id}`} />
         {last === undefined ? null : <Line label={COMMITMENT_WORDS.happened} text={last.happened} testId={`reasoning-commitment-happened-${k.id}`} />}
       </span>
@@ -107,7 +106,7 @@ export function TowardsCommitment({ view }: { view: View }) {
           <p className={SUB}>{differences.heading}</p>
           <ul className="m-0 list-none space-y-3 p-0">
             {differ.map(({ key, card, d }) => (
-              <li key={key} className={`${TYPE.body} space-y-1 px-1`} data-difference={key}>
+              <li key={key} className={`${lookType.body} space-y-1 px-1`} data-difference={key}>
                 {card === null
                   // A link or a factor one member thinks is missing: core's sentence for what the difference does, nothing to press.
                   ? <p className="m-0 break-words text-text-body" data-testid="reasoning-difference-status">{d!.label === '' ? null : <span className="text-text-header">{d!.label}: </span>}{d!.status_text}</p>
@@ -130,7 +129,7 @@ export function TowardsCommitment({ view }: { view: View }) {
           {dissent.length === 0 ? null : <ul className="m-0 list-none divide-y divide-panel-border p-0" data-testid="reasoning-commitment-dissent">
             {dissent.map((d) => (
               <li key={d.id} data-dissent={d.id}>
-                <button type="button" className={`${PRESS} ${TYPE.body} text-text-body`} onClick={() => pressCard(d.id)}>
+                <button type="button" className={`${PRESS} ${lookType.body} text-text-body`} onClick={() => pressCard(d.id)}>
                   <OkIcon id="challenged" size={14} className="mt-0.5" decorative />
                   <span className="min-w-0 flex-1 break-words">{d.holder === '' ? null : <span className="text-text-header">{d.holder}: </span>}{d.confirmed?.words ?? d.position}</span>
                 </button>

@@ -301,7 +301,7 @@ function isViewChild(node) {
 }
 
 /** Collect the lane's syntax-sensitive rules in a single traversal. Each hit has a source offset. */
-export function scanLaneSource(file, text) {
+export function scanLaneSource(file, text, legacyTypographyAt = () => true) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const hits = {}
   const addAtLine = (rule, token, line) => {
@@ -369,8 +369,8 @@ export function scanLaneSource(file, text) {
         ts.isIdentifier(node.expression) && node.expression.text === 'typography') {
       const name = ts.isPropertyAccessExpression(node) ? node.name.text
         : ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : undefined
-      const resolved = typography.get(name)
-      if (resolved && (FLAGGED_SIZES.has(resolved.size) || FLAGGED_WEIGHTS.has(resolved.weight))) {
+      const resolved = name === 'lookType' ? undefined : typography.get(name)
+      if (resolved && legacyTypographyAt(node.getStart(source)) && (FLAGGED_SIZES.has(resolved.size) || FLAGGED_WEIGHTS.has(resolved.weight))) {
         add('v12-typography-token', node, `typography.${name} (${resolved.size ?? 'inherited'}px/${resolved.weight})`)
       }
     }

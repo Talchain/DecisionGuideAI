@@ -1,10 +1,11 @@
+import { lookType } from '../../../styles/typography'
 /**
  * "About <card title> on the canvas" under an Olumi reply (V12 Main): a visible name for the card the reply points at, which until now was only a
  * ring on the canvas. The cards are core's own pointers (`answer.next.at`, else `answer.next.about`), the title is that card's heading in the View,
  * and a press focuses and selects the card on the canvas (the same focus channel the Reasoning tab uses). A pointer to a record the canvas does not
  * draw names nothing, and a reply with no pointer draws no chip. "About" and "on the canvas" are the board's fixed chrome.
  */
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 import { OkIcon } from '../../look/icons'
 import { useAnchoredTip } from '../../look/Tip'
 import { focusNodeById } from '../../../canvas/utils/focusHelpers'
@@ -40,7 +41,7 @@ export function AboutChips({ cards }: { cards: readonly AboutCard[] }): JSX.Elem
       <button type="button" onClick={() => { dismiss(); focusNodeById(ids[0]!) }} onMouseEnter={() => pointRing(ids)} onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) endRing() }}
         {...handlers} onFocus={(e) => { pointRing(ids); handlers.onFocus(e) }} onBlur={() => { endRing(); handlers.onBlur() }} aria-describedby={describedBy}
         data-testid="view-about-chip" data-card={ids[0]} data-cards={ids.join(' ')}
-        className={`${controls.chipText} inline-flex items-center gap-1 text-text-light hover:bg-panel-hover hover:text-text-header focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+        className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1 text-text-light hover:bg-panel-hover hover:text-text-header focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
         <OkIcon id="on-canvas" size={14} decorative /><span aria-hidden="true">{cards.length}</span><span className="sr-only">{aboutCountWords(cards.length)}</span>
       </button>
       {tip}

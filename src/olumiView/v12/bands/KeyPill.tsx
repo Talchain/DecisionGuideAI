@@ -13,7 +13,7 @@ import { useViewStore } from '../../store'
 import { linkRole } from '../contract'
 import { firstDraft as firstDraftOf, linkLook } from '../fields/fields'
 import { DOUBT_DASH, EFFECT_STROKES, EDGE_NEUTRAL, LINK_STYLES, linkStyle } from '../links/styles'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { OlumiMark } from '../cards/marks'
 
 // The key's line samples are the canvas's own line styles (links/styles.ts), so the key can never say what the lines do not.
@@ -112,7 +112,7 @@ export const keyLinesOf = (model: ViewModel): { id: KeyLineId; text: string }[] 
 
 function LineSample({ id, sample, doubt = false }: { id: KeyLineId | string; sample?: Sample; doubt?: boolean }) {
   // The canvas's own small mark for a direction not settled (canvas/edges/ViewLinkEdge MARK_ID, registry `link-unknown`), never a "?" text glyph.
-  if (id === 'unsettled') return <span aria-hidden="true" data-key-sample="unsettled" className={`${typography.viewPanelMeta} grid h-4 w-4 place-items-center leading-none ok-key-unsettled`}><OkIcon id={KEY_MARK_IDS.unknown} size={14} decorative inherit /></span>
+  if (id === 'unsettled') return <span aria-hidden="true" data-key-sample="unsettled" className={`${lookType.meta} grid h-4 w-4 place-items-center ok-key-unsettled`}><OkIcon id={KEY_MARK_IDS.unknown} size={14} decorative inherit /></span>
   const s = sample ?? SAMPLES[id]!
   return (
     <svg width="12" height="16" aria-hidden="true" data-key-sample={id}>
@@ -166,7 +166,7 @@ export function KeyLines() {
   const markWords = [...new Set(drawnMarks.map(markWord))]
   const item = 'flex items-center gap-1.5'
   return (
-    <div role="group" aria-label="Key" data-testid="view-key-lines" className={`flex flex-col items-start gap-y-1.5 ${typography.viewPanelMeta} font-normal text-text-light`}>
+    <div role="group" aria-label="Key" data-testid="view-key-lines" className={`flex flex-col items-start gap-y-1.5 ${lookType.meta} text-text-light`}>
       {lines.length === 0 ? null : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-key-row="lines">
           {lines.map((l) => l.id === 'effect'

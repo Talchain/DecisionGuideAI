@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
@@ -25,7 +26,7 @@ import { LensesMenu } from '../../v12/lenses/LensesMenu'
 
 const shellClasses = ['rounded-md', 'border', 'border-panel-border', 'bg-panel', 'p-1', 'shadow-2']
 const blueClass = /(?:text|border|ring|outline|bg)-(?:info|primary)|--info-rgb|--panel-tab-active-bg/
-const selected = ['bg-panel-hover', 'ring-1', 'ring-inset', 'ring-text-header', 'text-text-header', 'font-medium']
+const selected = ['bg-panel-hover', 'ring-1', 'ring-inset', 'ring-text-header', 'text-text-header'] // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
 
 function expectNeutralFaces(surface: HTMLElement) {
   const faces = [...surface.querySelectorAll<HTMLElement>('.toolbar-face')]
@@ -91,7 +92,7 @@ describe('the compact floating toolbar recipe', () => {
       expect(surface).toHaveClass(...shellClasses)
       expectNeutralFaces(surface)
     }
-    expect(screen.getByTestId('topbar-share-core')).toHaveClass('font-medium')
+    expect(screen.getByTestId('topbar-share-core')).toHaveClass(lookType.controlCompact) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
 
     const selectedLens = screen.getByTestId('lens-bar-full')
     expect(selectedLens).toHaveAttribute('aria-checked', 'true')

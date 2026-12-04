@@ -14,9 +14,9 @@
  *   a link's kind or sign. A content switch only: no row moves.
  * Every write is the canvas editors' own (route, body, key, base rule); core's answer is the only verdict (`model/editors.tsx`).
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { ACTION_FOCUS } from '../components/results/analysisNew/panelSurfaces'
 import { MODEL_GROUP_TITLE } from '../canvas/domain/vocabulary'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
@@ -101,7 +101,7 @@ export function groupsDrawn(outline: Outline, isOpen: (id: GroupId, count: numbe
 function GroupNote({ said }: { said: Receipt | null }) {
   if (said === null) return null
   return (
-    <p role={said.tone === 'failed' ? 'alert' : 'status'} className={`${typography.viewPanelMeta} m-0 ${said.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
+    <p role={said.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} m-0 ${said.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
       data-model-saved={said.tone === 'saved' ? said.row : undefined} data-model-failed={said.tone === 'failed' ? said.row : undefined}>{said.words}</p>
   )
 }
@@ -122,10 +122,10 @@ function NotCurrent() {
   const calm = error === null || saving
   return (
     <div className="grid gap-2" data-testid="view-model-not-current">
-      <p role={calm ? 'status' : 'alert'} className={`${typography.viewPanelMeta} m-0 ${calm ? 'text-text-light' : 'text-danger'}`} data-testid="view-model-not-current-why">
+      <p role={calm ? 'status' : 'alert'} className={`${lookType.meta} m-0 ${calm ? 'text-text-light' : 'text-danger'}`} data-testid="view-model-not-current-why">
         {saving ? W?.saving : error ?? W?.reading}
       </p>
-      {unshown === null ? null : <p ref={said} tabIndex={-1} role="alert" className={`${typography.viewPanelMeta} m-0 text-danger ${ACTION_FOCUS}`} data-testid="view-model-not-current-unshown">{unshown}</p>}
+      {unshown === null ? null : <p ref={said} tabIndex={-1} role="alert" className={`${lookType.meta} m-0 text-danger ${ACTION_FOCUS}`} data-testid="view-model-not-current-unshown">{unshown}</p>}
     </div>
   )
 }
@@ -153,7 +153,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   const uid = useId()
   const listId = (id: GroupId) => `${uid}-model-group-${id}`
   const groupSaid = useModelTab((s) => (s.receipt !== null && s.receipt.row.startsWith('group:') ? s.receipt : null))
-  const heading = <h3 className={`${typography.panelHeader} m-0 text-text-header`}>{MODEL_OUTLINE_LABELS.title}</h3>
+  const heading = <h3 className={`${lookType.heading} m-0 text-text-header`}>{MODEL_OUTLINE_LABELS.title}</h3>
   if (model === null || outline === null) return (
     <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
       <NotCurrent />
@@ -181,14 +181,14 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
         <PanelField type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={MODEL_OUTLINE_LABELS.filter}
           label={MODEL_OUTLINE_LABELS.filterName} hideLabel data-testid="view-model-filter" />
         {/* R25 (Paul's finish line, no cut text): the question whole, wrapping; never two lines with the rest on hover only. */}
-        <p className={`${typography.viewPanelBody} m-0 break-words`} data-testid="view-model-question">
-          <span className={`${typography.viewPanelMeta} font-medium text-text-body`}>{MODEL_OUTLINE_LABELS.question}</span>{' '}
+        <p className={`${lookType.body} m-0 break-words`} data-testid="view-model-question">
+          <span className={`${lookType.meta} text-text-body`}>{MODEL_OUTLINE_LABELS.question}</span>{' '}
           <span className="text-text-header" data-view="model.question.text">{model.question.text}</span>
         </p>
         <HeldNotice />
         <div className="flex justify-end">
           <button type="button" data-testid="view-model-toggle-all" aria-expanded={allOpen} aria-controls={openLists.join(' ') || undefined} onClick={() => setOpened(allOpen ? new Set() : new Set(ids))}
-            className={`${controls.chipText} inline-flex items-center text-text-light underline-offset-2 hover:text-text-header hover:underline ${ACTION_FOCUS}`}>
+            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center text-text-light underline-offset-2 hover:text-text-header hover:underline ${ACTION_FOCUS}`}>
             {allOpen ? MODEL_OUTLINE_LABELS.collapse : MODEL_OUTLINE_LABELS.expand}
           </button>
         </div>
@@ -203,7 +203,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
               {g.id === 'goal' && g.question && model.aim != null ? (
                 <li>
                   <PanelRow label={
-                    <Hover words={model.aim.title} className={`${typography.viewPanelTabular} block text-text-body`} data-view="model.aim.text">{model.aim.text}</Hover>
+                    <Hover words={model.aim.title} className={`${lookType.tabular} block text-text-body`} data-view="model.aim.text">{model.aim.text}</Hover>
                   } />
                 </li>
               ) : null}
@@ -226,7 +226,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
       {/* The key to the authorship marks on screen (the crafted tab's ValueProvenanceKey: a mark nobody can read is a private code), in
           core's key words; nothing when no row carries one. Spacing, not a rule, sets it apart (DS v5 §6: no one-sided borders). */}
       {authorKey.length === 0 ? null : (
-        <p className={`${typography.viewPanelMeta} m-0 flex flex-wrap gap-x-4 text-text-light`} data-testid="view-model-key">
+        <p className={`${lookType.meta} m-0 flex flex-wrap gap-x-4 text-text-light`} data-testid="view-model-key">
           {authorKey.map((k) => <span key={k.id} data-view-key={k.id}><span aria-hidden="true">{k.glyph}</span> <span>{k.text}</span></span>)}
         </p>
       )}

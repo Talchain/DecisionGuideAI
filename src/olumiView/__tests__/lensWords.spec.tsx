@@ -54,6 +54,24 @@ describe('the lens marks say what they mark, on the mounted card (CoreCard)', ()
     expect([c.textContent, c.dataset['viewWords']]).toEqual([String(mine.n), undefined])
   })
 
+  it('preserves the complete older classes of both lens badges', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '0')
+    try {
+      const label = 'text-[length:calc(12px*var(--canvas-label-scale,1))] font-sans leading-[1.5]'
+      const item = [...restsOnOf(m).items.values()].find((entry) => !entry.olumi)!
+      show(view, 'rests_on', item.id)
+      expect(document.querySelector<HTMLElement>('[data-rests-on]')?.className)
+        .toBe(`inline-flex h-[18px] min-w-[18px] items-center justify-center self-start whitespace-nowrap rounded-full border bg-panel px-1 tabular-nums ${label} border-text-light text-text-body`)
+      cleanup()
+      const [[id]] = [...driversOf(m)]
+      show(view, 'what_changes', id!)
+      expect(document.querySelector<HTMLElement>('[data-driver-mark]')?.className)
+        .toBe(`inline-flex h-[18px] items-center self-start whitespace-nowrap rounded-sm border border-text-header bg-panel px-1.5 text-text-header ${label}`)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('What would change: the ringed figure carries core\'s label, the options\' driver words on hover. CONTRAST: off the lens, or no lens words, no label', async () => {
     const [[id, options]] = [...driversOf(m)]
     expect(id, 'precondition: core names a driver figure drawn as a card').toBeTruthy()

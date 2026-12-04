@@ -12,7 +12,7 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath, Position, useStore, type Ed
 import { linkWordsAt, type Placed } from './linkWordsPlace'
 import { railOf, railSlots, railWordsAt } from './linkRail'
 import type { ViewLink } from '../../olumiView/client'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { LaneLinkRemoveButton } from '../../olumiView/v12/edit/LaneLinkRemoveButton'
 import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
@@ -67,7 +67,7 @@ export const sameBoxes = (a: CardBox[], b: CardBox[]) =>
  * legacy one" and ReactFlowGraph (the old canvas, which still registers this type) only off it, where no View is drawn (UNVERIFIED by a render; read from source).
  * So the V12 rules below (R5 ladder and neutral lines, the lit path, the first draft) need no second look beside them.
  */
-export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected = false }: EdgeProps) {
+export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected = false, newLookType = false }: EdgeProps & { newLookType?: boolean }) {
   const { link, i } = data as ViewLinkData
   const lane = isOlumiCoreLane()
   const level = useLevel()
@@ -350,7 +350,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
       {haloProposed ? <path data-link-halo-path="proposed" d={path} className={haloAlert ? 'ok-link-halo ok-link-halo-proposed ok-link-halo-inner' : 'ok-link-halo ok-link-halo-proposed'} /> : null}
       <BaseEdge id={id} path={path} className={`ok-link-line${onPath ? ' ok-link-on-path' : ''}${dotted ? ' ok-link-dotted' : ''}${dash !== null ? ' ok-link-doubt' : ''}${reasonAlert ? ' ok-link-reason-alert' : ''}`} markerEnd={styled === null ? markerEnd ?? `url(#${arrow})` : styled.end === 'none' ? undefined : `url(#${arrow})`}
       />
-      {styled?.label != null && sizeAt !== null ? <SizeLabel i={i} x={(sourceX + sizeAt.x) / 2} y={(sourceY + sizeAt.y) / 2} text={styled.label} /> : null}
+      {styled?.label != null && sizeAt !== null ? <SizeLabel newLook={newLookType} i={i} x={(sourceX + sizeAt.x) / 2} y={(sourceY + sizeAt.y) / 2} text={styled.label} /> : null}
       {words && !hidden && placed.leaderTo ? (
         <path data-view-link-leader={`links.${i}`} d={`M ${x},${y} L ${placed.leaderTo.x},${placed.leaderTo.y}`} className="ok-link-leader" />
       ) : null}
@@ -359,7 +359,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
         // never cuts them (DL 4 Nov, R3: "…week" clipped under a card); the line itself stays under the cards. They sit at the nearest point
         // along the path clear of every card and the chips on its rail (R5 item 3; TM-04 gate), so they never cover a card's or a chip's text.
         <EdgeLabelRenderer>
-          <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${typography.viewLabel} flex flex-col items-center rounded px-1 font-normal text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`}>
+          <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${newLookType ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex flex-col items-center rounded px-1${newLookType ? '' : /* @look-type-older */ ' font-normal'} text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`}>
             {!markShown || mark === null ? null : (
               <span ref={markEl} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless === null ? undefined : `links.${i}`} className="ok-link-mark inline-flex">
                 {/* The registry draws the glyph; the hover is the link's one Tip (the `<g>`'s handlers), so this icon carries none of its own. */}

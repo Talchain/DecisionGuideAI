@@ -13,7 +13,7 @@ import { useUIStore } from '../../../../stores/uiStore'
 import { ViewChat, useViewChat } from '../../../ViewChat'
 import { floorOf, leadOf } from '../../../early'
 import { FULL_ANSWER, ReplyLead } from '../ReplyLead'
-import { typography } from '../../../../styles/typography'
+import { lookType } from '../../../../styles/typography'
 
 it('opens the full answer by its button and keeps the fold and body hooks', () => {
   const { getByTestId } = render(
@@ -81,7 +81,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     const opening = turn.querySelector('[data-view$=".answer.lead.opening"]')
     expect(opening).toBeVisible()
     expect(opening).toHaveTextContent(LEAD.opening)
-    expect(opening).toHaveClass(...typography.viewPanelHeadline.split(' '))
+    expect(opening).toHaveClass(...lookType.body.split(' ')) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect([...q(turn, 'view-reply-lead-points')!.children].map((item) => item.textContent)).toEqual(LEAD.points)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(body).not.toBeVisible()

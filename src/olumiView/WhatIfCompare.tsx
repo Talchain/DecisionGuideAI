@@ -3,7 +3,7 @@
  * `Row`. The What if lens's key card (ViewWhatIfKey.tsx).
  */
 import { Hover } from './look/Hover'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { WHAT_IF_COPY } from '../canvas/artefacts/whatIfCopy'
 import type { ViewModel } from './client'
 import { optionCards } from './layout'
@@ -18,13 +18,13 @@ export function Compare({ model, shown }: { model: ViewModel; shown: NonNullable
   if (v.blocked !== null) return <p data-testid="view-whatif-key-blocked">{v.blocked}</p>
   return (
     <div className="space-y-4" data-testid="view-whatif-key-compare">
-      {v.moved || v.why_not === null ? null : <p className={typography.viewPanelMeta} data-view="whatif.why_not">{v.why_not}</p>}
+      {v.moved || v.why_not === null ? null : <p className={lookType.meta} data-view="whatif.why_not">{v.why_not}</p>}
       {v.most_likely === null ? null : <Hover as="p" words={v.most_likely.title} data-view="whatif.most_likely.text">{v.most_likely.text}</Hover>}
       {optionCards(model).map((card) => {
         const rows = tried.get(card.id)
         return rows === undefined ? null : (
           <div key={card.id} className="space-y-2" data-whatif-key-option={card.id}>
-            <p className={`${typography.panelHeader} text-text-header`}>{card.heading}</p>
+            <p className={`${lookType.heading} text-text-header`}>{card.heading}</p>
             <div className="flex gap-2"><span className="shrink-0 whitespace-nowrap text-text-light">{WHAT_IF_COPY.saved}: </span><div className="space-y-3">{card.rows.map((row, i) => <Row key={i} card={card} row={row} i={i} />)}</div></div>
             <div className="flex gap-2"><span className="shrink-0 whitespace-nowrap text-text-light">{WHAT_IF_COPY.whatIf}: </span><div className="space-y-3">{rows.map((row, i) => <Row key={i} card={{ ...card, id: `whatif.${card.id}` }} row={row} i={i} />)}</div></div>
             {/* SCI-13: core's size line for each aim beside the what-if's chance rows, verbatim (ViewChances WhatIfSizeLines). */}

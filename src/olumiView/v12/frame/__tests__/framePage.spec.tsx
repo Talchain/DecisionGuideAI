@@ -1,3 +1,4 @@
+import { lookType } from '../../../../styles/typography'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -82,7 +83,7 @@ describe('the Frame page', () => {
     page(v, onClose)
     expect(screen.getByTestId('frame-question')).toHaveTextContent(v.model!.question.text)
     expect(screen.getByTestId('frame-question')).toHaveAttribute('data-view', 'model.question.text')
-    expect(screen.getByTestId('frame-question')).toHaveClass('text-lg')
+    expect(screen.getByTestId('frame-question')).toHaveClass(lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(screen.getByTestId('frame-card-aim_mine')).toHaveTextContent(mine.heading)
     expect(screen.getByTestId('frame-card-lim_cap')).toHaveTextContent(limit.heading)
     expect(screen.getByTestId('frame-route-opt_a')).toHaveTextContent(route.heading)

@@ -1,3 +1,4 @@
+import { isOlumiCoreLane } from '../olumiCore/lane'
 /**
  * V11: the revealed views and the team's evidence drawn on the card they are about (./reveal.ts says where and which). With core's
  * `collab.marks`, each mark is a chip on the card's rail below it, in core's own short words ("Priya and Tom differ", "Only Maya raised it",
@@ -5,14 +6,14 @@
  * card's marks row. Selecting either opens it in the dock (the Team tab). Every word is core's, whole (N3): each mark's hover and name, each
  * figure's and each piece of evidence's own, never composed here.
  */
-import { controls } from '../styles/controls'
+import { controls, chipTextChrome, chipIconChrome } from '../styles/controls'
 import type { CSSProperties } from 'react'
 import { HoverButton } from './look/Hover'
 import { SELECTED_RING } from '../styles/selected'
 import { OkIcon } from './look/icons'
 import { useUIStore } from '../stores/uiStore'
 import { useCanvasStore } from '../canvas/store'
-import { typography } from '../styles/typography'
+import { typography, lookType } from '../styles/typography'
 import { useViewStore } from './store'
 import { CARD_WIDTH, cardLinkMarksOf, evidenceOffChips, unmarkedDiffers } from './layout'
 import { noteLanded } from './revealReturn'
@@ -70,7 +71,7 @@ export function CardEvidenceMarks({ card }: { card: string }): JSX.Element | nul
         return (
           <HoverButton key={e.id} type="button" aria-pressed={on} aria-label={e.mark_label} words={e.mark_title} data-node-tooltip="true" data-evidence-mark={e.id}
             onClick={(ev) => { ev.stopPropagation(); openEvidence(e.id) }}
-            className={`${controls.chipIcon} pointer-events-auto inline-grid cursor-pointer place-items-center border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header ${on ? `border-text-header ${SELECTED_RING}` : 'border-panel-border'}`}>
+            className={`${isOlumiCoreLane() ? `${chipIconChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipIcon} pointer-events-auto inline-grid cursor-pointer place-items-center border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header ${on ? `border-text-header ${SELECTED_RING}` : 'border-panel-border'}`}>
             <OkIcon id="brief" size={14} decorative inherit />
           </HoverButton>
         )
@@ -119,7 +120,7 @@ export function CardViewInitials({ card }: { card: string }): JSX.Element | null
         return (
           <HoverButton key={`${m.view}`} type="button" aria-pressed={on} aria-label={words} words={words} data-node-tooltip="true" data-reveal-initial={m.view} data-reveal-status={m.status ?? undefined}
             onClick={(e) => { e.stopPropagation(); openView(m.view) }}
-            className={`${controls.chipIcon} pointer-events-auto inline-grid cursor-pointer place-items-center border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header ${on ? `border-text-header ${SELECTED_RING}` : 'border-panel-border'}`}>
+            className={`${isOlumiCoreLane() ? `${chipIconChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipIcon} pointer-events-auto inline-grid cursor-pointer place-items-center border bg-canvas text-text-body transition-colors duration-fast hover:border-text-header ${on ? `border-text-header ${SELECTED_RING}` : 'border-panel-border'}`}>
             {initial(m.by)}
           </HoverButton>
         )
@@ -157,7 +158,7 @@ export function CardViewChips({ card }: { card: string }): JSX.Element | null {
         <HoverButton key={chip.key} type="button" aria-pressed={on} aria-label={chip.label} words={chip.title} data-node-tooltip="true" data-reveal-card-chip={card} data-reveal-kind={chip.kind}
           data-reveal-chip={chip.kind === 'evidence' ? undefined : chip.views[0]} data-reveal-evidence-chip={chip.kind === 'evidence' ? chip.evidence[0] : undefined}
           onClick={(e) => { e.stopPropagation(); if (chip.kind === 'evidence') openEvidence(chip.evidence[0]!, card, chip.key); else openView(chip.views[0]!, card, chip.key) }}
-          className={`${controls.chipText} pointer-events-auto inline-flex min-w-0 cursor-pointer items-center gap-1.5 border border-panel-border bg-panel text-left ${i === 0 ? 'flex-1 ' : 'flex-none '} text-text-header shadow-1 transition-shadow duration-fast hover:shadow-2 ${on ? 'shadow-2' : ''}`}>
+          className={`${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText} pointer-events-auto inline-flex min-w-0 cursor-pointer items-center gap-1.5 border border-panel-border bg-panel text-left ${i === 0 ? 'flex-1 ' : 'flex-none '} text-text-header shadow-1 transition-shadow duration-fast hover:shadow-2 ${on ? 'shadow-2' : ''}`}>
           {chip.kind === 'disagreement' && chip.people.length >= 2
             ? <DriverDifferMark people={chip.people} evidence={chip.evidence.length > 0} />
             : <People people={chip.people} />}
@@ -184,5 +185,5 @@ export function OptionMarkLine({ card }: { card: string }): JSX.Element | null {
   if (open.card === null) return null
   const text = openChipOf(revealOf(view), open)?.options.find((o) => o.option === card)?.text ?? null
   if (text === null) return null
-  return <p className={`${typography.viewLabel} mt-1 font-medium text-text-header`} data-reveal-option-line={card}>{text}</p>
+  return <p className={`${isOlumiCoreLane() ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} mt-1 ${isOlumiCoreLane() ? '' : /* @look-type-older */ 'font-medium '}text-text-header`} data-reveal-option-line={card}>{text}</p>
 }

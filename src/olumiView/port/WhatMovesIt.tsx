@@ -15,8 +15,7 @@ import { GlyphMark, Hover } from '../look/Hover'
 import { useViewStore } from '../store'
 import { TipPoint } from '../v12/scale/TipPoint'
 import { cardOf, findOutOf, leadChangeOf, aimSilentsOf } from './pick'
-import { TYPE } from './type'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 
 /** Fixed chrome, used only where core sends no lens words. */
 export const MOVES_FALLBACK = 'What would change it'
@@ -37,13 +36,13 @@ export function FindOutRanking({ run, only, edit }: { run: ViewRun | null; only:
   if (aims.length === 0) return null
   return (
     <div className="space-y-1" data-testid="port-find-out">
-      {run?.find_out_heading == null || run.find_out_heading === '' ? null : <p className={`${TYPE.meta} m-0 text-text-light`} data-view="run.find_out_heading">{run.find_out_heading}</p>}
+      {run?.find_out_heading == null || run.find_out_heading === '' ? null : <p className={`${lookType.meta} m-0 text-text-light`} data-view="run.find_out_heading">{run.find_out_heading}</p>}
       {aims.map(({ aim, a }) => (
         <div key={aim.aim} className="ok-an-aim" data-find-out-aim={aim.aim}>
           <RankingScope aim={aim} a={a} />
           <ul className="m-0 list-none space-y-1 p-0">
             {aim.figures.map((f, k) => only !== null && !only.includes(f.whose) ? null : (
-              <li key={f.id} className={`${TYPE.meta} text-text-body`} data-find-out-figure={f.id} data-view-fact={f.fact}>
+              <li key={f.id} className={`${lookType.meta} text-text-body`} data-find-out-figure={f.id} data-view-fact={f.fact}>
                 <span>
                   {f.mark == null ? null : <><GlyphMark mark={f.mark} className="text-info" view={`run.find_out.${a}.figures.${k}.mark.glyph`} /> </>}
                   <span data-view={`run.find_out.${a}.figures.${k}.line`}>{f.line}</span>
@@ -73,24 +72,24 @@ export function WhatMovesIt({ model }: { model: ViewModel }) {
   const leadCard = lead === null ? null : cardOf(model, lead.figure)
   return (
     <section className="space-y-2" data-testid="analysis-what-moves" aria-label={words?.label.what_changes ?? MOVES_FALLBACK}>
-      <Hover as="h3" words={words?.hint.what_changes} className={`${typography.viewPanelHeading} m-0 text-text-header`} {...(words === null ? {} : { 'data-view-words': 'lens_words.label.what_changes' })}>
+      <Hover as="h3" words={words?.hint.what_changes} className={`${lookType.heading} m-0 text-text-header`} {...(words === null ? {} : { 'data-view-words': 'lens_words.label.what_changes' })}>
         {words?.label.what_changes ?? MOVES_FALLBACK}
       </Hover>
       {lead === null ? null : (
-        <p className={`${TYPE.meta} m-0 flex items-start gap-2 text-text-body`} data-testid="analysis-lead-change" data-lead-change={lead.kind}>
+        <p className={`${lookType.meta} m-0 flex items-start gap-2 text-text-body`} data-testid="analysis-lead-change" data-lead-change={lead.kind}>
           <Hover words={lead.hover} className="min-w-0 flex-1" data-view={lead.at}>{lead.line}</Hover>
           {leadCard?.figure?.edit == null ? null : <FigureEdit id={leadCard.id} edit={leadCard.figure.edit} place="analysis-lead" glyph words={false} primary="try" label={`Try a figure for ${leadCard.heading}`} />}
         </p>
       )}
       {leadTipping === undefined ? null : <TipPoint tipping={leadTipping} card={leadCard} />}
       {silents.map((x) => (
-        <p key={x.at} className={`${TYPE.meta} m-0 text-text-body`} data-testid="analysis-aim-silent" data-silent-aim={x.aim}><Hover words={x.hover} data-view={x.at}>{x.line}</Hover></p>
+        <p key={x.at} className={`${lookType.meta} m-0 text-text-body`} data-testid="analysis-aim-silent" data-silent-aim={x.aim}><Hover words={x.hover} data-view={x.at}>{x.line}</Hover></p>
       ))}
       <FindOutRanking run={run} only={null} edit />
       {worth.length === 0 ? null : (
         <ul className="m-0 list-none space-y-1 p-0" data-testid="view-run-worth">
           {worth.map(({ line: l, i }) => (
-            <li key={l.id} className={`${TYPE.meta} text-text-body`} data-view-fact={l.id}>
+            <li key={l.id} className={`${lookType.meta} text-text-body`} data-view-fact={l.id}>
               {l.olumi === null ? null : <><GlyphMark mark={l.olumi} className="text-info" view={`run.science.${i}.olumi.glyph`} /> </>}
               <span data-view={`run.science.${i}.line`}>{l.line}</span>
               {l.hover === '' ? null : <span className="ok-an-detail ok-an-detail-lines" data-view={`run.science.${i}.hover`}>{l.hover}</span>}

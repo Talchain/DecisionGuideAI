@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useViewStore } from '../../store'
 import { OkIcon } from '../../look/icons'
-import { TOOLBAR_LABEL } from '../../look/toolbar'
+import { LOOK_TOOLBAR_LABEL } from '../../look/toolbar'
 import { useOverview } from '../../strategy/overview/useOverview'
 import { useCompare } from '../views/useCompare'
 import { useDockInset } from '../bands/KeyPill'
@@ -32,7 +32,7 @@ export function FrameOpener(): JSX.Element | null {
         })
         currentTarget.ownerDocument.querySelector<HTMLElement>('[data-testid="frame-stage"] [data-testid="frame-question"]')?.focus({ preventScroll: true })
       }}
-      className={TOOLBAR_LABEL}>
+      className={LOOK_TOOLBAR_LABEL}>
       <OkIcon id="goal" size={14} decorative inherit />{FRAME_WORDS.question}
     </button>
   )

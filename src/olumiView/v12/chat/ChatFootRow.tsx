@@ -1,7 +1,7 @@
 /** Supporting material stays out of the conversation: one quiet row, one bounded panel opened by a press. */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { focusDockedOlumi } from '../../../canvas/conversation/dockedOlumiFocus'
-import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import { HoverButton } from '../../look/Hover'
 import { OkIcon, type IconId } from '../../look/icons'
 import { VIEW_NOTE_SLOT } from '../../note'
@@ -118,7 +118,7 @@ export function ChatFootRow({ sources, trailing, ask, onAskOpened }: {
           const numeral = source.numeral ?? (labelOnly ? null : source.count)
           return <HoverButton key={source.id} type="button" words={label} aria-label={label}
             aria-expanded={open === source.id} aria-controls={open === source.id ? panelId : undefined}
-            className={`${VIEW_CHIP_CLASS} shrink-0`} data-testid={`view-chat-foot-${source.id}`} data-foot-chip={source.id} data-view={source.labelView}
+            className={`${LOOK_CHIP_CLASS} shrink-0`} data-testid={`view-chat-foot-${source.id}`} data-foot-chip={source.id} data-view={source.labelView}
             onClick={() => { if (open === source.id) close(); else setOpen(source.id) }}>
             <OkIcon id={source.icon} size={14} decorative />
             {numeral === null ? null : <span>{numeral}</span>}

@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /**
  * B2, the UI half: Olumi's reading of the round, at the top of "Where you differ" (contract: olumiCore/team/roundRead.ts).
  *
@@ -65,7 +66,7 @@ export function RoundRead({ sid, view, headings, onWrote }: { sid: string; view:
       <p className={`${META} flex items-start gap-1.5`} data-testid="round-read-provisional">
         <span className="mt-0.5 flex-none"><OkIcon id="olumi-mark" size={14} decorative /></span><span className="min-w-0 break-words">{read.provisional_text}</span>
       </p>
-      <p className={`${BODY} break-words font-medium text-text-header`} data-testid="round-read-lead">{read.lead}</p>
+      <p className={`${lookType.heading} break-words text-text-header`} data-testid="round-read-lead">{read.lead}</p>
       <ol className="m-0 grid list-none gap-3 p-0">
         {read.cruxes.map((c) => (
           <li key={c.id} className="grid gap-2" data-round-crux={c.id} data-crux-kind={c.kind}>
@@ -84,7 +85,7 @@ export function RoundRead({ sid, view, headings, onWrote }: { sid: string; view:
               const at = `round-${c.id}-${d.record}${d.goal ? `-${d.goal}` : ''}`
               return (
                 <div key={`${d.record}|${d.goal}`} className="grid gap-1.5" data-round-comparison={`${d.record}|${d.goal}`} data-difference-status={d.status}>
-                  <p className={`${BODY} break-words font-medium text-text-header`}>{d.label}{d.goal_label ? <span className="font-normal text-text-light"> · {d.goal_label}</span> : null}</p>
+                  <p className={`${lookType.heading} break-words text-text-header`}>{d.label}{d.goal_label ? <span className={`${lookType.body} text-text-light`}> · {d.goal_label}</span> : null}</p>
                   <p className={`${BODY} break-words`} data-round-status="">{d.status_text}</p>
                   {headings !== null && <ChanceBars d={d} heading={headings.options} modelHeading={headings.model} at={at} />}
                 </div>

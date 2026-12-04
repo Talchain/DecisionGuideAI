@@ -15,11 +15,11 @@
  * cue) and opens its editor where it stands; the row's press opens its detail (rename, an aim's target, links, whose it is) and puts its
  * card in front on the canvas. One editor and one detail at a time (`./state.ts`). Plain shows the model; Expert adds the science.
  */
-import { controls } from '../../styles/controls'
+import { chipTextChrome } from '../../styles/controls'
 import { canRenameCard } from '../v12/edit/renameCard'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { useId, useMemo, useState } from 'react'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
@@ -76,7 +76,7 @@ function OptionLine({ card, row, i, expert }: { card: ViewCard; row: ViewRow; i:
   if (row.kind === 'none') {
     const words = row.text ?? row.title
     return (
-      <span className={`${typography.viewPanelMeta} block text-text-light`} data-view-row={at}>
+      <span className={`${lookType.meta} block text-text-light`} data-view-row={at}>
         {/* R25 (Paul's finish line, no cut text): core's words whole, wrapping, never clamped with the rest on hover only. */}
         <Hover words={row.title === words ? undefined : row.title} data-view={row.text == null ? `${at}.title` : `${at}.text`}>{words}</Hover>
       </span>
@@ -86,8 +86,8 @@ function OptionLine({ card, row, i, expert }: { card: ViewCard; row: ViewRow; i:
     <span className="block" data-view-row={at}>
       <span className="flex items-baseline justify-between gap-3">
         {/* The line's whole sentence (core's `title`) is the hover of its aim; the marks beside the value keep their own, so no hover sits inside another. */}
-        <Hover words={row.title} className={`${typography.viewPanelMeta} min-w-0 text-text-light`} data-view={`${at}.aim`}>{row.aim}</Hover>
-        <span className={`${typography.viewPanelTabular} flex-none text-text-body`}>
+        <Hover words={row.title} className={`${lookType.meta} min-w-0 text-text-light`} data-view={`${at}.aim`}>{row.aim}</Hover>
+        <span className={`${lookType.tabular} flex-none text-text-body`}>
           {row.kind === 'chance' && row.approx !== '' ? <span data-view={`${at}.approx`}>{row.approx}</span> : null}
           <span data-view={`${at}.value`}>{row.value}</span>
           <CoreMark at={`${at}.olumi`} mark={row.olumi} />
@@ -95,8 +95,8 @@ function OptionLine({ card, row, i, expert }: { card: ViewCard; row: ViewRow; i:
           {row.kind === 'chance' && row.if_approved != null ? <CoreMark at={`${at}.if_approved`} mark={row.if_approved} /> : null}
         </span>
       </span>
-      {row.kind === 'chance' && row.companion != null ? <Hover words={row.companion_title ?? row.companion} className={`${typography.viewPanelMeta} block text-text-light`} data-view={`${at}.companion`}>{row.companion}</Hover> : null}
-      {expert && row.kind === 'chance' && row.timing != null ? <Hover words={row.timing_title ?? row.timing} className={`${typography.viewPanelMeta} block text-text-light`} data-view={`${at}.timing`}>{row.timing}</Hover> : null}
+      {row.kind === 'chance' && row.companion != null ? <Hover words={row.companion_title ?? row.companion} className={`${lookType.meta} block text-text-light`} data-view={`${at}.companion`}>{row.companion}</Hover> : null}
+      {expert && row.kind === 'chance' && row.timing != null ? <Hover words={row.timing_title ?? row.timing} className={`${lookType.meta} block text-text-light`} data-view={`${at}.timing`}>{row.timing}</Hover> : null}
     </span>
   )
 }
@@ -121,7 +121,7 @@ function Premises({ card, keyEntries, expert }: { card: ViewCard; keyEntries: Vi
   return (
     <div className="pb-1 pl-8 pr-2" data-model-premises={card.id}>
       <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)} data-model-premises-toggle={card.id}
-        className={`${controls.chipText} inline-flex items-center gap-1 text-text-light transition-colors hover:text-text-body ${ACTION_FOCUS}`}>
+        className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center gap-1 text-text-light transition-colors hover:text-text-body ${ACTION_FOCUS}`}>
         <FoldChevron open={open} />
         <span>{MODEL_ROW_LABELS.restsOn}</span>
         <span className="tabular-nums" data-model-premises-count={card.id}>{card.premises.length}</span>
@@ -131,7 +131,7 @@ function Premises({ card, keyEntries, expert }: { card: ViewCard; keyEntries: Vi
           {groups.map((g) => (
             <div key={g.key?.id ?? g.items[0]!.premise.glyph}>
               {g.key === null ? null : (
-                <p className={`${typography.viewPanelMeta} m-0 mb-1 text-text-light`} data-view-key={g.key.id}>
+                <p className={`${lookType.meta} m-0 mb-1 text-text-light`} data-view-key={g.key.id}>
                   <span aria-hidden="true">{g.key.glyph}</span> <span>{g.key.text}</span>
                 </p>
               )}
@@ -174,7 +174,7 @@ export function ModelCardRow({ card, number, kind, model }: {
         <span className="min-w-0 flex-1">
           {editing?.what === 'rename' ? <RenameEditor mine={editing} /> : (
             <span className="flex items-baseline gap-1.5">
-              {number === null ? null : <span className={`${typography.viewPanelMeta} flex-none tabular-nums text-text-light`} data-model-row-number={card.id}>{number}</span>}
+              {number === null ? null : <span className={`${lookType.meta} flex-none tabular-nums text-text-light`} data-model-row-number={card.id}>{number}</span>}
               <span className="min-w-0 break-words text-text-header">
                 {/* A real inline control (role=button, Enter and Space), not a <button>: a browser lays a <button> out as inline-block, so a long
                     name wrapped as one block and its number dropped to the name's last line. */}
@@ -196,31 +196,31 @@ export function ModelCardRow({ card, number, kind, model }: {
           {/* An aim's or limit's target, as its card on the canvas says it (core's `bound`, Olumi's mark where Olumi gave it). Where core
               offers an edit on the figure it reads (`./targets.ts`), the target itself opens that figure's editor. */}
           {card.bound === null ? null : target === null ? (
-            <span className={`${typography.viewPanelTabular} mt-0.5 block text-text-body`}>
+            <span className={`${lookType.tabular} mt-0.5 block text-text-body`}>
               <Hover words={card.bound.title} data-view={`${card.id}.bound.text`}>{card.bound.text}</Hover><CoreMark at={`${card.id}.bound.olumi`} mark={card.bound.olumi} />
             </span>
           ) : (
             <HoverButton words={card.bound.title} type="button" onClick={(e) => { e.stopPropagation(); editFigure(target.id) }} data-model-value-edit={card.id}
-              className={`${controls.chipText} mt-0.5 block cursor-pointer text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
+              className={`${chipTextChrome} ${lookType.controlCompact} mt-0.5 block cursor-pointer text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
               <span className="sr-only">{card.family === 'limit' ? W.changeLimit : W.changeTarget}: </span><span data-view={`${card.id}.bound.text`}>{card.bound.text}</span><CoreMark at={`${card.id}.bound.olumi`} mark={card.bound.olumi} focusable={false} /><EditCue open={open} />
             </HoverButton>
           )}
           {card.figure === null ? null : figureEdit === null ? (
-            <span className={`${typography.viewPanelTabular} mt-0.5 block break-words text-text-body`}>
+            <span className={`${lookType.tabular} mt-0.5 block break-words text-text-body`}>
               <Hover words={card.figure.title} data-view={`${card.id}.figure.text`}>{card.figure.text}</Hover><CoreMark at={`${card.id}.olumi`} mark={card.olumi} /><AuthorMark card={card} />
             </span>
           ) : (
             <HoverButton words={card.figure.title} type="button" onClick={(e) => { e.stopPropagation(); editFigure(card.id) }} data-model-value-edit={card.id}
-              className={`${controls.chipText} mt-0.5 block cursor-pointer break-words text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
+              className={`${chipTextChrome} ${lookType.controlCompact} mt-0.5 block cursor-pointer break-words text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
               <span className="sr-only">{W.changeFigure}: </span><span data-view={`${card.id}.figure.text`}>{card.figure.text}</span><CoreMark at={`${card.id}.olumi`} mark={card.olumi} focusable={false} /><AuthorMark card={card} focusable={false} /><EditCue open={open} />
             </HoverButton>
           )}
-          {reading === null ? null : <span className={`${typography.viewPanelMeta} mt-0.5 block break-words text-text-light`} data-view={`${card.id}.figure.title`}>{reading}</span>}
+          {reading === null ? null : <span className={`${lookType.meta} mt-0.5 block break-words text-text-light`} data-view={`${card.id}.figure.title`}>{reading}</span>}
           {card.rows.length === 0 ? null : (
             <span className="mt-1 block space-y-0.5">{card.rows.map((row, i) => <OptionLine key={i} card={card} row={row} i={i} expert={expert} />)}</span>
           )}
           {receipt === null ? null : (
-            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${typography.viewPanelMeta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
+            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
               data-model-saved={receipt.tone === 'saved' ? card.id : undefined} data-model-failed={receipt.tone === 'failed' ? card.id : undefined}>{receipt.words}</span>
           )}
         </span>

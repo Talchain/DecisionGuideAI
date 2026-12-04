@@ -7,7 +7,7 @@ import { ICONS } from '../look/icons'
 import type { ViewCard, ViewModel, ViewRow } from '../client'
 import { badgeFace, useBadgeChanges } from '../Badge'
 import { measureQuestionOf } from '../reasoning/answer'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { chanceForDots } from '../resultRange'
 import { ChanceDots } from './scale/ChanceDots'
 import { RangeBar } from './scale/RangeBar'
@@ -160,7 +160,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
         <Hover as="div" focusable={hasQualifier} className={`flex flex-wrap items-center ${olumiLook ? 'min-w-min ok-card-gap-chance flex-1' : 'min-w-0 basis-full gap-x-2 gap-y-1'}`}
           data-simple-face="chance" data-simple-qual={hasQualifier ? id : undefined}
           words={hasQualifier ? hoverLines(chance.head, qualifier, h.title, description) : h.title || h.text}>
-          <p className={`${typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>
+          <p className={`${olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} min-w-0 break-words text-text-header`} data-simple-chance={id}>
             {chance.head}
             {row?.olumi == null ? null : <span data-view={`${id}.row.olumi`} />}
           </p>
@@ -210,7 +210,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
           </div>
         )}
         {axisInfo === null || bands.length === 0 ? null : (
-          <div className={`${typography.viewLabel} flex justify-between ${stack} ${olumiLook ? '' : 'whitespace-nowrap'} text-text-light`} data-testid="simple-axis-ends">
+          <div className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex justify-between ${stack} ${olumiLook ? '' : 'whitespace-nowrap'} text-text-light`} data-testid="simple-axis-ends">
             <span data-testid="simple-axis-min">{axisInfo.min}</span>
             <span className={olumiLook ? 'min-w-0 break-words text-right' : undefined} data-testid="simple-axis-max">{axisInfo.max}{axisUnit === null ? '' : ` ${axisUnit}`}</span>
           </div>
@@ -239,7 +239,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
       } else {
         visual = (
           <div className={`flex min-w-0 basis-full items-center ${tight}`} data-simple-face="target" data-simple-bound-state={id}>
-            <GoalMeasureLine question={question} className={`${typography.viewLabel} ok-quiet min-w-0 flex-1 break-words`} full />
+            <GoalMeasureLine question={question} className={`${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} ok-quiet min-w-0 flex-1 break-words`} full />
             {editor}
           </div>
         )
@@ -259,7 +259,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
       const quietBound = <span className="min-w-0 break-words">{bound.text}</span>
       visual = (
         <Hover focusable={false} as="div" words={bound.title || bound.text}
-          className={bound.measured ? `${typography.viewValue} ok-tone-goal flex min-w-0 basis-full items-center ${tight}` : `ok-quiet flex min-w-0 basis-full items-center ${tight}`}
+          className={bound.measured ? `${olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} ok-tone-goal flex min-w-0 basis-full items-center ${tight}` : `ok-quiet flex min-w-0 basis-full items-center ${tight}`}
           data-simple-face="target" data-simple-bound-state={bound.measured ? undefined : id}>
           {bound.measured ? <div className="ok-pill ok-bound min-w-0">
             {target === null ? boundText : lane ? onFace(boundText, target) : <FigureEdit id={target.id} edit={target.figure!.edit ?? null} place="view-aim" opener={boundText} />}
@@ -281,14 +281,14 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     const words = card.figure?.text ?? ''
     visual = (
       <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
-        {words === '' ? null : <div className={`${FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
+        {words === '' ? null : <div className={`${olumiLook ? lookType.cardFigure : FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
         {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
       </Hover>
     )
   } else if (hasFigure) {
     const estimate = card.olumi !== null && card.author?.by !== 'olumi'
-    visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
+    visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${olumiLook ? lookType.cardFigure : FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
   } else if (card.figure != null && (!lane || shared !== null)) {
     const gap = unsizedWords(card)
     if (gap !== null) state = { shape: 'track', title: gap, marks: { 'data-simple-face': 'no-figure', 'data-unsized': id, 'data-unsized-words': id } }
@@ -366,7 +366,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
       {visual}
       {state === null ? null : (
         <Hover as="p" focusable={state.text === undefined || state.isValue === true}
-          className={state.isValue ? `${typography.viewValue} min-w-0 break-words text-text-header` : state.shape === 'track' ? 'min-w-0 basis-full' : state.shape === undefined ? `ok-quiet ok-two-lines min-w-0 ${QUIET_BASIS}` : 'inline-flex min-w-0 items-center'}
+          className={state.isValue ? `${olumiLook ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} min-w-0 break-words text-text-header` : state.shape === 'track' ? 'min-w-0 basis-full' : state.shape === undefined ? `ok-quiet ok-two-lines min-w-0 ${QUIET_BASIS}` : 'inline-flex min-w-0 items-center'}
           words={hoverLines(state.title, description)} {...state.marks}
           {...(blockerIds.length === 0 ? {} : { ...ring.pointer, ...ring.focus })}>
           {state.shape === undefined ? state.text : <FaceMark kind={state.shape} />}

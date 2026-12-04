@@ -7,7 +7,7 @@ import { useLayoutEffect, useState } from 'react'
 import { useReactFlow, useStore, useStoreApi } from '@xyflow/react'
 import { OkIcon } from './look/icons'
 import { HoverButton } from './look/Hover'
-import { TOOLBAR_RAIL_COUNTED_ICON } from './look/toolbar'
+import { LOOK_TOOLBAR_RAIL_COUNTED_ICON } from './look/toolbar'
 import { FOOT_GUTTER } from './footClear'
 import { computeFitPadding } from '../canvas/utils/computeFitPadding'
 import { paddingToInsets } from '../canvas/utils/cameraComfort'
@@ -100,7 +100,7 @@ function CueChip({ count, direction, onClick, testId }: {
   const words = `${count} more ${count === 1 ? 'card' : 'cards'} ${direction}`
   return (
     <HoverButton type="button" words={words} aria-label={words} onClick={onClick}
-      data-testid={testId} className={TOOLBAR_RAIL_COUNTED_ICON}>
+      data-testid={testId} className={LOOK_TOOLBAR_RAIL_COUNTED_ICON}>
       <OkIcon id="more-cards" variant={direction === 'below' ? undefined : 'alt'} size={14} decorative inherit />
       {count}
     </HoverButton>

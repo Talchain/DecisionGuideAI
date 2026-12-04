@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import { useMe } from '../../../olumiCore/me'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { tipOf, tipOnFocus } from '../../__tests__/tipHelpers'
 import type { View, ViewCard, ViewRow } from '../../client'
 import { CoreCard } from '../../previous/CoreCard'
@@ -73,7 +73,7 @@ describe('Issue 7 withheld reasons and card blockers', () => {
     const drawn = at(detail(view, row.aim_id!), path)
     const line = at(drawn, `${path}.title`)
     expect(line.textContent).toBe(row.title)
-    expect(line.className).toContain(typography.viewPanelMeta)
+    expect(line.className).toContain(lookType.cardLabel) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(line.classList.contains('text-text-light')).toBe(true)
     expect(drawn.textContent).not.toContain(row.text)
     expect(line.hasAttribute('tabindex')).toBe(false)

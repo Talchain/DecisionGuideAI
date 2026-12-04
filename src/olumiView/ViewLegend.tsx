@@ -6,7 +6,7 @@
  */
 import { Hover } from './look/Hover'
 import { useEffect, useRef } from 'react'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { useViewStore } from './store'
 import { cardLinks, drawnModelOf } from './layout'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
@@ -54,13 +54,13 @@ export function ViewLegend({ open, onOpenChange }: Props) {
     <div ref={wrap} className="relative w-full">
       <div role="dialog" aria-label="How to read this" data-testid="view-legend"
         className="ok-float absolute left-full ml-2 bottom-0 w-72 flex flex-col max-h-[calc(100vh-96px)] z-[1200]">
-        <div className={`${typography.viewPanelMeta} text-text-body font-medium shrink-0`}>How to read this</div>
+        <div className={`${lookType.meta} text-text-body shrink-0`}>How to read this</div>
         {/* The one key (Paul, 17 Nov): the link lines and marks the bottom-right pill used to show, then core's own key. */}
         <div className="shrink-0 border-b border-panel-border pb-2"><KeyLines /></div>
         {key?.length ? (
           <ul className="min-h-0 overflow-y-auto overscroll-contain grid grid-cols-2 gap-x-3 gap-y-1">
             {key.map((k, i) => (
-              <li key={i} className={`${typography.viewPanelBody} text-text-body flex items-baseline gap-1.5`} data-view-key={i}>
+              <li key={i} className={`${lookType.body} text-text-body flex items-baseline gap-1.5`} data-view-key={i}>
                 <span className="min-w-6 shrink-0 whitespace-nowrap text-center" aria-hidden="true" data-key-mark={KIND_MARK[k.id] === undefined ? undefined : KIND_MARK[k.id]!.kind}>
                   {KIND_MARK[k.id] === undefined ? k.glyph : <NodeShapeIndicator nodeKind={KIND_MARK[k.id]!.kind} dashedOutline={KIND_MARK[k.id]!.dashed === true} size={12} className="inline-block align-[-1px]" />}
                 </span><span>{k.text}</span>
@@ -69,7 +69,7 @@ export function ViewLegend({ open, onOpenChange }: Props) {
           </ul>
         ) : null}
         {sensitivity === null ? null : (
-          <Hover as="p" className={`${typography.viewPanelBody} text-text-body pt-2 border-t border-panel-border flex items-baseline gap-1.5`} words={sensitivity.title} data-view="run.sensitivity.text" data-view-key-rail="">
+          <Hover as="p" className={`${lookType.body} text-text-body pt-2 border-t border-panel-border flex items-baseline gap-1.5`} words={sensitivity.title} data-view="run.sensitivity.text" data-view-key-rail="">
             <span aria-hidden="true" className="relative inline-block h-2.5 w-6 shrink-0 rounded-sm border-x-[1.5px] border-[rgba(130,120,187,0.55)] bg-[rgba(130,120,187,0.18)]" />
             <span>{sensitivity.text}</span>
           </Hover>

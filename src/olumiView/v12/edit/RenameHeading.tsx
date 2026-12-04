@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { TeamApiError } from '../../../olumiCore/team/api'
 import { useWriteSending } from '../../../olumiCore/team/writes'
 import type { ViewCard } from '../../client'
@@ -68,11 +68,11 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
     }
   }
 
-  const detailType = face ? typography.viewLabel : typography.viewPanelMeta
+  const detailType = face ? lookType.cardLabel : lookType.meta
   const field = draft === undefined ? null : (
     <span className="nodrag nopan block" data-card-action="" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <input ref={input} aria-label="Name" data-testid={face ? 'face-name' : 'lane-inspector-name'} autoComplete="off" value={draft.values.label} readOnly={sending}
-        className={`w-full rounded-sm border border-field bg-panel ${face ? `ok-card-badge-inset ${typography.viewTitle}` : 'px-2 py-1'} ${FOCUS}`}
+        className={`w-full rounded-sm border border-field bg-panel ${face ? `ok-card-badge-inset ${lookType.cardTitle}` : 'px-2 py-1'} ${FOCUS}`}
         onChange={(e) => useLaneEditor.getState().update(draftKey, { values: { ...draft.values, label: e.target.value }, error: null })}
         onKeyDown={(e) => {
           e.stopPropagation()
@@ -87,8 +87,8 @@ export function RenameHeading({ card, gate, face = false, children }: { card: Vi
   )
   if (face) return <>{field ?? children}</>
   return (
-    <h2 className={`${typography.panelHeader} break-words text-text-header`} data-testid="lane-inspector-title">
-      {at.ok ? <button ref={heading} hidden={field !== null} type="button" className={`cursor-pointer rounded-sm text-left hover:underline ${FOCUS}`} onClick={(e) => startRename(card, at, false, e.currentTarget)}>{card.heading}</button> : field === null ? card.heading : null}
+    <h2 className={`${lookType.heading} break-words text-text-header`} data-testid="lane-inspector-title">
+      {at.ok ? <button ref={heading} hidden={field !== null} type="button" className={`${lookType.control} cursor-pointer rounded-sm text-left hover:underline ${FOCUS}`} onClick={(e) => startRename(card, at, false, e.currentTarget)}>{card.heading}</button> : field === null ? card.heading : null}
       {field}
     </h2>
   )

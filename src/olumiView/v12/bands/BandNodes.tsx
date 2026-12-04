@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /**
  * The node faces this lane adds to the Simple canvas: a kept idea (Olumi's corner mark, the provenance on hover), the folded inputs' group (the count,
  * opening in place) and a row's group card (D1, groups.ts: Olumi's unreviewed proposals, or the approved notes; the count, whose they are and their
@@ -21,8 +22,8 @@ import type { GroupKind } from './groups'
 
 export const VIEW_IDEA = 'viewIdea', VIEW_FOLD = 'viewFold'
 export const IDEA_H = 60, FOLD_H = 44
-/** The board's own type scale (ViewCanvas sets `--o-s` on every node, layout.ts simpleScaleOf): 12 px at the board's scale, 18 px lines, the idea's whole text and no clamp (R4, R6). */
-const BOARD_TEXT = 'box-border min-h-[var(--band-card-min-height)] text-[length:calc(12px*var(--o-s,1))] leading-[1.5] w-[var(--band-card-width)]'
+/** The board's own type scale (ViewCanvas sets `--o-s` on every node, layout.ts simpleScaleOf): 12 px at the board's scale, 16 px lines, the idea's whole text and no clamp (R4, R6). */
+const BOARD_TEXT = `box-border min-h-[var(--band-card-min-height)] ${lookType.cardLabel} w-[var(--band-card-width)]`
 /** The product's own count of notes (canvas/nodes/shared/NodeNotesMark). */
 export const notesCount = (n: number): string => `${n} ${n === 1 ? 'note' : 'notes'}`
 /** Fixed notation words: who an idea is from and who kept it. The person's name is core's. */
@@ -74,7 +75,7 @@ export function FoldCard({ id, data }: NodeProps) {
         className={`${BOARD_TEXT} flex items-center gap-1.5 rounded-md border bg-panel p-3 text-left text-text-body hover:text-text-header ${marked ? 'border-dashed border-info' : 'border-panel-border'}`}
         style={{ '--band-card-width': `${width}px`, '--band-card-min-height': `${FOLD_H}px` } as CSSProperties}>
         {proposed ? <OlumiMark words={group.words} /> : null}
-        <span className="font-medium tabular-nums text-text-header">{heading}</span>
+        <span className={`${lookType.heading} tabular-nums text-text-header`}>{heading}</span>
         {words !== undefined ? <span className="min-w-0 truncate">{words}</span> : null}
         {group.challenged > 0 ? <Hover role="img" focusable={false} data-group-challenged={group.challenged} aria-label={groupChallenged(group.challenged)} words={groupChallenged(group.challenged)} className="inline-flex flex-none"><OkIcon id="challenged" size={14} decorative className="[&>svg]:h-[calc(14px*var(--o-s,1))] [&>svg]:w-[calc(14px*var(--o-s,1))]" /></Hover> : null}
         <span className="ml-auto flex flex-none items-center gap-1" aria-hidden="true" data-group-kinds={group.kinds.join(' ')}>

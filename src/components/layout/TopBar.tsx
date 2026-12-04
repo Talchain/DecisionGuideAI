@@ -1,6 +1,6 @@
 import { Hover, HoverButton } from '../../olumiView/look/Hover'
-import { TOOLBAR_BAR, TOOLBAR_BAR_SEPARATOR, TOOLBAR_ICON, TOOLBAR_LABEL, TOOLBAR_STATUS, TOOLBAR_TITLE } from '../../olumiView/look/toolbar'
-import { typography } from '../../styles/typography'
+import { TOOLBAR_BAR, TOOLBAR_BAR_SEPARATOR, LOOK_TOOLBAR_ICON, LOOK_TOOLBAR_LABEL, LOOK_TOOLBAR_STATUS, LOOK_TOOLBAR_TITLE } from '../../olumiView/look/toolbar'
+import { lookType } from '../../styles/typography'
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
 import { registerMenu } from '../../olumiView/look/menuArbiter'
 import Tooltip from '../Tooltip'
@@ -223,7 +223,7 @@ export const TopBar = ({
       {/* Left section - logo and title */}
       <div className={lane ? 'flex min-w-0 items-center' : styles.topBarLeft}>
         <Hover as="a" href="/" words={lane ? 'Olumi home' : undefined} focusable={false}
-          className={lane ? TOOLBAR_LABEL : styles.logoLink} aria-label="Olumi home">
+          className={lane ? LOOK_TOOLBAR_LABEL : styles.logoLink} aria-label="Olumi home">
           <img src="/olumi-logo.png" alt="Olumi" className={styles.logo} />
         </Hover>
 
@@ -240,11 +240,11 @@ export const TopBar = ({
             a plain "View only" tag instead (server refuses those writes anyway). */}
         {isViewer ? (
           <>
-            <span className={lane ? `${TOOLBAR_TITLE} truncate max-w-[40vw] px-2` : "text-sm font-medium text-text-header truncate max-w-[40vw]"} data-testid="topbar-viewer-title">
+            <span className={lane ? `${LOOK_TOOLBAR_TITLE} truncate max-w-[40vw] px-2` : /* @look-type-older */ "text-sm font-medium text-text-header truncate max-w-[40vw]"} data-testid="topbar-viewer-title">
               {scenarioTitle}
             </span>
             <span
-              className={lane ? TOOLBAR_STATUS : "text-xs text-text-light px-2 py-0.5 rounded-pill border border-[rgba(38,38,38,0.16)] whitespace-nowrap"}
+              className={lane ? LOOK_TOOLBAR_STATUS : /* @look-type-older */ "text-xs text-text-light px-2 py-0.5 rounded-pill border border-[rgba(38,38,38,0.16)] whitespace-nowrap"}
               data-testid="topbar-view-only"
             >
               View only · shared with you
@@ -267,7 +267,7 @@ export const TopBar = ({
         {lane && (showVersion || hasFrameControls) && <span aria-hidden="true" className={TOOLBAR_BAR_SEPARATOR} />}
         {/* J1 step 5: the version the model is at, beside the name, in core's own words ("version 1"). */}
         {showVersion ? (
-          <span className={`${typography.viewPanelMeta} whitespace-nowrap px-2 text-text-body`} data-testid="topbar-version-pill"><span data-view="version.label">{coreVersion}</span>{coreVersionAt === null ? null : <> · <span data-view="version.at_text">{coreVersionAt}</span></>}</span>
+          <span className={`${lookType.meta} whitespace-nowrap px-2 text-text-body`} data-testid="topbar-version-pill"><span data-view="version.label">{coreVersion}</span>{coreVersionAt === null ? null : <> · <span data-view="version.at_text">{coreVersionAt}</span></>}</span>
         ) : null}
         {/* Strategy lane (7 Nov, by agreement with the UI session): the Strategy Overview's opener, beside the name; null without core's key. */}
         {lane ? <FrameOpener /> : null}
@@ -304,7 +304,7 @@ export const TopBar = ({
 
           if (saveStatus === 'saving') {
             return (
-              <span className={lane ? TOOLBAR_STATUS : styles.saveStatus} role="status" aria-live="polite">
+              <span className={lane ? LOOK_TOOLBAR_STATUS : styles.saveStatus} role="status" aria-live="polite">
                 <OkIcon id="olumi-thinking" size={14} decorative className="animate-spin" />
                 <span className="text-text-light">Saving{'\u2026'}</span>
               </span>
@@ -314,9 +314,9 @@ export const TopBar = ({
             const failed = saveStatus === 'error'
             return (
               <HoverButton type="button" words={failed ? saveError ?? 'Save failed' : undefined}
-                className={TOOLBAR_LABEL} role="status" aria-live="polite" onClick={handleClick}>
+                className={LOOK_TOOLBAR_LABEL} role="status" aria-live="polite" onClick={handleClick}>
                 <OkIcon id={failed ? 'save-failed' : 'unsaved'} size={14} decorative />
-                <span className={`${typography.viewPanelMeta} text-text-body`}>{failed ? 'Save failed' : 'Unsaved'}</span>
+                <span className={`${lookType.meta} text-text-body`}>{failed ? 'Save failed' : 'Unsaved'}</span>
               </HoverButton>
             )
           }
@@ -359,7 +359,7 @@ export const TopBar = ({
         {panelScenarioId != null && panelScenarioId !== '' && (lane ? (
           <Hover as="a" focusable={false} words="Ask your team — everyone answers privately, then compare"
             href={ownerPanelHash(panelScenarioId, selectedCardId === null ? undefined : { factorId: selectedCardId, label: null, unit: null })}
-            aria-label="Ask your team" className={TOOLBAR_LABEL} data-testid="topbar-panel-link">
+            aria-label="Ask your team" className={LOOK_TOOLBAR_LABEL} data-testid="topbar-panel-link">
             <OkIcon id="team" size={14} decorative inherit />Ask your team
           </Hover>
         ) : (
@@ -394,7 +394,7 @@ export const TopBar = ({
             was equally true of the link that carried nothing. */}
         {shareScenarioId != null && shareScenarioId !== '' && (lane ? (
           <HoverButton type="button" onClick={onShare} words="Copy a link to this scenario's summary — anyone with the link can open it"
-            aria-label="Copy link to summary" className={TOOLBAR_ICON} data-testid="topbar-share">
+            aria-label="Copy link to summary" className={LOOK_TOOLBAR_ICON} data-testid="topbar-share">
             <OkIcon id="share" size={14} decorative inherit />
           </HoverButton>
         ) : (
@@ -417,7 +417,7 @@ export const TopBar = ({
             scenario id before its access lands. The server enforces ownership too. */}
         {isConfirmedOwner && shareScenarioId != null && shareScenarioId !== '' && (lane ? (
           <HoverButton type="button" onClick={() => setInviteOpen(true)} words="Invite a colleague to view this scenario"
-            aria-label="Invite a colleague to view this scenario" className={TOOLBAR_ICON} data-testid="topbar-invite">
+            aria-label="Invite a colleague to view this scenario" className={LOOK_TOOLBAR_ICON} data-testid="topbar-invite">
             <OkIcon id="invite" size={14} decorative inherit />
           </HoverButton>
         ) : (
@@ -454,7 +454,7 @@ export const TopBar = ({
         {/* Versions are owner-only on CEE (list, save, restore): hidden for a viewer. */}
         {/* On the olumi-core lane the panel lists core's own versions, one per approval (src/olumiCore/versions.tsx). */}
         {!isViewer && coreLaneShowsSurface('versions') && (lane ? (
-          <VersionsTrigger variant="icon" className={TOOLBAR_ICON} words="Version history" data-testid="topbar-versions-trigger" />
+          <VersionsTrigger variant="icon" className={LOOK_TOOLBAR_ICON} words="Version history" data-testid="topbar-versions-trigger" />
         ) : (
           <Tooltip content="Version history">
             <VersionsTrigger variant="icon" className={styles.iconButton} data-testid="topbar-versions-trigger" />
@@ -465,7 +465,7 @@ export const TopBar = ({
             nothing for a scenario CEE cannot read). */}
         {/* On the olumi-core lane the Summary is core's (src/olumiView/ViewSummary.tsx): one saved version, to read, download or print. */}
         {coreLaneShowsSurface('summary') && (lane ? (
-          <ViewSummaryTrigger className={TOOLBAR_ICON} tooltip="Summary: the question, each option's chance, assumptions, evidence and commitments, to read, download or print" />
+          <ViewSummaryTrigger className={LOOK_TOOLBAR_ICON} tooltip="Summary: the question, each option's chance, assumptions, evidence and commitments, to read, download or print" />
         ) : (
           <Tooltip content="Summary: the saved model and its latest Run, to print or share">
             <DecisionBriefTrigger className={styles.iconButton} />
@@ -494,7 +494,7 @@ export const TopBar = ({
         {/* J1 step 5: Share on the olumi-core lane is inviting someone into this scenario, which the Team tab does ("Invite a colleague"): it
             opens there. No link is claimed, so nothing appears to work that does not (29 Aug rule above). */}
         {lane && coreVersion !== null && !isViewer ? (
-          <HoverButton type="button" words="Share" className={tight >= TIGHT_STEPS.share ? TOOLBAR_ICON : `${TOOLBAR_LABEL} font-medium`} data-testid="topbar-share-core" aria-label="Share" onClick={() => useUIStore.getState().forceActivateOutputTab('team')}>
+          <HoverButton type="button" words="Share" className={tight >= TIGHT_STEPS.share ? LOOK_TOOLBAR_ICON : LOOK_TOOLBAR_LABEL} data-testid="topbar-share-core" aria-label="Share" onClick={() => useUIStore.getState().forceActivateOutputTab('team')}>
             <OkIcon id="share" size={14} decorative inherit />
             {tight >= TIGHT_STEPS.share ? null : <span>Share</span>}
           </HoverButton>

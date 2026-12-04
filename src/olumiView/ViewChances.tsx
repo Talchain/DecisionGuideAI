@@ -8,7 +8,7 @@
  * value by identity (design §3).
  */
 import { PanelSection } from './ds/panel'
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { earlierResultsOf } from './v12/contract'
 import { Fragment, type ReactNode } from 'react'
 import { FigureEdit } from './FigureEdit'
@@ -19,7 +19,7 @@ import { MoveTap, Words } from './ViewChat'
 import { useViewStore } from './store'
 import { clearWhatIf, useWhatIf, type WhatIfVariant } from './whatif'
 import { InfoIcon } from './ds/icons'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import type { OutputTab } from '../stores/uiStore'
 import { mostLikelyBasisOf } from './standin'
 import { WhatIfAxis, WhatIfBars } from './port/WhatIfBars'
@@ -42,23 +42,23 @@ export function Row({ card, row, i }: { card: ViewCard; row: ViewRow; i: number 
         <div className="flex flex-wrap items-baseline gap-x-2" data-view-row={at}>
           <Hover words={row.title} data-view={`${at}.aim`}>{row.aim}</Hover>
           {/* Each mark follows the value's last word after a no-break space, so it wraps with that word, never alone (R5). */}
-          <span className={typography.viewPanelTabular}>{row.approx === '' ? null : <span data-view={`${at}.approx`}>{row.approx}</span>}<span data-view={`${at}.value`}>{row.value}</span>
+          <span className={lookType.tabular}>{row.approx === '' ? null : <span data-view={`${at}.approx`}>{row.approx}</span>}<span data-view={`${at}.value`}>{row.value}</span>
             {row.olumi === null ? null : <>{NBSP}<Mark at={`${at}.olumi`} mark={row.olumi} /></>}
             {row.likely === null ? null : <>{NBSP}<Mark at={`${at}.likely`} mark={row.likely} /></>}
             {/* R5 core's own mark where a pending proposal moves this value ("if approved; now …"), verbatim; none on a core before R5. */}
             {row.if_approved == null ? null : <>{NBSP}<Mark at={`${at}.if_approved`} mark={row.if_approved} /></>}
           </span>
           {/* R18 fix 1: core's short companion ("about 50% without Olumi's suggested risk"), muted, its full sentence on hover; null otherwise. */}
-          {row.companion == null ? null : <Hover words={row.companion_title ?? row.companion} className={`${typography.viewPanelMeta} basis-full`} data-view={`${at}.companion`}>{row.companion}</Hover>}
+          {row.companion == null ? null : <Hover words={row.companion_title ?? row.companion} className={`${lookType.meta} basis-full`} data-view={`${at}.companion`}>{row.companion}</Hover>}
           {/* R19: core's timing line, the same muted second line beside the companion; its whole sentence on hover; null unless material. */}
-          {row.timing == null ? null : <Hover words={row.timing_title ?? row.timing} className={`${typography.viewPanelMeta} basis-full`} data-view={`${at}.timing`}>{row.timing}</Hover>}
+          {row.timing == null ? null : <Hover words={row.timing_title ?? row.timing} className={`${lookType.meta} basis-full`} data-view={`${at}.timing`}>{row.timing}</Hover>}
         </div>
       )
     case 'limit':
       return (
         <div className="flex flex-wrap items-baseline gap-x-2" data-view-row={at}>
           <Hover words={row.title} data-view={`${at}.aim`}>{row.aim}</Hover>
-          <span className={typography.viewPanelTabular}><span data-view={`${at}.value`}>{row.value}</span>{row.olumi === null ? null : <>{NBSP}<Mark at={`${at}.olumi`} mark={row.olumi} /></>}</span>
+          <span className={lookType.tabular}><span data-view={`${at}.value`}>{row.value}</span>{row.olumi === null ? null : <>{NBSP}<Mark at={`${at}.olumi`} mark={row.olumi} /></>}</span>
         </div>
       )
     case 'none':
@@ -67,7 +67,7 @@ export function Row({ card, row, i }: { card: ViewCard; row: ViewRow; i: number 
         ? <div data-view-row={at}><span data-view={`${at}.title`}>{row.title}</span></div>
         : <div data-view-row={at}><Hover words={row.title} data-view={`${at}.text`}>{row.text}</Hover>
           {/* core's question for the figure it waits on, readable in the row, not only on hover (DL 11 Nov) */}
-          {row.question == null || row.question === '' ? null : <span className={`${typography.viewPanelMeta} block`} data-view={`${at}.question`}>{row.question}</span>}</div>
+          {row.question == null || row.question === '' ? null : <span className={`${lookType.meta} block`} data-view={`${at}.question`}>{row.question}</span>}</div>
   }
 }
 
@@ -89,7 +89,7 @@ export function WhatIfSizeLines({ variant, option }: { variant: WhatIfVariant; o
   const lines = sizeLinesOf(variant.size, option)
   return lines.length === 0 ? null : (
     <div className="space-y-1 pt-0.5" data-whatif-size-of={option}>
-      {lines.map(({ s, k }) => <p key={`${s.option}:${s.goal}`} className={`${typography.viewPanelMeta} text-text-body`} data-whatif-size={`${s.option}:${s.goal}`} data-view={`whatif.size.${k}.line`}>{s.line}</p>)}
+      {lines.map(({ s, k }) => <p key={`${s.option}:${s.goal}`} className={`${lookType.meta} text-text-body`} data-whatif-size={`${s.option}:${s.goal}`} data-view={`whatif.size.${k}.line`}>{s.line}</p>)}
     </div>
   )
 }
@@ -109,8 +109,8 @@ export function WhatIfShown({ model, labelled = true }: { model: ViewModel; labe
     <div className="space-y-2 rounded-lg border border-panel-border p-2" data-testid="view-whatif" aria-label="What-if, not saved">
       {!labelled ? null : (
         <div className="flex items-baseline justify-between gap-2">
-          <p className={typography.panelHeader}>What-if, not saved</p>
-          <button type="button" data-testid="view-whatif-clear" onClick={clearWhatIf} className={`${controls.chipText} inline-flex cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>Clear</button>
+          <p className={lookType.heading}>What-if, not saved</p>
+          <button type="button" data-testid="view-whatif-clear" onClick={clearWhatIf} className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>Clear</button>
         </div>
       )}
       {v.edits.map((e, i) => <p key={e.quantity} data-view={`whatif.edits.${i}.words`}>{e.words}</p>)}
@@ -118,12 +118,12 @@ export function WhatIfShown({ model, labelled = true }: { model: ViewModel; labe
         : v.blocked !== null ? <Hover as="p" words={v.blocked} data-testid="view-whatif-blocked">Olumi could not work this what-if out.</Hover>
           : (
             <>
-              {v.moved || v.why_not === null ? null : <p className={typography.viewPanelMeta} data-view="whatif.why_not">{v.why_not}</p>}
+              {v.moved || v.why_not === null ? null : <p className={lookType.meta} data-view="whatif.why_not">{v.why_not}</p>}
               {v.rows.map((o) => {
                 const card = heading.get(o.option_id)
                 return card === undefined ? null : (
                   <div key={o.option_id} data-whatif-card={o.option_id}>
-                    <div className={typography.panelHeader}>{card.heading}</div>
+                    <div className={lookType.heading}>{card.heading}</div>
                     <WhatIfBars card={card} rows={o.rows} facts={v.facts} />
                     {o.rows.map((row, i) => {
                       // Codex 006 (what-if): a row with no chance said only "No chance yet", with no aim, beside another aim's result. Core's
@@ -217,7 +217,7 @@ function DriverRange({ id, driver, figure = null }: { id: string; driver: Driver
         </div>
       </Hover>
       {/* The figure the marker is about, by its own card's heading (core's words), beside the marker, never inside its label element. */}
-      {figure === null ? null : <Hover as="p" words={driver.title} className={typography.viewPanelMeta} data-driver-figure={id} data-view={`${figure.id}.heading`}>{figure.heading}</Hover>}
+      {figure === null ? null : <Hover as="p" words={driver.title} className={lookType.meta} data-driver-figure={id} data-view={`${figure.id}.heading`}>{figure.heading}</Hover>}
     </>
   )
 }
@@ -234,7 +234,7 @@ export const sensitivityShown = (model: ViewModel): boolean => {
 }
 export function Sensitivity({ model }: { model: ViewModel }) {
   const s = model.run?.sensitivity ?? null
-  return s === null || !sensitivityShown(model) ? null : <Hover as="p" words={s.title} className={typography.viewPanelMeta} data-view="run.sensitivity.text">{s.text}</Hover>
+  return s === null || !sensitivityShown(model) ? null : <Hover as="p" words={s.title} className={lookType.meta} data-view="run.sensitivity.text">{s.text}</Hover>
 }
 
 /** The card of the figure an option's chance moves most with (`driver.figure`), when the canvas draws it; null when it is folded. */
@@ -247,10 +247,10 @@ export const figureCard = (model: ViewModel, d: Driver): ViewCard | null => (d.f
 export function OptionLines({ card, after, children, model }: { card: ViewCard; after?: (row: ViewRow, i: number) => ReactNode; children?: ReactNode; model?: ViewModel }) {
   return (
     <div data-view-card={card.id}>
-      <div className={typography.panelHeader} data-view={`${card.id}.heading`}>{card.heading}</div>
+      <div className={lookType.heading} data-view={`${card.id}.heading`}>{card.heading}</div>
       {card.rows.map((row, i) => <Fragment key={i}><Row card={card} row={row} i={i} />{after?.(row, i)}</Fragment>)}
       {card.driver == null ? null : driverRange(card.driver) !== null ? <DriverRange id={card.id} driver={card.driver} figure={model === undefined ? null : figureCard(model, card.driver)} />
-        : <Hover as="p" words={card.driver.title} className={typography.viewPanelMeta} data-view={`${card.id}.driver.text`}>{card.driver.text}</Hover>}
+        : <Hover as="p" words={card.driver.title} className={lookType.meta} data-view={`${card.id}.driver.text`}>{card.driver.text}</Hover>}
       {children}
     </div>
   )
@@ -269,7 +269,7 @@ function WorthLine({ l, i, tab }: { l: Science; i: number; tab?: OutputTab }) {
         {l.figure?.mark == null ? null : <> <GlyphMark mark={l.figure.mark} view={`run.science.${i}.figure.mark.glyph`} /></>}
       </p>
       {/* Core's give words and ✎ on their own line under the worth line, never run on after it as one sentence (6 Nov side-by-side). */}
-      {l.figure?.give == null ? null : <div className={typography.viewPanelMeta} data-worth-give={l.id}><FigureEdit id={l.figure.id} edit={l.figure.give.edit} place="worth" glyph words={false} lead={l.figure.give.text} label={`Change ${l.figure.label}`} tab={tab} /></div>}
+      {l.figure?.give == null ? null : <div className={lookType.meta} data-worth-give={l.id}><FigureEdit id={l.figure.id} edit={l.figure.give.edit} place="worth" glyph words={false} lead={l.figure.give.text} label={`Change ${l.figure.label}`} tab={tab} /></div>}
     </div>
   )
 }
@@ -286,7 +286,7 @@ export function Worth({ run, tab, shown }: { run: ViewRun | null; tab?: OutputTa
   const split = firstFew(worth, shown ?? worth.length)
   return worth.length === 0 ? null : (
     <div data-testid="view-run-worth" aria-label="Worth checking first" className="space-y-1">
-      <p className={shown === undefined ? typography.panelHeader : `${typography.viewPanelMeta} text-text-light`}>Worth checking first</p>
+      <p className={shown === undefined ? lookType.heading : `${lookType.meta} text-text-light`}>Worth checking first</p>
       {split.shown.map(({ line: l, i }) => <WorthLine key={l.id} l={l} i={i} tab={tab} />)}
       {split.more.length === 0 ? null : (
         <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-worth-more">
@@ -308,7 +308,7 @@ export function Compared({ run }: { run: ViewRun | null }) {
     <div data-testid="view-run-compared" className="space-y-3">
       {groups.map(({ group, heading, lines }) => (
         <div key={group} data-testid={`view-run-compared-${group}`} aria-label={heading}>
-          <p className={typography.panelHeader} data-view={`run.compared_headings.${group}`}>{heading}</p>
+          <p className={lookType.heading} data-view={`run.compared_headings.${group}`}>{heading}</p>
           {lines.map(({ line: l, i }) => (
             <div key={l.id} data-view-fact={l.id}>
               {l.olumi === null ? null : <><GlyphMark mark={l.olumi} view={`run.compared.${i}.olumi.glyph`} /> </>}
@@ -332,9 +332,9 @@ function SuggestedNext({ chat }: { chat: readonly ViewTurn[] | null }) {
   const n = newestNextOf(chat)
   return n === null ? null : (
     <section className={BOX} data-testid="view-run-next-step" aria-label="Suggested next step">
-      <p className={`${typography.viewPanelMeta} text-text-light`}>Suggested next step</p>
+      <p className={`${lookType.meta} text-text-light`}>Suggested next step</p>
       <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1"><span className="font-medium" data-view={`chat.${n.k}.answer.next.label`}>{n.next.label}</span> <Words parts={n.next.text} at={`chat.${n.k}.answer.next.text`} first={n.first} /></p>
+        <p className="min-w-0 flex-1"><span className={`${lookType.heading}`} data-view={`chat.${n.k}.answer.next.label`}>{n.next.label}</span> <Words parts={n.next.text} at={`chat.${n.k}.answer.next.text`} first={n.first} /></p>
         <MoveTap turn={n.turn.id} next={n.next} arrow />
       </div>
     </section>
@@ -349,7 +349,7 @@ export function Tipping({ run }: { run: ViewRun | null }) {
   const t = tippingOf(run)
   return t === null ? null : (
     <section className={BOX} data-testid="view-run-tipping" aria-label={t.heading}>
-      <p className={typography.panelHeader} data-view="run.tipping_heading">{t.heading}</p>
+      <p className={lookType.heading} data-view="run.tipping_heading">{t.heading}</p>
       {t.lines.map(({ line: l, i }) => (
         <p key={l.id} data-view-fact={l.id}>
           {l.olumi == null ? null : <><GlyphMark mark={l.olumi} /> </>}
@@ -365,7 +365,7 @@ export function Tipping({ run }: { run: ViewRun | null }) {
 function FactCard({ testid, view, t }: { testid: string; view: string; t: { heading: string; lines: { line: { id: string; line: string; hover: string }; i: number }[] } | null }) {
   return t === null ? null : (
     <section className={BOX} data-testid={testid} aria-label={t.heading}>
-      <p className={typography.panelHeader} data-view={`${view}_heading`}>{t.heading}</p>
+      <p className={lookType.heading} data-view={`${view}_heading`}>{t.heading}</p>
       {t.lines.map(({ line: l, i }) => <Hover as="p" key={l.id} words={l.hover} data-view-fact={l.id}><span data-view={`${view}.${i}.line`}>{l.line}</span></Hover>)}
     </section>
   )
@@ -390,14 +390,14 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
   // (DL #87); then "Behind this result"; then the notes behind a closed disclosure. Each option's driver stays under its own option
   // (contract.spec: "drawn under that option"), with what its two chances are said once above the options.
   return (
-    <div className={`${typography.viewPanelBody} space-y-3`} data-testid="view-chances">
+    <div className={`${lookType.body} space-y-3`} data-testid="view-chances">
       <WhatIfShown model={model} />
       <section className={BOX} data-testid="view-run-headline" aria-label="Each option's chance">
-        {run?.lead == null ? null : <p className={typography.panelHeader} data-view="run.lead">{run.lead}</p>}
-        {earlier === null ? null : <Hover as="p" words={earlier.title} className={`${typography.viewPanelMeta} text-text-light`} data-view="run.earlier">{earlier.text}</Hover>}
+        {run?.lead == null ? null : <p className={lookType.body} data-view="run.lead">{run.lead}</p>}
+        {earlier === null ? null : <Hover as="p" words={earlier.title} className={`${lookType.meta} text-text-light`} data-view="run.earlier">{earlier.text}</Hover>}
         {!headline ? null : (
           <div data-testid="view-run-waits-headline">
-            <p className={typography.viewPanelMeta} data-view="run.waits_on.head">{run.waits_on!.head}</p>
+            <p className={lookType.meta} data-view="run.waits_on.head">{run.waits_on!.head}</p>
             <div><span data-view="run.waits_on.text">{run.waits_on!.text}</span>{': '}<WaitsOnItems w={run.waits_on!} unknown /></div>
           </div>
         )}
@@ -416,14 +416,14 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
       <Rests run={run} />
       {worth === 0 ? null : (
         <section className={BOX} data-testid="view-run-behind" aria-label="Behind this result">
-          <p className={typography.panelHeader}>Behind this result</p>
+          <p className={lookType.heading}>Behind this result</p>
           <Worth run={run} shown={BEHIND_SHOWN} />
         </section>
       )}
       <SharpenCard model={model} />
       {run === null || run.notes.length === 0 ? null : (
         <PanelSection variant="quiet" fold="closed" heading="About these numbers" data-testid="view-run-notes">
-          {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={typography.viewPanelMeta} data-view={`run.notes.${run.notes.indexOf(n)}.text`}>{n.text}</Hover>)}
+          {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={lookType.meta} data-view={`run.notes.${run.notes.indexOf(n)}.text`}>{n.text}</Hover>)}
         </PanelSection>
       )}
     </div>
@@ -444,15 +444,15 @@ function SharpenCard({ model }: { model: ViewModel }) {
       <span className="mt-1 shrink-0"><NodeShapeIndicator nodeKind={sharpenKindOf(row.id)} size={10} /></span>
       <p className="min-w-0 flex-1">
         <span data-view={`sharpen.${i}.lead`}>{row.lead}</span>{' '}
-        <span className="font-medium" data-view={`sharpen.${i}.emphasis`}>{row.emphasis}</span>
+        <span className={`${lookType.heading}`} data-view={`sharpen.${i}.emphasis`}>{row.emphasis}</span>
       </p>
       <Hover words={row.rationale} role="img" aria-label={row.rationale} data-view-hover={`sharpen.${i}.rationale`} data-testid={`view-run-sharpen-why-${row.id}`}
-        className={`${typography.viewPanelMeta} shrink-0 cursor-help text-text-light`}><InfoIcon /></Hover>
+        className={`${lookType.meta} shrink-0 cursor-help text-text-light`}><InfoIcon /></Hover>
     </div>
   )
   return (
     <section className={BOX} data-testid="view-run-sharpen" aria-label="Sharpen your thinking">
-      <p className={typography.panelHeader}>Sharpen your thinking</p>
+      <p className={lookType.heading}>Sharpen your thinking</p>
       {split.shown.map(line)}
       {split.more.length === 0 ? null : (
         <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-sharpen-more">
@@ -473,7 +473,7 @@ export function ProposalWords({ p }: { p: { heading: string; on: string } }) {
 export function HeldProposalLine() {
   const p = useViewStore((s) => s.view?.proposal ?? null)
   return p === null ? null : (
-    <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="view-tabs-held-proposal"><ProposalWords p={p} /></p>
+    <p className={`${lookType.meta} text-text-light`} data-testid="view-tabs-held-proposal"><ProposalWords p={p} /></p>
   )
 }
 

@@ -11,7 +11,7 @@ import { runWrite, useWriteSending } from '../../olumiCore/team/writes'
 import { useGuidanceStore } from '../../canvas/stores/guidanceStore'
 import { requestAsk } from '../../canvas/ui/inspector-v2/askSemantic'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
-import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
 import { openLaneAdd, openLinkRemoval } from '../v12/edit/structuralEdits'
 import { focusWhenDrawn } from '../AddFigure'
@@ -50,7 +50,7 @@ function LaneAddRow(): JSX.Element | null {
   const opener = useLaneInspector((s) => s.current?.kind === 'add-menu' ? s.current.opener : null)
   return base === null ? null : (
     <button ref={button} type="button" aria-haspopup="menu" aria-expanded={opener !== null && opener === button.current}
-      data-testid="model-add" className={VIEW_CHIP_CLASS} onClick={(e) => openLaneAdd(e.currentTarget)}>Add</button>
+      data-testid="model-add" className={LOOK_CHIP_CLASS} onClick={(e) => openLaneAdd(e.currentTarget)}>Add</button>
   )
 }
 
@@ -136,7 +136,7 @@ export function RemoveLink({ link, row, control }: { link: ViewLink; row: string
   if (!isOlumiCoreLane()) return <OlderRemoveLink link={link} row={row} />
   if (control === null || control.link.remove == null) return null
   return (
-    <button type="button" className={VIEW_CHIP_CLASS} data-model-remove-link-open={row} onClick={(e) => {
+    <button type="button" className={LOOK_CHIP_CLASS} data-model-remove-link-open={row} onClick={(e) => {
       e.stopPropagation()
       openLinkRemoval(control, e.currentTarget)
     }}>Remove link</button>

@@ -4,8 +4,8 @@
  */
 import { useId, useState } from 'react'
 import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
-import { typography } from '../../../styles/typography'
-import { VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
+import { lookType } from '../../../styles/typography'
+import { LOOK_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
 import { OkIconButton } from '../../look/icons'
 import { HoverButton } from '../../look/Hover'
 import { useViewStore } from '../../store'
@@ -78,11 +78,11 @@ export function IntakeSheet(): JSX.Element | null {
   const records = new Set(rows.flatMap((row) => row.record === null ? [] : [row.record]))
 
   return (
-    <section className={`${typography.viewPanelBody} space-y-3 rounded-md border border-panel-border bg-panel p-3`} data-testid="view-intake" aria-label={INTAKE_HEAD} data-open={open ? '' : undefined}>
+    <section className={`${lookType.body} space-y-3 rounded-md border border-panel-border bg-panel p-3`} data-testid="view-intake" aria-label={INTAKE_HEAD} data-open={open ? '' : undefined}>
       <div className="flex items-center gap-2">
         <p className="m-0 min-w-0 flex-1 text-text-body" data-testid="view-intake-summary">{summary}</p>
         <button type="button" aria-expanded={open} aria-controls={open ? rowsId : undefined} data-testid="view-intake-toggle"
-          onClick={() => setOpen((previous) => !previous)} className={`${VIEW_CHIP_PRIMARY_CLASS} shrink-0`}>
+          onClick={() => setOpen((previous) => !previous)} className={`${LOOK_CHIP_PRIMARY_CLASS} shrink-0`}>
           {open ? 'Hide figures' : 'Review'}
         </button>
         <OkIconButton id="cancel-close" tone="ghost" testid="view-intake-remove" words={REMOVE_INTAKE} onClick={() => { removed.add(key); bump((x) => x + 1) }} />
@@ -91,10 +91,10 @@ export function IntakeSheet(): JSX.Element | null {
         <div id={rowsId} className="space-y-4 border-t border-panel-border pt-3" data-testid="view-intake-rows">
           {quotes.size > 0 ? (
             <div className="space-y-2">
-              <h3 className={`${typography.viewPanelHeading} text-text-header`}>{NOT_IN_MODEL}</h3>
+              <h3 className={`${lookType.heading} text-text-header`}>{NOT_IN_MODEL}</h3>
               <ul className="m-0 list-none space-y-3 p-0">
                 {[...quotes].map(([source, quote]) => (
-                  <li key={source} className="whitespace-pre-wrap break-words leading-6 text-text-body underline decoration-dashed decoration-field underline-offset-4">{quote}</li>
+                  <li key={source} className={`${lookType.body} whitespace-pre-wrap break-words text-text-body underline decoration-dashed decoration-field underline-offset-4`}>{quote}</li>
                 ))}
               </ul>
             </div>

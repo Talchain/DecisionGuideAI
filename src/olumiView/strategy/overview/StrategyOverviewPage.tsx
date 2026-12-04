@@ -3,14 +3,13 @@
  * Each row is the item's shape, its title, one state pill and its holders. Every word comes from the View (see ./overview.ts).
  */
 import type { View } from '../../client'
-import { typography } from '../../../styles/typography'
-import { META, BODY, H } from '../../../olumiCore/team/ui'
+import { lookType } from '../../../styles/typography'
 import { OkIcon, OkIconButton } from '../../look/icons'
 import { Hover } from '../../look/Hover'
 import { KIND_SHAPE } from '../../look/kindShape'
 import { MAX_HOLDERS, overviewOf, type Group, type Holder, type Row } from './overview'
 
-const AVATAR = `inline-grid h-[22px] w-[22px] flex-none place-items-center rounded-full border border-panel-border bg-canvas ${typography.viewPanelMeta} font-medium leading-none text-text-body`
+const AVATAR = `inline-grid h-[22px] w-[22px] flex-none place-items-center rounded-full border border-panel-border bg-canvas ${lookType.meta} text-text-body`
 
 /** Each holder as a disc with their initial; Olumi as a disc with Olumi's mark (the board's `who ol`), never a letter. */
 function Holders({ holders }: { holders: Holder[] }): JSX.Element {
@@ -29,8 +28,8 @@ function Line({ row }: { row: Row }): JSX.Element {
   return (
     <li data-row={row.id} className="grid min-h-[36px] grid-cols-[14px_minmax(0,1fr)_auto_64px] items-center gap-2.5 rounded-md px-0 py-1.5">
       <span aria-hidden="true" data-shape={row.family} className={`h-[14px] w-[14px] ${KIND_SHAPE[row.family]}`} />
-      <span className={`${BODY} text-text-header`}>{row.title}</span>
-      {row.pill === '' ? <span /> : <span data-testid="pill" className={`whitespace-nowrap rounded-full border px-2 py-0.5 ${typography.viewPanelMeta} font-medium text-text-body ${row.info ? 'border-info/30' : 'border-panel-border'}`}>{row.pill}</span>}
+      <span className={`${lookType.body} text-text-header`}>{row.title}</span>
+      {row.pill === '' ? <span /> : <span data-testid="pill" className={`whitespace-nowrap rounded-full border px-2 py-0.5 ${lookType.meta} text-text-body ${row.info ? 'border-info/30' : 'border-panel-border'}`}>{row.pill}</span>}
       <Holders holders={row.holders} />
     </li>
   )
@@ -39,11 +38,11 @@ function Line({ row }: { row: Row }): JSX.Element {
 function Section({ group }: { group: Group }): JSX.Element {
   return (
     <section aria-label={group.heading} className="grid">
-      <div className={`${META} mb-1 flex items-center gap-2 font-medium`}>
+      <div className={`${lookType.heading} mb-1 flex items-center gap-2`}>
         {group.heading}
-        {group.count !== null && <span data-testid="count" className="inline-grid h-5 min-w-[20px] place-items-center rounded-full border border-panel-border px-1.5 tabular-nums text-text-body">{group.count}</span>}
+        {group.count !== null && <span data-testid="count" className={`inline-grid h-5 min-w-[20px] place-items-center rounded-full border border-panel-border px-1.5 ${lookType.meta} tabular-nums text-text-body`}>{group.count}</span>}
       </div>
-      {group.rows.length === 0 ? <div className={`${BODY} py-1.5 text-text-light`}>{group.empty}</div> : <ul className="m-0 grid list-none gap-0 p-0">{group.rows.map((r) => <Line key={r.id} row={r} />)}</ul>}
+      {group.rows.length === 0 ? <div className={`${lookType.body} py-1.5 text-text-light`}>{group.empty}</div> : <ul className="m-0 grid list-none gap-0 p-0">{group.rows.map((r) => <Line key={r.id} row={r} />)}</ul>}
     </section>
   )
 }
@@ -54,7 +53,7 @@ export function StrategyOverviewPage({ view, onClose }: { view: View; onClose: (
   return (
     <div className="relative h-full w-full overflow-auto bg-panel" data-testid="strategy-overview-page">
       <div className="relative flex h-14 items-center justify-between pl-[106px] pr-4">
-        <h2 className={`${H} ${typography.viewPanelMeta} font-medium text-text-light`}>{view.strategy?.overview.heading}</h2>
+        <h2 className={`${lookType.heading} text-text-light`}>{view.strategy?.overview.heading}</h2>
         <OkIconButton id="cancel-close" tone="ghost" words={view.evidence_words.close} testid="strategy-overview-close" onClick={onClose} />
       </div>
       <div className="grid grid-cols-[484px_484px] gap-x-[52px] pb-8 pl-[106px] pt-2">

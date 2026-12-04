@@ -1,3 +1,4 @@
+import { lookType } from '../../../styles/typography'
 /**
  * Reply text, read as plain words with two light marks (V12 refinement spec §1): `**x**` is weight 500 with no asterisks, and a bare
  * http(s) address is a link in Olumi's blue. Nothing else is interpreted; every other character is drawn as it came, in order.
@@ -18,7 +19,7 @@ const TRAIL = /[.,;:!?)\]'"’”]+$/
 
 export function richText(s: string): ReactNode[] {
   // A lead-in line reads as a quiet heading run (weight 500, the heading ink), its hashes dropped.
-  if (LEAD_IN.test(s)) return [<strong key="lead-in" className="font-medium text-text-header" data-reply-lead-in="">{inline(s.replace(LEAD_IN, ''))}</strong>]
+  if (LEAD_IN.test(s)) return [<strong key="lead-in" className={`${lookType.heading} text-text-header`} data-reply-lead-in="">{inline(s.replace(LEAD_IN, ''))}</strong>]
   return inline(s)
 }
 
@@ -29,7 +30,7 @@ function inline(s: string): ReactNode[] {
     const i = m.index ?? 0
     if (i > at) out.push(s.slice(at, i))
     if (m[1] !== undefined) {
-      out.push(<strong key={k++} className="font-medium">{m[1].slice(2, -2)}</strong>)
+      out.push(<strong key={k++} className={lookType.heading}>{m[1].slice(2, -2)}</strong>)
       at = i + m[0].length
     } else {
       const url = m[2]!.replace(TRAIL, '')

@@ -1,4 +1,5 @@
-import { controls } from '../../../styles/controls'
+import { lookType } from '../../../styles/typography'
+import { chipTextChrome } from '../../../styles/controls'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import type { View } from '../../client'
@@ -14,7 +15,7 @@ import { isForThisPage, useMe } from '../../../olumiCore/me'
 import { ExpectationEntry, expectationOf } from '../learning/ExpectationEntry'
 import { seedWords } from '../../plainWords'
 import { OkIcon, OkIconButton } from '../../look/icons'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
+import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chipClass'
 
 /**
  * V12 Funding-Commit, "Record what you will do": the board's three questions and one primary button, on the EXISTING commitment write
@@ -73,7 +74,7 @@ export function CommitToThisButton({ option, secondary = false }: { option: stri
   if (reach === null || reach.view.version === null || reach.view.proposal !== null) return null
   return (
     <button type="button" data-testid="lane-inspector-commit" onClick={() => openCommitTo(reach.sid, reach.view, option)}
-      className={secondary ? VIEW_CHIP_CLASS : VIEW_CHIP_PRIMARY_CLASS}>
+      className={secondary ? LOOK_CHIP_CLASS : LOOK_CHIP_PRIMARY_CLASS}>
       <OkIcon id="commit-action" size={14} decorative inherit />{COMMIT_WORDS.commitToThis}
     </button>
   )
@@ -100,7 +101,7 @@ export function UseAsActionButton({ text }: { text: string }): JSX.Element | nul
   if (reach === null) return null
   return (
     <button type="button" data-testid="view-kept-idea-use" onClick={() => openCommitDraft(reach.sid, reach.view, text)}
-      className={`${controls.chipText} inline-flex items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.useAsAction}</button>
+      className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.useAsAction}</button>
   )
 }
 
@@ -180,8 +181,8 @@ export function CommitForm({ sid, view, onWrote, docked = false }: { sid: string
     return (
       <section data-testid="commit-form" data-anchored={anchored ? 'true' : 'false'} data-open="false" aria-label={COMMIT_WORDS.heading} className="grid">
         {/* The entry is the composer's icon (RecordStepButton); this folded section says only what is in flight or kept, never a second button. */}
-        {busy ? <p className={`${META} font-normal`} data-testid="commit-form-saving">{COMMIT_WORDS.saving}</p>
-          : hasDraft ? <p className={`${META} font-normal`} data-testid="commit-form-draft-kept">{COMMIT_WORDS.draftKept}</p> : null}
+        {busy ? <p className={`${META}`} data-testid="commit-form-saving">{COMMIT_WORDS.saving}</p>
+          : hasDraft ? <p className={`${META}`} data-testid="commit-form-draft-kept">{COMMIT_WORDS.draftKept}</p> : null}
         {status}
       </section>
     )
@@ -195,9 +196,9 @@ export function CommitForm({ sid, view, onWrote, docked = false }: { sid: string
       {!anchored && <p className={META} data-testid="commit-form-unanchored">{COMMIT_WORDS.unanchored}</p>}
       {bound === null ? null : (
         <p className={`${META} flex flex-wrap items-center gap-1.5`} data-testid="commit-form-option" data-option={bound.id}>
-          <span>{COMMIT_WORDS.about} <span className="font-medium text-text-header">{bound.heading}</span></span>
+          <span>{COMMIT_WORDS.about} <span className={`${lookType.heading} text-text-header`}>{bound.heading}</span></span>
           <button type="button" data-testid="commit-form-option-clear" onClick={() => put({ option: '' })}
-            className={`${controls.chipText} inline-flex cursor-pointer items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.notAboutOption}</button>
+            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.notAboutOption}</button>
         </p>
       )}
       {d.seeded && d.action.trim() !== '' && <p className={META} data-testid="commit-form-yours">{COMMIT_WORDS.yours}</p>}
@@ -206,11 +207,11 @@ export function CommitForm({ sid, view, onWrote, docked = false }: { sid: string
       <L id="commit-form-reconsider" t={COMMIT_WORDS.reconsider}>{area('commit-form-reconsider', 'reconsider')}</L>
       {status}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="chip" data-testid="commit-form-keep" disabled={busy || locked} onClick={() => void save()}>{COMMIT_WORDS.keep}</Button>
+        <Button size="chip" typeless className={lookType.controlCompact} data-testid="commit-form-keep" disabled={busy || locked} onClick={() => void save()}>{COMMIT_WORDS.keep}</Button>
         {/* A quiet grey text press, never blue (blue is Olumi's) and never a second filled button beside Keep it. */}
         {hasDraft && !busy && !locked ? (
           <button type="button" data-testid="commit-form-discard" onClick={discard}
-            className={`${controls.chipText} inline-flex cursor-pointer items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.discard}</button>
+            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center text-text-light hover:bg-panel-hover hover:text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>{COMMIT_WORDS.discard}</button>
         ) : null}
       </div>
       {/* One quiet line under the buttons: what keeping it is for. A box left empty is marked on the box itself, not said again here. */}

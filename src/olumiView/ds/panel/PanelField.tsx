@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef } from 'react'
 import { controls } from '../../../styles/controls'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 
 export interface PanelFieldProps extends Omit<ComponentPropsWithoutRef<'input'>, 'className' | 'style'> {
   label: string
@@ -11,9 +11,9 @@ export interface PanelFieldProps extends Omit<ComponentPropsWithoutRef<'input'>,
 export function PanelField({ label, hideLabel = false, ...inputProps }: PanelFieldProps) {
   return (
     <label data-ds="panel-field" className="grid min-w-0 gap-1">
-      <span className={hideLabel ? 'sr-only' : `${typography.viewPanelMeta} text-text-light`}>{label}</span>
+      <span className={hideLabel ? 'sr-only' : `${lookType.meta} text-text-light`}>{label}</span>
       <input {...inputProps}
-        className={`${controls.editableField} ${typography.viewPanelBody} text-text-body focus-visible:ring-2 focus-visible:ring-text-header`} />
+        className={`${controls.editableField} ${lookType.body} text-text-body focus-visible:ring-2 focus-visible:ring-text-header`} />
     </label>
   )
 }

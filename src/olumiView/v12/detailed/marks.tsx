@@ -5,10 +5,10 @@
  * Every icon is drawn through the registry (look/icons.tsx): one icon per meaning.
  * Look: look/olumiLook.css, the `.ok-dt-*` block.
  */
-import { controls } from '../../../styles/controls'
+import { controls, chipTextChrome, chipIconChrome } from '../../../styles/controls'
 import { useCallback, useEffect, useId, useRef, useState, Fragment, type FocusEvent, type MouseEvent, type CSSProperties } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
-import { typography } from '../../../styles/typography'
+import { typography, lookType } from '../../../styles/typography'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { BadgePreview, badgeFace, toggleBadge } from '../../Badge'
 import { Hover } from '../../look/Hover'
@@ -23,7 +23,7 @@ import { ringFrom } from '../../reasoning/tabRing'
 import { otherRows, type Said } from './said'
 
 const MARK_SIZE = 14
-const withheldReasonClass = `${typography.viewPanelMeta} text-text-light`
+const withheldReasonClass = () => `${isOlumiCoreLane() ? lookType.cardLabel : /* @look-type-older */ typography.viewPanelMeta} text-text-light`
 
 /** Each mounted line owns its contribution to the existing canvas ring. Escape also reaches pointer-only lines. */
 export function useWithheldRing(ids: readonly string[]) {
@@ -69,7 +69,7 @@ export function BadgeCount({ cardId, badge, at }: { cardId: string; badge: NonNu
   return (
     <BadgePreview cardId={cardId} badge={badge} words={words} summary={said} button={{
       type: 'button',
-      className: `${controls.chipText} ok-dt-badge nodrag nopan ${b.proposed ? 'ok-dt-badge-proposed' : ''}`,
+      className: `${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText} ok-dt-badge nodrag nopan ${b.proposed ? 'ok-dt-badge-proposed' : ''}`,
       'aria-label': change === null ? b.label : `${b.label} ${change}`,
       'aria-expanded': b.open,
       'data-core-badge': cardId,
@@ -120,12 +120,12 @@ export function RowWords({ words, at, reason, ring }: { words: string; at: strin
   const close = useCallback(() => setOpen(false), [])
   useLocalBoardSheet(open, close)
   useEscapeLayer(open, close)
-  if (reason) return <span className={withheldReasonClass} data-row-words={at} data-view={`${at}.title`}>{reason}</span>
+  if (reason) return <span className={withheldReasonClass()} data-row-words={at} data-view={`${at}.title`}>{reason}</span>
   if (words === '') return null
   if (words.length <= ROW_WORDS_MAX) return <span data-row-words={at}>{words}</span>
   return (
     <span className="ok-dt-whole" data-row-words={at} data-row-words-long="">
-      <Hover as="button" words={words} type="button" className={`${controls.chipIcon} ok-dt-icon ok-dt-press nodrag nopan`} aria-label={words} aria-expanded={open} {...ring?.focus}
+      <Hover as="button" words={words} type="button" className={`${isOlumiCoreLane() ? `${chipIconChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipIcon} ok-dt-icon ok-dt-press nodrag nopan`} aria-label={words} aria-expanded={open} {...ring?.focus}
         onClick={(e: MouseEvent<HTMLElement>) => { e.stopPropagation(); ring?.pointer.onClick(); setOpen((o) => !o) }}><OkIcon id="full-answer" size={MARK_SIZE} words={words} decorative /></Hover>
       {open ? <p className="ok-float ok-pop nodrag nopan" role="note">{words}</p> : null}
     </span>

@@ -20,9 +20,8 @@ import { useCanvasStore } from '../../canvas/store'
 import { ViewComposer, isDrafting, pendingBrief, useViewChat } from '../ViewChat'
 import { boardDraftOf } from '../boardDraft'
 import { DraftingBoard } from '../DraftingBoard'
-import { controls } from '../../styles/controls'
 import { HIT_44_TALL } from '../../styles/hitArea'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 
 const DIR = path.resolve('src/olumiView')
 const golden = (n: string): View => JSON.parse(readFileSync(path.join(DIR, 'golden', `${n}.view.json`), 'utf8'))
@@ -89,7 +88,7 @@ describe('the drafting board', () => {
   it('uses the panel meta type and fits the focus ring to the Your brief toggle', () => {
     on(SID_A, UUID_A, { ...drafting(SID_A, 'building'), brief: 'Should we raise the price of our pastries?' })
     const { getByTestId } = render(<DraftingBoard />)
-    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(typography.viewPanelMeta, 'justify-self-start')
+    expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass(lookType.controlCompact, 'justify-self-start') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(getByTestId('view-draft-brief').querySelector('button[aria-expanded]')).toHaveClass('-mx-2', 'px-2') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
   })
 
@@ -171,7 +170,7 @@ describe('the drafting board', () => {
     expect(stop.querySelector('.sr-only')).toBeNull()
     act(() => { useViewChat.setState({ busy: true }) })
     expect(stop.getAttribute('aria-disabled')).toBe('true')
-    expect(stop).toHaveClass(controls.chipText, HIT_44_TALL, 'justify-self-start', 'border', 'border-panel-border') // CHANGED BY DESIGN (building board consistency, S4 3 Dec)
+    expect(stop).toHaveClass(lookType.action, HIT_44_TALL, 'justify-self-start', 'border', 'border-panel-border') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(stop.classList.contains('aria-disabled:text-text-light')).toBe(true)
     expect(stop.className).not.toMatch(/opacity-/)
     act(() => { useViewChat.setState({ busy: false }) })

@@ -10,8 +10,8 @@
 import { PanelSection } from './ds/panel'
 import type { CSSProperties } from 'react'
 import { create } from 'zustand'
-import { typography } from '../styles/typography'
-import { VIEW_CHIP_CLASS, VIEW_ICON_BUTTON_PRIMARY_CLASS } from '../v5/blocks/chipClass'
+import { lookType } from '../styles/typography'
+import { LOOK_CHIP_CLASS, LOOK_ICON_BUTTON_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import { OkIcon, OkIconButton } from './look/icons'
 import { Hover, HoverButton } from './look/Hover'
 import type { FigureFirstEntry, FigureFirstShown } from './client'
@@ -37,7 +37,7 @@ interface FigureFirstState {
 export const FIGURE_FIRST_CLOSED = { entry: null, said: null, reading: false, signature: null } as const
 export const useFigureFirst = create<FigureFirstState>()(() => ({ uuid: null, signature: null, entry: null, headings: null, shown: null, said: null, reading: false, typed: '', text: '' }))
 
-const FIELD = `${typography.viewPanelBody} block w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header disabled:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`
+const FIELD = `${lookType.body} block w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header disabled:bg-panel-hover disabled:text-text-light disabled:cursor-not-allowed`
 
 /**
  * The blind entry, in core's words: its heading, question, what the figure feeds, the ask (the label of the box the figure is typed in, sent
@@ -48,17 +48,17 @@ export function FigureFirstEntryPanel({ held, onGive, onShow, onClose }: { held:
   const { entry, said, reading, typed, text, headings } = useFigureFirst()
   const busy = held || reading
   return (
-    <section aria-labelledby={entry === null ? undefined : 'view-ff-heading'} className={`${typography.viewPanelBody} rounded-lg border border-info/40 bg-panel p-3 space-y-2`} data-testid="view-figure-first-entry">
+    <section aria-labelledby={entry === null ? undefined : 'view-ff-heading'} className={`${lookType.body} rounded-lg border border-info/40 bg-panel p-3 space-y-2`} data-testid="view-figure-first-entry">
       <div className="flex items-start justify-between gap-2">
-        {entry === null ? <span /> : <p id="view-ff-heading" className={typography.panelHeader} data-ff="heading">{entry.heading}</p>}
+        {entry === null ? <span /> : <p id="view-ff-heading" className={lookType.heading} data-ff="heading">{entry.heading}</p>}
         <OkIconButton id="cancel-close" tone="ghost" words="Close" onClick={onClose} testid="view-figure-first-close" />
       </div>
       {entry === null ? null : (
         <>
           <p id="view-ff-question" data-ff="question">{entry.question}</p>
-          {entry.feeds_text === null ? null : <p className={`${typography.chatMeta} text-text-light`} data-ff="feeds_text">{entry.feeds_text}</p>}
+          {entry.feeds_text === null ? null : <p className={`${lookType.meta} text-text-light`} data-ff="feeds_text">{entry.feeds_text}</p>}
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (!busy && typed.trim() !== '' && text.trim() !== '') onGive() }}>
-            <label htmlFor="view-ff-typed" className={`${typography.chatMeta} block text-text-light`} data-ff="ask">{entry.ask}</label>
+            <label htmlFor="view-ff-typed" className={`${lookType.meta} block text-text-light`} data-ff="ask">{entry.ask}</label>
             <input id="view-ff-typed" type="text" autoComplete="off" spellCheck={false} value={typed} disabled={busy} className={FIELD} data-testid="view-figure-first-typed"
               onChange={(e) => useFigureFirst.setState({ typed: e.target.value, said: null })} />
             <div className="flex items-end gap-2">
@@ -66,7 +66,7 @@ export function FigureFirstEntryPanel({ held, onGive, onShow, onClose }: { held:
                 onChange={(e) => useFigureFirst.setState({ text: e.target.value, said: null })} />
               {/* The send is the person's action: the lane's green icon button (held = aria-disabled, still focusable; the form's own guard refuses the press), a submit so Enter in the figure box sends too. */}
               <HoverButton type="submit" words="Send" disabled={busy || typed.trim() === '' || text.trim() === ''} aria-label="Send" data-testid="view-figure-first-send"
-                className={`ok-icon-btn ok-icon-btn-primary ${VIEW_ICON_BUTTON_PRIMARY_CLASS}`}>
+                className={`ok-icon-btn ok-icon-btn-primary ${LOOK_ICON_BUTTON_PRIMARY_CLASS}`}>
                 <OkIcon id="send" size={14} decorative inherit />
               </HoverButton>
             </div>
@@ -76,9 +76,9 @@ export function FigureFirstEntryPanel({ held, onGive, onShow, onClose }: { held:
       {said === null ? null : <p role="alert" className="text-danger" data-testid="view-figure-first-said">{said}</p>}
       {entry === null ? null : (
         <>
-          <p className={`${typography.chatMeta} text-text-light`} data-ff="note">{entry.note}</p>
+          <p className={`${lookType.meta} text-text-light`} data-ff="note">{entry.note}</p>
           {/* Shown only with core's headings to draw the answer under (kept from the View when the entry opened). */}
-          {headings === null ? null : <button type="button" disabled={busy} onClick={onShow} className={VIEW_CHIP_CLASS} data-ff="show" data-testid="view-figure-first-show">{entry.show}</button>}
+          {headings === null ? null : <button type="button" disabled={busy} onClick={onShow} className={LOOK_CHIP_CLASS} data-ff="show" data-testid="view-figure-first-show">{entry.show}</button>}
         </>
       )}
     </section>
@@ -91,18 +91,18 @@ export function FigureFirstShownPanel({ onClose }: { onClose: () => void }) {
   if (shown === null) return null
   const h = shown.headings
   return (
-    <section className={`${typography.viewPanelBody} rounded-lg border border-panel-border bg-panel p-3 space-y-2`} data-testid="view-figure-first-shown">
+    <section className={`${lookType.body} rounded-lg border border-panel-border bg-panel p-3 space-y-2`} data-testid="view-figure-first-shown">
       <div className="flex items-start justify-between gap-2">
-        <p className={typography.panelHeader} data-ff="shown.label">{shown.label}</p>
+        <p className={lookType.meta} data-ff="shown.label">{shown.label}</p>
         <OkIconButton id="cancel-close" tone="ghost" words="Close" onClick={onClose} testid="view-figure-first-shown-close" />
       </div>
       <div className="space-y-0.5">
-        {h === null ? null : <p className={`${typography.chatMeta} flex items-center gap-1.5 text-text-light`}><span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" /><span data-ff="shown.headings.olumi">{h.olumi}</span></p>}
-        <p className={typography.panelHeader} data-ff="shown.olumi.text">{shown.olumi.text}</p>
-        <p className={`${typography.chatMeta} text-text-light`} data-ff="shown.olumi.title">{shown.olumi.title}</p>
+        {h === null ? null : <p className={`${lookType.meta} flex items-center gap-1.5 text-text-light`}><span className="h-2 w-2 rounded-full bg-info" aria-hidden="true" /><span data-ff="shown.headings.olumi">{h.olumi}</span></p>}
+        <p className={lookType.body} data-ff="shown.olumi.text">{shown.olumi.text}</p>
+        <p className={`${lookType.meta} text-text-light`} data-ff="shown.olumi.title">{shown.olumi.title}</p>
       </div>
       <div className="space-y-0.5">
-        {h === null ? null : <p className={`${typography.chatMeta} text-text-light`} data-ff="shown.headings.basis">{h.basis}</p>}
+        {h === null ? null : <p className={`${lookType.meta} text-text-light`} data-ff="shown.headings.basis">{h.basis}</p>}
         <p data-ff="shown.olumi.basis">{shown.olumi.basis}</p>
       </div>
     </section>
@@ -119,18 +119,18 @@ export function FigureFirstSideBySide({ given, headings }: { given: FigureFirstG
   const axis = figureAxisOf(given)
   const point = 'value' in given.theirs
   return (
-    <div className={`${typography.viewPanelBody} rounded-lg border border-panel-border bg-panel p-3`}>
+    <div className={`${lookType.body} rounded-lg border border-panel-border bg-panel p-3`}>
       <PanelSection fold="open" heading={<span data-ff="given.label">{given.label}</span>} data-testid="view-figure-first-given">
         <div className="space-y-3">
           <ul className="m-0 list-none space-y-1 p-0">
             <li className="flex items-baseline gap-2" data-ff-figure="theirs">
               <span className="h-2 w-2 flex-none rounded-full bg-text-body" aria-hidden="true" />
-              <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.theirs">{headings.theirs}</span>
+              <span className={`${lookType.meta} text-text-light`} data-ff="headings.theirs">{headings.theirs}</span>
               <Hover words={given.theirs.title} data-ff="given.theirs.text">{given.theirs.text}</Hover>
             </li>
             <li className="flex items-baseline gap-2" data-ff-figure="olumi">
               <span className="h-2 w-2 flex-none rounded-full bg-info" aria-hidden="true" />
-              <span className={`${typography.chatMeta} text-text-light`} data-ff="headings.olumi">{headings.olumi}</span>
+              <span className={`${lookType.meta} text-text-light`} data-ff="headings.olumi">{headings.olumi}</span>
               <Hover words={given.olumi.title} data-ff="given.olumi.text">{given.olumi.text}</Hover>
             </li>
           </ul>
@@ -143,20 +143,20 @@ export function FigureFirstSideBySide({ given, headings }: { given: FigureFirstG
             {axis.likely === null ? null : <span className="absolute left-[var(--chart-x)] bottom-1.5 h-3 w-0.5 -translate-x-1/2 rounded-sm bg-text-body" style={{ '--chart-x': `${axis.likely}%` } as CSSProperties} data-axis="likely" data-from={axis.likely} />}
           </div>
           <div className="space-y-0.5">
-            <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.basis">{headings.basis}</p>
+            <p className={`${lookType.meta} text-text-light`} data-ff="headings.basis">{headings.basis}</p>
             <p data-ff="given.olumi.basis">{given.olumi.basis}</p>
           </div>
           <div className="space-y-0.5">
-            <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.seen">{headings.seen}</p>
+            <p className={`${lookType.meta} text-text-light`} data-ff="headings.seen">{headings.seen}</p>
             <p data-ff="given.seen_before.text">{given.seen_before.text}</p>
           </div>
           {given.adopted === null ? null : (
             <div className="space-y-0.5">
-              <p className={`${typography.chatMeta} text-text-light`} data-ff="headings.adopted">{headings.adopted}</p>
+              <p className={`${lookType.meta} text-text-light`} data-ff="headings.adopted">{headings.adopted}</p>
               <p data-ff="given.adopted.text">{given.adopted.text}</p>
             </div>
           )}
-          <p className={`${typography.chatMeta} text-text-light`} data-ff="given.note">{given.note}</p>
+          <p className={`${lookType.meta} text-text-light`} data-ff="given.note">{given.note}</p>
         </div>
       </PanelSection>
     </div>

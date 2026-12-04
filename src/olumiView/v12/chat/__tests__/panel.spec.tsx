@@ -21,7 +21,7 @@ import { useViewStore } from '../../../store'
 import { useUIStore } from '../../../../stores/uiStore'
 import { REST_ITEMS, REVIEW_CHANGES, REVIEW_LABEL, ViewChat, ViewComposer, useViewChat } from '../../../ViewChat'
 import { VIEW_NOTE_SLOT } from '../../../note'
-import { typography } from '../../../../styles/typography'
+import { lookType } from '../../../../styles/typography'
 import { resetRemovedQuestions } from '../OlumiAsksBlock'
 import { askProposalReview, useProposalAsk, useQuestionAsk } from '../proposalAsk'
 
@@ -334,7 +334,7 @@ describe('2. the opening of each reply and its Full answer', () => {
     const leadIn = latest.querySelector<HTMLElement>('[data-reply-lead-in]')!
     expect(leadIn.textContent).toBe('What to count first')
     expect(leadIn.querySelector(`[data-view="chat.${k}.answer.answer.0.text"]`)?.textContent).toBe('What to count first')
-    expect(leadIn.className).toContain(typography.viewPanelHeading)
+    expect(leadIn.className).toContain(lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expect(latest.querySelectorAll('[data-reply-lead-in]')).toHaveLength(1)
     expect(latest.querySelector('[data-reply-opening]')?.textContent).toBe(LATER_OPEN) // the opening still shows at rest, under its lead-in
     expect(q(latest, 'view-reply-fold')).toBeNull() // no lead: drawn whole
@@ -361,29 +361,35 @@ describe('2. the opening of each reply and its Full answer', () => {
     expect(latest.querySelector(`[data-view-cite="chat.${k}.answer.why.0.1.cite"]`)?.textContent).toBe('3')
   })
 
-  // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-1-later-turn.dc.html:22 “Starting four weeks earlier…” in 14 px medium)
-  it('uses the headline style only for each reply’s lead opening, regardless of length or turn order', () => {
+  // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+  it('uses the same body token for the opening sentence and the rest of each reply', () => {
     const base = golden('proposal'), k = base.chat.length - 1
     const withLead = (view: View, i: number, opening: string) => withAnswer(view, i, {
       answer: [{ text: LATER }], lead: { opening, points: ['Then size the room.'] },
     })
-    const expectOnlyHeadline = (reply: HTMLElement, words: string) => {
+    const expectBodyType = (reply: HTMLElement, words: string) => {
       const opening = reply.querySelector('[data-testid="view-reply-lead"] [data-reply-opening]')
       expect(opening?.textContent).toBe(words)
-      expect(opening).toHaveClass(typography.viewPanelHeadline)
-      const headlines = [...reply.querySelectorAll('[class]')].filter((line) =>
-        typography.viewPanelHeadline.split(' ').every((token) => line.classList.contains(token)))
-      expect(headlines).toEqual([opening])
+      expect(opening).toHaveClass(lookType.body) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+      expect(reply).toHaveClass(lookType.body)
+      const full = q(reply, 'view-reply-full')!
+      const body = q(full, 'view-reply-full-body')!
+      expect(body).not.toBeVisible()
+      fireEvent.click(full.querySelector('button')!)
+      expect(body).toBeVisible()
+      expect(reply.querySelector('[data-reply-opening]')).toBeNull()
+      expect(reply).toHaveTextContent(LATER)
+      expect(reply.querySelector('[data-reply-para]')).toHaveClass(lookType.body)
     }
     const earlier = withLead(base, 0, LATER_OPEN)
     const short = show(withLead(earlier, k, LATER_OPEN))
-    expectOnlyHeadline(q(q(short, 'view-chat-latest')!, 'view-chat-answer')!, LATER_OPEN)
+    expectBodyType(q(q(short, 'view-chat-latest')!, 'view-chat-answer')!, LATER_OPEN)
     cleanup()
     const long = `${OPENING} It also depends on the weather.`
     const c = show(withLead(earlier, k, long))
     fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
-    expectOnlyHeadline(q(q(c, 'view-chat-latest')!, 'view-chat-answer')!, long)
-    expectOnlyHeadline(q(c.querySelector('[data-view-turn="chat.0"]')!, 'view-chat-answer')!, LATER_OPEN)
+    expectBodyType(q(q(c, 'view-chat-latest')!, 'view-chat-answer')!, long)
+    expectBodyType(q(c.querySelector('[data-view-turn="chat.0"]')!, 'view-chat-answer')!, LATER_OPEN)
   })
 })
 

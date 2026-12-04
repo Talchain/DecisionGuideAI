@@ -1,7 +1,7 @@
 import type { View } from '../../client'
 import type { Difference } from '../../../olumiCore/team/differences'
 import { AVATAR, LABEL, META } from '../../../olumiCore/team/ui'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
 import { DifferAxis } from '../scale/DifferAxis'
 
@@ -24,7 +24,7 @@ export function ChanceBars({ d, heading, modelHeading, at: id }: { d: Difference
       <p className={LABEL}>{heading}</p>
       {d.options.map((o) => (
         <div key={o.option} className="grid gap-1" data-difference-option={o.option}>
-          <p className={`${typography.viewPanelBody} m-0 break-words text-text-header`}>{o.label}
+          <p className={`${lookType.body} m-0 break-words text-text-header`}>{o.label}
             {o.model !== '' && <span className={`${META} ml-1.5`} data-difference-model="">· {modelHeading} {o.model}</span>}</p>
           {o.chances.map((c) => (
             <Hover as="p" key={c.holder_id} className={`${META} m-0 grid grid-cols-[22px_1fr_auto] items-center gap-2`} data-difference-chance={c.holder_id} words={c.withheld?.reason}>

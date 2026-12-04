@@ -1,3 +1,4 @@
+import { lookType } from '../../../../styles/typography'
 /** V12 links (rule 2): drawn exactly as the View holds them. Fixture: the bakery View from the wire (no private data). */
 import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -24,15 +25,15 @@ import { applied, declared, isHidden, standsAt } from './applied'
 const view: View = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/real/bakery-r5.view3.json'), 'utf8'))
 const first = view.model!.links[0]!
 const base = { ...first, causal: { sign: 'increases', of: 'more_of_from', target: first.to, disputed: false, author: null, text: '', strength: { state: 'sized', figure: null, low: null, likely: null } } } as unknown as ViewLink
-afterEach(() => { cleanup(); useViewStore.setState({ view: null }); useFocusPath.setState({ path: null }); useSimpleLevel.setState({ levels: {} }); setDefaultLevel('simple'); useViewHover.setState({ id: null }); useViewFocusLink.setState({ id: null }); vi.useRealTimers() })
+afterEach(() => { cleanup(); useViewStore.setState({ view: null }); useFocusPath.setState({ path: null }); useSimpleLevel.setState({ levels: {} }); setDefaultLevel('simple'); useViewHover.setState({ id: null }); useViewFocusLink.setState({ id: null }); vi.useRealTimers(); vi.unstubAllEnvs() })
 
 const Edge = ViewLinkEdge as unknown as (p: Record<string, unknown>) => JSX.Element
 let flow: ReturnType<typeof useStoreApi> | null = null
 const Grab = () => { flow = useStoreApi(); return null }
-const draw = (link: ViewLink, nodes: { id: string; x: number; y: number }[] = []) => render(
+const draw = (link: ViewLink, nodes: { id: string; x: number; y: number }[] = [], newLookType = false) => render(
   <ReactFlowProvider initialNodes={nodes.map((n) => ({ id: n.id, position: n, width: 100, height: 40, data: {} }))}><Grab /><EdgeLabelLayer><svg>
     <Edge id="e" source={link.from} target={link.to} sourceX={0} sourceY={0} targetX={100} targetY={100}
-      sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link, i: 0 }} />
+      sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link, i: 0 }} newLookType={newLookType} />
   </svg></EdgeLabelLayer></ReactFlowProvider>,
 ).container
 const withCausal = (sign: 'increases' | 'decreases' | 'none' | 'unknown', extra: Partial<ViewLink> = {}): ViewLink =>
@@ -62,6 +63,16 @@ describe('an ordinary departure starts at the painted bottom dot (GA census G2)'
     ).container
     expect(line(c).getAttribute('d')).toMatch(/^M\s*100,206(?![\d.])/)
   })
+})
+
+it('uses the registration for link words even when the lane flag is on', () => {
+  vi.stubEnv('VITE_OLUMI_CORE', '1')
+  draw(withCausal('increases'))
+  const words = () => document.body.querySelector<HTMLElement>('[data-view-link-words]')!
+  expect(words().className).toBe('ok-link-words nodrag nopan text-[length:calc(12px*var(--canvas-label-scale,1))] font-sans leading-[1.5] flex flex-col items-center rounded px-1 font-normal text-text-light')
+  cleanup()
+  draw(withCausal('increases'), [], true)
+  expect(words().className).toBe(`ok-link-words nodrag nopan ${lookType.cardLabel} flex flex-col items-center rounded px-1 text-text-light`)
 })
 
 describe('style table', () => {
@@ -218,12 +229,13 @@ describe('link roles', () => {
     expect(applied(line(draw(role('reason', { doubt: true })))).strokeDasharray).toBe(DOUBT_DASH)
   })
   it('size: a plain wire to the midpoint of the sized effect, labelled "size"; never an arrowhead', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     const l = role('size', { sizes: { from: 'a', to: 'b' } })
-    const c = draw({ ...l, from: 'f', to: 't' } as ViewLink, [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 200 }, { id: 'f', x: 300, y: 0 }, { id: 't', x: 300, y: 100 }])
+    const c = draw({ ...l, from: 'f', to: 't' } as ViewLink, [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 200 }, { id: 'f', x: 300, y: 0 }, { id: 't', x: 300, y: 100 }], true)
     expect(applied(line(c)).strokeDasharray).toBeUndefined()
     expect(line(c).getAttribute('marker-end')).toBeNull()
     expect(c.querySelector('[data-view-link-size-label="links.0"]')?.textContent).toBe('size')
-    expect(c.querySelector('[data-view-link-size-label="links.0"]')?.getAttribute('font-size')).toBe('12')
+    expect(c.querySelector('[data-view-link-size-label="links.0"]')).toHaveClass(lookType.meta) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     // React Flow has not measured the cards in jsdom, so their boxes are points at their positions.
     const m = effectMidpoint({ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 200, w: 0, h: 0 })
     expect(line(c).getAttribute('d')).toMatch(new RegExp(`L ${m.x},${m.y}$`))

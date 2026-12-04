@@ -1,11 +1,11 @@
 import { PanelSection } from '../../ds/panel'
-import { controls } from '../../../styles/controls'
+import { chipIconChrome, controls } from '../../../styles/controls'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { ICONS, OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
-import { typography } from '../../../styles/typography'
-import { VIEW_CHIP_CLASS } from '../../../v5/blocks/chipClass'
+import { typography, lookType } from '../../../styles/typography'
+import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import { cardEditRows, linkEditRows } from '../../../canvas/contextMenu/laneMenu'
 import { useLaneCtx } from '../../../canvas/contextMenu/useLaneMenu'
 import { useShowToast } from '../../../canvas/ToastContext'
@@ -84,7 +84,7 @@ export function LaneInspector({ range }: { range?: Range } = {}): JSX.Element | 
 }
 
 const row = 'flex gap-2 py-2.5'
-const rowLabel = `${typography.viewPanelMeta} w-16 flex-none text-text-light`
+const rowLabel = `${lookType.meta} w-16 flex-none text-text-light`
 
 function Committed({ card }: { card: string }): JSX.Element | null {
   const k = useCommitted(card)
@@ -164,7 +164,7 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
                   </div>
                 </li>
               ))}
-              {g.more > 0 ? <li className={`${typography.viewPanelMeta} text-text-light`} data-connections-more={g.more}>{`+${g.more}`}</li> : null}
+              {g.more > 0 ? <li className={`${lookType.meta} text-text-light`} data-connections-more={g.more}>{`+${g.more}`}</li> : null}
             </ul>
           </dd>
         </div>
@@ -219,9 +219,9 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
     return () => observer.disconnect()
   }, [kind, id, hasActions])
 
-  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${typography.viewPanelBody} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
+  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
   return (
-    <aside ref={box} role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
+    <aside ref={box} data-olumi-look-portal="" role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
       data-box-card={kind === 'card' ? id : undefined} tabIndex={wholeSheetScrolls ? 0 : undefined} className={frame}>
       <div ref={header} className="flex shrink-0 items-start justify-between gap-2">
         {heading}
@@ -306,21 +306,21 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at])
   if (target === null || (card === null && link === null)) return null
-  const closeX = <button type="button" aria-label="Close details" onClick={() => { const was = useLaneInspector.getState().current; close(); returnDetailsFocus(was) }} className={`${controls.chipIcon} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
+  const closeX = <button type="button" aria-label="Close details" onClick={() => { const was = useLaneInspector.getState().current; close(); returnDetailsFocus(was) }} className={`${chipIconChrome} ${lookType.controlCompact} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
   const chip = (r: (typeof rows)[number]) => {
     const Icon = r.icon
     return <HoverButton key={r.id} type="button" disabled={!r.enabled} words={r.enabled ? r.tooltip : (r.disabledReason ?? r.tooltip)} data-testid={`lane-inspector-${r.id}`} onClick={() => { if (!r.enabled) return; setMore(false); r.action() }}
-      className={VIEW_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
+      className={LOOK_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
   }
 
   if (link !== null && model !== null) return (
     <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
-      heading={<h2 className={`${typography.panelHeader} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
+      heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
       actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
       {shared ? <SharedLinkDetails model={model} link={link} /> : <>
         {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
-        {link.causal?.author == null ? null : <Hover as="p" className={`${typography.viewPanelMeta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
+        {link.causal?.author == null ? null : <Hover as="p" className={`${lookType.meta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
       </>}
     </LaneSheet>
   )
@@ -356,8 +356,8 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const heading = (
     <div className="min-w-0">
       {canRenameCard(c) ? <RenameHeading key={c.id} card={c} gate={ctx.gate} />
-        : <h2 className={`${typography.panelHeader} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
-      <p className={`${typography.viewPanelMeta} m-0 mt-2 flex flex-wrap items-center gap-1.5 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
+        : <h2 className={`${lookType.heading} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
+      <p className={`${lookType.meta} m-0 mt-2 flex flex-wrap items-center gap-1.5 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
         {c.olumi === null ? null : <span role="img" aria-label={c.olumi.title} className="inline-flex" data-testid="lane-inspector-olumi"><OkIcon id="olumi-mark" size={14} decorative /></span>}
         <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
         {sourceBesideValue ? <span className="text-info" data-testid="lane-inspector-value-source">{value?.source}</span> : null}
@@ -369,8 +369,8 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     <>
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={BOX_WORDS.actions}>
         {option && c.status === null ? <CommitToThisButton option={c.id} secondary={editingValue} /> : null}
-        {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={VIEW_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
-        {!canTry ? null : <button type="button" data-testid="inspector-what-if" onClick={() => { openWhatIf(c.id); close() }} className={VIEW_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.whatIf}</button>}
+        {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={LOOK_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
+        {!canTry ? null : <button type="button" data-testid="inspector-what-if" onClick={() => { openWhatIf(c.id); close() }} className={LOOK_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.whatIf}</button>}
         {rows.length === 0 ? null : <OkIconButton id="more" size={14} tone="ghost" className="focus-visible:ring-text-header" pressed={more} onClick={() => setMore((m) => !m)} testid="lane-inspector-more" />}
       </div>
       {more && rows.length > 0 ? <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div> : null}
@@ -382,7 +382,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (
-        <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${typography.viewPanelMeta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
+        <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${lookType.meta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
           <OkIcon id={proposalIcon[c.change.kind]} size={14} decorative className="ok-lane-proposal-icon" testid={`lane-inspector-change-${c.change.kind}-icon`} />{c.change.title}
         </Hover>
       )}

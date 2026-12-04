@@ -1,5 +1,5 @@
 import './look/olumiLook.css'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { EARLY_LABEL, earlyBlocks } from './early'
 import { ITEM_MARK, LEAD_IN, richText } from './v12/chat/richText'
 
@@ -13,7 +13,7 @@ export function ReplyBlocks({ text }: { text: string }) {
   return (
     <>
       {earlyBlocks(text).map((b, i) => (b.list
-        ? <ul key={i} data-reply-list="">{b.lines.map((l, j) => <li key={j} className="relative before:absolute before:-left-3 before:top-[calc(0.75em_-_2px)] before:h-1 before:w-1 before:rounded-full before:content-['']">{richText(l)}</li>)}</ul>
+        ? <ul key={i} data-reply-list="">{b.lines.map((l, j) => <li key={j} className="relative before:absolute before:-left-3 before:top-[calc(0.5lh_-_2px)] before:h-1 before:w-1 before:rounded-full before:content-['']">{richText(l)}</li>)}</ul>
         : <p key={i} className="m-0" data-reply-para="">{b.lines.map((l, j) => <span key={j}>{j > 0 ? <br /> : null}{richText(l)}</span>)}</p>))}
     </>
   )
@@ -27,8 +27,8 @@ export const replyWordsOf = (text: string): string =>
 export function EarlyAnswer({ text, testid = 'view-early', bare = false }: { text: string; testid?: string; /** No label: an ordinary reply of the conversation (the model-less floor), not the first thoughts. */ bare?: boolean }) {
   return (
     <section className="space-y-1 text-left" data-testid={testid} aria-label={bare ? undefined : EARLY_LABEL}>
-      {bare ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid={`${testid}-label`}>{EARLY_LABEL}</p>}
-      <div className={`${typography.viewPanelBody} space-y-2 text-text-body`} data-testid={`${testid}-text`}>
+      {bare ? null : <p className={`${lookType.meta} text-text-light`} data-testid={`${testid}-label`}>{EARLY_LABEL}</p>}
+      <div className={`${lookType.body} space-y-2 text-text-body`} data-testid={`${testid}-text`}>
         <ReplyBlocks text={text} />
       </div>
     </section>

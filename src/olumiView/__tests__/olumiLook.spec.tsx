@@ -31,10 +31,21 @@ const draw = (view: View, card: ViewCard, width?: number): HTMLElement => {
 afterEach(() => { cleanup(); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never); useMe.setState({ me: null, status: 'none' }) })
 const cardOf = (v: View, pick: (c: ViewCard) => boolean) => v.model!.cards.find(pick)!
 
+it('keeps older CoreCard title type on the shared BaseNode path', () => {
+  vi.stubEnv('VITE_OLUMI_CORE', '0')
+  try {
+    const card = cardOf(RUN2, (candidate) => candidate.family === 'factor')
+    const title = draw(RUN2, card).querySelector('[data-testid="node-title"]')!
+    expect(title.className).toBe('group/edit text-[length:calc(14px*var(--canvas-label-scale,1))] tracking-[calc(-0.08px*var(--canvas-label-scale,1))] font-medium font-sans leading-[1.3] text-text-header break-words ') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it('keeps the aim bound pill radius at half its single-line height when it wraps', () => {
   const css = readFileSync('src/olumiView/look/olumiLook.css', 'utf8')
   const rule = css.match(/\.olumi-look \.ok-pill\.ok-bound\s*\{([^}]*)\}/)?.[1]
-  expect(rule).toContain('border-radius: calc((1em * var(--ok-pill-line-height) + 2 * var(--ok-pill-padding-block) + 2 * var(--ok-pill-border-width)) / 2);')
+  expect(rule).toContain('border-radius: calc((var(--type-card-label-line) * var(--o-s, 1) + 2 * var(--ok-pill-padding-block) + 2 * var(--ok-pill-border-width)) / 2);') // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
 })
 
 describe('slice (1): the option card shows its headline as the View serves it', () => {

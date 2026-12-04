@@ -77,13 +77,18 @@ const DISABLED_FENCE =
 /** The geometry both halves of the canvas value editor share — see `editableRestingCanvas`. */
 const CANVAS_VALUE_BOX = 'rounded-sm border -mx-1 -my-px px-[3px] py-0 transition-colors'
 
+export const chipTextChrome = 'min-h-7 rounded-control px-2 py-0'
+export const chipIconChrome = 'min-h-7 min-w-7 shrink-0 rounded-control p-0'
+export const quietActionChrome = 'inline-flex items-center gap-1 border border-panel-border text-text-header hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
+export const toolbarButtonChrome = 'rounded-control py-0'
+
 export const controls = {
   // dock tabs: comp-approved sizes, Paul to judge any change
-  chipText: `min-h-7 rounded-control px-2 py-0 ${typography.viewPanelMeta}`,
-  chipIcon: `min-h-7 min-w-7 shrink-0 rounded-control p-0 ${typography.viewPanelMeta}`,
+  chipText: `${chipTextChrome} ${typography.viewPanelMeta}`,
+  chipIcon: `${chipIconChrome} ${typography.viewPanelMeta}`,
   /** The panel's one quiet text action ("Ask Olumi about this" and Check's row actions): one recipe from the theme, used by every tool (P5, 28 Nov). */
-  quietAction: `min-h-7 rounded-control px-2 py-0 ${typography.viewPanelMeta} inline-flex items-center gap-1 border border-panel-border text-text-header hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`,
-  toolbarButtonChrome: `rounded-control py-0 ${typography.viewPanelBody}`,
+  quietAction: `${chipTextChrome} ${typography.viewPanelMeta} ${quietActionChrome}`,
+  toolbarButtonChrome: `${toolbarButtonChrome} ${typography.viewPanelBody}`,
 
   /**
    * A control that accepts typed input.

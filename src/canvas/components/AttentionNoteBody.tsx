@@ -2,9 +2,9 @@ import { ArrowUp, HelpCircle, History, Info, Lightbulb, MessageCircleQuestion, R
 import { openAskOlumi } from '../../components/results/coaching/askOlumiStore'
 import { WaitsOnList, type useCurrentGoalWaitsOn } from '../../components/results/analysisNew/ViewOnlyRunChances'
 import { OkIcon, type IconId } from '../../olumiView/look/icons'
-import { controls } from '../../styles/controls'
-import { typography } from '../../styles/typography'
-import { VIEW_CHIP_CLASS } from '../../v5/blocks/chipClass'
+import { chipIconChrome, chipTextChrome } from '../../styles/controls'
+import { typography, lookType } from '../../styles/typography'
+import { LOOK_CHIP_CLASS } from '../../v5/blocks/chipClass'
 import { askAi } from '../conversation/askAi'
 import { revealOlumiSurface } from '../conversation/revealOlumi'
 import type { goalTargetLine } from '../domain/goalTargetLine'
@@ -106,7 +106,7 @@ export function AttentionNoteBody({
     attention.modelVersion !== null &&
     savedModel !== null &&
     savedModel !== attention.modelVersion)
-  const metaType = lane ? typography.viewPanelMeta : typography.panelMeta
+  const metaType = lane ? lookType.meta : /* @look-type-older */ typography.panelMeta
   // The header's chip: the producer's move, a caveat's disclosure, or a move-less question; else the mark alone.
   const chip: { Icon: LucideIcon; label: string; registry: IconId } | null = !note
     ? { Icon: Info, label: CAVEAT_LABEL, registry: 'info-more' }
@@ -150,7 +150,7 @@ export function AttentionNoteBody({
           {status}
           <span className="min-w-0 flex-1">
             {note?.title ? (
-              <span className={`${typography.panelHeader} ${isStale ? 'text-text-light' : 'text-text-header'} block mt-0.5`}>
+              <span className={`${lane ? lookType.heading : /* @look-type-older */ typography.panelHeader} ${isStale ? 'text-text-light' : 'text-text-header'} block mt-0.5`}>
                 {note.title}
               </span>
             ) : null}
@@ -159,7 +159,7 @@ export function AttentionNoteBody({
             type="button"
             onClick={dismiss}
             aria-label="Dismiss"
-            className={`${lane ? controls.chipIcon : 'rounded p-0.5'} shrink-0 text-text-light hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
+            className={`${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'rounded p-0.5'} shrink-0 text-text-light hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -168,13 +168,13 @@ export function AttentionNoteBody({
 
       {waitsOn ? (
         <div data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits` : undefined} className="mt-1.5 space-y-0.5">
-          {goalTarget ? <p className={`${typography.panelBody} text-text-body mb-0`}>{goalTarget}</p> : null}
-          <p className={`${typography.panelBody} text-text-body mb-0`}>{'Waits on: '}<WaitsOnList items={waitsOn} testIdPrefix={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits-on` : ''} /></p>
+          {goalTarget ? <p className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} text-text-body mb-0`}>{goalTarget}</p> : null}
+          <p className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} text-text-body mb-0`}>{'Waits on: '}<WaitsOnList items={waitsOn} testIdPrefix={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits-on` : ''} /></p>
         </div>
       ) : null}
 
       {note?.body ? (
-        <p className={`${typography.panelBody} ${isStale ? 'text-text-light' : 'text-text-body'} mt-1.5 mb-0`}>{note.body}</p>
+        <p className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} ${isStale ? 'text-text-light' : 'text-text-body'} mt-1.5 mb-0`}>{note.body}</p>
       ) : null}
 
       {note && !viewer && !link && isQuestion(note.body ?? note.title) ? (
@@ -200,14 +200,14 @@ export function AttentionNoteBody({
             onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation() }}
             placeholder={ATTENTION_CARD_COPY.answer}
             aria-label={ATTENTION_CARD_COPY.answer}
-            className={`${typography.panelBody} min-w-0 flex-1 bg-transparent text-text-body placeholder:text-text-light focus:outline-none`}
+            className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} min-w-0 flex-1 bg-transparent text-text-body placeholder:text-text-light focus:outline-none`}
           />
           <button
             type="submit"
             disabled={answer.trim() === ''}
             aria-label={ATTENTION_CARD_COPY.send}
             title={ATTENTION_CARD_COPY.send}
-            className={`inline-flex flex-none items-center justify-center ${lane ? controls.chipIcon : 'h-6 w-6 rounded-full'} bg-primary text-text-on-color hover:bg-primary-hover disabled:bg-panel-hover disabled:text-text-light`}
+            className={`inline-flex flex-none items-center justify-center ${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'h-6 w-6 rounded-full'} bg-primary text-text-on-color hover:bg-primary-hover disabled:bg-panel-hover disabled:text-text-light`}
           >
             {sheet ? <OkIcon id="send" size={14} decorative inherit /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
           </button>
@@ -217,7 +217,7 @@ export function AttentionNoteBody({
       {caveat ? (
         <>
           <p
-            className={`${typography.panelBody} text-warning mt-1.5 mb-0`}
+            className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} text-warning mt-1.5 mb-0`}
             data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-caveat` : undefined}
           >
             {caveat.text}
@@ -273,7 +273,7 @@ export function AttentionNoteBody({
                   source: 'canvas_attention',
                 })
               }}
-              className={sheet ? VIEW_CHIP_CLASS : `${lane ? controls.chipText : `${typography.panelBody} rounded-md px-2 py-1`} bg-info/10 text-info hover:bg-info/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
+              className={sheet ? LOOK_CHIP_CLASS : `${lane ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ `${typography.panelBody} rounded-md px-2 py-1`} bg-info/10 text-info hover:bg-info/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
             >
               {a.label}
             </button>
@@ -295,7 +295,7 @@ export function AttentionNoteBody({
       ) : null}
       {sheet ? (
         <div>
-          <button type="button" onClick={dismiss} className={VIEW_CHIP_CLASS}>{ATTENTION_CARD_COPY.dismissNote}</button>
+          <button type="button" onClick={dismiss} className={LOOK_CHIP_CLASS}>{ATTENTION_CARD_COPY.dismissNote}</button>
         </div>
       ) : null}
     </>

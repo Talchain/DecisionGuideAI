@@ -8,7 +8,7 @@ import { ToastProvider } from '../../../canvas/ToastContext'
 import { CanvasViewportControls } from '../../../components/layout/CanvasViewportControls'
 import { TopBar } from '../../../components/layout/TopBar'
 import { useUIStore } from '../../../stores/uiStore'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { View } from '../../client'
 import { ViewComposer } from '../../ViewChat'
 import { ViewLensBar } from '../../ViewLensBar'
@@ -101,7 +101,7 @@ describe('overnight lane menu and typography tidy-up', () => {
 
     const labels = screen.getByTestId('lens-bar').querySelectorAll('[data-lens-label]')
     expect(labels).toHaveLength(6)
-    for (const label of labels) expect(label).toHaveClass('sr-only', typography.viewPanelMeta)
+    for (const label of labels) expect(label).toHaveClass('sr-only', lookType.meta) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   })
 
   it('renders the session goal choices as the menu\'s own rows in its top section', () => {

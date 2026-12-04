@@ -5,8 +5,8 @@
  * two ends; its removal and its strength's editor where core offers them) and puts its first card in front on the canvas. Its row is
  * `linkRowOf` (what it joins); its View paths stay core's (`links.<i>…`).
  */
-import { controls } from '../../styles/controls'
-import { typography } from '../../styles/typography'
+import { chipTextChrome } from '../../styles/controls'
+import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import { OkIcon } from '../look/icons'
@@ -37,17 +37,17 @@ export function LinkRow({ model, link, i, row, from, to }: { model: ViewModel; l
         <span className="min-w-0 flex-1">
           <button type="button" aria-expanded={open} aria-controls={open ? `model-detail-${row}` : undefined} data-model-select={row} data-model-link-line={row}
             aria-describedby={tip.describedBy} onFocus={tip.handlers.onFocus} onBlur={tip.handlers.onBlur} onKeyDown={tip.handlers.onKeyDown}
-            onClick={(e) => { e.stopPropagation(); tip.dismiss(); select() }} className={`${controls.chipText} block w-full cursor-pointer break-words text-left text-text-header ${ACTION_FOCUS}`}>
+            onClick={(e) => { e.stopPropagation(); tip.dismiss(); select() }} className={`${chipTextChrome} ${lookType.controlCompact} block w-full cursor-pointer break-words text-left text-text-header ${ACTION_FOCUS}`}>
             <span data-view={linkEndPath(model, link.from)}>{from}</span>
             <span role="img" aria-label={W.to} className="text-text-light"> → </span>
             <span data-view={linkEndPath(model, link.to)}>{to}</span>
             {link.label !== '' ? <span className="text-text-light">{' '}<span data-view={`links.${i}.label`}>{link.label}</span></span> : null}
           </button>
           {(expert || open) && link.effect != null ? (
-            <Hover words={link.effect.title} className={`${typography.viewPanelMeta} mt-0.5 block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{link.effect.text}</Hover>
+            <Hover words={link.effect.title} className={`${lookType.meta} mt-0.5 block tabular-nums text-text-light`} data-view={`links.${i}.effect.text`}>{link.effect.text}</Hover>
           ) : null}
           {receipt === null ? null : (
-            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${typography.viewPanelMeta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
+            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
               data-model-saved={receipt.tone === 'saved' ? row : undefined} data-model-failed={receipt.tone === 'failed' ? row : undefined}>{receipt.words}</span>
           )}
         </span>

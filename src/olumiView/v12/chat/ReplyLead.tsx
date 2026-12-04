@@ -1,6 +1,6 @@
 import '../../look/olumiLook.css'
 import type { ReactNode } from 'react'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import type { LeadAction, ReplyLead as Lead } from '../../early'
 import type { ViewTurn } from '../../client'
 import { richText } from './richText'
@@ -22,7 +22,7 @@ function ActionLine({ a, at }: { a: LeadAction; at: string }) {
     return (
       <li className="ok-lead-action" data-lead-action="world">
         <OkIcon id="olumi-contributes" size={14} decorative /><span className="ok-lead-action-words" data-view={`${at}.text`}>{a.text}</span>
-        <p className={`${typography.viewPanelMeta} text-text-light m-0 ok-lead-action-basis`} data-view={`${at}.basis`}>{a.basis}</p>
+        <p className={`${lookType.meta} text-text-light m-0 ok-lead-action-basis`} data-view={`${at}.basis`}>{a.basis}</p>
       </li>
     )
   }
@@ -67,11 +67,11 @@ export function ReplyLead({ lead, at, promote = false, keep, children }: { lead:
   const opening = (open: boolean) => open && keep == null ? null : (
     <div className="space-y-2" data-testid="view-reply-lead">
       {open ? null : <>
-        {promote && children != null && lead.status !== undefined ? <p className={`${typography.viewPanelMeta} m-0 text-text-light`} data-testid="view-lead-status" data-view={`${at}.lead.status`}>{lead.status}</p> : null}
-        <p className={`m-0 ${typography.viewPanelHeadline} text-text-header`} data-view={`${at}.lead.opening`} data-reply-opening="">{richText(lead.opening)}</p>
+        {promote && children != null && lead.status !== undefined ? <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-status" data-view={`${at}.lead.status`}>{lead.status}</p> : null}
+        <p className={`m-0 ${lookType.body} text-text-header`} data-view={`${at}.lead.opening`} data-reply-opening="">{richText(lead.opening)}</p>
         {lead.points.length === 0 ? null : (
           <ul data-reply-list="" data-testid="view-reply-lead-points">
-            {lead.points.map((p, i) => <li key={i} className="relative before:absolute before:-left-3 before:top-[7px] before:h-1 before:w-1 before:rounded-full before:content-['']" data-view={`${at}.lead.points.${i}`}>{richText(p)}</li>)}
+            {lead.points.map((p, i) => <li key={i} className="relative before:absolute before:-left-3 before:top-[calc(0.5lh_-_2px)] before:h-1 before:w-1 before:rounded-full before:content-['']" data-view={`${at}.lead.points.${i}`}>{richText(p)}</li>)}
           </ul>
         )}
       </>}

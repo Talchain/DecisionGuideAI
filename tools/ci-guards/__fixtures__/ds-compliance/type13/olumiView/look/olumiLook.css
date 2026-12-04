@@ -1,0 +1,4 @@
+.olumi-look .label { font-size: var(--type-meta-size); font-weight: var(--type-meta-weight); line-height: var(--type-meta-line); }
+.olumi-look .card { line-height: calc(var(--type-card-title-line) * var(--o-s, 1)); }
+.olumi-look .raw { font-weight: 600; }
+.older { font-weight: 600; }

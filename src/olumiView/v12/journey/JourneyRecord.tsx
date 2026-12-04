@@ -7,10 +7,10 @@
  * front, that piece of evidence, that commitment, outcome form or disagreement in Team, the views, the chat's Next step. A row that cannot
  * open now is drawn plain with its reason, never as a button that does nothing. Olumi's marks are blue; the page's own chrome is neutral.
  */
-import { controls } from '../../../styles/controls'
+import { chipTextChrome } from '../../../styles/controls'
 import { useMemo, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { typography } from '../../../styles/typography'
+import { lookType } from '../../../styles/typography'
 import { useUIStore } from '../../../stores/uiStore'
 import { useCanvasStore } from '../../../canvas/store'
 import { focusNodeById } from '../../../canvas/utils/focusHelpers'
@@ -28,9 +28,9 @@ import { IDEA_PREFIX } from '../bands/bands'
 import type { View } from '../../types'
 import { isEmpty, journeyOf, JOURNEY_WORDS as W, type JourneyPress, type JourneyRef, type Moved, type Changed } from './journey'
 
-const BODY = `${typography.viewPanelBody} text-text-body m-0`
-const META = `${typography.viewPanelMeta} text-text-light m-0`
-const HEAD = `${typography.viewPanelHeading} text-text-header m-0`
+const BODY = `${lookType.body} text-text-body m-0`
+const META = `${lookType.meta} text-text-light m-0`
+const HEAD = `${lookType.heading} text-text-header m-0`
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header'
 const ROW = `block w-full min-w-0 rounded-sm text-left hover:bg-panel-hover ${FOCUS}`
 const WORDS = 'whitespace-pre-wrap break-words'
@@ -154,7 +154,7 @@ function MovedRow({ m }: { m: Moved }): JSX.Element {
 function Chip({ c, onDone }: { c: Changed; onDone?: () => void }): JSX.Element {
   const tone = c.olumi ? 'border-info/40 text-info' : 'border-panel-border text-text-body'
   const was = c.was === 'olumi' ? W.wasOlumi : null
-  const body = <span className={`${typography.viewPanelMeta} inline-block max-w-full break-words rounded-full border px-2 ${tone}`} data-olumi={c.olumi ? 'true' : undefined}>{c.label}{was === null ? null : <span className="text-text-light"> ({was})</span>}</span>
+  const body = <span className={`${lookType.meta} inline-block max-w-full break-words rounded-full border px-2 ${tone}`} data-olumi={c.olumi ? 'true' : undefined}>{c.label}{was === null ? null : <span className="text-text-light"> ({was})</span>}</span>
   return <li className="min-w-0 max-w-full"><Press id={`card-${c.id}`} press={c.press} onDone={onDone}>{body}</Press></li>
 }
 
@@ -167,7 +167,7 @@ function ChangedChips({ n, cards, onDone }: { n: number; cards: readonly Changed
       <p className={META}>{W.changed} · version {n}</p>
       <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
         {shown.map((c) => <Chip key={c.id} c={c} onDone={onDone} />)}
-        {cards.length > 4 && <li><button type="button" className={`${controls.chipText} underline underline-offset-2 hover:text-text-header ${FOCUS}`} onClick={() => setAll((x) => !x)} data-testid="journey-changed-more">{all ? W.fewer : W.more(cards.length - 4)}</button></li>}
+        {cards.length > 4 && <li><button type="button" className={`${chipTextChrome} ${lookType.controlCompact} underline underline-offset-2 hover:text-text-header ${FOCUS}`} onClick={() => setAll((x) => !x)} data-testid="journey-changed-more">{all ? W.fewer : W.more(cards.length - 4)}</button></li>}
       </ul>
     </div>
   )
@@ -250,7 +250,7 @@ export function JourneyRecord({ view, at, onDone }: { view: View; at: number | n
       )}
       {hasHistory && (
         <div className="flex min-w-0 flex-col gap-3">
-          <button type="button" className={`${controls.chipText} self-start underline underline-offset-2 hover:text-text-header ${FOCUS}`} aria-expanded={history} onClick={() => setHistory((x) => !x)} data-testid="journey-history-toggle">
+          <button type="button" className={`${chipTextChrome} ${lookType.controlCompact} self-start underline underline-offset-2 hover:text-text-header ${FOCUS}`} aria-expanded={history} onClick={() => setHistory((x) => !x)} data-testid="journey-history-toggle">
             {history ? W.hideHistory : W.history}
           </button>
           {history && (

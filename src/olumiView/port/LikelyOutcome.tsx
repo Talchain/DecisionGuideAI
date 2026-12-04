@@ -15,9 +15,8 @@ import { ringFrom } from '../reasoning/tabRing'
 import type { ChartGroup, ChartRow } from './pick'
 import { OptionBand } from '../v12/scale/OptionBand'
 import { OptionRow } from './OptionRow'
-import { TYPE } from './type'
 import { Hover } from '../look/Hover'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 
 const RING = 'analysis-outcome'
 /** The tab's own chrome, used only when core sends no outcome lens to name the section. */
@@ -35,8 +34,8 @@ export function LikelyOutcome({ model, group }: { model: ViewModel; group: Chart
   return (
     <section className="space-y-3" data-testid="analysis-likely-outcome" aria-label={label} onMouseLeave={() => ringFrom(RING, [])}>
       {lens === null
-        ? <h3 className={`${typography.viewPanelHeading} m-0 text-text-header`}>{label}</h3>
-        : <Hover as="h3" words={lens.title} wordsAt={`run.lenses.${li}.title`} className={`${typography.viewPanelHeading} m-0 text-text-header`} data-view={`run.lenses.${li}.label`}>{label}</Hover>}
+        ? <h3 className={`${lookType.heading} m-0 text-text-header`}>{label}</h3>
+        : <Hover as="h3" words={lens.title} wordsAt={`run.lenses.${li}.title`} className={`${lookType.heading} m-0 text-text-header`} data-view={`run.lenses.${li}.label`}>{label}</Hover>}
       <div className="space-y-1" data-outcome-aim={group.aimId}>
         <ul className="m-0 list-none space-y-1 p-0">
           {rows.map((r) => {
@@ -45,8 +44,8 @@ export function LikelyOutcome({ model, group }: { model: ViewModel; group: Chart
               <li key={r.card.id} data-outcome-option={r.card.id}>
                 <OptionRow id={r.card.id} ring={RING} words={o.title} wordsAt={`${r.card.id}.rows.${r.i}.outcome.title`}
                   picture={{
-                    label: <span className={`${TYPE.body} text-text-header`} data-view={`${r.card.id}.heading`}>{r.card.heading}</span>,
-                    value: <span className={`${TYPE.meta} tabular-nums text-text-body`} data-view={`${r.card.id}.rows.${r.i}.outcome.text`}>{o.text}</span>,
+                    label: <span className={`${lookType.body} text-text-header`} data-view={`${r.card.id}.heading`}>{r.card.heading}</span>,
+                    value: <span className={`${lookType.meta} tabular-nums text-text-body`} data-view={`${r.card.id}.rows.${r.i}.outcome.text`}>{o.text}</span>,
                     track: <OptionBand {...place} />,
                   }} />
               </li>

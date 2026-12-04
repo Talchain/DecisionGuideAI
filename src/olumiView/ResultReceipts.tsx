@@ -1,5 +1,5 @@
 import type { ViewTurn } from './client'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 
 type Claims = NonNullable<ViewTurn['answer']>['claims']
 type AssumptionValue = NonNullable<Claims>[number]['assumptions'][number]['value']
@@ -27,8 +27,8 @@ export function ResultReceipts({ claims }: { claims: Claims }) {
     <ul className="list-none ok-stack">
       {claims.map((claim, i) => <li key={claim.cite + '/' + i} className="space-y-1">
         {/* The option's name at the scale's 500 weight (Paul, 7 Nov: 400/500 only; a bare <strong> drew 700). */}
-        <p><strong className="font-medium">{claim.optionName}</strong> · {claim.aimName} · {claim.figure}</p>
-        <p className={typography.chatMeta}>{statuses[claim.status]} · {claim.status === 'saved' ? 'Version ' + claim.version : claim.version === 0 ? 'Before first approval' : 'Based on version ' + claim.version}{claim.superseded ? ' · Before the changes in this reply' : ''}</p>
+        <p><strong className={`${lookType.heading}`}>{claim.optionName}</strong> · {claim.aimName} · {claim.figure}</p>
+        <p className={lookType.meta}>{statuses[claim.status]} · {claim.status === 'saved' ? 'Version ' + claim.version : claim.version === 0 ? 'Before first approval' : 'Based on version ' + claim.version}{claim.superseded ? ' · Before the changes in this reply' : ''}</p>
         {claim.basis && <p>{claim.basis}</p>}
         {claim.conditions && <p>{claim.conditions}</p>}
         {claim.assumptions.length > 0 && <ul className="list-disc pl-5">

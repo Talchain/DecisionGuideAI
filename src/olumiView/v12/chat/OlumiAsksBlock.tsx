@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useWriteSending } from '../../../olumiCore/team/writes'
-import { controls } from '../../../styles/controls'
-import { typography } from '../../../styles/typography'
+import { controls, chipTextChrome } from '../../../styles/controls'
+import { lookType } from '../../../styles/typography'
 import { FigureEdit } from '../../FigureEdit'
 import { chatQuestionsAllOf } from '../../layout'
 import { FoldChevron } from '../../look/FoldChevron'
@@ -11,7 +11,7 @@ import { useViewStore } from '../../store'
 import { draftKeyOf, type AskHandlers, useOlumiAsks } from './OlumiAsks'
 import { clearQuestionAsk, useQuestionAsk } from './proposalAsk'
 
-const PRIMARY = `${controls.chipText} font-medium ${controls.act}`
+const PRIMARY = `${chipTextChrome} ${lookType.action} ${controls.act}`
 export const REMOVE_QUESTIONS = 'Remove these questions'
 // Page and session only. Each removal belongs to one viewer and the exact questions Core served.
 const removed = new Set<string>()
@@ -91,7 +91,7 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const disabled = held || sending
   const showFigure = q.id !== null && hasFigure && (q.edit?.route !== 'size' || canOpenSize)
   return (
-    <section ref={block} tabIndex={-1} className={`${typography.viewPanelBody} flex flex-col gap-2 rounded-md border border-panel-border bg-panel p-3`}
+    <section ref={block} tabIndex={-1} className={`${lookType.body} flex flex-col gap-2 rounded-md border border-panel-border bg-panel p-3`}
       data-testid="view-model-question" aria-label="Olumi asks" aria-busy={sending} onFocus={(e) => {
         const panel = e.currentTarget.closest('[data-testid="view-chat-float"]')
         focusHome.current = (panel ?? document).querySelector<HTMLElement>('#view-chat-text')
@@ -113,7 +113,7 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
                 setExpanded(true)
               }
             }}>
-            <span className={`${typography.viewPanelMeta} shrink-0 ${bodyOpen ? 'font-medium text-text-header' : 'text-text-light'}`}>Olumi asks</span>
+            <span className={`${lookType.meta} shrink-0 ${bodyOpen ? 'text-text-header' : 'text-text-light'}`}>Olumi asks</span>
             {bodyOpen ? null : <span className="min-w-0 flex-1 truncate text-text-header">{q.text}</span>}
             <FoldChevron open={bodyOpen} className="text-text-light" />
           </button>
@@ -122,14 +122,14 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
           onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />
       </div>
       <div ref={body} id={bodyId} hidden={!bodyOpen} className="space-y-2">
-        <p className="m-0 whitespace-pre-wrap text-text-header" data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
+        <p className={`m-0 ${lookType.body} whitespace-pre-wrap text-text-header`} data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
         {showFigure && q.id !== null ? (
           <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
         ) : null}
         {choices.length === 0 ? null : (
           <div role="group" aria-label={q.text} className="flex flex-wrap items-center gap-2">
-            {choices.map(({ id, label }, index) => (
-              <button key={id} type="button" className={index === 0 && !canType ? PRIMARY : `${controls.chipText} border border-panel-border text-text-body`}
+            {choices.map(({ id, label }) => (
+              <button key={id} type="button" className={`${chipTextChrome} ${lookType.control} border border-panel-border text-text-body`}
                 data-choice={id} disabled={disabled} onClick={() => void send(id)}>{label}</button>
             ))}
           </div>

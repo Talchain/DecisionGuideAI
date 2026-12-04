@@ -4,14 +4,14 @@
  * exports core serves from the same blocks: "Download Markdown" and "Print or save as PDF" (core's print-ready page, in a new tab).
  * The version is the one on screen: the earlier version being looked at, else the latest saved one, never a proposal still held.
  */
-import { controls } from '../styles/controls'
+import { chipIconChrome } from '../styles/controls'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { OkIcon } from './look/icons'
 import { GlyphMark, HoverButton } from './look/Hover'
 import { useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { useDialogFocus } from './look/useDialogFocus'
-import { SUMMARY_MEASURE, typography } from '../styles/typography'
+import { SUMMARY_MEASURE, lookType } from '../styles/typography'
 import { DECISION_BRIEF_TRIGGER_LABEL } from '../canvas/decisionBrief/DecisionBriefTrigger'
 import { CANVAS_LAYER_CLASS } from '../canvas/layers'
 import { useViewStore } from './store'
@@ -24,19 +24,19 @@ export const SUMMARY_LOADING = 'Reading the Summary…'
 export const SUMMARY_FAILED = 'The Summary could not be read. Close it and try again.'
 
 const TAG_CLASS: Record<SummaryBlock['tag'], string> = {
-  h1: `${typography.h5} text-text-header`,
-  h2: `${typography.panelHeader} mt-6 border-b border-panel-border pb-2 text-text-header`,
-  h3: `${typography.viewPanelMeta} font-medium mt-4 text-text-header`,
-  p: `${typography.viewPanelBody} text-text-body`,
-  li: `${typography.viewPanelBody} text-text-body`,
-  meta: `${typography.viewPanelMeta} text-text-light`,
+  h1: `${lookType.heading} text-text-header`,
+  h2: `${lookType.heading} mt-6 border-b border-panel-border pb-2 text-text-header`,
+  h3: `${lookType.heading} mt-4 text-text-header`,
+  p: `${lookType.body} text-text-body`,
+  li: `${lookType.body} text-text-body`,
+  meta: `${lookType.meta} text-text-light`,
 }
 
 function Part({ part }: { part: SummaryPart }) {
   const words = part.href === null ? part.text : <a href={part.href} target="_blank" rel="noopener noreferrer" className="underline">{part.text}</a>
   return (
     <>
-      {part.strong ? <b className="font-medium">{words}</b> : words}
+      {part.strong ? <b className={`${lookType.heading}`}>{words}</b> : words}
       {part.mark === null ? null : <>{' '}<GlyphMark mark={part.mark} /></>}
     </>
   )
@@ -80,14 +80,14 @@ export function SummaryPage({ sid, at, onClose, trigger }: { sid: string; at: nu
   }, [sid, at, person, latest])
   // The exports are of the version this page read, not of whatever is latest by the time they are clicked.
   const readN = state !== null && 'summary' in state && state.summary.version !== null ? state.summary.version.n : at
-  const exportLink = `inline-flex items-center gap-1.5 rounded-full border border-panel-border px-4 py-2 ${typography.viewPanelMeta} font-medium text-text-header hover:bg-panel-hover`
+  const exportLink = `inline-flex items-center gap-1.5 rounded-full border border-panel-border px-4 py-2 ${lookType.meta} text-text-header hover:bg-panel-hover`
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={DECISION_BRIEF_TRIGGER_LABEL} data-testid="summary-page" onKeyDown={onKeyDown}
+    <div ref={dialogRef} data-olumi-look-portal="" tabIndex={-1} role="dialog" aria-modal="true" aria-label={DECISION_BRIEF_TRIGGER_LABEL} data-testid="summary-page" onKeyDown={onKeyDown}
       className={`fixed inset-y-0 left-0 right-[var(--dock-right-offset,0rem)] ${CANVAS_LAYER_CLASS.summaryPage} flex justify-center bg-text-header/20 px-3 pb-3 pt-14`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`ok-float flex w-full ${SUMMARY_MEASURE} flex-col`}>
         <div className="flex items-center gap-2 border-b border-panel-border pb-2">
           <OkIcon id="brief" size={14} decorative inherit />
-          <span className={`${typography.viewPanelMeta} font-medium text-text-header`}>{DECISION_BRIEF_TRIGGER_LABEL}</span>
+          <span className={`${lookType.heading} text-text-header`}>{DECISION_BRIEF_TRIGGER_LABEL}</span>
           <span className="flex-1" />
           {/* The exports only beside a Summary this page has read for its own person. */}
           {state !== null && 'summary' in state ? (
@@ -96,13 +96,13 @@ export function SummaryPage({ sid, at, onClose, trigger }: { sid: string; at: nu
               <a href={summaryPath(sid, readN, 'html')} target="_blank" rel="noopener noreferrer" className={exportLink} data-testid="summary-print"><OkIcon id="print" size={14} decorative inherit />{SUMMARY_PRINT_LABEL}</a>
             </>
           ) : null}
-          <button ref={closeRef} type="button" onClick={onClose} className={`${controls.chipIcon} text-text-light hover:bg-panel-hover hover:text-text-header`} aria-label="Close summary" data-testid="summary-close">
+          <button ref={closeRef} type="button" onClick={onClose} className={`${chipIconChrome} ${lookType.controlCompact} text-text-light hover:bg-panel-hover hover:text-text-header`} aria-label="Close summary" data-testid="summary-close">
             <OkIcon id="cancel-close" size={14} decorative inherit />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {state === null ? <p className={typography.viewPanelBody} role="status">{SUMMARY_LOADING}</p>
-            : 'error' in state ? <p className={typography.viewPanelBody} role="alert" data-testid="summary-error">{state.error}</p>
+          {state === null ? <p className={lookType.body} role="status">{SUMMARY_LOADING}</p>
+            : 'error' in state ? <p className={lookType.body} role="alert" data-testid="summary-error">{state.error}</p>
             : <SummaryDocument summary={state.summary} />}
         </div>
       </div>

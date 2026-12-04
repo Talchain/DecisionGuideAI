@@ -1,3 +1,4 @@
+import { isOlumiCoreLane } from '../../olumiCore/lane'
 /**
  * A SELECTED OPTION'S EXPLANATION (DL journey 3, 14 Nov): what Paul reads after selecting an option, in the selected card, without hover.
  * The explanation uses core's fields:
@@ -42,7 +43,7 @@ export function SelectedExplain({ view, id, testid = 'selected-explain', working
   if (!noFigure && (workingsOnly ? moved.length === 0 : empty)) return null
   const own = new Set([card.id, ...sets.map((s) => s.id)])
   return (
-    <div className="ok-explain basis-full" data-testid={testid} data-ok-own={[...own].join(' ')}>
+    <div className="ok-explain basis-full" data-olumi-look-portal={isOlumiCoreLane() ? '' : undefined} data-testid={testid} data-ok-own={[...own].join(' ')}>
       {noFigure ? <p data-testid={`${testid}-none`}>{NO_FIGURE_WORDS}</p> : null}
       {workingsOnly || sets.length === 0 ? null : (
         <section data-testid={`${testid}-sets`}>

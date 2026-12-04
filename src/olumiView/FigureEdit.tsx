@@ -4,12 +4,12 @@
  * typed (`POST …/edit` `typed`, API v1.9), and core reads it as its own page does; a figure it cannot read comes back as that card's
  * `figure.edit.ask`, shown here. Nothing is parsed or converted on this page. The edit is the person's: applied at once, then Olumi replies.
  */
-import { controls } from '../styles/controls'
+import { chipIconChrome, chipTextChrome } from '../styles/controls'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { tryWhatIf } from './whatif'
 import { useUIStore, type OutputTab } from '../stores/uiStore'
-import { typography } from '../styles/typography'
+import { typography, lookType } from '../styles/typography'
 import { EditIcon } from './ds/icons'
 import { TeamApiError } from '../olumiCore/team/api'
 import { runWrite, useWriteSending } from '../olumiCore/team/writes'
@@ -18,7 +18,7 @@ import { writes, type View } from './client'
 import { useLaneInspector, useLocalBoardSheet } from './v12/edit/inspectorStore'
 import { isOlumiCoreLane } from '../olumiCore/lane'
 import { useViewStore } from './store'
-import { OLDER_VIEW_CHIP_PRIMARY_CLASS, VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
+import { OLDER_VIEW_CHIP_PRIMARY_CLASS, VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS, LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import { noteEditSaved } from './notice'
 import { isSizeEdit, type CoreEdit } from './v12/edit/EditForm'
 import { editGateNow } from './v12/edit/editGate'
@@ -108,21 +108,21 @@ export function HeldEditOffer({ id, label = 'Change figure', place = 'view-figur
   if (!open) return (
     <>
       <button type="button" data-testid={`${place}-aside-edit-${id}`} data-card-action="" autoFocus={restoreFocus} onClick={() => { tip.dismiss(); setOpen(true) }} aria-label={`${label}: ${ASIDE_WORDS.offer}`} {...tip.handlers} aria-describedby={tip.describedBy}
-        className={(isOlumiCoreLane() ? `${controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}><EditIcon /></button>
+        className={(isOlumiCoreLane() ? `${chipIconChrome} ${lookType.controlCompact} ${FIGURE_PENCIL}` : /* @look-type-older */ String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}><EditIcon /></button>
       {tip.tip}
     </>
   )
   return (
     <div className="ok-float ok-held-edit-offer nodrag nopan grid" role="group" aria-label={ASIDE_WORDS.offer} data-testid={`${place}-aside-${id}`}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' && !busy) close() }}>
-      <p className={typography.viewLabel}>{ASIDE_WORDS.first}</p>
-      <p className={`${typography.viewLabel} text-text-light`}><span data-view="proposal.heading">{p.heading}</span> · <span data-view="proposal.on">{p.on}</span></p>
-      {error && <p role="alert" data-testid={`${place}-aside-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
+      <p className={isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel}>{ASIDE_WORDS.first}</p>
+      <p className={`${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel} text-text-light`}><span data-view="proposal.heading">{p.heading}</span> · <span data-view="proposal.on">{p.on}</span></p>
+      {error && <p role="alert" data-testid={`${place}-aside-error-${id}`} className={`${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel} text-danger`}>{error}</p>}
       <div className="flex gap-[var(--ok-float-stack,var(--space-2))]">
         <button type="button" autoFocus disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => void aside()} data-testid={`${place}-aside-confirm-${id}`}
-          className={isOlumiCoreLane() ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS}>{ASIDE_WORDS.confirm}</button>
+          className={isOlumiCoreLane() ? LOOK_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS}>{ASIDE_WORDS.confirm}</button>
         <button type="button" disabled={!guarded && busy} aria-disabled={guarded && busy ? true : undefined} onClick={() => { if (!busy) close() }}
-          className={VIEW_CHIP_CLASS}>Cancel</button>
+          className={isOlumiCoreLane() ? LOOK_CHIP_CLASS : VIEW_CHIP_CLASS}>Cancel</button>
       </div>
     </div>
   )
@@ -149,7 +149,7 @@ export const MOVED_ON = 'The model has changed since you opened this.', USE_LATE
 function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-figure', quiet = false, glyph, words = true, lead, leadAt, tab = 'results', primary = 'set', opener, solid = false, inlineAnswer = false, disabled = false, onAnswerSaved }: { solid?: boolean; inlineAnswer?: boolean; disabled?: boolean; onAnswerSaved?: () => void; id: string; edit: CoreEdit; label?: string; place?: string; quiet?: boolean; glyph?: boolean; words?: boolean; lead?: string; leadAt?: string; tab?: OutputTab; primary?: 'set' | 'try'; opener?: JSX.Element }): JSX.Element | null {
   const lane = isOlumiCoreLane()
   const actionInk = lane ? 'text-text-header' : 'text-info'
-  const primaryClass = lane || inlineAnswer ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS
+  const primaryClass = lane ? LOOK_CHIP_PRIMARY_CLASS : inlineAnswer ? VIEW_CHIP_PRIMARY_CLASS : OLDER_VIEW_CHIP_PRIMARY_CLASS
   const sid = useViewStore((s) => s.sid)
   const hasView = useViewStore((s) => s.view !== null)
   const viewer = useViewStore((s) => s.view?.you_id)
@@ -197,7 +197,7 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   // says so with `route: 'size'`; the lane's own size form takes it, in core's field words. A plain figure edit keeps this editor.
   // The pencil uses the card action hook. The contents wrapper takes no box.
   if (primary === 'try' && isSizeEdit(edit)) return opener ?? null
-  if (isSizeEdit(edit)) return <span className="contents" {...(glyph !== undefined ? { 'data-card-action': '' } : {})}><SizeEditButton edit={edit} subject={label} label={label} glyph={glyph} className={glyph === undefined ? (lane ? `${controls.chipText} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`) : (lane ? `${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>{opener}</SizeEditButton></span>
+  if (isSizeEdit(edit)) return <span className="contents" {...(glyph !== undefined ? { 'data-card-action': '' } : {})}><SizeEditButton edit={edit} subject={label} label={label} glyph={glyph} className={glyph === undefined ? (lane ? `${chipTextChrome} ${lookType.controlCompact} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : /* @look-type-older */ String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`) : (lane ? `${words ? chipTextChrome : chipIconChrome} ${lookType.controlCompact} ${FIGURE_PENCIL}` : /* @look-type-older */ String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>{opener}</SizeEditButton></span>
   // No version to edit (a proposal is held): nothing is offered, but an editor already open stays, with its typing (row 6).
   if (live === null && (!open || (inlineAnswer && opened === null))) return opener ?? null
   if (anotherEditor) return null
@@ -236,15 +236,15 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
   // DL 06:57Z (1): another card's own words open this figure's editor (the aim's question opens its target's), the words as the button.
   const panel = place === 'view-figure' || opener !== undefined
   if (!open && opener !== undefined) {
-    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={() => { tip.dismiss(); openNow() }} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
+    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={() => { tip.dismiss(); openNow() }} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${lane ? lookType.cardFigure : /* @look-type-older */ typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
   }
   if (!open) {
     return (
       glyph === undefined
         ? <button type="button" data-testid={`${place}-edit-${id}`} onClick={openNow}
-          className={solid ? `nodrag ${primaryClass}` : (lane ? `${controls.chipText} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`)}>{label}</button>
+          className={solid ? `nodrag ${primaryClass}` : (lane ? `${chipTextChrome} ${lookType.controlCompact} nodrag inline-flex items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}` : /* @look-type-older */ String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center cursor-pointer ${actionInk} underline underline-offset-2 ${quiet ? QUIET : ''}`)}>{label}</button>
         : <span data-testid={`${place}-give-${id}`}>{lead === undefined ? null : <><span data-view={leadAt}>{lead}</span>{' '}</>}<button type="button" data-testid={`${place}-edit-${id}`} data-card-action="" onClick={() => { tip.dismiss(); openNow() }} aria-label={label} {...tip.handlers} aria-describedby={tip.describedBy}
-          className={(lane ? `${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}` : String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>
+          className={(lane ? `${words ? chipTextChrome : chipIconChrome} ${lookType.controlCompact} ${FIGURE_PENCIL}` : /* @look-type-older */ String.raw`nodrag ${typography.viewLabel} inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 min-w-7 [.react-flow\_\_node_&]:min-w-6 items-center cursor-pointer text-text-light hover:text-text-body`)}>
           <EditIcon testid={`${place}-glyph-${id}`} />
           {words ? <>{' '}<span aria-hidden="true" data-testid={`${place}-words-${id}`} className={`underline underline-offset-2 ${quiet ? QUIET_WORDS : ''}`}>{label}</span></> : null}
         {/* S1 (Paul's "do now", 11 Nov): core's lead ends on the control ("Give your figure with ✎"); no stop of the UI's after it. */}
@@ -269,23 +269,23 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
           setError(null)
         }
       }}>
-      {asideFor ? <p className={`${typography.viewLabel} text-text-light`} data-testid={`${place}-aside-done-${id}`}>{ASIDE_WORDS.done}</p> : null}
-      <label htmlFor={`${place}-${id}`} className={typography.viewLabel}>{edit.prompt}</label>
+      {asideFor ? <p className={`${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel} text-text-light`} data-testid={`${place}-aside-done-${id}`}>{ASIDE_WORDS.done}</p> : null}
+      <label htmlFor={`${place}-${id}`} className={isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel}>{edit.prompt}</label>
       <input id={`${place}-${id}`} data-testid={`${place}-typed-${id}`} autoFocus={!inlineAnswer} autoComplete="off" spellCheck={false}
         value={typed} disabled={disabled || sending} onChange={(e) => {
           if (inlineAnswer && opened === null) setOpened(live)
           setTyped(e.target.value)
           if (error) setError(null)
         }}
-        className={`${typography.viewLabel} w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 ${lane ? 'focus-visible:ring-text-header' : 'focus-visible:ring-info/50'}`} />
-      {error && <p role="alert" data-testid={`${place}-error-${id}`} className={`${typography.viewLabel} text-danger`}>{error}</p>}
+        className={`${lane ? lookType.body : /* @look-type-older */ typography.viewLabel} w-full rounded-sm border border-field bg-panel px-2 py-1 text-text-body focus:outline-none focus-visible:ring-2 ${lane ? 'focus-visible:ring-text-header' : 'focus-visible:ring-info/50'}`} />
+      {error && <p role="alert" data-testid={`${place}-error-${id}`} className={`${isOlumiCoreLane() ? lookType.meta : /* @look-type-older */ typography.viewLabel} text-danger`}>{error}</p>}
       {/* Pre-screen row 7 (DL 10 Nov): the model moved on while this editor was open, so core refuses its base every time and only Cancel
           and reopen got out. One press moves this edit onto the latest version and keeps what was typed; it is the person's press, never
           done for them (PL 7 Nov: a re-read never moves their draft by itself). */}
-      {heldNote === null ? null : <p role="status" className={`${typography.viewLabel} text-text-body`} data-testid={`${place}-held-${id}`} data-view="model_words.withdrawnHeld">{heldNote}</p>}
+      {heldNote === null ? null : <p role="status" className={`${lane ? lookType.body : /* @look-type-older */ typography.viewLabel} text-text-body`} data-testid={`${place}-held-${id}`} data-view="model_words.withdrawnHeld">{heldNote}</p>}
       {live !== null && opened !== null && opened !== live ? (
-        <p className={`${typography.viewLabel} text-text-body`} data-testid={`${place}-moved-${id}`}>{MOVED_ON}{' '}
-          <button type="button" disabled={sending} data-testid={`${place}-rebase-${id}`} className={(lane ? `${controls.chipText} nodrag inline-flex items-center underline underline-offset-2 hover:text-text-header` : String.raw`nodrag inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center underline underline-offset-2 hover:text-text-header`)}
+        <p className={`${lane ? lookType.body : /* @look-type-older */ typography.viewLabel} text-text-body`} data-testid={`${place}-moved-${id}`}>{MOVED_ON}{' '}
+          <button type="button" disabled={sending} data-testid={`${place}-rebase-${id}`} className={(lane ? `${chipTextChrome} ${lookType.controlCompact} nodrag inline-flex items-center underline underline-offset-2 hover:text-text-header` : String.raw`nodrag inline-flex min-h-7 [.react-flow\_\_node_&]:min-h-6 items-center underline underline-offset-2 hover:text-text-header`)}
             onClick={() => { setOpened(live); setError(null) }}>{USE_LATEST}</button></p>
       ) : null}
       {/* Try is the person's act, in ink, never Olumi's blue (blue audit, 10 Nov). */}
@@ -295,9 +295,9 @@ function FigureEditInPlace({ id, edit, label = 'Change figure', place = 'view-fi
           className={`${primaryClass} whitespace-nowrap`}>{inlineAnswer ? 'Answer' : 'Set figure'}</button> : null}
         {inlineAnswer ? null : <>
           <button type={primary === 'try' ? 'submit' : 'button'} data-testid={`${place}-try-${id}`} disabled={sending || trying || typed.trim() === '' || live === null} onClick={primary === 'try' ? undefined : () => void tryIt()}
-            className={primary === 'try' ? `order-first ${primaryClass} whitespace-nowrap` : (lane ? `${controls.chipText} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header`)}>Try without saving</button>
+            className={primary === 'try' ? `order-first ${primaryClass} whitespace-nowrap` : (lane ? `${chipTextChrome} ${lookType.controlCompact} whitespace-nowrap cursor-pointer disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header` : /* @look-type-older */ String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer rounded-sm px-2 py-0.5 disabled:bg-panel-border disabled:border-panel-border disabled:text-text-light disabled:cursor-not-allowed border border-panel-border text-text-body hover:text-text-header`)}>Try without saving</button>
           <button type="button" disabled={sending} onClick={() => { setOpen(false); setError(null) }}
-            className={(lane ? `${controls.chipText} whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2` : String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
+            className={(lane ? `${chipTextChrome} ${lookType.controlCompact} whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2` : /* @look-type-older */ String.raw`${typography.viewLabel} min-h-7 [.react-flow\_\_node_&]:min-h-6 whitespace-nowrap cursor-pointer text-text-light underline underline-offset-2`)}>Cancel</button>
         </>}
       </div>
     </form>
@@ -339,13 +339,13 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
   // A press the gate refuses says why, in the gate's own words (core's, or the existing sentence for a past version or another person's page), as the hover already did.
   const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, primary === 'try' ? 'try' : 'value', { ...(tab !== undefined ? { tab } : {}) }) }
   if (opener !== undefined) {
-    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${typography.viewValue} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
+    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${lookType.cardFigure} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
   }
   return glyph === undefined
     ? <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy}
-      className={solid ? `nodrag ${VIEW_CHIP_PRIMARY_CLASS}` : `${controls.chipText} nodrag inline-flex items-center cursor-pointer text-text-header underline underline-offset-2 ${quiet ? QUIET : ''}`}>{label}</button>{tip.tip}</>
+      className={solid ? `nodrag ${LOOK_CHIP_PRIMARY_CLASS}` : `${chipTextChrome} ${lookType.controlCompact} nodrag inline-flex items-center cursor-pointer text-text-header underline underline-offset-2 ${quiet ? QUIET : ''}`}>{label}</button>{tip.tip}</>
     : <span data-testid={`${place}-give-${id}`} {...(size ? { 'data-card-action': '' } : {})}>{lead === undefined ? null : <><span data-view={leadAt}>{lead}</span>{' '}</>}<button type="button" data-testid={`${place}-edit-${id}`} data-card-action="" onClick={press} aria-label={label} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy}
-      className={`${words ? controls.chipText : controls.chipIcon} ${FIGURE_PENCIL}`}>
+      className={`${words ? chipTextChrome : chipIconChrome} ${lookType.controlCompact} ${FIGURE_PENCIL}`}>
       <EditIcon testid={`${place}-glyph-${id}`} />
       {words ? <>{' '}<span aria-hidden="true" data-testid={`${place}-words-${id}`} className={`underline underline-offset-2 ${quiet ? QUIET_WORDS : ''}`}>{label}</span></> : null}
     </button>{tip.tip}</span>

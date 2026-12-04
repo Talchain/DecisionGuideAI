@@ -1,5 +1,5 @@
-import { controls } from '../../../styles/controls'
-import { typography } from '../../../styles/typography'
+import { chipTextChrome, quietActionChrome } from '../../../styles/controls'
+import { lookType } from '../../../styles/typography'
 import { Hover } from '../../look/Hover'
 
 export interface PanelEmptyProps {
@@ -14,7 +14,7 @@ export function PanelEmpty({ scope, reason, detail, action }: PanelEmptyProps) {
 
   if (scope === 'cell') {
     return (
-      <Hover data-ds="panel-empty" words={detail ?? reason} className={`${typography.viewPanelMeta} line-clamp-2 text-text-light`}>
+      <Hover data-ds="panel-empty" words={detail ?? reason} className={`${lookType.meta} line-clamp-2 text-text-light`}>
         {reason}
       </Hover>
     )
@@ -22,8 +22,8 @@ export function PanelEmpty({ scope, reason, detail, action }: PanelEmptyProps) {
 
   return (
     <div data-ds="panel-empty" className="grid justify-items-start gap-2">
-      <p className={`${typography.viewPanelBody} m-0 text-text-body`}>{reason}</p>
-      {action && <button type="button" className={controls.quietAction} onClick={action.onPress}>{action.label}</button>}
+      <p className={`${lookType.body} m-0 text-text-body`}>{reason}</p>
+      {action && <button type="button" className={`${chipTextChrome} ${lookType.controlCompact} ${quietActionChrome}`} onClick={action.onPress}>{action.label}</button>}
     </div>
   )
 }

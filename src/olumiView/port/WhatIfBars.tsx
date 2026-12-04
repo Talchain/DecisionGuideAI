@@ -1,10 +1,10 @@
+import { lookType } from '../../styles/typography'
 import type { CSSProperties } from 'react'
 import { WHATIF_LEGEND_SAVED, WHATIF_LEGEND_TRIED } from '../../canvas/artefacts/whatIfCopy'
 import type { ViewCard, ViewModel, ViewRow } from '../client'
 import { optionCards } from '../layout'
 import type { WhatIfVariant } from '../whatif'
 import { trackPct } from './pick'
-import { TYPE } from './type'
 
 const RING = 'h-3 w-3 rounded-full border-2 border-text-body bg-panel'
 const DOT = 'h-3 w-3 rounded-full bg-option'
@@ -66,12 +66,12 @@ export function WhatIfAxis({ model, rows, facts }: { model: ViewModel; rows: Wha
   if (!drawn) return null
   return (
     <>
-      <div className={`${TYPE.meta} relative h-[18px] text-text-body`} data-testid="view-whatif-axis">
+      <div className={`${lookType.meta} relative h-[18px] text-text-body`} data-testid="view-whatif-axis">
         <span className="absolute left-0">0%</span>
         <span className="absolute left-1/2 -translate-x-1/2">50%</span>
         <span className="absolute right-0">100%</span>
       </div>
-      <div className={`${TYPE.meta} flex items-center gap-3 text-text-body`} data-testid="view-whatif-legend">
+      <div className={`${lookType.meta} flex items-center gap-3 text-text-body`} data-testid="view-whatif-legend">
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={`${RING} shrink-0`} />{WHATIF_LEGEND_SAVED}</span>
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={`${DOT} shrink-0`} />{WHATIF_LEGEND_TRIED}</span>
       </div>

@@ -13,9 +13,9 @@ import { Menu, MenuItem, MenuSeparator } from '../../olumiView/look/Menu.tsx'
 import { canvasChromeMenuBoundary } from '../../olumiView/look/menu'
 import { dismissMenuFromOpener, registerMenu } from '../../olumiView/look/menuArbiter'
 import { HoverButton } from '../../olumiView/look/Hover'
-import { TOOLBAR_ICON } from '../../olumiView/look/toolbar'
+import { LOOK_TOOLBAR_ICON } from '../../olumiView/look/toolbar'
 import { useAuth } from '../../contexts/AuthContext'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { controls } from '../../styles/controls'
 import { sanitiseUserId } from '../../lib/guestIdentity'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
@@ -104,12 +104,12 @@ function PrivateLinkMenu({ size }: { size: 'default' | 'compact' }) {
         onClick={(event) => { if (!dismissMenuFromOpener(event.currentTarget)) { setError(null); setOpen(true) } }}
         words={words ?? 'Account menu'}
         data-testid="olumi-core-person-mark"
-        className={size === 'compact' ? TOOLBAR_ICON : `flex h-8 w-8 items-center justify-center rounded-full ${controls.actColours} transition-transform duration-fast hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-header`}
+        className={size === 'compact' ? LOOK_TOOLBAR_ICON : `flex h-8 w-8 items-center justify-center rounded-full ${controls.actColours} transition-transform duration-fast hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-header`}
         aria-label="Account menu"
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <span className={size === 'compact' ? `inline-grid h-[26px] w-[26px] place-items-center rounded-full ${controls.actColours} ${typography.viewPanelMeta} font-medium` : typography.button}>{initial}</span>
+        <span className={size === 'compact' ? `inline-grid h-[26px] w-[26px] place-items-center rounded-full ${controls.actColours} ${lookType.meta}` : lookType.control}>{initial}</span>
       </HoverButton>
 
       {open && mark.current && (
@@ -118,8 +118,8 @@ function PrivateLinkMenu({ size }: { size: 'default' | 'compact' }) {
           {(person?.name || words) && (
             <>
               <div className="space-y-2 px-3 py-2">
-                {person?.name && <p className={`${typography.viewPanelHeadline} text-text-header`}>{person.name}</p>}
-                {words && <p className={`${typography.viewPanelMeta} text-text-light`}>{words}</p>}
+                {person?.name && <p className={`${lookType.heading} text-text-header`}>{person.name}</p>}
+                {words && <p className={`${lookType.meta} text-text-light`}>{words}</p>}
               </div>
               <MenuSeparator />
             </>
@@ -143,7 +143,7 @@ function PrivateLinkMenu({ size }: { size: 'default' | 'compact' }) {
             <MenuItem id="sign-out" label="Sign out" danger disabled={busy} disabledReason="Signing out"
               icon={<OkIcon id="sign-out" size={14} decorative inherit />} meta={{ 'data-testid': 'olumi-core-sign-out' }}
               onSelect={() => void handleSignOut()} closeOnSelect={false} />
-            {error && <p role="alert" data-testid="olumi-core-sign-out-error" className={`${typography.viewPanelMeta} px-3 py-2 text-warning-ink`}>{error}</p>}
+            {error && <p role="alert" data-testid="olumi-core-sign-out-error" className={`${lookType.meta} px-3 py-2 text-warning-ink`}>{error}</p>}
             <MenuItem id="delete-data" label="Delete my data" danger icon={<OkIcon id="delete" size={14} decorative inherit />}
               meta={{ 'data-testid': 'olumi-core-delete-my-data', 'aria-haspopup': 'dialog' }}
               onSelect={() => { setError(null); setDeleting(true) }} />

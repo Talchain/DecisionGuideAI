@@ -5,10 +5,10 @@
  * panel's. Core's own notes on what Olumi used, inferred and left out (ED-12) are not served yet, so the panel says that and composes none.
  * "All tabs" goes back to the dock as it was; the dock's own composer stays below it for a reply, and a reply sent from it shows here.
  */
-import { controls } from '../styles/controls'
+import { chipTextChrome } from '../styles/controls'
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
-import { typography } from '../styles/typography'
+import { lookType } from '../styles/typography'
 import { OkIcon } from './look/icons'
 import { useViewStore } from './store'
 import { briefAccountOf, isFirstLook } from './layout'
@@ -45,18 +45,18 @@ export function BriefPanel(): JSX.Element | null {
       <div className="space-y-2.5 px-3.5 pb-2 pt-3.5">
         <header className="space-y-0.5">
           <div className="flex items-start justify-between gap-2">
-            <h2 className={`${typography.viewPanelBody} flex items-center gap-2 font-medium text-text-header`}><OkIcon id="brief" decorative />Original brief</h2>
+            <h2 className={`${lookType.heading} flex items-center gap-2 text-text-header`}><OkIcon id="brief" decorative />Original brief</h2>
             {/* L34 F2: close the brief and return to the active tab. */}
-            <button type="button" className={`${controls.chipText} inline-flex flex-none cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`} data-testid="brief-panel-all-tabs" onClick={() => useBriefPanelOpen.setState({ sid: null })}>All tabs</button>
+            <button type="button" className={`${chipTextChrome} ${lookType.controlCompact} inline-flex flex-none cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`} data-testid="brief-panel-all-tabs" onClick={() => useBriefPanelOpen.setState({ sid: null })}>All tabs</button>
           </div>
-          {a.version === null && a.by === null ? null : <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="brief-panel-meta">{a.version}{a.version === null || a.versionAt === null ? null : <> · <span data-view="version.at_text">{a.versionAt}</span></>}{a.version !== null && a.by !== null ? ' · ' : null}{a.by === null ? null : <span data-view="brief_by">{a.by}</span>}</p>}
+          {a.version === null && a.by === null ? null : <p className={`${lookType.meta} text-text-light`} data-testid="brief-panel-meta">{a.version}{a.version === null || a.versionAt === null ? null : <> · <span data-view="version.at_text">{a.versionAt}</span></>}{a.version !== null && a.by !== null ? ' · ' : null}{a.by === null ? null : <span data-view="brief_by">{a.by}</span>}</p>}
         </header>
-        <blockquote className={`${typography.viewPanelBody} text-text-body`} data-testid="brief-panel-brief">“{a.brief}”</blockquote>
-        <dl className={`${typography.viewPanelBody} space-y-1.5 text-text-body`}>
-          {a.used.length === 0 ? null : <div data-testid="brief-panel-used"><dt className="inline font-medium text-text-header">Used: </dt><dd className="inline">{list(a.used)}.</dd></div>}
-          {a.inferred.length === 0 ? null : <div data-testid="brief-panel-inferred"><dt className="inline font-medium text-text-header">Inferred</dt> <dd className="inline">(dashed): {list(a.inferred)}. Yours to change.</dd></div>}
+        <blockquote className={`${lookType.body} text-text-body`} data-testid="brief-panel-brief">“{a.brief}”</blockquote>
+        <dl className={`${lookType.body} space-y-1.5 text-text-body`}>
+          {a.used.length === 0 ? null : <div data-testid="brief-panel-used"><dt className={`inline ${lookType.heading} text-text-header`}>Used: </dt><dd className="inline">{list(a.used)}.</dd></div>}
+          {a.inferred.length === 0 ? null : <div data-testid="brief-panel-inferred"><dt className={`inline ${lookType.heading} text-text-header`}>Inferred</dt> <dd className="inline">(dashed): {list(a.inferred)}. Yours to change.</dd></div>}
           {a.leftOut.length === 0 ? null : (
-            <div data-testid="brief-panel-left-out"><dt className="inline font-medium text-text-header">Left out: </dt>
+            <div data-testid="brief-panel-left-out"><dt className={`inline ${lookType.heading} text-text-header`}>Left out: </dt>
               {/* Each part as the brief has it, in quotes (core's `quote`); a part not in the brief's words is named by its label, unquoted.
                   Core's note on why follows it. */}
               {a.leftOut.map((x) => (
@@ -67,9 +67,9 @@ export function BriefPanel(): JSX.Element | null {
               ))}
             </div>
           )}
-          {!a.noAim && !a.noChances ? null : <div data-testid="brief-panel-not-yet"><dt className="inline font-medium text-text-header">Not yet: </dt><dd className="inline">{a.noAim ? 'an aim' : null}{a.noAim && a.noChances ? ', ' : null}{a.noChances ? 'chances' : null}.</dd></div>}
+          {!a.noAim && !a.noChances ? null : <div data-testid="brief-panel-not-yet"><dt className={`inline ${lookType.heading} text-text-header`}>Not yet: </dt><dd className="inline">{a.noAim ? 'an aim' : null}{a.noAim && a.noChances ? ', ' : null}{a.noChances ? 'chances' : null}.</dd></div>}
         </dl>
-        <p className={`${typography.viewPanelMeta} text-text-light`} data-testid="brief-panel-notes-missing">{a.leftOut.some((x) => x.why !== null) ? 'Olumi’s own notes on why it used or inferred each part are not available yet.' : 'Olumi’s own notes on why it used, inferred or left out each part are not available yet.'}</p>
+        <p className={`${lookType.meta} text-text-light`} data-testid="brief-panel-notes-missing">{a.leftOut.some((x) => x.why !== null) ? 'Olumi’s own notes on why it used or inferred each part are not available yet.' : 'Olumi’s own notes on why it used, inferred or left out each part are not available yet.'}</p>
       </div>
       {/* P1 (the comp, DL 10 Nov): Olumi's question, and a reply in flight, stay in the warm band at the panel's foot while the brief's
           account scrolls above them, so the one question is never cut under the composer. */}
@@ -77,7 +77,7 @@ export function BriefPanel(): JSX.Element | null {
         <div className="sticky bottom-0 mt-auto bg-panel-hover" data-testid="brief-panel-foot">
           {a.question === null ? null : (
             <div className="space-y-2 px-3.5 pb-1 pt-3" data-testid="brief-panel-question">
-              <p className={`${typography.viewPanelBody} flex gap-2 text-text-header`}><OkIcon id="olumi-mark" decorative className="mt-0.5" /><span>{a.question.text}</span></p>
+              <p className={`${lookType.body} flex gap-2 text-text-header`}><OkIcon id="olumi-mark" decorative className="mt-0.5" /><span>{a.question.text}</span></p>
             </div>
           )}
           {/* A reply sent from this panel is a turn core holds (the View's `turn`): their words, core's status while it runs, and core's plain

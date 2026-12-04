@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { OkIconButton } from '../look/icons'
-import { typography } from '../../styles/typography'
+import { lookType } from '../../styles/typography'
 import { TeamApiError } from '../../olumiCore/team/api'
 import { useViewStore } from '../store'
 import { isKept, keepIdea, PAST_VERSION } from './ideas'
@@ -31,22 +31,22 @@ export function KeepIdea({ sid, turn, text, inline = false, floor = false }: { s
     }
   }
   if (state.s === 'kept' || held) return inline
-    ? <span role="status" className={`${typography.viewPanelMeta} ml-1 text-text-light`} data-testid="view-keep-idea-kept">{KEPT_IDEA}</span>
-    : <p role="status" className={`${typography.viewPanelMeta} text-text-light`} data-testid="view-keep-idea-kept">{KEPT_IDEA}</p>
+    ? <span role="status" className={`${lookType.meta} ml-1 text-text-light`} data-testid="view-keep-idea-kept">{KEPT_IDEA}</span>
+    : <p role="status" className={`${lookType.meta} text-text-light`} data-testid="view-keep-idea-kept">{KEPT_IDEA}</p>
   if (inline) return (
     <span className="ml-1 inline-flex items-center gap-1 align-middle" data-testid="view-keep-idea">
       {/* The icon reveals on its item's hover or focus (olumiLook.css `.ok-keep-inline`); its words come through the one Tip. */}
       <span className="ok-keep-inline" data-said={state.s === 'said' ? '' : undefined}>
         <OkIconButton id="idea-keep" tone="ghost" size={14} words={KEEP_IDEA} hover={past ? PAST_VERSION : KEEP_IDEA_HOVER} disabled={state.s === 'busy' || past} testid="view-keep-idea-button" onClick={() => void go()} />
       </span>
-      {state.s === 'said' ? <span role="alert" className={`${typography.viewPanelMeta} text-text-body`} data-testid="view-keep-idea-said">{state.said}</span> : null}
+      {state.s === 'said' ? <span role="alert" className={`${lookType.meta} text-text-body`} data-testid="view-keep-idea-said">{state.said}</span> : null}
     </span>
   )
   return (
     <div className="flex flex-wrap items-center gap-1" data-testid="view-keep-idea">
       {/* v10 review item 6: an icon in the reply's one row; its words are the name and, through the one Tip, the hover. */}
       <OkIconButton id="idea-keep" tone="ghost" size={14} words={KEEP_IDEA} hover={past ? PAST_VERSION : KEEP_IDEA_HOVER} disabled={state.s === 'busy' || past} testid="view-keep-idea-button" onClick={() => void go()} />
-      {state.s === 'said' ? <span role="alert" className={`${typography.viewPanelMeta} text-text-body`} data-testid="view-keep-idea-said">{state.said}</span> : null}
+      {state.s === 'said' ? <span role="alert" className={`${lookType.meta} text-text-body`} data-testid="view-keep-idea-said">{state.said}</span> : null}
     </div>
   )
 }

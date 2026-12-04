@@ -1,4 +1,4 @@
-import { VIEW_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
+import { LOOK_CHIP_OUTLINE_CLASS } from '../../../v5/blocks/chipClass'
 import { useModelEdit } from '../../model/editing'
 import type { ViewLink } from '../../client'
 import { OkIcon } from '../../look/icons'
@@ -17,7 +17,7 @@ export function LaneLinkRemoveButton({ edge, link }: { edge: string; link: ViewL
   if (base === null || !canRemove) return null
   return (
     <HoverButton type="button" data-link-for={edge} words="Review what depends on this link before removing it"
-      className={`nodrag nopan pointer-events-auto ${VIEW_CHIP_OUTLINE_CLASS}`} onClick={(e) => {
+      className={`nodrag nopan pointer-events-auto ${LOOK_CHIP_OUTLINE_CLASS}`} onClick={(e) => {
         e.stopPropagation()
         openLinkRemoval(control, e.currentTarget)
       }}>

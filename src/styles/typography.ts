@@ -80,6 +80,24 @@ export const PANEL_MEASURE = 'max-w-[440px]'
 /** The reading measure for the Summary page. */
 export const SUMMARY_MEASURE = 'max-w-[820px]'
 
+/* Decision 13 (Paul, 4 Dec): one body size, hierarchy by weight. The new look reads type ONLY from here. */
+export const lookType = {
+  body: 'text-[14px] leading-[20px] font-normal font-sans',
+  heading: 'text-[14px] leading-[20px] font-semibold font-sans',
+  meta: 'text-[12px] leading-[16px] font-normal font-sans',
+  tabular: 'text-[14px] leading-[20px] font-normal font-sans tabular-nums',
+  cardTitle: 'text-[length:calc(14px*var(--canvas-label-scale,1))] leading-[calc(20px*var(--canvas-label-scale,1))] font-semibold font-sans',
+  cardFigure: 'text-[length:calc(14px*var(--canvas-label-scale,1))] leading-[calc(20px*var(--canvas-label-scale,1))] font-semibold font-sans tabular-nums',
+  cardLabel: 'text-[length:calc(12px*var(--canvas-label-scale,1))] leading-[calc(16px*var(--canvas-label-scale,1))] font-normal font-sans',
+  action: 'text-[14px] leading-[20px] font-semibold font-sans',
+  control: 'text-[14px] leading-[20px] font-normal font-sans',
+  controlCompact: 'text-[12px] leading-[16px] font-normal font-sans',
+} as const
+
+/** Declared pixel values read by layout. The lookType spec pins these to the literal classes. */
+export const LOOK_CARD_LABEL_PX = 12
+export const LOOK_BODY_LINE_PX = 20
+
 export const typography = {
   // Display (Hero)
   display: 'text-5xl font-bold font-sans leading-tight tracking-tight',

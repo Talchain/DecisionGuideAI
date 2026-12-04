@@ -1,7 +1,8 @@
+import { lookType } from '../../styles/typography'
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { NodeShapeIndicator } from '../../canvas/nodes/NodeShapeIndicator'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
-import { controls } from '../../styles/controls'
+import { chipTextChrome, quietActionChrome } from '../../styles/controls'
 import type { View, ViewCard, ViewModel } from '../client'
 import { PanelRow, PanelSection, PanelTile, PanelTileGrid } from '../ds/panel'
 import { FigureEdit } from '../FigureEdit'
@@ -12,7 +13,6 @@ import { FoldChevron } from '../look/FoldChevron'
 import { GlyphMark } from '../look/Hover'
 import { OkIcon } from '../look/icons'
 import type { TipLine } from '../look/Tip'
-import { TYPE } from '../port/type'
 import { AnswerBox } from '../reasoning/AnswerBox'
 import { useReasoningFocus } from '../reasoning/focusRequest'
 import { ringFrom } from '../reasoning/tabRing'
@@ -29,8 +29,8 @@ export const CHECK_FILL = 'Put this in the message box'
 export const CHECK_SHOW = 'Show in the workspace'
 const HOVER_RING = 'check-tab-hover'
 const AT_REST = { needs: 4, find: 2, examine: 1 }
-const QUIET = controls.quietAction
-const MORE = `${controls.chipText} text-text-light underline underline-offset-2 hover:text-text-header`
+const QUIET = `${chipTextChrome} ${lookType.controlCompact} ${quietActionChrome}`
+const MORE = `${chipTextChrome} ${lookType.controlCompact} text-text-light underline underline-offset-2 hover:text-text-header`
 
 function FillBox({ text }: { text: string }) {
   return <button type="button" className={QUIET} onClick={() => prefillComposer(text)}><OkIcon id="fill-box" size={14} decorative />{CHECK_FILL}</button>
@@ -77,7 +77,7 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
     return { text: letter === undefined ? short : `${letter}: ${short}`, at }
   }) : [{ text: item.short, at: item.at }]
   const words = (long: CheckItem['long']) => long.map(({ text, at }) => (
-    <p key={at} className={`${TYPE.meta} m-0 text-text-body`} data-view={at}>{text}</p>
+    <p key={at} className={`${lookType.meta} m-0 text-text-body`} data-view={at}>{text}</p>
   ))
   useLayoutEffect(() => {
     if (selected && isAnswer) setOpenedAnswer(true)
@@ -127,14 +127,14 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
           {tile !== undefined && options.length >= 2 ? options.map(({ id, short, at, long }) => {
             const letter = letters.get(id)
             return <Fragment key={at}>
-              <p className={`${TYPE.body} m-0 text-text-header`}>
+              <p className={`${lookType.body} m-0 text-text-header`}>
                 {letter === undefined ? null : <><LetterChip letter={letter} />{' '}</>}
                 <span data-view={at}>{short}</span>
               </p>
               {words(long)}
             </Fragment>
           }) : <>
-            {tile === undefined ? null : <p className={`${TYPE.body} m-0 text-text-header`} data-view={item.at}>{item.short}</p>}
+            {tile === undefined ? null : <p className={`${lookType.body} m-0 text-text-header`} data-view={item.at}>{item.short}</p>}
             {words(item.long)}
           </>}
           <ItemAction action={action} />
@@ -169,7 +169,7 @@ function CheckSection({ group, all, shown, tiles, restCount, toggle, renderRow }
       heading={discloseFromHeading ? (
         // The Find figures stay visible when the heading's scope is closed.
         <button type="button" aria-expanded={all} aria-controls={region} onClick={toggle} data-check-more={group.kind} data-check-heading-toggle
-          className={`${controls.chipText} flex w-full items-center gap-2 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+          className={`${chipTextChrome} ${lookType.controlCompact} flex w-full items-center gap-2 text-left hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
           {heading}
           <FoldChevron open={all} className="ml-auto text-text-light" />
         </button>
@@ -185,7 +185,7 @@ function CheckSection({ group, all, shown, tiles, restCount, toggle, renderRow }
           if (rows.length === 0 && heading === undefined && line === undefined) return null
           return (
             <div key={block.key} className="space-y-1">
-              {heading === undefined ? null : <p className={`${TYPE.meta} m-0 text-text-light`} data-view={heading.at} data-check-aim-heading>{heading.text}</p>}
+              {heading === undefined ? null : <p className={`${lookType.meta} m-0 text-text-light`} data-view={heading.at} data-check-aim-heading>{heading.text}</p>}
               {line === undefined ? null : <p className="ok-an-scope" data-view={line.at} data-check-aim-line>{line.text}</p>}
               {rows.length === 0 ? null : <ul className="m-0 list-none divide-y divide-panel-border p-0">
                 {rows.map((item) => renderRow(item))}

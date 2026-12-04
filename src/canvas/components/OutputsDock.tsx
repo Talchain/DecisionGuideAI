@@ -23,7 +23,7 @@
  * - Slow-run feedback messages (20s/40s thresholds)
  */
 
-import { controls } from '../../styles/controls'
+import { chipTextChrome, controls } from '../../styles/controls'
 import { transitions } from '../../styles/transitions'
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import { AlertTriangle, CheckCircle, HelpCircle } from 'lucide-react'
@@ -82,7 +82,7 @@ import { resolveModelDisplayName, UNNAMED_MODEL_FALLBACK } from '../domain/model
 import { getStarter, resolveStarterId } from '../starters/loadStarter'
 import { resolveNodeTypeLiteral } from '../domain/nodes'
 import { deriveResultsTabFreshness } from './resultsTabFreshness'
-import { typography, typo } from '../../styles/typography'
+import { lookType, typography, typo } from '../../styles/typography'
 import {
   trackCompareOpened,
   trackAutoFixClicked,
@@ -3290,6 +3290,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
       className={`${transitionClass} flex flex-col transition-shadow pointer-events-auto${useDockFrameClass ? ' ok-dock-frame' : ''}${isOverlayPanelActive ? ' hidden' : ''}`}
       style={asideStyle}
       aria-label="Outputs dock"
+      data-olumi-look-portal={isOlumiCoreLane() ? '' : undefined}
       data-testid="outputs-dock"
       data-panel-composition={effectiveIsOpen ? 'expanded' : 'collapsed'}
       // ROADMAP 2.204: the honest "the user is engaged here" signal for the
@@ -3821,10 +3822,10 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
                     className="flex flex-col items-start gap-2"
                     data-testid="outputs-analysis-empty"
                   >
-                    <div className={`${typography.panelHeader} text-text-header`}>
+                    <div className={`${isOlumiCoreLane() ? lookType.heading : /* @look-type-older */ typography.panelHeader} text-text-header`}>
                       Nothing to analyse yet
                     </div>
-                    <p className={`${typography.panelBody} text-text-light`}>
+                    <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.panelBody} text-text-light`}>
                       This panel reports on a model. There isn’t one on the canvas yet.
                     </p>
                     <button
@@ -3837,7 +3838,7 @@ function OutputsDockBody({ sendMessage, dispatchAction }: OutputsDockBodyProps) 
                       // it REDs on growth as well as on an unrecorded fix. New
                       // markup in the shell host stays on-scale so the ratchet
                       // holds without the pin moving.
-                      className={`${isOlumiCoreLane() ? controls.chipText : `${typography.panelBody} rounded px-3 py-2`} bg-primary text-text-on-color hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-1`}
+                      className={`${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.action}` : /* @look-type-older */ `${typography.panelBody} rounded px-3 py-2`} bg-primary text-text-on-color hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-1`}
                       data-testid="outputs-analysis-empty-describe"
                     >
                       Describe your situation to Olumi

@@ -4,8 +4,8 @@ import { isOlumiCoreLane } from '../../olumiCore/lane'
 import { HoverButton } from '../../olumiView/look/Hover'
 import { OkIcon } from '../../olumiView/look/icons'
 import { useDialogFocus } from '../../olumiView/look/useDialogFocus'
-import { typography } from '../../styles/typography'
-import { VIEW_CHIP_CLASS, VIEW_ICON_BUTTON_CLASS } from '../../v5/blocks/chipClass'
+import { lookType } from '../../styles/typography'
+import { LOOK_CHIP_CLASS, LOOK_ICON_BUTTON_CLASS } from '../../v5/blocks/chipClass'
 import { CANVAS_LAYER_CLASS } from '../layers'
 
 const STORAGE_KEY = 'olumi_keys_seen'
@@ -196,13 +196,13 @@ export function KeyboardLegend({ isOpen, onClose }: KeyboardLegendProps) {
       >
         <div className={lane ? 'flex items-center justify-between gap-2' : 'flex items-center justify-between px-6 py-4'}>
           <div>
-            {!lane && <p className="text-xs font-medium uppercase tracking-wide text-info">Shortcuts</p>}
-            <h2 id="keyboard-legend-title" className={lane ? `${typography.panelHeader} text-text-header` : 'text-xl font-semibold text-gray-900'}>
+            {!lane && <p className={/* @look-type-older */ "text-xs font-medium uppercase tracking-wide text-info"}>Shortcuts</p>}
+            <h2 id="keyboard-legend-title" className={lane ? `${lookType.heading} text-text-header` : /* @look-type-older */ 'text-xl font-semibold text-gray-900'}>
               Keyboard legend
             </h2>
           </div>
           {lane ? (
-            <HoverButton ref={close} type="button" onClick={onClose} className={`${VIEW_ICON_BUTTON_CLASS} text-text-light`}
+            <HoverButton ref={close} type="button" onClick={onClose} className={`${LOOK_ICON_BUTTON_CLASS} text-text-light`}
               aria-label="Close keyboard legend" words="Close (Esc)">
               <OkIcon id="cancel-close" size={14} decorative inherit />
             </HoverButton>
@@ -221,7 +221,7 @@ export function KeyboardLegend({ isOpen, onClose }: KeyboardLegendProps) {
         <div className={lane ? 'min-h-0 space-y-4 overflow-y-auto' : 'px-6 py-4 overflow-y-auto max-h-[calc(80vh-120px)]'}>
           {sections.map(section => (
             <div key={section.title} className={lane ? 'space-y-2' : 'mb-6 last:mb-0'}>
-              <h3 className={lane ? `${typography.viewPanelHeading} text-text-header` : 'text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3'}>
+              <h3 className={lane ? `${lookType.heading} text-text-header` : /* @look-type-older */ 'text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3'}>
                 {section.title}
               </h3>
               <div className={lane ? 'divide-y divide-panel-border rounded-sm border border-panel-border' : 'border border-gray-100 rounded-lg'}>
@@ -230,10 +230,10 @@ export function KeyboardLegend({ isOpen, onClose }: KeyboardLegendProps) {
                     key={item.description}
                     className={lane ? 'flex flex-wrap items-center justify-between gap-2 px-3 py-2.5' : 'flex flex-wrap items-center justify-between gap-4 px-4 py-3 bg-white'}
                   >
-                    <span className={lane ? `${typography.viewPanelBody} text-text-body` : 'text-gray-800 text-sm font-medium'}>
+                    <span className={lane ? `${lookType.body} text-text-body` : /* @look-type-older */ 'text-gray-800 text-sm font-medium'}>
                       {item.description}
                     </span>
-                    <div className={lane ? `flex flex-wrap gap-2 ${typography.viewPanelMeta} text-text-header` : 'flex flex-wrap gap-2 text-sm text-gray-900 font-mono'}>
+                    <div className={lane ? `flex flex-wrap gap-2 ${lookType.meta} text-text-header` : /* @look-type-older */ 'flex flex-wrap gap-2 text-sm text-gray-900 font-mono'}>
                       {item.keys.map(key => (
                         <kbd
                           key={key}
@@ -250,13 +250,13 @@ export function KeyboardLegend({ isOpen, onClose }: KeyboardLegendProps) {
           ))}
         </div>
 
-        <div className={lane ? `flex flex-wrap items-center justify-between gap-3 ${typography.viewPanelBody} text-text-light` : 'bg-gray-50 px-6 py-4 text-sm text-gray-600 flex flex-wrap items-center justify-between gap-3'}>
+        <div className={lane ? `flex flex-wrap items-center justify-between gap-3 ${lookType.body} text-text-light` : /* @look-type-older */ 'bg-gray-50 px-6 py-4 text-sm text-gray-600 flex flex-wrap items-center justify-between gap-3'}>
           <span>
             Press <kbd className={lane ? keyClass : 'px-2 py-0.5 bg-white border border-gray-300 rounded'}>?</kbd> anytime to toggle this panel.
           </span>
           <button
             onClick={onClose}
-            className={lane ? VIEW_CHIP_CLASS : 'text-info hover:text-info font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info rounded'}
+            className={lane ? LOOK_CHIP_CLASS : /* @look-type-older */ 'text-info hover:text-info font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info rounded'}
           >
             Got it
           </button>

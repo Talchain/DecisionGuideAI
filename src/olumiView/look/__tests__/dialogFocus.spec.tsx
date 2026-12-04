@@ -8,8 +8,8 @@ import { VersionsPanelHost } from '../../../canvas/versions/VersionsPanelHost'
 import { useVersionsPanelStore } from '../../../canvas/versions/versionsPanelStore'
 import { TopBar } from '../../../components/layout/TopBar'
 import { setTeamFetch } from '../../../olumiCore/team/api'
-import { typography } from '../../../styles/typography'
-import { VIEW_CHIP_CLASS, VIEW_CHIP_PRIMARY_CLASS, VIEW_ICON_BUTTON_CLASS } from '../../../v5/blocks/chipClass'
+import { lookType } from '../../../styles/typography'
+import { LOOK_CHIP_ACTION_CLASS, LOOK_CHIP_CLASS, LOOK_CHIP_CONTROL_CLASS, LOOK_CHIP_PRIMARY_CLASS, LOOK_ICON_BUTTON_CLASS } from '../../../v5/blocks/chipClass'
 import { useViewStore } from '../../store'
 import { LaneHelp } from '../../v12/LaneHelp'
 import { LaneEditingLayer } from '../../v12/edit/LaneEditingLayer'
@@ -80,9 +80,9 @@ describe('lane dialog focus and recipes', () => {
     expect(input).toHaveClass('min-h-7')
     expect(dialog).toHaveClass(CANVAS_LAYER_CLASS.modalBackdrop, 'bg-[var(--backdrop)]')
     expect(input.closest('form')).toHaveClass('ok-float')
-    expectRecipe(within(dialog).getByRole('heading'), typography.panelHeader)
-    expectRecipe(within(dialog).getByRole('button', { name: 'Save title' }), VIEW_CHIP_PRIMARY_CLASS)
-    expectRecipe(cancel, VIEW_CHIP_CLASS)
+    expectRecipe(within(dialog).getByRole('heading'), lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(within(dialog).getByRole('button', { name: 'Save title' }), LOOK_CHIP_PRIMARY_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(cancel, LOOK_CHIP_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expectTabWrap(input, cancel)
     fireEvent.keyDown(cancel, { key: 'Escape' })
     expect(dialog).not.toBeInTheDocument()
@@ -108,8 +108,8 @@ describe('lane dialog focus and recipes', () => {
     expect(close).toHaveFocus()
     expect(dialog).toHaveClass(CANVAS_LAYER_CLASS.modalBackdrop, 'bg-[var(--backdrop)]', 'right-[var(--dock-right-offset,0rem)]')
     expect(dialog.firstElementChild).toHaveClass('ok-float')
-    expectRecipe(within(dialog).getByRole('heading'), typography.panelHeader)
-    expectRecipe(close, VIEW_CHIP_CLASS)
+    expectRecipe(within(dialog).getByRole('heading'), lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(close, LOOK_CHIP_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expectTabWrap(close, await within(dialog).findByRole('link', { name: 'Printable record' }))
     const last = within(dialog).getByRole('link', { name: 'Printable record' })
     fireEvent.keyDown(last, { key: 'Escape' })
@@ -155,10 +155,10 @@ describe('lane dialog focus and recipes', () => {
     const done = within(dialog).getByRole('button', { name: 'Got it' })
     expect(close).toHaveFocus()
     expect(dialog.firstElementChild).toHaveClass('ok-float')
-    expect(dialog.querySelector('.bg-white, .text-xl, .font-semibold')).toBeNull()
-    expectRecipe(within(dialog).getByRole('heading', { name: 'Keyboard legend' }), typography.panelHeader)
-    expectRecipe(close, VIEW_ICON_BUTTON_CLASS)
-    expectRecipe(done, VIEW_CHIP_CLASS)
+    expect(dialog.querySelector('.bg-white, .text-xl, .font-medium')).toBeNull() // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(within(dialog).getByRole('heading', { name: 'Keyboard legend' }), lookType.heading) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(close, LOOK_ICON_BUTTON_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(done, LOOK_CHIP_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expectTabWrap(close, done)
     fireEvent.keyDown(done, { key: 'Escape' })
     expect(dialog).not.toBeInTheDocument()
@@ -193,8 +193,8 @@ describe('lane dialog focus and recipes', () => {
       return
     }
     expect(input).toHaveClass('min-h-7')
-    expectRecipe(save, VIEW_CHIP_PRIMARY_CLASS)
-    expectRecipe(cancel, VIEW_CHIP_CLASS)
+    expectRecipe(save, LOOK_CHIP_PRIMARY_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(cancel, LOOK_CHIP_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     expectTabWrap(input, cancel)
     fireEvent.change(input, { target: { value: 'New name' } })
     fireEvent.keyDown(cancel, { key: 'Escape' })
@@ -218,9 +218,9 @@ describe('lane dialog focus and recipes', () => {
     const input = screen.getByTestId('inspector-figure-typed')
     expect(input).toHaveFocus()
     fireEvent.change(input, { target: { value: '130' } })
-    expectRecipe(screen.getByTestId('inspector-figure-set'), VIEW_CHIP_PRIMARY_CLASS)
-    expectRecipe(screen.getByTestId('inspector-figure-try'), VIEW_CHIP_CLASS)
+    expectRecipe(screen.getByTestId('inspector-figure-set'), LOOK_CHIP_ACTION_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
+    expectRecipe(screen.getByTestId('inspector-figure-try'), LOOK_CHIP_CONTROL_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
     act(() => useViewStore.setState({ view: { ...view, model: { ...view.model!, edit_base: BASE + 1 } } }))
-    expectRecipe(screen.getByTestId('inspector-figure-rebase'), VIEW_CHIP_CLASS)
+    expectRecipe(screen.getByTestId('inspector-figure-rebase'), LOOK_CHIP_CLASS) // CHANGED BY DESIGN (type13, DS decision 13, Paul 4 Dec)
   })
 })
