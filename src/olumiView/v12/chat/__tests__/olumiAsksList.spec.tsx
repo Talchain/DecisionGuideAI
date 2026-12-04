@@ -48,7 +48,7 @@ describe('Olumi asks', () => {
   it('names the collapsed toggle with its label and full Core question and hides the answer controls', () => {
     mount([A, B])
     const block = within(screen.getByRole('region', { name: 'Olumi asks' }))
-    const toggle = block.getByRole('button', { name: `Olumi asks ${A.text}`, exact: true })
+    const toggle = block.getByRole('button', { name: `Olumi asks ${A.text}` })
     expect(block.getAllByTestId('view-question-toggle')).toEqual([toggle])
     expect(toggle).toHaveAttribute('type', 'button')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
