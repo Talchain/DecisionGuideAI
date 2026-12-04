@@ -183,7 +183,6 @@ describe('Olumi\'s chronological conversation', () => {
     expect(reply.className).not.toMatch(/line-clamp|truncate/)
     expect(said.textContent).toBe(view.chat[last]!.said)
     expect(c.querySelector('[data-testid="view-chat-in-reply"]')).toBeNull()
-    fireEvent.click(c.querySelector('[data-testid="view-chat-earlier"] button')!) // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     const thread = c.querySelector('[data-testid="view-chat-turns"]')!
     expect(thread.tagName).toBe('OL')
     expect([...thread.querySelectorAll('[data-view-turn]')].map((turn) => turn.getAttribute('data-view-turn'))).toEqual(view.chat.map((_, i) => `chat.${i}`))

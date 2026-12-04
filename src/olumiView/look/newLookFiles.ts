@@ -118,7 +118,6 @@ export const newLookFiles = [
   {"file": "olumiView/v12/chat/AboutChip.tsx"},
   {"file": "olumiView/v12/chat/CardMenuHeader.tsx"},
   {"file": "olumiView/v12/chat/ChatFootRow.tsx"},
-  {"file": "olumiView/v12/chat/ConversationHistory.tsx"},
   {"file": "olumiView/v12/chat/FullAnswer.tsx"},
   {"file": "olumiView/v12/chat/IntakeSheet.tsx"},
   {"file": "olumiView/v12/chat/KeepChooser.tsx"},

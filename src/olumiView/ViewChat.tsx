@@ -53,7 +53,6 @@ import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pr
 import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
 import { LeadActions, ReplyLead, ReplyMoveLink } from './v12/chat/ReplyLead'
 import { FullAnswer } from './v12/chat/FullAnswer'
-import { ConversationHistory } from './v12/chat/ConversationHistory'
 import { KeepChooser } from './v12/chat/KeepChooser'
 import { EarlyAnswer } from './EarlyAnswer'
 import { ResultReceipts, hasReceipts } from './ResultReceipts'
@@ -317,8 +316,8 @@ export function useAlone(): boolean {
   })
 }
 
-function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
-  t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null; id?: string; hidden?: boolean;
+function Turn({ t, at, latest = false, moves = false, me, floor }: {
+  t: ViewTurn; floor?: FloorTurn | null; at: string; latest?: boolean; moves?: boolean; me?: string | null;
 }) {
   const alone = useAlone()
   // The cards this turn's next step lit are cleared if the turn leaves the page while they are lit (Codex review dgai-v10 00002 ledger).
@@ -451,7 +450,7 @@ function Turn({ t, at, latest = false, moves = false, me, floor, id, hidden }: {
     {tools}
   </>
   return (
-    <li id={id} hidden={hidden} data-view-turn={at} data-testid={latest ? 'view-chat-latest' : undefined} className="space-y-4">
+    <li data-view-turn={at} data-testid={latest ? 'view-chat-latest' : undefined} className="space-y-4">
       {said}
       {/* K1/K6 (core d903f2af, `chat[].receipt`): why code filled nothing in from this person's answer, served on their own turn only; one quiet line under their words, core's words verbatim. */}
       {t.receipt === undefined ? null : <p className={`${lookType.meta} text-text-light m-0`} data-testid="view-receipt" data-receipt={t.receipt.why} data-view={`${at}.receipt`}>{t.receipt.words}</p>}
@@ -539,8 +538,8 @@ function DegradedLine({ of, at }: { of: unknown; at: string }): JSX.Element | nu
 }
 /** One exchange of the model-less floor (`view.floor[i]`, 14 Nov): the person's words and Olumi's plain reply, drawn as an ordinary turn (no label,
  *  no model-grounded parts: there is no model). The words are core's, verbatim. */
-function FloorLine({ f, me, latest, id, hidden }: {
-  f: FloorTurn; me?: string | null; latest: boolean; id?: string; hidden?: boolean;
+function FloorLine({ f, me, latest }: {
+  f: FloorTurn; me?: string | null; latest: boolean;
 }) {
   const alone = useAlone()
   const other = me !== undefined && me !== null && f.by_id !== '' && f.by_id !== me
@@ -567,7 +566,7 @@ function FloorLine({ f, me, latest, id, hidden }: {
     <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.lead.not_held`}>{notHeld}</p>
   )}</>
   return (
-    <li id={id} hidden={hidden} data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
+    <li data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
       {f.press?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={f.press} at={`floor.${f.job}`} /></div> : (
       <div className="ok-said" data-testid="view-floor-said-bubble" data-latest-floor={latest && un !== undefined && un.words === null ? '' : undefined}>
         {/* The bubble names its author. The viewer's own name is kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
@@ -597,14 +596,13 @@ function FloorLine({ f, me, latest, id, hidden }: {
   )
 }
 /** One row per accepted contribution, with its immediate and model-grounded replies together. */
-export function ViewConversation({ chat, floor = [], draft, moves = false, me, activeJob, activeReply, onEarlierOpen }: {
-  chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null; activeJob?: number; activeReply?: number; onEarlierOpen?: () => void;
+export function ViewConversation({ chat, floor = [], draft, moves = false, me }: {
+  chat: View['chat']; floor?: readonly FloorTurn[]; draft?: View['draft']; moves?: boolean; me?: string | null;
 }) {
   const entries = entriesOf(draft)
   const rows = shownRows(chat, threadRows(chat, floor, entries))
   if (!rows.length) return null
   const newest = rows.at(-1)
-  const activeEntry = activeJob === undefined ? undefined : entries?.find(entry => entry.job === activeJob && entry.proposal !== null)
   let newestSaved: (typeof rows)[number] | undefined
   let newestAnswered: (typeof rows)[number] | undefined
   for (const row of rows) {
@@ -612,27 +610,17 @@ export function ViewConversation({ chat, floor = [], draft, moves = false, me, a
     newestSaved = row
     if (chat[row.index]?.answer != null) newestAnswered = row
   }
-  const exchanges = rows.map((row) => {
-    const turn = row.index === null ? undefined : chat[row.index]
-    const matchesJob = activeJob !== undefined && (row.floor?.job === activeJob ||
-      (turn !== undefined && activeEntry !== undefined && activeEntry.proposal === turn.id && activeEntry.by_id === turn.by_id))
-    const staysOpen = row === newest || matchesJob || (activeReply !== undefined && turn?.id === activeReply)
-    const key = turn === undefined ? `floor-${row.floor!.job}` : `chat-${turn.id}`
-    return { row, turn, key, staysOpen }
-  })
-  const earlier = exchanges.filter(({ staysOpen }) => !staysOpen).map(({ key }) => key)
   return (
     <ol className={`${lookType.body} space-y-4`} data-testid="view-chat-turns">
-      <ConversationHistory earlier={earlier} onOpen={onEarlierOpen}>
-        {(open, rowId) => exchanges.map(({ row, turn, key, staysOpen }) => {
-          const id = staysOpen ? undefined : rowId(key)
-          const hidden = !open && !staysOpen
-          return turn === undefined
-            ? <FloorLine key={key} id={id} hidden={hidden} f={row.floor!} me={me} latest={row === newest} />
-            : <Turn key={key} id={id} hidden={hidden} t={turn} at={`chat.${row.index}`} floor={row.floor}
-                latest={row === newestSaved} moves={moves && row === newestAnswered} me={me} />
-        })}
-      </ConversationHistory>
+      {rows.map((row) => {
+        if (row.index === null) {
+          const turn = row.floor!
+          return <FloorLine key={`floor-${turn.job}`} f={turn} me={me} latest={row === newest} />
+        }
+        const turn = chat[row.index]!
+        return <Turn key={`chat-${turn.id}`} t={turn} at={`chat.${row.index}`} floor={row.floor}
+          latest={row === newestSaved} moves={moves && row === newestAnswered} me={me} />
+      })}
     </ol>
   )
 }
@@ -2282,9 +2270,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
               {briefName === null ? null : <p className={`ok-said-by ${lookType.meta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
               <p className={`${lookType.body} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </div>}
-            {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id}
-              activeJob={view.turn?.job} activeReply={view.reply?.proposal}
-              onEarlierOpen={() => { follows.current = false; setAway(true) }} />}
+            {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it

@@ -428,13 +428,8 @@ describe('5. A saved message whose reply failed stays in the conversation (floor
   const bTurn = { job: 11, status: 'failed', said: B_SAID, ask: 'message', by: 'Ben', by_id: '8', words: FAILED, started: AT, at: AT }
   const bubblesOf = (c: ParentNode, said: string) => [...c.querySelectorAll('.ok-said')].filter((b) => b.textContent?.includes(said))
 
-  it('keeps Ben’s failed message and Core’s words in Earlier turns, with Cleo’s reply and Keep open', async () => {
+  it('shows Ben’s failed message and Core’s words alongside Cleo’s reply and Keep', async () => {
     const c = show(inWords({ floor: [bFailed, cAnswered] }))
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-    const history = q(c, 'view-chat-earlier')!
-    expect(history.querySelector('button')?.textContent).toBe('Earlier turns · 1')
-    expect(floorTurn(c, 11)).not.toBeVisible()
-    await press(history.querySelector('button'))
     expect(floorTurn(c, 11)).toBeVisible()
     expect(qa(c, 'view-floor-turn').map((t) => t.getAttribute('data-floor-job'))).toEqual(['11', '12'])
     const b = floorTurn(c, 11)!, cc = floorTurn(c, 12)!

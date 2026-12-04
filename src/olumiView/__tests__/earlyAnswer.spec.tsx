@@ -60,8 +60,6 @@ describe('the early answer on a chat turn', () => {
     const c = show(withEarly, <ViewChat />)
     const turns = [...c.querySelectorAll('[data-view-turn]')]
     const mine = turns.find((t) => t.getAttribute('data-view-turn') === `chat.${i}`)!
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-1-later-turn.dc.html:22 “Full answer”)
-    fireEvent.click(c.querySelector('[data-testid="view-chat-earlier"] button')!)
     fireEvent.click(mine.querySelector('[data-testid="view-reply-full"] > button')!)
     const full = mine.querySelector('[data-testid="view-reply-full-body"]')!
     expect(turns.filter((t) => t.querySelector('[data-testid="view-chat-early"]') !== null)).toEqual([mine])

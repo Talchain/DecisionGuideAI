@@ -280,14 +280,14 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     const words = card.figure?.text ?? ''
     visual = (
       <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
-        {words === '' ? null : <div className={`${olumiLook ? lookType.cardFigure : FIGURE} ${byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
+        {words === '' ? null : <div className={`${olumiLook ? lookType.cardFigure : FIGURE} ${!lane && byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
         {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
       </Hover>
     )
   } else if (hasFigure) {
     const estimate = card.olumi !== null && card.author?.by !== 'olumi'
-    visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${olumiLook ? lookType.cardFigure : FIGURE} ${card.author?.by === 'olumi' || estimate ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
+    visual = <><Hover focusable={false} as="div" words={card.figure!.title !== '' ? card.figure!.title : card.figure!.text} className={`${olumiLook ? lookType.cardFigure : FIGURE} ${!lane && (card.author?.by === 'olumi' || estimate) ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 basis-full break-words`} data-simple-face="figure">{onFace(card.figure!.text)}</Hover>{adopted}</>
   } else if (card.figure != null && (!lane || shared !== null)) {
     const gap = unsizedWords(card)
     if (gap !== null) state = { shape: 'track', title: gap, marks: { 'data-simple-face': 'no-figure', 'data-unsized': id, 'data-unsized-words': id } }

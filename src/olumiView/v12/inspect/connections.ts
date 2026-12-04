@@ -15,7 +15,7 @@ export const CONNECTION_WORDS = { changes: 'Changes', affects: 'Affects', driven
 export const CONNECTIONS_SHOWN = 3
 
 export type Connected = { readonly id: string; readonly name: string; readonly kind: ReturnType<typeof drawKindOf> | null; readonly dashed: boolean; readonly effects?: readonly BoardNoteLine[] }
-export type ConnectionGroup = { readonly heading: string; readonly items: readonly Connected[]; readonly more: number }
+export type ConnectionGroup = { readonly heading: string; readonly items: readonly Connected[]; readonly remaining: readonly Connected[] }
 type Drawn = { readonly source: string; readonly target: string; readonly data?: unknown }
 /** A drawn link that says one card bears on another. A reason link (a card that explains a link, evidence for a card) is not that, and neither end of one is listed. */
 const bears = (e: Drawn): boolean => (e.data as { link?: { kind?: unknown } } | undefined)?.link?.kind !== 'reason'
@@ -32,7 +32,7 @@ export function connectionsOf(model: ViewModel, card: ViewCard, edges: readonly 
     }
     return out
   }
-  const group = (heading: string, all: Connected[]): ConnectionGroup | null => (all.length === 0 ? null : { heading, items: all.slice(0, CONNECTIONS_SHOWN), more: Math.max(0, all.length - CONNECTIONS_SHOWN) })
+  const group = (heading: string, all: Connected[]): ConnectionGroup | null => (all.length === 0 ? null : { heading, items: all.slice(0, CONNECTIONS_SHOWN), remaining: all.slice(CONNECTIONS_SHOWN) })
   const drawn = edges.filter(bears)
   const to = named(drawn.filter((e) => e.source === card.id).map((e) => e.target), (c) => drawKindOf(c, model) !== 'option')
   const byTarget = new Map<string, { target: Pick<BoardNoteLine, 'at' | 'text'>; lines: BoardNoteLine[] }>()
@@ -44,13 +44,13 @@ export function connectionsOf(model: ViewModel, card: ViewCard, edges: readonly 
   }
   // Add the note rows to the same outgoing names, including ones outside the drawn list or its cap.
   const outgoing: Connected[] = []
-  let more = 0
+  const remaining: Connected[] = []
   to.forEach((item, i) => {
     const at = `${item.id}.heading`
     const note = byTarget.get(at)
     if (note !== undefined) outgoing.push({ ...item, effects: note.lines })
     else if (i < CONNECTIONS_SHOWN) outgoing.push(item)
-    else more++
+    else remaining.push(item)
     byTarget.delete(at)
   })
   if (byTarget.size > 0) {
@@ -62,7 +62,7 @@ export function connectionsOf(model: ViewModel, card: ViewCard, edges: readonly 
     }
   }
   const option = drawKindOf(card, model) === 'option'
-  const out = outgoing.length === 0 ? null : { heading: option ? CONNECTION_WORDS.changes : CONNECTION_WORDS.affects, items: outgoing, more }
+  const out = outgoing.length === 0 ? null : { heading: option ? CONNECTION_WORDS.changes : CONNECTION_WORDS.affects, items: outgoing, remaining }
   if (option) return out === null ? [] : [out]
   const from = named(drawn.filter((e) => e.target === card.id).map((e) => e.source), (c) => drawKindOf(c, model) !== 'option')
   return [out, group(CONNECTION_WORDS.drivenBy, from)].filter((g): g is ConnectionGroup => g !== null)

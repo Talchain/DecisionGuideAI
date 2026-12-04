@@ -27,7 +27,7 @@ function RouteCard({ card, onClose }: { card: ViewCard; onClose: () => void }): 
         className={`${lookType.body} flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border ${needsAttention ? 'border-emphasis' : 'border-panel-border'} bg-panel px-3 py-2 text-left text-text-header hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
         <span aria-hidden="true" className="size-2 shrink-0 bg-option" data-view={`${card.id}.family`} />
         <span className="line-clamp-2 min-w-0 break-words" data-view={`${card.id}.heading`}>{card.heading}</span>
-        {headline?.text ? <span className={`${lookType.meta} ml-auto min-w-0 max-w-[55%] shrink-0 break-words text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
+        {headline?.text ? <span className={`${lookType.meta} ml-auto min-w-0 max-w-[55%] grow basis-0 truncate text-right text-text-light`} data-view={`${card.id}.headline.text`}>{headline.text}</span> : null}
         {card.olumi == null ? null : <span className="shrink-0" data-view={`${card.id}.olumi.title`}><OlumiMark /></span>}
       </Hover>
     </li>

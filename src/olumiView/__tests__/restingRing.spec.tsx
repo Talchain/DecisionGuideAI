@@ -73,10 +73,8 @@ describe('coaching on its card: the newest reply\'s next step keeps the cards it
 
   it('pointing at an earlier reply\'s next step lights exactly its cards; leaving restores the newest reply\'s, by hover and by keyboard', () => {
     const { container } = render(<ViewConversation chat={chatWith(null, [OTHER])} />)
-    // Re-pinned (UI recovery witness row 11, DL 10 Nov): the chat is a thread again. Was: the earlier reply lived inside view-chat-earlier.
+    // Use the earlier reply’s own disclosure and confirm it does not light the path at rest.
     const earlier = container.querySelector<HTMLElement>('[data-view-turn="chat.0"] [data-testid="view-chat-next"]')!
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-    fireEvent.click(container.querySelector('[data-testid="view-chat-earlier"] button')!)
     fireEvent.click(earlier.closest('[data-testid="view-reply-full"]')!.querySelector('button')!)
     fireEvent.mouseEnter(earlier)
     expect(lit()).toEqual([OTHER])

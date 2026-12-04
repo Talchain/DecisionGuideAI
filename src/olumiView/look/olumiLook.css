@@ -223,7 +223,8 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 }
 .ok-panel-frame, .ok-lane-box { --ok-float-stack: var(--space-1); }
 /* Keep the chrome's wrapping stable when scrolling moves from the body to the sheet. */
-.ok-lane-box { width: 280px; max-height: min(60vh, var(--lane-details-h, 60vh)); scrollbar-gutter: stable; overflow-wrap: anywhere; }
+.ok-lane-box { width: 280px; max-height: min(60vh, var(--lane-details-h, 60vh)); overflow-wrap: anywhere; }
+.ok-lane-box[tabindex="0"], .ok-lane-box [data-details-scroll] { scrollbar-gutter: stable; }
 .ok-lane-proposal-icon { margin-inline-end: var(--space-2); vertical-align: text-bottom; }
 /* R7 (16 Nov): a card whose figure waits draws its working open, IN the card's flow (its height is part of the board's layout), not as a pop-out. */
 .olumi-look .ok-steps.ok-steps-inline[open] > ol { position: static; width: auto; margin: var(--ok-gap-stack) 0 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }

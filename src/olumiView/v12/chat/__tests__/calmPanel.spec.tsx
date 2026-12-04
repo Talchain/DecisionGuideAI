@@ -75,8 +75,6 @@ afterEach(() => {
 describe('1. reply tools inside Full answer', () => {
   it('each answered turn keeps one set of tools within Full answer', async () => {
     const c = mount(session('after-find-first'))
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
     for (const li of c.querySelectorAll<HTMLElement>('[data-view-turn]')) {
       const rows = qa(li, 'view-reply-tools')
       expect(rows).toHaveLength(1)

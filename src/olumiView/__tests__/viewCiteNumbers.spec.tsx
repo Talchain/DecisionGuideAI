@@ -28,9 +28,6 @@ describe('a reply\'s cites are numbered by their place in it, core\'s cite on ho
       const v = read(n)
       useViewStore.setState({ view: v })
       const { container } = render(<ViewConversation chat={v.chat} />)
-      // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-      const history = container.querySelector('[data-testid="view-chat-earlier"] button')
-      if (history !== null) fireEvent.click(history)
       expect(v.chat.some((t) => citesOf(t).length > 0)).toBe(true)
       v.chat.forEach((t, i) => {
         // Each reply by its own turn (`data-view-turn`), never by its place on screen.

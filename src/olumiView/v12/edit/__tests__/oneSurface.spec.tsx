@@ -986,14 +986,16 @@ describe('Graph editing step A', () => {
     expect(screen.queryByTestId('board-note')).toBeNull()
   })
 
-  it('saves an in-place figure through the shared writer and suppresses the note while editing', async () => {
+  it('edits the card figure in the Sheet and suppresses the note while editing', async () => {
     const view = approved()
     view.model!.cards = view.model!.cards.map((c) => c.id === FIG2 ? { ...c, rests_on: [{ id: FIG, label: 'Current demand', whose: 'theirs' as const }] } : c)
     const stub = await board(false, view)
     const opener = screen.getByTestId(`face-value-${FIG}`)
     fireEvent.click(opener)
-    expect(box()).toBeNull()
+    expect(opener).toHaveClass('text-text-header', 'no-underline')
     const input = screen.getByTestId('inspector-figure-typed')
+    expect(box()).toContainElement(input)
+    expect(node(FIG)).not.toContainElement(input)
     expect(input).toHaveFocus()
     vi.useFakeTimers()
     rest(FIG2)
@@ -1005,10 +1007,11 @@ describe('Graph editing step A', () => {
     await settle()
     expect(stub.posts().map((post) => post.body)).toEqual([expect.objectContaining({ base: view.model!.edit_base, quantity: FIG, typed: '450' })])
     expect(screen.getByTestId('inspector-figure-note')).toHaveTextContent('Saved.')
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
     expect(opener).toHaveFocus()
   })
 
-  it('cancels an in-place figure without saving, returns focus and restores the draft on the face and sheet', async () => {
+  it('cancels a figure edit, returns focus and restores the same draft when reopened', async () => {
     const stub = await board()
     const opener = screen.getByTestId(`face-value-${FIG}`)
     fireEvent.click(opener)
@@ -1017,7 +1020,10 @@ describe('Graph editing step A', () => {
     fireEvent.keyDown(typed(), { key: 'Escape' })
     await settle()
     expect(opener).toHaveFocus()
-    expect(screen.queryByTestId('inspector-figure-typed')).toBeNull()
+    expect(useLaneEditor.getState().active).toBeNull()
+    expect(screen.getByTestId('inspector-figure-set')).toBeDisabled()
+    fireEvent.keyDown(opener, { key: 'Escape' })
+    expect(box()).toBeNull()
     fireEvent.click(opener)
     expect(typed()).toHaveValue('460')
     expect(stub.posts()).toEqual([])
@@ -1084,7 +1090,7 @@ describe('Graph editing step A', () => {
     const many = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ ...fed, id, heading: `Card ${id}` }))
     const m2 = { ...model, cards: [fed, ...many] } as typeof model
     const g = connectionsOf(m2, fed, [...many.map((c) => ({ source: fed.id, target: c.id, data: { link: { kind: 'influence' } } })), { source: 'e', target: fed.id, data: { link: { kind: 'reason' } } }])
-    expect(g.map((x) => [x.heading, x.items.map((i) => i.name), x.more])).toEqual([['Affects', ['Card a', 'Card b', 'Card c'], 2]])
+    expect(g.map((x) => [x.heading, x.items.map((i) => i.name), x.remaining.map((i) => i.name)])).toEqual([['Affects', ['Card a', 'Card b', 'Card c'], ['Card d', 'Card e']]])
   })
 
   it('A-5 a box that only changed size (a preview pinned, a fold opened) keeps its corner, cut to the room below. CONTRAST: placed afresh the taller box moves; and a kept corner that would sit on its own card is not kept', () => {

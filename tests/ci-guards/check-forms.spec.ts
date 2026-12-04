@@ -58,6 +58,17 @@ describe('forms conformance guard', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
+  it('accepts selectors in the typography inventory but still detects an executable chart class there', () => {
+    const file = 'src/olumiView/look/newLookFiles.ts'
+    const manifest = 'export const newLookFiles = [{ file: "legacy.css", olderSelectors: [".ok-scale-letter"] }]'
+    write(file, manifest)
+    expect(scan().status).toBe(0)
+    write(file, `${manifest}\nexport const chartClass = "ok-scale-track"`)
+    const result = scan()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(`${file}:2 chart-primitive`)
+  })
+
   it.each([
     {
       name: 'an unregistered data-form',

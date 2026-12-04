@@ -160,7 +160,12 @@ function scanScript(file, code, registry, renderers, chart, report, checkDash) {
       if (node.name.getText() === 'DOUBT_DASH') checkDashValues(node.initializer)
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
-      if (classPrefix.test(node.text)) primitive ??= lineOf(node)
+      // The typography guard inventories selectors here. Those entries do not render classes.
+      const typeSelector = file === 'src/olumiView/look/newLookFiles.ts'
+        && ts.isArrayLiteralExpression(node.parent)
+        && ts.isPropertyAssignment(node.parent.parent)
+        && node.parent.parent.name.getText(source).replace(/['"]/g, '') === 'olderSelectors'
+      if (!typeSelector && classPrefix.test(node.text)) primitive ??= lineOf(node)
       // Inline stylesheets can be stored in a string (DraftingModelMark).
       const css = node.getText(source).replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\r\n]/g, ' '))
       for (const match of css.matchAll(/(?:^|[{;])\s*(stroke-dasharray)\s*:\s*([^;}`]+)(?=[;}])/gi)) {

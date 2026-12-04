@@ -8,13 +8,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { View, ViewCard, ViewModel } from '../../../client'
 import { useViewStore } from '../../../store'
 import { boardOf } from '../../../canvas'
 import { barsOf } from '../../../layout'
 import { SimpleFace } from '../../SimpleFace'
 import { useLaneEditor } from '../../edit/editorStore'
+import { LaneEditingLayer } from '../../edit/LaneEditingLayer'
+import { ToastProvider } from '../../../../canvas/ToastContext'
 import { showSimple, showWholeModel } from '../../simpleStore'
 
 const BASE = JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/core-38eebca9/bakery-asked.view3.json'), 'utf8')) as View
@@ -34,7 +36,7 @@ const board = (m: ViewModel, level: 'simple' | 'detailed') => {
   if (level === 'simple') showSimple(BASE.id); else showWholeModel(BASE.id)
   return boardOf(m)
 }
-afterEach(() => { cleanup(); useLaneEditor.setState({ active: null, drafts: {} }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never) })
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); useLaneEditor.setState({ active: null, drafts: {} }); useViewStore.setState({ uuid: null, sid: null, view: null, status: 'none' } as never) })
 
 describe('an aim\'s bar is the aim\'s bound, not a card of its own on Simple', () => {
   it('R1 precondition: core marks the bar figure `bar_of` its aim, and only that one', () => {
@@ -71,11 +73,15 @@ describe('the aim card and its folded bar', () => {
     expect(pill(WITHOUT).closest('[data-simple-card]')?.querySelector('[data-card-author-mark]')?.getAttribute('aria-label')).not.toContain(bar.author!.text)
   })
   it('R6 the bound edits the folded bar’s figure on the aim', () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
     board(WITH, 'simple')
-    const face = pill(WITH)
-    fireEvent.click(face.querySelector(`[data-testid="face-value-${AIM}"]`)!)
-    expect(face.querySelector('[data-testid="inspector-figure-typed"]')).toHaveFocus()
-    expect(face.querySelector('form')).toHaveAttribute('data-value-row', `card:${BAR}`)
+    render(<ToastProvider><SimpleFace card={aim} model={WITH} noted={false} /><LaneEditingLayer /></ToastProvider>)
+    fireEvent.click(screen.getByTestId(`face-value-${AIM}`))
+    const panel = screen.getByTestId('lane-inspector')
+    const input = screen.getByTestId('inspector-figure-typed')
+    expect(panel).toContainElement(input)
+    expect(input).toHaveFocus()
+    expect(screen.getByTestId('inspector-your-figure')).toHaveAttribute('data-value-row', `card:${BAR}`)
   })
   it('R7 the aim foot keeps both the bound and the bar attribution when Core supplies both', () => {
     const withBoundOlumi = { ...aim, bound: { ...aim.bound!, olumi: { glyph: '◆', title: 'Olumi set this bar' } } }

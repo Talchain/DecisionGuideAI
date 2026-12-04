@@ -46,6 +46,7 @@ import { optionValuesOf } from './optionValues'
 import { boardNotesOf, disputeNoteLines, restsOnNoteLines, workedNoteLines, worthCheckingNoteLines, type BoardNoteLine } from './boardNoteLines'
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 import { RouteChecks } from './RouteChecks'
+import { LinkCausalDetails } from './LinkCausalDetails'
 import { OlumiMark, PersonMark } from '../cards/marks'
 
 const NOOP = () => undefined
@@ -144,9 +145,27 @@ function CardDisputes({ card }: { card: ViewCard }) {
 
 function Connections({ card, model, effects }: { card: ViewCard; model: ViewModel | null; effects?: readonly BoardNoteLine[] }): JSX.Element | null {
   const edges = useCanvasStore((s) => s.edges)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const connected = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges, effects)), [model, card, edges, effects])
+  const links = useMemo(() => {
+    const byNeighbour = new Map<string, Array<{ id: string; title: string }>>()
+    if (model === null) return byNeighbour
+    for (const edge of edges) {
+      const incoming = edge.target === card.id
+      if (!incoming && edge.source !== card.id) continue
+      const link = linkAtId(model, edge.id)?.link
+      if (link === undefined || link.kind === 'reason') continue
+      const neighbour = incoming ? edge.source : edge.target
+      const key = `${incoming ? 'in' : 'out'}:${neighbour}`
+      const item = { id: edge.id, title: link.title }
+      const existing = byNeighbour.get(key)
+      if (existing === undefined) byNeighbour.set(key, [item])
+      else existing.push(item)
+    }
+    return byNeighbour
+  }, [model, card.id, edges])
   const sets = card.family === 'option' ? card.sets ?? [] : []
-  const groups = connected.length === 0 && sets.length > 0 ? [{ heading: CONNECTION_WORDS.changes, items: [], more: 0 }] : connected
+  const groups = connected.length === 0 && sets.length > 0 ? [{ heading: CONNECTION_WORDS.changes, items: [], remaining: [] }] : connected
   if (groups.length === 0) return null
   return (
     <div className={PANEL_SECTION_STACK} data-testid="lane-inspector-connections">
@@ -166,21 +185,47 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
                   </li>
                 )
               })}
-              {g.items.map((i) => (
-                <li key={i.id} className="flex items-start gap-2 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
-                  {i.kind === null ? null : <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" />}
-                  <div className="min-w-0 break-words">
-                    <div className="flex items-start gap-2">
-                      {i.effects?.filter((line) => line.marks !== undefined).map((line) => <NoteMarks key={line.markAt ?? line.at} line={line} />)}
-                      <span data-connected-name="" className="min-w-0">{i.name}</span>
+              {(expanded.has(g.heading) ? [...g.items, ...g.remaining] : g.items).map((i) => {
+                const relationships = links.get(`${g.heading === CONNECTION_WORDS.drivenBy ? 'in' : 'out'}:${i.id}`) ?? []
+                return (
+                  <li key={i.id} className="flex items-start gap-2 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
+                    {i.kind === null ? null : <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" />}
+                    <div className="min-w-0 break-words">
+                      <div className="flex items-start gap-2">
+                        {i.effects?.filter((line) => line.marks !== undefined).map((line) => <NoteMarks key={line.markAt ?? line.at} line={line} />)}
+                        <span data-connected-name="" className="min-w-0">{i.name}</span>
+                      </div>
+                      {i.effects?.map((line) => line.heading === undefined ? null : (
+                        <div key={line.at} data-view={line.at} className="whitespace-pre-wrap break-words">{line.text}</div>
+                      ))}
+                      {relationships.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {relationships.map((link) => (
+                            <button key={link.id} type="button" className={`${LOOK_CHIP_CLASS} min-w-0 whitespace-normal text-left`}
+                              data-connection-link={link.id} aria-label={`Inspect link: ${link.title || i.name}`}
+                              onClick={(event) => useLaneInspector.getState().open({ kind: 'link', id: link.id }, event.currentTarget)}>
+                              {relationships.length === 1 ? 'Inspect link' : link.title || 'Inspect link'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    {i.effects?.map((line) => line.heading === undefined ? null : (
-                      <div key={line.at} data-view={line.at} className="whitespace-pre-wrap break-words">{line.text}</div>
-                    ))}
-                  </div>
+                  </li>
+                )
+              })}
+              {g.remaining.length > 0 && (
+                <li data-connections-more={g.remaining.length}>
+                  <button type="button" className={LOOK_CHIP_CLASS} aria-expanded={expanded.has(g.heading)}
+                    onClick={() => setExpanded((current) => {
+                      const next = new Set(current)
+                      if (next.has(g.heading)) next.delete(g.heading)
+                      else next.add(g.heading)
+                      return next
+                    })}>
+                    {expanded.has(g.heading) ? 'Show fewer' : `Show ${g.remaining.length} more`}
+                  </button>
                 </li>
-              ))}
-              {g.more > 0 ? <li className={`${lookType.meta} text-text-light`} data-connections-more={g.more}>{`+${g.more}`}</li> : null}
+              )}
             </ul>
         </PanelSection>
       ))}
@@ -242,7 +287,8 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
         {heading}
         {close}
       </div>
-      <div ref={body} className={`min-h-0 ${PANEL_SECTION_STACK} ${wholeSheetScrolls ? 'shrink-0' : 'overflow-y-auto'}`} tabIndex={wholeSheetScrolls ? undefined : 0}>
+      <div ref={body} className={`min-h-0 ${PANEL_SECTION_STACK} ${wholeSheetScrolls ? 'shrink-0' : 'overflow-y-auto'}`}
+        data-details-scroll={wholeSheetScrolls ? undefined : ''} tabIndex={wholeSheetScrolls ? undefined : 0}>
         {children}
       </div>
       {hasActions ? <div ref={footer} className="shrink-0 space-y-1" data-testid="lane-inspector-actions">{actions}</div> : null}
@@ -302,6 +348,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
   const close = useLaneInspector((s) => s.close)
   const view = useViewStore((s) => s.view)
+  const past = useViewStore((s) => s.at !== null)
   const showToast = useShowToast()
   const ctx = useLaneCtx({ showToast, onClose: NOOP, openForm: openFormHere, openRemove: openLinkRemoval })
   const model = view?.model ?? null
@@ -328,17 +375,13 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       className={LOOK_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
   }
 
-  if (link !== null && model !== null) return (
+  if (line !== null && link !== null && model !== null) return (
     <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
-      heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
+      heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">Link details</h2>}
       actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
-      <PanelSection lane>
-      {shared ? <SharedLinkDetails model={model} link={link} /> : <>
-        {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
+      <LinkCausalDetails view={past ? null : view} model={model} link={link} index={line.i} shared={shared}>
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
-        {link.causal?.author == null ? null : <Hover as="p" className={`${lookType.meta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
-      </>}
-      </PanelSection>
+      </LinkCausalDetails>
     </LaneSheet>
   )
 
@@ -439,7 +482,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
         {option ? <Committed card={c.id} /> : null}
         <WhereYouDiffer card={c.id} open={section === 'differ'} />
-        <Connections card={c} model={model} effects={(option ? notes?.routeEffects : notes?.effects)?.get(c.id)} />
+        <Connections key={`${c.id}:connections`} card={c} model={model} effects={(option ? notes?.routeEffects : notes?.effects)?.get(c.id)} />
         {option ? null : <>
           <CardNoteSection key={`${c.id}:rests-on`} label={BOX_WORDS.restsOn} lines={restsOnNoteLines(c)} id="lane-inspector-rests-on" />
           <CardNoteSection key={`${c.id}:to-check`} label={BOX_WORDS.toCheck} lines={worthCheckingNoteLines(c)} id="lane-inspector-to-check" />

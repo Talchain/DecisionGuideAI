@@ -279,7 +279,6 @@ describe('2. the opening of each reply and its Full answer', () => {
     const view = withAnswer(base, 0, { answer: [{ text: FIRST }], first_answer: { label: LABEL, heading: HEADING } } as Partial<Answer>)
     // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
     const c = show(view)
-    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
     const t0 = c.querySelector<HTMLElement>('[data-view-turn="chat.0"]')!
     expect(q(t0, 'view-reply-full-body')).not.toBeVisible()
     fireEvent.click(q(t0, 'view-reply-full')!.querySelector('button')!)
@@ -391,7 +390,6 @@ describe('2. the opening of each reply and its Full answer', () => {
     cleanup()
     const long = `${OPENING} It also depends on the weather.`
     const c = show(withLead(earlier, k, long))
-    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
     expectBodyType(q(q(c, 'view-chat-latest')!, 'view-chat-answer')!, long)
     expectBodyType(q(c.querySelector('[data-view-turn="chat.0"]')!, 'view-chat-answer')!, LATER_OPEN)
   })

@@ -133,7 +133,6 @@ describe('11. "Ask this again" copies the words into the composer and sends noth
     const failed = turns.find((t) => t.getAttribute('data-floor-job') === '11')!, answered = turns.find((t) => t.getAttribute('data-floor-job') === '12')
     expect(qa(failed, 'view-ask-again')).toHaveLength(1)
     if (answered !== undefined) expect(qa(answered, 'view-ask-again')).toHaveLength(0)
-    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
     const retry = q(failed, 'view-ask-again')!
     expect(retry).toBeVisible()
     expect(q(failed, 'view-reply-full')).toBeNull()
@@ -148,7 +147,6 @@ describe('11. "Ask this again" copies the words into the composer and sends noth
     const btn = qa(c, 'view-ask-again')
     expect(btn).toHaveLength(1)
     useViewChat.setState({ text: 'My own draft' })
-    fireEvent.click(q(c, 'view-chat-earlier')!.querySelector('button')!)
     expect(btn[0]).toBeVisible()
     expect(btn[0]!.closest('[data-testid="view-reply-full"]')).toBeNull()
     await press(btn[0]!)

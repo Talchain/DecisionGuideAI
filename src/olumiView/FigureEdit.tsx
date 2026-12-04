@@ -5,7 +5,7 @@
  * `figure.edit.ask`, shown here. Nothing is parsed or converted on this page. The edit is the person's: applied at once, then Olumi replies.
  */
 import { chipIconChrome, chipTextChrome } from '../styles/controls'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { create } from 'zustand'
 import { tryWhatIf } from './whatif'
 import { useUIStore, type OutputTab } from '../stores/uiStore'
@@ -337,9 +337,16 @@ function FigureOpener({ id, edit, label = 'Change figure', place = 'view-figure'
   // DL 09:50Z (1): another card's words that open this figure's editor (`opener`) are drawn as plain words where no editor is offered here, never dropped.
   if (!canOfferFigureEdit(view, sid, me, edit) || (primary === 'try' && size)) return opener ?? null
   // A press the gate refuses says why, in the gate's own words (core's, or the existing sentence for a past version or another person's page), as the hover already did.
-  const press = (): void => { tip.dismiss(); if (off) { if (why !== undefined) showToast(why, 'warning'); return } useLaneInspector.getState().openFigure({ kind: 'card', id }, primary === 'try' ? 'try' : 'value', { ...(tab !== undefined ? { tab } : {}) }) }
+  const press = (event: MouseEvent<HTMLButtonElement>): void => {
+    tip.dismiss()
+    if (off) {
+      if (why !== undefined) showToast(why, 'warning')
+      return
+    }
+    useLaneInspector.getState().openFigure({ kind: 'card', id }, primary === 'try' ? 'try' : 'value', { ...(tab !== undefined ? { tab } : {}), opener: event.currentTarget })
+  }
   if (opener !== undefined) {
-    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${lookType.cardFigure} cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-text-header`}>{opener}</button>{tip.tip}</>
+    return <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy} className={`nodrag ${lookType.cardFigure} cursor-pointer text-left hover:text-text-header ${place === 'view-aim' ? 'text-text-header no-underline' : 'underline decoration-dotted underline-offset-2'}`}>{opener}</button>{tip.tip}</>
   }
   return glyph === undefined
     ? <><button type="button" data-testid={`${place}-edit-${id}`} onClick={press} aria-disabled={off || undefined} {...tip.handlers} aria-describedby={tip.describedBy}

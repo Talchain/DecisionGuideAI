@@ -26,8 +26,6 @@ const drawnAs = (el: Element | null, words: string) => el !== null && (el.textCo
 afterEach(() => { cleanup(); useViewStore.setState({ view: null }) })
 // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
 const unfold = (root: HTMLElement) => {
-  const earlier = root.querySelector('[data-testid="view-chat-earlier"] button')
-  if (earlier !== null) fireEvent.click(earlier)
   root.querySelectorAll<HTMLElement>('[data-testid="view-reply-full"] > button').forEach((b) => fireEvent.click(b))
   root.querySelectorAll<HTMLElement>('[data-testid="view-reply-rests"]').forEach((b) => fireEvent.click(b))
 }

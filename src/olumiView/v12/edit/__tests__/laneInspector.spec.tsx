@@ -164,6 +164,30 @@ describe('details panel', () => {
       }
     })
 
+    it('opens the exact relationship from a card with parallel connections', () => {
+      const edges = useCanvasStore.getState().edges
+      const links = [
+        { ...link, title: 'Direct effect', causal },
+        { ...link, title: 'Second effect', causal },
+      ]
+      const graph = { links }
+      useCanvasStore.setState({ edges: links.map(({ from, to }, i) => ({
+        id: linkIdOf(graph, i), source: from, target: to,
+      })) })
+      try {
+        const sheet = pin({}, links)
+        fireEvent.click(sheet.getByRole('button', { name: 'Inspect link: Second effect' }))
+        expect(useLaneInspector.getState().current).toMatchObject({
+          kind: 'details',
+          target: { kind: 'link', id: linkIdOf(graph, 1) },
+        })
+        expect(screen.getByTestId('lane-inspector')).toHaveAttribute('data-kind', 'link')
+      } finally {
+        cleanup()
+        useCanvasStore.setState({ edges })
+      }
+    })
+
     it.each([
       ['theirs', ['A person’s figure']],
       ['olumi', ['Olumi']],

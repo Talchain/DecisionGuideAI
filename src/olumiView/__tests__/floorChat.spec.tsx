@@ -99,8 +99,7 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
     ] } as unknown as View
     for (const view of [projection, JSON.parse(JSON.stringify(projection)) as View]) {
       const c = show(view, <ViewChat />)
-      // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-2-proposed-change.dc.html:22 “Earlier turns · 3”)
-      const rows = [...c.querySelectorAll('[data-testid="view-chat-turns"] > li:not([data-testid="view-chat-earlier"])')]
+      const rows = [...c.querySelectorAll('[data-testid="view-chat-turns"] > li')]
       expect(rows.map(r => r.querySelector('[data-view$=".said"],[data-testid="view-floor-said"]')?.textContent)).toEqual([BRIEF, SAID, 'Renamed the aim on the canvas', SAID])
       expect(rows[0]!.querySelectorAll('[data-testid="view-chat-early"]')).toHaveLength(1)
       expect(rows[1]!.querySelector('[data-floor-job="28"] [data-testid="view-floor-reply-text"]')).not.toBeNull()
@@ -127,8 +126,7 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
       { seq: 20, kind: 'turn', by_id: '7', proposal: 90 },
     ]
     const c = show({ ...g, chat: [turn], floor: [floorRow], draft: { ...draft('failed'), conversation } } as unknown as View, <ViewChat />)
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-2-proposed-change.dc.html:22 “Earlier turns · 3”)
-    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li:not([data-testid="view-chat-earlier"])')
+    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li')
     expect(rows[0]?.getAttribute('data-floor-job')).toBe('9')
     expect(rows[1]?.getAttribute('data-view-turn')).toBe('chat.0')
   })
@@ -164,8 +162,7 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
     ]
     const view = { ...g, chat, floor: [{ ...floorRow, job: 50, text: EARLY }], draft: { ...draft('failed'), conversation } }
     const c = show(view as unknown as View, <ViewChat />)
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-2-proposed-change.dc.html:22 “Earlier turns · 3”)
-    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li:not([data-testid="view-chat-earlier"])')
+    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li')
     expect([...rows].map(r => r.getAttribute('data-view-turn'))).toEqual(['chat.1', 'chat.0'])
     expect(rows[0]!.querySelector('[data-testid="view-chat-early"]')?.textContent).toContain('Start with the shortest route.')
     expect(rows[0]!.querySelector('[data-floor-job="50"]')?.textContent).toContain('Start with the shortest route.')
@@ -196,8 +193,7 @@ describe('view.floor is drawn as an ordinary conversation where the chat is', ()
     const late = { ...floorRow, job: 30, text: 'A. Completed first.' }
     const early = { ...floorRow, job: 10, text: 'Z. Completed last.' }
     const c = show({ ...g, chat: [saved], floor: [late, early], draft: { ...draft('failed'), conversation } } as unknown as View, <ViewChat />)
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec; board Panel-2-proposed-change.dc.html:22 “Earlier turns · 3”)
-    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li:not([data-testid="view-chat-earlier"])')
+    const rows = c.querySelectorAll('[data-testid="view-chat-turns"] > li')
     expect([...rows].map(r => r.getAttribute('data-floor-job') ?? r.getAttribute('data-view-turn'))).toEqual(['10', 'chat.0', '30'])
   })
   it('without accepted ids, keeps saved chat and floor order and never swallows a separate job with the same words', () => {

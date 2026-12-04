@@ -9,8 +9,7 @@ import { recordReach, showRecord } from '../showInWorkspace/show'
 import { pressCard } from '../../reasoning/tabRing'
 import { OkIcon } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
-import { FullAnswer } from './FullAnswer'
-import { quietChatLink } from './ConversationHistory'
+import { FullAnswer, quietChatLink } from './FullAnswer'
 
 export { FULL_ANSWER } from './FullAnswer'
 

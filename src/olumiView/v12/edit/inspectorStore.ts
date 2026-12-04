@@ -35,7 +35,7 @@ type State = {
   /** Details panel: show a card or link. (Kept as the name the canvas, the bands and the specs already use.) */
   readonly open: (t: DetailsTarget, opener?: HTMLElement | SVGElement) => void
   /** Pin the sheet and focus the shared value field. */
-  readonly openFigure: (t: DetailsTarget, how?: 'value' | 'try' | 'aside', opts?: { readonly tab?: OutputTab }) => boolean
+  readonly openFigure: (t: DetailsTarget, how?: 'value' | 'try' | 'aside', opts?: { readonly tab?: OutputTab; readonly opener?: HTMLElement }) => boolean
   /** Show any surface in place of whatever is open. False, nothing changed, when the open one is saving. */
   readonly show: (s: Surface) => boolean
   /** Close the open surface if it is of this kind (and, for an editor, this key): a surface lets go of itself, whatever else is open stays. */
@@ -73,7 +73,7 @@ export const surfaceBusy = (s: Showing | null): boolean => busyKeysOf(s).some((k
 export const useLaneInspector = create<State>()((set, get) => ({
   current: null, drafts: {}, localSheets: new Set(),
   open: (target, opener) => { get().show({ kind: 'details', target, ...(opener === undefined ? {} : { opener }) }) },
-  openFigure: (target, how = 'value', opts = {}) => get().show({ kind: 'details', target, edit: how, ...(opts.tab !== undefined ? { tab: opts.tab } : {}) }),
+  openFigure: (target, how = 'value', opts = {}) => get().show({ kind: 'details', target, edit: how, ...(opts.tab !== undefined ? { tab: opts.tab } : {}), ...(opts.opener !== undefined ? { opener: opts.opener } : {}) }),
   show: (s) => {
     const cur = get().current
     // A write in flight keeps its surface until it settles.
