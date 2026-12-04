@@ -365,7 +365,8 @@ describe('7. Olumi asks', () => {
     for (const id of ['view-question-toggle', 'view-question-list', 'view-question-skip', 'view-chat-foot-asks']) {
       expect(q(c, id)).toBeNull()
     }
-    expect(card.className).toContain('border-info/30')
+    // CHANGED BY DESIGN (P2 r4 scope (a), DL 4 Dec: Olumi asks block on the panel border token, no blue utility)
+    expect(card.className).toContain('border-panel-border')
   })
   it('the reader keeps Core’s ordering and the cards retain the first three (chatQuestionsOf = chatQuestionsAllOf, first three)', () => {
     const view = asked()
