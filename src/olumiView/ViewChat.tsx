@@ -1445,7 +1445,7 @@ export function askHandlersOf(editBase: number | null | undefined): AskHandlers 
 }
 
 /** Words to core: a new brief while it holds no model for this scenario, else a message. */
-function say(text: string, words = false, about: string | null = selectedRecord(), press: PressKind | null = null, retryMessage = false): Promise<boolean> {
+export function say(text: string, words = false, about: string | null = selectedRecord(), press: PressKind | null = null, retryMessage = false): Promise<boolean> {
   const { uuid, sid, view } = useViewStore.getState()
   if (sid !== null) closeUntouchedCommit(sid)
   // A message while its first model drafts is a message to THIS scenario (onFloor), never a second scenario: core answers it, or refuses it in its own words.

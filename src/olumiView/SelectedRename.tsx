@@ -7,6 +7,7 @@ import { useModelEdit } from './model/editing'
 import { canRenameCard, openRenameCard } from './v12/edit/renameCard'
 import { Rename } from './Rename'
 import { useViewStore } from './store'
+import type { ViewCard } from './client'
 import { typography, lookType } from '../styles/typography'
 import { SelectedExplain } from './look/SelectedExplain'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
@@ -21,9 +22,9 @@ import { detailsOf, useLaneInspector } from './v12/edit/inspectorStore'
  * gives neither. Drawn in the dock's selection row (the default test ids) and in the details panel beside the card (`ids`: its own, so one page
  * never holds two of the same).
  */
-export function CardWords({ id, ids, only }: { id: string; ids?: { author: string; basis: string }; only?: 'author' | 'basis' }): JSX.Element | null {
-  const author = useViewStore((s) => s.view?.model?.cards.find((c) => c.id === id)?.author ?? null)
-  const said = useViewStore((s) => s.view?.model?.cards.find((c) => c.id === id)?.headline?.title ?? null)
+export function CardWords({ id, ids, only, card }: { id: string; ids?: { author: string; basis: string }; only?: 'author' | 'basis'; card?: ViewCard }): JSX.Element | null {
+  const author = useViewStore((s) => (card ?? s.view?.model?.cards.find((c) => c.id === id))?.author ?? null)
+  const said = useViewStore((s) => (card ?? s.view?.model?.cards.find((c) => c.id === id))?.headline?.title ?? null)
   const here = ids === undefined
   const lane = isOlumiCoreLane()
   return (

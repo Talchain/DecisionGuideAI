@@ -1,14 +1,18 @@
 import { chipTextChrome } from '../../../styles/controls'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { lookType } from '../../../styles/typography'
 import { TeamApiError } from '../../../olumiCore/team/api'
+import { focusNodeById } from '../../../canvas/utils/focusHelpers'
 import type { View, ViewCard, ViewModel, ViewRow } from '../../client'
+import { CardWords } from '../../SelectedRename'
+import { coreHoverValueOf } from '../../previous/CoreCard'
 import { FigureEdit } from '../../FigureEdit'
 import { PanelEmpty, PanelField, PanelPicker, PanelRow, PanelSection, PanelTable, PanelTool } from '../../ds/panel'
 import { Hover } from '../../look/Hover'
 import { resultFigureCardsOf } from './stressFigures'
 import { pressCard, ringFrom } from '../../reasoning/tabRing'
 import { chanceForDots } from '../../resultRange'
+import { optionCards } from '../../layout'
 import { shownModel, useViewStore } from '../../store'
 import { optionLetters } from '../cards/letters'
 import { LetterChip } from '../cards/marks'
@@ -16,9 +20,13 @@ import { figureRange } from '../contract'
 import { cardOfRecord } from '../lenses/layers'
 import { ChanceDots } from '../scale/ChanceDots'
 import { RangeBar } from '../scale/RangeBar'
-import { useFocusSubject } from '../../focus/subject'
-import { stressTrialKey, tryStressValue, useStressTrials, type TrialStep } from './stressTrials'
+import { focusAssumption, useFocusSubject } from '../../focus/subject'
+import { useStoredFocusSubject } from '../../focus/state'
+import { stressTrialKey, tryStressValue, useStressTrials, type StressTrialPreview, type StressTrialScope, type TrialStep } from './stressTrials'
 import { WhatIfSlider, useWhatIfBase, whatIfInputOf } from './WhatIfSlider'
+import { recordReach, showRecord } from '../showInWorkspace/show'
+import { Compare } from '../../WhatIfCompare'
+import { isAnswering, say, useViewChat } from '../../ViewChat'
 import { AskAbout } from '../ask/AskAbout'
 import './stress-test.css'
 
@@ -54,40 +62,214 @@ const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const MOTION = 'motion-safe:transition-colors motion-safe:duration-fast'
 const DOT_MOTION = 'motion-safe:[&_[data-chance-dot]]:transition-colors motion-safe:[&_[data-chance-dot]]:duration-fast'
 const TICK_MOTION = 'motion-safe:[&_.ok-scale-tried]:transition-[left] motion-safe:[&_.ok-scale-tried]:duration-fast'
+const SUBMIT = `${chipTextChrome} ${lookType.controlCompact} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`
+const INSUFFICIENT = 'Insufficient input'
 
-function TrialForm({ scope, pending, isCurrent, onTrial }: {
-  scope: Parameters<typeof tryStressValue>[0]; pending: boolean; isCurrent: () => boolean; onTrial: (step: TrialStep) => void
+function TrialForm({ scope, pending = false, isCurrent, onTrial, onPreview }: {
+  scope: StressTrialScope; pending?: boolean; isCurrent: () => boolean
+  onTrial?: (step: TrialStep) => void; onPreview?: (preview: StressTrialPreview | null) => void
 }) {
   const [typed, setTyped] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
+  const [trying, setTrying] = useState(false)
+  const inFlight = useRef(false)
+  const busy = pending || trying
+  const fallback = onPreview === undefined ? STRESS_WORDS.trialUnavailable : INSUFFICIENT
 
   async function submit() {
-    if (pending || typed.trim() === '') return
+    if (pending || inFlight.current || typed.trim() === '' || !isCurrent()) return
+    inFlight.current = true
+    if (onPreview !== undefined) setTrying(true)
+    onPreview?.(null)
     setNotice(null)
     try {
-      const result = await tryStressValue(scope, typed, isCurrent)
+      const result = await tryStressValue(scope, typed, isCurrent, onPreview !== undefined)
       if (!isCurrent()) return
       if (result !== null && 'step' in result) {
         setTyped('')
-        onTrial(result.step)
-      } else setNotice(result?.notice ?? STRESS_WORDS.trialUnavailable)
+        onTrial?.(result.step)
+      } else if (result !== null && 'variant' in result) {
+        setTyped('')
+        onPreview?.(result)
+      } else setNotice(result?.notice || fallback)
     } catch (error) {
-      if (isCurrent()) setNotice(error instanceof TeamApiError ? error.message : STRESS_WORDS.trialUnavailable)
+      if (isCurrent()) setNotice(error instanceof TeamApiError && error.message ? error.message : fallback)
+    } finally {
+      inFlight.current = false
+      if (onPreview !== undefined && isCurrent()) setTrying(false)
     }
   }
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); void submit() }} className="grid gap-1">
       <div className="flex items-end gap-1">
-        <div className="min-w-0 flex-1"><PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={pending}
+        <div className="min-w-0 flex-1"><PanelField label={STRESS_WORDS.tryValue} value={typed} readOnly={busy}
           onChange={(event) => setTyped(event.target.value)} /></div>
-        <button type="submit" disabled={pending || typed.trim() === ''}
-          className={`${chipTextChrome} ${lookType.controlCompact} ${FOCUS} ${MOTION} border border-panel-border text-text-header hover:bg-panel-hover disabled:text-text-light`}>
-          {pending ? STRESS_WORDS.trying : STRESS_WORDS.try}
+        <button type="submit" disabled={busy || typed.trim() === ''} className={SUBMIT}>
+          {busy ? STRESS_WORDS.trying : STRESS_WORDS.try}
         </button>
       </div>
-      {notice !== null && <span role="status" className={META}>{notice}</span>}
+      {notice !== null && <span role="status" className={`${META} whitespace-pre-wrap`}>{notice}</span>}
     </form>
+  )
+}
+
+function PreMortem({ options, figure, isCurrent }: {
+  options: readonly ViewCard[]; figure: string; isCurrent: () => boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [selected, select] = useState('')
+  const [attempted, setAttempted] = useState(false)
+  const busy = useViewChat((state) => open && state.busy)
+  const answering = useViewStore((state) => open && isAnswering(state.view))
+  const notice = useViewChat((state) => attempted ? state.said : null)
+  const option = options.find(({ id }) => id === selected)
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  function close() {
+    setOpen(false)
+    select('')
+    setAttempted(false)
+    trigger.current?.focus()
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (option === undefined || !isCurrent() || useViewChat.getState().busy || isAnswering(useViewStore.getState().view)) return
+    const fields = new FormData(event.currentTarget)
+    const failure = String(fields.get('failure') ?? '').trim()
+    const early = String(fields.get('early') ?? '').trim()
+    const check = String(fields.get('check') ?? '').trim()
+    if (!failure || !early || !check) return
+    setAttempted(true)
+    if (await say(`Pre-mortem on ${option.heading}: failure: ${failure}; early sign: ${early}; check: ${check}`, false, null)) {
+      if (isCurrent()) close()
+    }
+  }
+
+  return (
+    <div className="grid gap-2">
+      <button ref={trigger} type="button" aria-expanded={open} className={SUBMIT} onClick={() => open ? close() : setOpen(true)}>
+        Imagine it failed
+      </button>
+      {open && <form aria-label="Pre-mortem" className="grid gap-2" onSubmit={(event) => { void submit(event) }}>
+        <label className={META}>Option
+          <select value={selected} onChange={(event) => { select(event.target.value); setAttempted(false) }}
+            disabled={busy} className="ml-2 max-w-full rounded-sm border border-panel-border bg-panel text-text-body">
+            <option value="">Choose an option</option>
+            {options.map(({ id, heading }) => <option key={id} value={id}>{heading}</option>)}
+          </select>
+        </label>
+        {option !== undefined && <fieldset key={selected} disabled={busy} className="m-0 grid min-w-0 gap-2 border-0 p-0">
+          <legend className={META}>Imagine {option.heading} failed. Think about {figure}.</legend>
+          <PanelField name="failure" label="A plausible failure" required />
+          <PanelField name="early" label="One early warning sign" required />
+          <PanelField name="check" label="One check the team controls" required />
+          <button type="submit" disabled={answering} className={SUBMIT}>Send</button>
+        </fieldset>}
+        {attempted && notice && <p role="status" className={META}>{notice}</p>}
+      </form>}
+    </div>
+  )
+}
+
+function AssumptionTest({ model, view, record }: { model: ViewModel; view: View; record: string }) {
+  const base = useWhatIfBase(view)
+  const panel = useRef<HTMLDivElement>(null)
+  const run = model.run
+  const aim = run?.most_likely?.aim_id ?? model.cards.find((card) => card.family === 'goal')?.id
+  const ranked = run?.find_out?.find((group) => group.aim === aim)?.figures
+  const first = ranked?.[0]
+  const card = model.cards.find((item) => item.id === record && item.family === 'quantity')
+  const options = useMemo(() => optionCards(model), [model])
+
+  async function focusRankedFigure(id: string) {
+    focusAssumption(id)
+    const focus = useStoredFocusSubject.getState().subject
+    if (recordReach(id) === 'show') {
+      await showRecord(id)
+      if (panel.current === null || useStoredFocusSubject.getState().subject !== focus || recordReach(id) !== 'card') return
+    }
+    focusNodeById(id)
+  }
+
+  return (
+    <div ref={panel} data-form="TT-stress" data-testid="tool-stress" className="grid min-w-0 gap-3">
+      {first && <PanelSection heading="Worth finding out">
+        <button type="button" className={SUBMIT} onClick={() => { void focusRankedFigure(first.id) }}>{first.label}</button>
+      </PanelSection>}
+      <AssumptionTrial key={stressTrialKey({ sid: view.id, base: view.version?.id ?? 0, record }) + (base === null ? ':held' : '')}
+        model={model} sid={view.id} base={base} record={record} card={card}
+        aim={aim} rankedFigure={ranked?.find((figure) => figure.id === record)} options={options} />
+    </div>
+  )
+}
+
+type RankedFigure = NonNullable<NonNullable<ViewModel['run']>['find_out']>[number]['figures'][number]
+
+function AssumptionTrial({ model, sid, base, record, card, aim, rankedFigure, options }: {
+  model: ViewModel; sid: string; base: number | null; record: string; card?: ViewCard
+  aim?: string; rankedFigure?: RankedFigure; options: readonly ViewCard[]
+}) {
+  const mounted = useRef(false)
+  const [preview, setPreview] = useState<StressTrialPreview | null>(null)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  function isCurrent() {
+    const now = useViewStore.getState()
+    const focus = useStoredFocusSubject.getState().subject
+    return mounted.current && focus?.kind === 'assumption' && focus.sid === sid && focus.id === record && now.sid === sid && now.at === null
+      && now.view !== null && now.view.version?.id === base && now.view.model?.edit_base === base && now.view.proposal === null
+      && !now.stale && now.error === null
+  }
+
+  const label = card?.heading ?? rankedFigure?.label
+  const figure = card?.figure
+  const valueSource = card === undefined ? null : coreHoverValueOf(card)?.source
+  const run = model.run
+  const wait = run?.waits_on?.items.find((item) => item.id === record)
+  const ask = run?.ask?.about.includes(record) ? run.ask.text : undefined
+  const linked = model.questions?.find((item) => item.about === record && item.text.trim())?.text
+    ?? model.trial_questions?.find((item) => item.id === record && item.title.trim())?.title
+  const tipping = run?.tipping?.find((tip) => tip.aim === aim && tip.figure.id === record)
+  const setting = rankedFigure?.set_by[0]?.label
+    ?? options.find((option) => option.sets?.some((item) => item.id === record))?.heading
+  const unsized = figure == null || figure.state === 'waits' || (figure.text === '' && figure.range == null)
+  const missing = base === null || unsized || figure?.edit == null || 'route' in figure.edit || !!ask || run?.all_withheld === true
+  const blocker = [ask, wait?.title, wait?.unknown, wait?.text, unsized ? figure?.title : null,
+    run?.all_withheld ? run.shared_blockers?.find((item) => item.aim_id === aim)?.text : null,
+    run?.all_withheld ? run.waits_on?.head : null, linked]
+    .find((words) => words?.trim())
+  const evidence = linked ?? (setting === undefined
+    ? `What observed value or credible bounds can the team find for ${label}?`
+    : `What amount does the team intend for ${label} if you pursue ${setting}?`)
+  const showEvidence = !missing || evidence !== blocker
+  const shown = preview === null || base === null ? null : { ...preview, sid, base, quantity: record }
+
+  if (label === undefined) return <p role="status" className={META}>{INSUFFICIENT}</p>
+  return (
+    <>
+      <PanelSection heading={label}>
+        {card === undefined ? null : <CardWords id={record} card={card}
+          ids={{ author: 'assumption-author', basis: 'assumption-basis' }} />}
+        {valueSource && valueSource !== card?.author?.text && <span className={META}>{valueSource}</span>}
+        {missing || base === null
+          ? <p role="status" className={`${META} whitespace-pre-wrap`}>{blocker ?? INSUFFICIENT}</p>
+          : <TrialForm scope={{ sid, base, record }} isCurrent={isCurrent} onPreview={setPreview} />}
+      </PanelSection>
+      {!missing && shown !== null && <PanelSection heading="What-if · Nothing saved">
+        <p className={META}>{shown.variant.edits.find((edit) => edit.quantity === record)?.words}</p>
+        <Compare model={model} shown={shown} />
+      </PanelSection>}
+      {(showEvidence || tipping?.line) && <PanelSection heading="What to check">
+        {showEvidence && <p className="m-0">{evidence}</p>}
+        {tipping?.line && <p className="m-0">{tipping.line} Which side of that boundary does your evidence support?</p>}
+      </PanelSection>}
+      {base !== null && options.length > 0 && <PreMortem options={options} figure={label} isCurrent={isCurrent} />}
+    </>
   )
 }
 
@@ -140,9 +322,14 @@ function stressReadings(model: ViewModel, focusedInput: string | undefined) {
 }
 
 export function StressTest({ model, view }: { model: ViewModel; view: View }) {
-  const letters = useMemo(() => optionLetters(model), [model])
   const subject = useFocusSubject()
+  if (subject?.kind === 'assumption') return <AssumptionTest model={model} view={view} record={subject.id} />
   const subjectId = subject?.source === 'canvas' || subject?.kind === 'card' ? subject.id : undefined
+  return <DriverStressTest model={model} view={view} subjectId={subjectId} />
+}
+
+function DriverStressTest({ model, view, subjectId }: { model: ViewModel; view: View; subjectId?: string }) {
+  const letters = useMemo(() => optionLetters(model), [model])
   const focusedInput = model.cards.find((card) => card.id === subjectId && card.family === 'quantity')?.id
   const { aims, figures, unlabelled } = useMemo(() => stressReadings(model, focusedInput), [model, focusedInput])
   const whatIfBase = useWhatIfBase(view)

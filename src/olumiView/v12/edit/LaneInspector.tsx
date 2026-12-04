@@ -27,10 +27,12 @@ import { useCommitted } from '../team/CommittedMark'
 import { FigureInspector, INSPECTOR_WORDS, WhatItMoves } from '../inspect/FigureInspector'
 import { CardValueRow, ValueRow } from '../inspect/ValueRow'
 import { CONNECTION_WORDS, connectionsOf } from '../inspect/connections'
-import { openWhatIf } from '../inspect/whatIfFocus'
+import { focusNodeById } from '../../../canvas/utils/focusHelpers'
+import { useUIStore } from '../../../stores/uiStore'
+import { focusAssumption } from '../../focus/subject'
 import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
-import { linkAtId, linkEndHeading, linkWriteAuthority, triableCards, type LinkControl } from '../../layout'
+import { linkAtId, linkEndHeading, linkWriteAuthority, type LinkControl } from '../../layout'
 import { coreHoverValueOf } from '../../previous/CoreCard'
 import { isSizeEdit, type EditSpec } from './EditForm'
 import { OLDER_DETAILS_FORM_ANCHOR, openLaneForm, openLinkRemoval } from './structuralEdits'
@@ -355,7 +357,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   // The card's own ask action (the right-click menu's "Explain"), pointed at this card's canvas node.
   const node = useCanvasStore.getState().nodes.find((n) => n.id === c.id)
   const ask = node === undefined ? null : () => ctx.act.ask({ kind: 'node', nodeId: node.id, nodeType: node.type as NodeTarget['nodeType'], node, screenPos: { x: 0, y: 0 } }, 'explain_element')
-  const canTry = model !== null && c.figure !== null && triableCards(model).some((x) => x.id === c.id)
+  const canTry = c.family === 'quantity'
   // The source fold holds Core's account and, for an option, the calculations it feeds.
   // C6 (20 Nov, said once): a sentence core's `detail` already holds is the detail's, drawn once there, never again as its own line.
   const inDetail = (s: string | null | undefined): boolean => s != null && s !== '' && c.detail.includes(s)
@@ -374,7 +376,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         : <h2 className={`${lookType.heading} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
       <p className={`${lookType.meta} m-0 mt-2 flex flex-wrap items-center gap-2 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
         {c.olumi === null ? null : <span role="img" aria-label={c.olumi.title} className="inline-flex" data-testid="lane-inspector-olumi"><OkIcon id="olumi-mark" size={14} decorative /></span>}
-        <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
+        <CardWords id={c.id} card={c} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
         {sourceBesideValue ? <span className="text-info" data-testid="lane-inspector-value-source">{value?.source}</span> : null}
         {c.status === null ? null : <span data-testid="lane-inspector-status">{c.status}</span>}
       </p>
@@ -385,7 +387,12 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={BOX_WORDS.actions}>
         {option && c.status === null ? <CommitToThisButton option={c.id} secondary={editingValue} /> : null}
         {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={LOOK_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
-        {!canTry ? null : <button type="button" data-testid="inspector-what-if" onClick={() => { openWhatIf(c.id); close() }} className={LOOK_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.whatIf}</button>}
+        {!canTry ? null : <button type="button" data-testid="inspector-test-assumption" onClick={() => {
+          focusNodeById(c.id)
+          focusAssumption(c.id)
+          useUIStore.getState().forceActivateOutputTab('stress')
+          close()
+        }} className={LOOK_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.testAssumption}</button>}
         {rows.length === 0 ? null : <OkIconButton id="more" size={14} tone="ghost" className="focus-visible:ring-text-header" pressed={more} onClick={() => setMore((m) => !m)} testid="lane-inspector-more" />}
       </div>
       {more && rows.length > 0 ? <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div> : null}
@@ -419,7 +426,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
             </ul>
         </PanelSection>
       )}
-      <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
+      <CardWords id={c.id} card={c} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
       {option && !showsMissingPath && headline?.add ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{headline.add}</p> : null}
       {(range === undefined || r === null) && (c.figure === null || renaming) ? null : (
         <PanelSection lane>

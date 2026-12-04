@@ -26,7 +26,7 @@ import { sampledChanceWords } from '../scale/chanceWords'
 
 export const INSPECTOR_WORDS = {
   moves: 'What it moves', now: 'now', ifHigh: 'if high', ifLow: 'if low', yourFigure: 'Your figure', changeOlumi: "Change to your figure (was Olumi's estimate)",
-  change: 'Change figure', ask: 'Ask Olumi', whatIf: 'What if', moved: 'Saved.',
+  change: 'Change figure', ask: 'Ask Olumi', whatIf: 'What if', testAssumption: 'Test this assumption', moved: 'Saved.',
 } as const
 
 const bar = 'h-1.5 rounded-full bg-option'

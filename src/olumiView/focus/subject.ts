@@ -2,7 +2,7 @@ import { ringFrom } from '../reasoning/tabRing'
 import { useViewStore } from '../store'
 import { useStoredFocusSubject } from './state'
 
-export type FocusKind = 'card' | 'link' | 'option' | 'gap' | 'disagreement'
+export type FocusKind = 'card' | 'link' | 'option' | 'gap' | 'disagreement' | 'assumption'
 export type FocusSubject = { kind: FocusKind; id: string; cards: readonly string[]; source: 'canvas' | 'panel'; sid: string } | null
 
 export function useFocusSubject(): FocusSubject {
@@ -19,4 +19,8 @@ export function setFocusSubject(s: Omit<NonNullable<FocusSubject>, 'sid'> | null
     subject: s === null ? null : { ...s, sid },
     canvasRevision: s?.source === 'canvas' ? canvasRevision + 1 : canvasRevision,
   }))
+}
+
+export function focusAssumption(id: string): void {
+  setFocusSubject({ kind: 'assumption', id, cards: [id], source: 'panel' })
 }

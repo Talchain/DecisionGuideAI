@@ -2,24 +2,25 @@ import { create } from 'zustand'
 import { runWhatIf, type WhatIfVariant } from '../../whatif'
 
 export type TrialStep = `trial-${number}`
+export type StressTrialPreview = { variant: WhatIfVariant; typed: string }
 type Trial = { step: TrialStep; words: string; tried: number | null; variant: WhatIfVariant }
-type Scope = { sid: string; base: number; record: string }
+export type StressTrialScope = { sid: string; base: number; record: string }
 type History = { trials: readonly Trial[]; pending: boolean }
 
 export const useStressTrials = create<{ histories: ReadonlyMap<string, History> }>()(() => ({ histories: new Map() }))
-export const stressTrialKey = ({ sid, base, record }: Scope) => JSON.stringify([sid, base, record])
+export const stressTrialKey = ({ sid, base, record }: StressTrialScope) => JSON.stringify([sid, base, record])
 
 function putHistory(key: string, history: History) {
   useStressTrials.setState(({ histories }) => ({ histories: new Map(histories).set(key, history) }))
 }
 
-export async function tryStressValue(scope: Scope, typed: string, isCurrent: () => boolean): Promise<{ step: TrialStep } | { notice: string } | null> {
+export async function tryStressValue(scope: StressTrialScope, typed: string, isCurrent: () => boolean, preview = false): Promise<{ step: TrialStep } | { notice: string } | StressTrialPreview | null> {
   const { sid, base, record } = scope
   const key = stressTrialKey(scope)
-  const previous = useStressTrials.getState().histories.get(key)
+  const previous = preview ? undefined : useStressTrials.getState().histories.get(key)
   if (previous?.pending) return null
   let trials = previous?.trials ?? []
-  putHistory(key, { trials, pending: true })
+  if (!preview) putHistory(key, { trials, pending: true })
   try {
     const variant = await runWhatIf(sid, base, record, typed)
     if (!isCurrent() || variant === null) return null
@@ -27,6 +28,7 @@ export async function tryStressValue(scope: Scope, typed: string, isCurrent: () 
     if (notice !== null) return { notice }
     const edit = variant.edits.find(({ quantity }) => quantity === record)
     if (!edit?.words) return null
+    if (preview) return { variant, typed }
 
     // Core's input facts serve a point as `likely`. A range with bounds alone gives no point to mark.
     const input = variant.facts?.map(({ about }) => about as (typeof about & {
@@ -37,6 +39,6 @@ export async function tryStressValue(scope: Scope, typed: string, isCurrent: () 
     trials = [...trials, { step, words: edit.words, tried, variant }]
     return { step }
   } finally {
-    putHistory(key, { trials, pending: false })
+    if (!preview) putHistory(key, { trials, pending: false })
   }
 }
