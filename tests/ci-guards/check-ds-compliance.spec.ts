@@ -105,6 +105,19 @@ describe('DS v5 compliance ratchet guard', () => {
     expect(out).toMatch(/v12-panel-padding \[report\]: 1\b/)
   })
 
+  it('Decision 13 permits the heading token and keeps the legacy checks on the older branch', () => {
+    const { status, stdout } = run(['--root', `${FX}/type13`, '--baseline', empty, '--enforce', '--json'])
+    expect(status).toBe(1)
+    const { netNew } = JSON.parse(stdout)
+    expect(netNew['look-type-source'].items.map(({ token }: { token: string }) => token).sort()).toEqual([
+      'ImportedHeading', 'TYPE.body', 'font-medium', 'font-semibold', 'fontSize', 'fontWeight', 'hover:leading-5',
+      'md:text-[length:calc(14px*var(--canvas-label-scale,1))]', 'typo()',
+    ].sort())
+    expect(netNew['look-type-css'].items.map(({ token }: { token: string }) => token)).toEqual(['font-weight: 600'])
+    expect(netNew['v12-scale-tsx'].items.map(({ file }: { file: string }) => file.split('/').at(-1)).sort()).toEqual(['mixedLook.tsx', 'older.tsx'])
+    expect(netNew['v12-scale-css'].items).toHaveLength(1)
+  })
+
   it('V12 lane panel padding reports even by itself and does not gate', () => {
     const { status, out } = run(['--root', `${FX}/padding-only`, '--baseline', empty, '--enforce'])
     expect(status).toBe(0)
