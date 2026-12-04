@@ -221,6 +221,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
   --ok-float-inset: var(--ok-gap-inset);
   --ok-float-stack: var(--ok-gap-stack);
 }
+.ok-float[data-panel-recipe="lane"], .ok-lane-box { --ok-float-stack: var(--space-1); }
 /* Keep the chrome's wrapping stable when scrolling moves from the body to the sheet. */
 .ok-lane-box { width: 280px; max-height: min(60vh, var(--lane-details-h, 60vh)); scrollbar-gutter: stable; overflow-wrap: anywhere; }
 .ok-lane-proposal-icon { margin-inline-end: var(--space-2); vertical-align: text-bottom; }
@@ -303,7 +304,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
   width: fit-content;
   max-width: 88%;
 }
-.ok-said-by { margin: 0 0 4px; color: var(--text-light); }
+.ok-said-by { margin: 0 0 var(--space-1); color: var(--text-light); }
 /* Olumi's reply: its paragraphs and lists set as type, its cites small and quiet. Olumi's mark sits at the start of the FIRST line and the
    words run the panel's whole width under it (Paul, 18 Nov: "use the width of the right-hand panel more effectively"; a 26 px margin column
    beside every line cost about a tenth of a 347 px panel). */
@@ -321,10 +322,8 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 .ok-lead-action { display: flex; align-items: flex-start; gap: var(--space-1); min-width: 0; color: var(--text-body); }
 .ok-lead-action-words { min-width: 0; overflow-wrap: anywhere; }
 /* A world action's basis (core's words): its own row, under the words and in line with them past the 14 px mark. */
-.ok-lead-action:has(.ok-lead-action-basis) { flex-wrap: wrap; }
-/* The words take the rest of the mark's row, so long words wrap within it and never drop below the mark (Codex, eea8f332). */
-.ok-lead-action:has(.ok-lead-action-basis) .ok-lead-action-words { flex: 1 1 0; }
-.ok-lead-action-basis { flex-basis: 100%; padding-left: calc(14px + var(--space-1)); }
+.ok-lead-action:has(.ok-lead-action-basis) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.ok-lead-action-basis { grid-column: 2; }
 /* The pinned tray scrolls independently of the thread. Its proposal and inner section share the
    tray's layout so the sticky actions stay visible when the dock is short. */
 .ok-pinned {
@@ -338,6 +337,8 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 .ok-pinned [data-testid='view-next-step'] > *, .ok-pinned [data-testid='view-chat-proposal'] > * { flex: none; }
 
 .ok-form-foot { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-1) var(--space-3); }
+.ok-form-foot:has(> [data-figure-sheet]) { padding-inline: 0; }
+.ok-form-foot:has(> [data-figure-sheet]) > :not([data-figure-sheet]) { margin-inline: var(--space-3); }
 .ok-form-foot:has([data-open='true']) { padding-block: var(--space-2); }
 .ok-form-foot:not(:has([data-testid='commit-form'] > *, [data-testid='view-figure-first-entry'], [data-testid='view-figure-first-shown'], [data-testid='view-figure-first-given'])) { display: none; }
 [data-testid='view-chat']:has(> .ok-pinned:not([hidden]), > .ok-form-foot [data-open='true']) > [data-thread-wrap] {
@@ -355,7 +356,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
    the change list and the actions are the pinned column's own items (the list keeps its bounded scroll, the actions their sticky foot). */
 .ok-pinned [data-testid='view-proposal-review'], .ok-pinned [data-review-body]:not([hidden]) { display: contents; }
 .ok-pinned [data-review-body] > * { flex: none; }
-.ok-pinned [data-review-body] > * + * { margin-top: 8px; }
+.ok-pinned [data-review-body] > * + * { margin-top: var(--space-2); }
 /* Opened, the row stays at the box's top as its header (the box scrolls under it); its upward shadow covers the box's top padding, so no
    line scrolled away shows above it. */
 /* D3 (independent review of 833c1609): core's heading has a real basis, so Review, Approve and Set aside wrap below it before the heading is squeezed to a few characters at the 1232 x 704 panel width. */
@@ -364,7 +365,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
    which do not shrink). The list never shrinks: where the box cannot hold the words, the list and the actions, the pinned box itself
    (overflow-y auto) is the ONE scroll body for all of them, the actions sticky at its foot, so the checklist is always drawn whole. */
 .ok-pinned [data-testid='view-chat-proposal'] > [data-testid='view-changes'] { flex: none; }
-.ok-pinned [data-testid='view-next-step'] > * + *, .ok-pinned [data-testid='view-chat-proposal'] > * + * { margin-top: 8px; }
+.ok-pinned [data-testid='view-next-step'] > * + *, .ok-pinned [data-testid='view-chat-proposal'] > * + * { margin-top: var(--space-2); }
 /* The tray's bottom padding sits below the sticky foot, so cover it to hide scrolled rows. */
 .ok-pinned .ok-actions { position: sticky; bottom: 0; z-index: 1; background: var(--bg-panel); padding: 0; box-shadow: 0 var(--space-3) 0 var(--bg-panel); }
 /* The review's foot: what the approval will leave off, core's refusal and the actions stay in view together (the actions keep their own rule inside it). */
@@ -372,7 +373,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 /* The selected card (the dock's selection row on the core lane): one card, the target's "SELECTED" label over the card's heading,
    whose it is, and core's sentence for its headline. */
 .ok-selected.flex {
-  margin: 8px 16px; padding: var(--space-3); border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-panel);
+  margin: var(--space-2) var(--space-4); padding: var(--space-3); border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-panel);
   row-gap: var(--space-1);
 }
 .ok-selected > span:first-child { flex-basis: 100%; letter-spacing: 0; text-transform: none; color: var(--text-light); }
@@ -380,11 +381,11 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 /* A long headline sentence scrolls inside the card, so the thread keeps its room at 1128. */
 .ok-selected { max-height: 24vh; overflow-y: auto; }
 /* A selected option's explanation (journey 3): what it changes, what it rests on, how the figure it moves is worked out. */
-.ok-explain { display: grid; gap: 16px; margin-top: 8px; color: var(--text-body); }
+.ok-explain { display: grid; gap: var(--space-4); margin-top: var(--space-2); color: var(--text-body); }
 .ok-explain:not([data-olumi-look-portal]) { font-size: 12px; line-height: 18px; }
 .ok-explain[data-olumi-look-portal] { font-size: var(--type-body-size); line-height: var(--type-body-line); font-weight: var(--type-body-weight); }
-.ok-explain ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 12px; }
-.ok-explain-head { margin: 0 0 8px; letter-spacing: 0; text-transform: none; color: var(--text-header); }
+.ok-explain ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: var(--space-3); }
+.ok-explain-head { margin: 0 0 var(--space-2); letter-spacing: 0; text-transform: none; color: var(--text-header); }
 .ok-explain:not([data-olumi-look-portal]) .ok-explain-head { font-size: 12px; font-weight: 500; line-height: 16px; }
 .ok-explain[data-olumi-look-portal] .ok-explain-head { font-size: var(--type-heading-size); font-weight: var(--type-heading-weight); line-height: var(--type-heading-line); }
 .ok-explain-glyph { color: var(--text-light); }
@@ -392,7 +393,7 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
 .ok-explain:not([data-olumi-look-portal]) b { font-weight: 500; }
 .ok-explain[data-olumi-look-portal] b { font-weight: var(--type-heading-weight); }
 .ok-explain .ok-by-olumi { color: var(--info); }
-.ok-explain .ok-steps[open] > ol { position: static; margin: 8px 0 0; padding-left: 12px; }
+.ok-explain .ok-steps[open] > ol { position: static; margin: var(--space-2) 0 0; padding-left: var(--space-3); }
 .ok-step-own { background: var(--bg-panel-hover); border-radius: 8px; }
 /* With an option's explanation in it, the selected card takes more of the panel (it still scrolls inside itself). */
 .ok-selected:has([data-testid='selected-explain']) { max-height: 45vh; }
@@ -708,7 +709,7 @@ button.ok-icon-btn-primary[aria-disabled='true'] { background-color: var(--borde
 /* The driver's range marker (ViewChances DriverRange): a track, the span between the two chances and the two dots; only the left/width the numbers give are set by the component. */
 .ok-an-track { position: relative; height: 4px; background: var(--factor-light); border-radius: 2px; }
 .ok-an-span { position: absolute; left: var(--an-left, 0); width: var(--an-width, 0); top: 0; height: 100%; background: var(--option); border-radius: 2px; }
-.ok-an-dot { position: absolute; left: var(--an-left, 0); top: 50%; width: 8px; height: 8px; margin-left: -4px; margin-top: -4px; border-radius: 50%; }
+.ok-an-dot { position: absolute; left: var(--an-left, 0); top: 50%; width: 8px; height: 8px; margin-left: calc(-1 * var(--space-1)); margin-top: calc(-1 * var(--space-1)); border-radius: 50%; }
 .ok-an-dot-low { background: var(--surface-card); border: 2px solid var(--option); }
 .ok-an-dot-high { background: var(--option); }
 

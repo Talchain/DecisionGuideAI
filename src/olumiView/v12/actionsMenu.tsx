@@ -28,7 +28,7 @@ export function ActionsMenu({ menu, held, goal, onMethod, onTool, build }: {
   menu: ActionRows
   held: boolean
   goal: ReactNode
-  onMethod: (id: string) => void
+  onMethod: (id: string, opener?: HTMLElement) => void
   onTool: (id: ToolId) => void
   /** Core's offer to build a model from the reasoning so far. */
   build?: { label: string; title: string; onPress: () => void }
@@ -85,8 +85,8 @@ export function ActionsMenu({ menu, held, goal, onMethod, onTool, build }: {
           <div role="group" aria-label="Ask Olumi" data-testid="view-session-menu">
             <MenuLabel as="p">Ask Olumi</MenuLabel>
             {onceWords !== null && (
-              <p className={`${lookType.meta} flex items-start gap-1.5 px-3 pb-2 text-text-light`} data-testid="view-method-prerequisite-once">
-                <OkIcon id="needs-analysis" size={14} decorative className="mt-0.5" />{onceWords}
+              <p className={`${lookType.meta} flex items-center gap-2 px-3 pb-2 text-text-light`} data-testid="view-method-prerequisite-once">
+                <OkIcon id="needs-analysis" size={14} decorative />{onceWords}
               </p>
             )}
             {menu.methods.map((method, index) => {
@@ -107,7 +107,7 @@ export function ActionsMenu({ menu, held, goal, onMethod, onTool, build }: {
                         testid="view-method-prerequisite" className="text-text-light" />
                     )}
                     meta={{ 'data-method': method.id, 'data-first': method.first ? '' : undefined, 'data-testid': 'view-session-method' }}
-                    onSelect={() => onMethod(method.id)} />
+                    onSelect={() => onMethod(method.id, trigger.current ?? undefined)} />
                 </Fragment>
               )
             })}

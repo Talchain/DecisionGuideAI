@@ -1,3 +1,5 @@
+import { modelEditNow } from '../../model/editing'
+import { PANEL_FRAME, PANEL_SECTION_HEADER, PANEL_SECTION_STACK } from '../../ds/panel/PanelSection'
 import { PanelSection } from '../../ds/panel'
 import { chipIconChrome, controls } from '../../../styles/controls'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -83,14 +85,28 @@ export function LaneInspector({ range }: { range?: Range } = {}): JSX.Element | 
   return isOlumiCoreLane() ? <LaneBox range={range} /> : <OlderInspector range={range} />
 }
 
-const row = 'flex gap-2 py-2.5'
-const rowLabel = `${lookType.meta} w-16 flex-none text-text-light`
+/** Open a card's Sheet, with edit intent only when the current View allows editing. */
+export function openCardSheet(cardId: string, { edit = false, opener }: { edit?: boolean; opener?: HTMLElement | SVGElement } = {}): boolean {
+  const target = { kind: 'card', id: cardId } as const
+  const current = useLaneInspector.getState().current
+  const same = current?.kind === 'details' && current.target.kind === 'card' && current.target.id === cardId ? current : null
+  const back = opener ?? same?.opener
+  return useLaneInspector.getState().show({
+    kind: 'details', target,
+    ...(back === undefined ? {} : { opener: back }),
+    ...(edit && canOpenCardEditor(cardId) ? { edit: 'value' as const } : {}),
+  })
+}
+
+function canOpenCardEditor(id: string): boolean {
+  return modelEditNow().base !== null && useViewStore.getState().view?.model?.cards.some((card) => card.id === id && card.figure?.edit != null) === true
+}
 
 function Committed({ card }: { card: string }): JSX.Element | null {
   const k = useCommitted(card)
   if (k === null) return null
   return (
-    <p className="m-0 flex items-start gap-1.5 text-text-body" data-testid="lane-inspector-committed" data-commitment={k.id}>
+    <p className="m-0 flex items-start gap-2 text-text-body" data-testid="lane-inspector-committed" data-commitment={k.id}>
       <OkIcon id="committed" size={14} decorative className="mt-1" /><span className="min-w-0 break-words">{k.lines.join(' · ')}</span>
     </p>
   )
@@ -105,10 +121,10 @@ function NoteMarks({ line }: { line: BoardNoteLine }) {
 function CardNoteSection({ label, lines, id }: { label: string; lines: readonly BoardNoteLine[]; id: string }) {
   if (lines.length === 0) return null
   return (
-    <PanelSection variant="quiet" fold="closed" heading={label} data-testid={id}>
+    <PanelSection lane variant="quiet" fold="closed" heading={label} data-testid={id}>
       <ul className="m-0 list-none space-y-2 p-0 text-text-body">
         {lines.map((line) => (
-          <li key={line.at} className="flex items-start gap-1.5">
+          <li key={line.at} className="flex items-start gap-2">
             <NoteMarks line={line} /><span data-view={line.at} className="min-w-0 whitespace-pre-wrap break-words">{line.text}</span>
           </li>
         ))}
@@ -131,16 +147,14 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
   const groups = connected.length === 0 && sets.length > 0 ? [{ heading: CONNECTION_WORDS.changes, items: [], more: 0 }] : connected
   if (groups.length === 0) return null
   return (
-    <dl className="m-0 space-y-3" data-testid="lane-inspector-connections">
+    <div className={PANEL_SECTION_STACK} data-testid="lane-inspector-connections">
       {groups.map((g) => (
-        <div key={g.heading} className={row} data-connections={g.heading}>
-          <dt className={rowLabel}>{g.heading}</dt>
-          <dd className="m-0 min-w-0">
+        <PanelSection lane key={g.heading} heading={g.heading} data-connections={g.heading}>
             <ul className="m-0 list-none space-y-2 p-0">
               {g.heading === CONNECTION_WORDS.changes && sets.map((set, i) => {
                 const at = `${card.id}.sets.${i}`
                 return (
-                  <li key={`set:${set.id}`} className="flex flex-wrap items-start gap-x-1.5 text-text-body" data-view={at}>
+                  <li key={`set:${set.id}`} className="flex flex-wrap items-start gap-x-2 text-text-body" data-view={at}>
                     <Hover className="min-w-0 break-words" words={set.label} wordsAt={`${at}.label`} data-view={`${at}.label`}>{set.label}</Hover>
                     <Hover className="min-w-0 break-words" words={set.figure?.title} wordsAt={`${at}.figure.title`} data-view={`${at}.figure.text`}>{set.figure?.text}</Hover>
                     <span className="inline-flex shrink-0 gap-1" data-view={`${at}.whose`}>
@@ -151,10 +165,10 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
                 )
               })}
               {g.items.map((i) => (
-                <li key={i.id} className="flex items-start gap-1.5 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
+                <li key={i.id} className="flex items-start gap-2 text-text-body" data-connected={i.id} data-connected-kind={i.kind ?? undefined}>
                   {i.kind === null ? null : <NodeShapeIndicator nodeKind={i.kind} dashedOutline={i.dashed} size={10} className="mt-1 flex-none" />}
                   <div className="min-w-0 break-words">
-                    <div className="flex items-start gap-1.5">
+                    <div className="flex items-start gap-2">
                       {i.effects?.filter((line) => line.marks !== undefined).map((line) => <NoteMarks key={line.markAt ?? line.at} line={line} />)}
                       <span data-connected-name="" className="min-w-0">{i.name}</span>
                     </div>
@@ -166,10 +180,9 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
               ))}
               {g.more > 0 ? <li className={`${lookType.meta} text-text-light`} data-connections-more={g.more}>{`+${g.more}`}</li> : null}
             </ul>
-          </dd>
-        </div>
+        </PanelSection>
       ))}
-    </dl>
+    </div>
   )
 }
 
@@ -219,15 +232,15 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
     return () => observer.disconnect()
   }, [kind, id, hasActions])
 
-  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
+  const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ${PANEL_FRAME} ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
   return (
     <aside ref={box} data-olumi-look-portal="" role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
       data-box-card={kind === 'card' ? id : undefined} tabIndex={wholeSheetScrolls ? 0 : undefined} className={frame}>
-      <div ref={header} className="flex shrink-0 items-start justify-between gap-2">
+      <div ref={header} className={`${PANEL_SECTION_HEADER} shrink-0`}>
         {heading}
         {close}
       </div>
-      <div ref={body} className={`min-h-0 space-y-3 ${wholeSheetScrolls ? 'shrink-0' : 'overflow-y-auto'}`} tabIndex={wholeSheetScrolls ? undefined : 0}>
+      <div ref={body} className={`min-h-0 ${PANEL_SECTION_STACK} ${wholeSheetScrolls ? 'shrink-0' : 'overflow-y-auto'}`} tabIndex={wholeSheetScrolls ? undefined : 0}>
         {children}
       </div>
       {hasActions ? <div ref={footer} className="shrink-0 space-y-1" data-testid="lane-inspector-actions">{actions}</div> : null}
@@ -266,7 +279,7 @@ function SheetNote({ attention, cardId, opening }: { attention: OlumiAttention; 
     clearOlumiAttention()
   }
   return (
-    <PanelSection id={id} tabIndex={-1} heading={attention.note?.title || ATTENTION_CARD_COPY.note}
+    <PanelSection lane id={id} tabIndex={-1} heading={attention.note?.title || ATTENTION_CARD_COPY.note}
       marker={<OkIcon id="olumi-mark" size={14} decorative />} aria-label={ATTENTION_CARD_COPY.note} data-testid="lane-inspector-note">
       <AttentionNoteBody attention={attention} anchorId={cardId} nodes={nodes} savedModel={savedModel}
         lane live sheet viewer={viewer} answer={answer} setAnswer={setAnswer} whyOpen={whyOpen} setWhyOpen={setWhyOpen}
@@ -317,11 +330,13 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
       heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">{link.title}</h2>}
       actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
+      <PanelSection lane>
       {shared ? <SharedLinkDetails model={model} link={link} /> : <>
         {link.size === undefined ? null : <Hover as="p" className="m-0 text-text-body" words={link.size.title} data-testid="lane-inspector-strength">{link.size.text}</Hover>}
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
         {link.causal?.author == null ? null : <Hover as="p" className={`${lookType.meta} m-0 text-text-light`} words={link.causal.author.title} data-testid="lane-inspector-source">{link.causal.author.text}</Hover>}
       </>}
+      </PanelSection>
     </LaneSheet>
   )
 
@@ -357,7 +372,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
     <div className="min-w-0">
       {canRenameCard(c) ? <RenameHeading key={c.id} card={c} gate={ctx.gate} />
         : <h2 className={`${lookType.heading} break-words text-text-header`} data-testid="lane-inspector-title">{c.heading}</h2>}
-      <p className={`${lookType.meta} m-0 mt-2 flex flex-wrap items-center gap-1.5 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
+      <p className={`${lookType.meta} m-0 mt-2 flex flex-wrap items-center gap-2 empty:hidden text-text-light`} data-testid="lane-inspector-authorship">
         {c.olumi === null ? null : <span role="img" aria-label={c.olumi.title} className="inline-flex" data-testid="lane-inspector-olumi"><OkIcon id="olumi-mark" size={14} decorative /></span>}
         <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="author" />
         {sourceBesideValue ? <span className="text-info" data-testid="lane-inspector-value-source">{value?.source}</span> : null}
@@ -388,10 +403,8 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       )}
       {/* Per-option workings and their approval marks. */}
       {perOption === null ? null : (
-        <div className={row} data-testid="lane-inspector-value">
-          <span className={rowLabel}>{BOX_WORDS.value}</span>
-          <div className="min-w-0 break-words">
-            <ul className="m-0 list-none space-y-3 p-0 text-text-header" data-testid="lane-inspector-figure">
+        <PanelSection lane heading={BOX_WORDS.value} data-testid="lane-inspector-value">
+            <ul className="m-0 list-none space-y-2 break-words p-0 text-text-header" data-testid="lane-inspector-figure">
               {perOption.map((o) => (
                 <li key={o.option} data-option-value={o.option} data-option-withheld={o.withheld || undefined}>
                   {o.heading === '' ? null : `${o.heading}: `}<span className={o.withheld ? 'text-text-light' : undefined}>{o.text}</span>
@@ -404,14 +417,17 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
                 </li>
               ))}
             </ul>
-          </div>
-        </div>
+        </PanelSection>
       )}
       <CardWords id={c.id} ids={{ author: 'lane-inspector-author', basis: 'lane-inspector-basis' }} only="basis" />
       {option && !showsMissingPath && headline?.add ? <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-add">{headline.add}</p> : null}
-      {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(c, r)}</div>}
-      {c.figure === null || renaming ? null : <CardValueRow key={c.id} card={c} />}
-      <div className="space-y-4 empty:hidden">
+      {(range === undefined || r === null) && (c.figure === null || renaming) ? null : (
+        <PanelSection lane>
+          {range === undefined || r === null ? null : <div data-testid="inspector-range">{range(c, r)}</div>}
+          {c.figure === null || renaming ? null : <CardValueRow key={c.id} card={c} />}
+        </PanelSection>
+      )}
+      <div className={`${PANEL_SECTION_STACK} empty:hidden`}>
         {c.figure === null ? null : <WhatItMoves figure={c.id} />}
         {/* 3. A commitment. 4. Where the team differs. 5. What it is connected to. */}
         {option ? <Committed card={c.id} /> : null}
@@ -426,7 +442,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
         <CardDisputes key={c.id} card={c} />
         {/* 6. Where it comes from: core's own account, folded. */}
         {!hasFrom ? null : (
-          <PanelSection variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">
+          <PanelSection lane variant="quiet" fold="closed" heading={BOX_WORDS.from} data-testid="lane-inspector-from">
             {/* Olumi's own account of what it proposed (its mark is in the header, and the value says whose it is): whole here, in Olumi's blue. */}
             {olumiSaid === null ? null : <p className="m-0 break-words text-info" data-testid="lane-inspector-source">{olumiSaid}</p>}
             {c.detail === '' ? null : <p className="m-0 break-words text-text-body" data-testid="lane-inspector-detail">{c.detail}</p>}

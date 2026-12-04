@@ -1,3 +1,4 @@
+import { PanelSection } from '../../ds/panel'
 /**
  * THE FIGURE PART OF THE OLDER LOOK'S INSPECTOR (Funding-Assumption board, proposed; the lane's one box draws `WhatItMoves` and its Value row itself): a slot for the figure's range chart, "What it moves", the person's own
  * figure and the two actions. Every word about the scenario is the View's; the chrome is the board's named labels. Olumi's estimate stays marked
@@ -43,17 +44,20 @@ export function WhatItMoves({ figure }: { figure: string }): JSX.Element | null 
   const model = useViewStore((s) => s.view?.model ?? null)
   const rows = model === null ? [] : movesOf(model, figure)
   if (rows.length === 0) return null
-  return (
+  const contents = rows.map((r) => (
+    <div key={r.id} data-moves-option={r.id} className="space-y-2">
+      <p className="text-text-header">{r.option}</p>
+      {r.high !== null && r.low !== null ? (
+        <>{r.now === null ? null : <Bar label={INSPECTOR_WORDS.now} p={r.now} />}<Bar label={INSPECTOR_WORDS.ifHigh} p={r.high} /><Bar label={INSPECTOR_WORDS.ifLow} p={r.low} /></>
+      ) : <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.viewPanelMeta} text-text-body`} data-testid="inspector-moves-words">{r.words}</p>}
+    </div>
+  ))
+  return isOlumiCoreLane() ? (
+    <PanelSection lane heading={INSPECTOR_WORDS.moves} aria-label={INSPECTOR_WORDS.moves} data-testid="inspector-moves">{contents}</PanelSection>
+  ) : (
     <section aria-label={INSPECTOR_WORDS.moves} data-testid="inspector-moves" className="space-y-3">
-      <h3 className={`${isOlumiCoreLane() ? lookType.heading : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-header`}>{INSPECTOR_WORDS.moves}</h3>
-      {rows.map((r) => (
-        <div key={r.id} data-moves-option={r.id} className="space-y-2">
-          <p className="text-text-header">{r.option}</p>
-          {r.high !== null && r.low !== null ? (
-            <>{r.now === null ? null : <Bar label={INSPECTOR_WORDS.now} p={r.now} />}<Bar label={INSPECTOR_WORDS.ifHigh} p={r.high} /><Bar label={INSPECTOR_WORDS.ifLow} p={r.low} /></>
-          ) : <p className={`${isOlumiCoreLane() ? lookType.body : /* @look-type-older */ typography.viewPanelMeta} text-text-body`} data-testid="inspector-moves-words">{r.words}</p>}
-        </div>
-      ))}
+      <h3 className={/* @look-type-older */ `${typography.viewPanelMeta} font-medium text-text-header`}>{INSPECTOR_WORDS.moves}</h3>
+      {contents}
     </section>
   )
 }

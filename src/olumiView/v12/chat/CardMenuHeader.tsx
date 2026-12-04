@@ -24,8 +24,8 @@ export function CardMenuHeader({ nodeId }: { nodeId: string }): JSX.Element | nu
   return (
     <div data-testid="lane-menu-header" role="presentation">
       <MenuLabel>
-        <span className="flex items-start gap-2 break-words">
-          <NodeShapeIndicator nodeKind={kind} size={14} dashedOutline={card !== undefined && isDashedCardKind(card)} className="mt-px" />
+        <span className="flex items-center gap-2 break-words">
+          <NodeShapeIndicator nodeKind={kind} size={14} dashedOutline={card !== undefined && isDashedCardKind(card)} />
           {kindWord && <span className="sr-only" data-testid="lane-menu-kind">{kindWord}</span>}
           <span className="min-w-0">{heading}</span>
         </span>

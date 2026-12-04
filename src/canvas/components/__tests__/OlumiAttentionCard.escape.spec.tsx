@@ -11,11 +11,12 @@
  * it was.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, render, cleanup } from '@testing-library/react'
+import { act, fireEvent, render, cleanup, screen } from '@testing-library/react'
 import { OlumiAttentionCard } from '../OlumiAttentionCard'
 import { useCanvasStore } from '../../store'
 import type { OlumiAttentionNote } from '../../utils/olumiAttention'
 import { useEscapeLayer } from '../../../olumiView/v12/edit/escapeLayers'
+import { VIEW_NOTE_TURN } from '../../../olumiView/note'
 
 vi.mock('@xyflow/react', () => ({
   useStore: (selector: (s: { transform: [number, number, number] }) => unknown) =>
@@ -36,7 +37,7 @@ function pressEscape() {
 }
 
 describe('OlumiAttentionCard — Escape releases the hold', () => {
-  afterEach(() => { vi.unstubAllEnvs() })
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 
   beforeEach(() => {
     cleanup()
@@ -85,6 +86,42 @@ describe('OlumiAttentionCard — Escape releases the hold', () => {
     expect(closeOther).not.toHaveBeenCalled()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(closeOther).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns focus to the note’s card when Escape dismisses it on the lane', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+    useCanvasStore.setState({
+      olumiAttention: { nodeIds: ['fac_price'], edgeIds: [], note, caveat: null, turnId: null, modelVersion: null },
+    })
+    render(<><button className="react-flow__node" data-id="fac_price">Pricing card</button><OlumiAttentionCard /></>)
+    const close = await screen.findByRole('button', { name: 'Dismiss' })
+    close.focus()
+    fireEvent.keyDown(close, { key: 'Escape' })
+    expect(useCanvasStore.getState().olumiAttention).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pricing card' }))
+  })
+
+  it('returns focus to the marker on Escape and releases the hold on Dismiss', async () => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+    useCanvasStore.setState({
+      olumiAttention: { nodeIds: ['fac_price'], edgeIds: [], note, caveat: null, turnId: `${VIEW_NOTE_TURN}7`, modelVersion: null },
+    })
+    render(<><button className="react-flow__node" data-id="fac_price">Pricing card</button><OlumiAttentionCard /></>)
+    const marker = () => screen.getByRole('button', { name: note.title })
+    marker().focus()
+    fireEvent.click(marker())
+    const close = await screen.findByRole('button', { name: 'Dismiss' })
+    expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'Escape' })
+    expect(marker()).toHaveFocus()
+    expect(useCanvasStore.getState().olumiAttention).not.toBeNull()
+
+    fireEvent.click(marker())
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+    expect(useCanvasStore.getState().olumiAttention).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pricing card' })).toHaveFocus()
   })
 
   it('clears a held attention that is showing a card', () => {

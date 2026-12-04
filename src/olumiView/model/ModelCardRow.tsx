@@ -150,6 +150,8 @@ export function ModelCardRow({ card, number, kind, model }: {
   card: ViewCard; number: string | null; kind: 'factor' | 'outcome' | 'risk' | 'goal' | 'option' | 'constraint'; model: ViewModel
 }) {
   const W = useModelWords()!
+  const lane = isOlumiCoreLane()
+  const lineGap = lane ? 'mt-1' : 'mt-0.5'
   const expert = useModelTab((s) => s.expert)
   const open = useModelTab((s) => s.open === card.id)
   const editing = useModelTab((s) => (s.editing?.row === card.id ? s.editing : null))
@@ -196,31 +198,31 @@ export function ModelCardRow({ card, number, kind, model }: {
           {/* An aim's or limit's target, as its card on the canvas says it (core's `bound`, Olumi's mark where Olumi gave it). Where core
               offers an edit on the figure it reads (`./targets.ts`), the target itself opens that figure's editor. */}
           {card.bound === null ? null : target === null ? (
-            <span className={`${lookType.tabular} mt-0.5 block text-text-body`}>
+            <span className={`${lookType.tabular} ${lineGap} block text-text-body`}>
               <Hover words={card.bound.title} data-view={`${card.id}.bound.text`}>{card.bound.text}</Hover><CoreMark at={`${card.id}.bound.olumi`} mark={card.bound.olumi} />
             </span>
           ) : (
             <HoverButton words={card.bound.title} type="button" onClick={(e) => { e.stopPropagation(); editFigure(target.id) }} data-model-value-edit={card.id}
-              className={`${chipTextChrome} ${lookType.controlCompact} mt-0.5 block cursor-pointer text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
+              className={`${chipTextChrome} ${lookType.controlCompact} ${lineGap} block cursor-pointer text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
               <span className="sr-only">{card.family === 'limit' ? W.changeLimit : W.changeTarget}: </span><span data-view={`${card.id}.bound.text`}>{card.bound.text}</span><CoreMark at={`${card.id}.bound.olumi`} mark={card.bound.olumi} focusable={false} /><EditCue open={open} />
             </HoverButton>
           )}
           {card.figure === null ? null : figureEdit === null ? (
-            <span className={`${lookType.tabular} mt-0.5 block break-words text-text-body`}>
+            <span className={`${lookType.tabular} ${lineGap} block break-words text-text-body`}>
               <Hover words={card.figure.title} data-view={`${card.id}.figure.text`}>{card.figure.text}</Hover><CoreMark at={`${card.id}.olumi`} mark={card.olumi} /><AuthorMark card={card} />
             </span>
           ) : (
             <HoverButton words={card.figure.title} type="button" onClick={(e) => { e.stopPropagation(); editFigure(card.id) }} data-model-value-edit={card.id}
-              className={`${chipTextChrome} ${lookType.controlCompact} mt-0.5 block cursor-pointer break-words text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
+              className={`${chipTextChrome} ${lookType.controlCompact} ${lineGap} block cursor-pointer break-words text-left text-text-body hover:text-text-header ${ACTION_FOCUS}`}>
               <span className="sr-only">{W.changeFigure}: </span><span data-view={`${card.id}.figure.text`}>{card.figure.text}</span><CoreMark at={`${card.id}.olumi`} mark={card.olumi} focusable={false} /><AuthorMark card={card} focusable={false} /><EditCue open={open} />
             </HoverButton>
           )}
-          {reading === null ? null : <span className={`${lookType.meta} mt-0.5 block break-words text-text-light`} data-view={`${card.id}.figure.title`}>{reading}</span>}
+          {reading === null ? null : <span className={`${lookType.meta} ${lineGap} block break-words text-text-light`} data-view={`${card.id}.figure.title`}>{reading}</span>}
           {card.rows.length === 0 ? null : (
-            <span className="mt-1 block space-y-0.5">{card.rows.map((row, i) => <OptionLine key={i} card={card} row={row} i={i} expert={expert} />)}</span>
+            <span className={`mt-1 block ${lane ? 'space-y-2' : 'space-y-0.5'}`}>{card.rows.map((row, i) => <OptionLine key={i} card={card} row={row} i={i} expert={expert} />)}</span>
           )}
           {receipt === null ? null : (
-            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} mt-0.5 block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
+            <span role={receipt.tone === 'failed' ? 'alert' : 'status'} className={`${lookType.meta} ${lineGap} block ${receipt.tone === 'failed' ? 'text-danger' : 'text-text-light'}`}
               data-model-saved={receipt.tone === 'saved' ? card.id : undefined} data-model-failed={receipt.tone === 'failed' ? card.id : undefined}>{receipt.words}</span>
           )}
         </span>

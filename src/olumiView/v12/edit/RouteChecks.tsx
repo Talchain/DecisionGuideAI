@@ -64,7 +64,7 @@ export function RouteChecks({ card, model, label, open }: {
   })
   if (lines.length === 0 && waits.length === 0) return null
   return (
-    <PanelSection variant="quiet" fold={open ? 'open' : 'closed'} heading={label} data-testid="lane-inspector-to-check"
+    <PanelSection lane variant="quiet" fold={open ? 'open' : 'closed'} heading={label} data-testid="lane-inspector-to-check"
       toggle={{ ...tip.handlers, 'aria-describedby': tip.describedBy }}>
       {tip.tip}
       {lines.length === 0 ? null : (

@@ -1,3 +1,5 @@
+import { PanelSection } from '../../ds/panel'
+import { PANEL_FRAME } from '../../ds/panel/PanelSection'
 /**
  * The shared draft form for adding a figure, option, risk, claim or question and confirming link removal.
  * The older look also uses it for rename, figure and size edits.
@@ -14,6 +16,7 @@ import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../../../v5/blocks/chi
 import { LinkRemovalSummary } from './LinkRemovalSummary'
 import { resolveLinkControl, type LinkControl } from '../../layout'
 import { useDialogFocus } from '../../look/useDialogFocus'
+import { OkIcon } from '../../look/icons'
 import { PanelSelect } from '../../ds/panel'
 import { typography, lookType } from '../../../styles/typography'
 import { controls } from '../../../styles/controls'
@@ -221,12 +224,8 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
   const title = lane && spec.kind === 'figure-add' ? 'Add a figure' : titleOf(spec)
   const note = spec.kind === 'size' ? spec.edit.note : null
   if (!canEditLink && !sending) return null
-  return createPortal(
-    <form ref={box} data-olumi-look-portal={lane ? '' : undefined} tabIndex={lane ? -1 : undefined} role="dialog" aria-label={title} data-testid="lane-edit-form" data-kind={spec.kind}
-      className={`fixed ${CANVAS_LAYER_CLASS.contextMenu} nodrag nopan flex w-[280px] flex-col ${lane ? 'ok-float' : 'gap-3 rounded-lg border border-panel-border bg-panel p-3 shadow-2'} ${lane ? lookType.body : /* @look-type-older */ typography.viewPanelBody}${beside === undefined ? (lane ? ' left-1/2 top-24 max-h-[70vh] -translate-x-1/2 overflow-hidden' : '') : ' left-[var(--lane-form-x,8px)] top-[var(--lane-form-y,8px)] max-h-[var(--lane-form-h,100vh)] overflow-hidden'}`}
-      style={position} onKeyDown={onKeyDown} onSubmit={(e) => { e.preventDefault(); void go() }}>
-      <div className="min-h-0 space-y-3 overflow-y-auto">
-      {lane ? <h2 className={`${lookType.heading} text-text-header`}>{title}</h2> : null}
+  const fieldsBody = (
+    <>
       {!lane || spec.kind === 'size' || (spec.kind === 'item' && spec.about !== null) ? (
         <p className={`${lane ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} text-text-light`}>{spec.kind === 'size' ? spec.subject : spec.kind === 'item' && spec.about !== null ? spec.about : titleOf(spec)}</p>
       ) : null}
@@ -246,12 +245,21 @@ export function LaneEditForm({ spec, anchor, beside, onClose }: { spec: EditSpec
             onChange={(e) => set(f.key, e.target.value)} className={fieldClass} /></label>
       ))}
       {note === null ? null : <p className={`${lane ? lookType.meta : /* @look-type-older */ typography.viewPanelMeta} text-text-light`} data-testid="lane-edit-note">{note}</p>}
+    </>
+  )
+  return createPortal(
+    <form ref={box} data-olumi-look-portal={lane ? '' : undefined} tabIndex={lane ? -1 : undefined} role="dialog" aria-label={title} data-testid="lane-edit-form" data-kind={spec.kind}
+      className={`fixed ${CANVAS_LAYER_CLASS.contextMenu} nodrag nopan flex flex-col ${lane ? `w-72 max-w-full ${PANEL_FRAME}` : 'w-[280px] gap-3 rounded-lg border border-panel-border bg-panel p-3 shadow-2'} ${lane ? lookType.body : /* @look-type-older */ typography.viewPanelBody}${beside === undefined ? (lane ? ' left-1/2 top-24 max-h-[70vh] -translate-x-1/2 overflow-hidden' : '') : ' left-[var(--lane-form-x,8px)] top-[var(--lane-form-y,8px)] max-h-[var(--lane-form-h,100vh)] overflow-hidden'}`}
+      style={position} onKeyDown={onKeyDown} onSubmit={(e) => { e.preventDefault(); void go() }}>
+      <div className={`min-h-0 overflow-y-auto${lane ? '' : ' space-y-3'}`}>
+        {lane ? <PanelSection lane headingLevel="h2" heading={title}>{fieldsBody}</PanelSection> : fieldsBody}
       </div>
       {error === null ? null : <p role="alert" className={lane ? 'text-warning-ink' : 'text-danger'} data-testid="lane-edit-error">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={sending || !ready} data-testid="lane-edit-go"
           className={lane ? LOOK_CHIP_PRIMARY_CLASS : /* @look-type-older */ `${typography.viewPanelBody} min-h-[44px] cursor-pointer rounded-sm ${controls.actColours} px-3 disabled:cursor-not-allowed disabled:border-panel-border disabled:bg-panel-border disabled:text-text-light`}>{goLabel(spec)}</button>
         <button ref={cancelButton} type="button" disabled={sending} onClick={cancel} data-testid="lane-edit-cancel" className={lane ? LOOK_CHIP_CLASS : /* @look-type-older */ `${typography.viewPanelBody} min-h-[44px] cursor-pointer px-2 text-text-light underline underline-offset-2`}>
+          {lane ? <OkIcon id="cancel-close" size={14} decorative inherit /> : null}
           {spec.kind === 'remove-link' ? REMOVE_LINK_WORDS.keep : FORM_WORDS.cancel}</button>
       </div>
     </form>,

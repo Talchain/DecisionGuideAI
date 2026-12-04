@@ -443,7 +443,7 @@ function MenuRow({ id, icon, label, trailing, content, description, checked, hre
 
 export function MenuLabel({ children, as: Element = 'div' }: { children: ReactNode; as?: 'div' | 'p' }) {
   const newLookType = useContext(MenuChain)?.newLookType === true
-  return <Element className={`px-3 pb-2 ${newLookType ? lookType.meta : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-light`} role="presentation">{children}</Element>
+  return <Element className={`px-3 pb-2 ${newLookType ? lookType.heading : /* @look-type-older */ `${typography.viewPanelMeta} font-medium`} text-text-light`} role="presentation">{children}</Element>
 }
 
 export function MenuSeparator() {

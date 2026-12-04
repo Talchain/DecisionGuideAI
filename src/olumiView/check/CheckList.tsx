@@ -165,7 +165,7 @@ function CheckSection({ group, all, shown, tiles, restCount, toggle, renderRow }
   if (blocks.length === 0) return null
   const heading = <span data-view={group.at}>{group.heading}</span>
   return (
-    <PanelSection fold="none" count={count} data-check-group={group.kind} data-check-heading
+    <PanelSection lane fold="none" count={count} data-check-group={group.kind} data-check-heading
       heading={discloseFromHeading ? (
         // The Find figures stay visible when the heading's scope is closed.
         <button type="button" aria-expanded={all} aria-controls={region} onClick={toggle} data-check-more={group.kind} data-check-heading-toggle
@@ -353,7 +353,7 @@ function ScenarioCheckList({ model, view, sid }: CheckListProps) {
 
   if (groups.every(({ group, items }) => items.length === 0 && group.blocks.every((block) => block.line === undefined))) return null
   return (
-    <section ref={root} className="grid gap-5" aria-label={CHECK_WORDS.title} data-testid="check-list" onKeyDown={moveFocus}>
+    <section ref={root} className="grid gap-4" aria-label={CHECK_WORDS.title} data-testid="check-list" onKeyDown={moveFocus}>
       {groups.map(({ group, atRest, shown, tiles }) => {
         const all = expanded[group.kind] ?? false
         return <CheckSection key={group.kind} group={group} all={all} shown={shown} tiles={tiles} restCount={atRest.length}

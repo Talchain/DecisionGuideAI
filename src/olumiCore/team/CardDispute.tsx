@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ICONS, OkIcon } from '../../olumiView/look/icons'
 import { Hover, HoverButton } from '../../olumiView/look/Hover'
 import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
-import { typography } from '../../styles/typography'
+import { typography, lookType } from '../../styles/typography'
 import { PanelSection } from '../../olumiView/ds/panel'
 import { useRevealedDifferences } from './CardDiffers'
 import type { Difference } from './differences'
@@ -140,9 +140,9 @@ export function WhereYouDiffer({ card, open = false }: { card: string; open?: bo
   const one = own.length === 1
   return (
     <div ref={fold}>
-      <PanelSection variant="quiet" fold="closed" open={expanded} onToggle={() => setExpanded((wasOpen) => !wasOpen)}
+      <PanelSection lane variant="quiet" fold="closed" open={expanded} onToggle={() => setExpanded((wasOpen) => !wasOpen)}
         aria-label={ICONS['revealed-difference'].hover} data-testid="lane-differ"
-        marker={<OkIcon id="revealed-difference" size={14} decorative className="mt-0.5" />}
+        marker={<OkIcon id="revealed-difference" size={14} decorative />}
         heading={one
           ? <span className={`min-w-0 break-words${expanded ? '' : ' line-clamp-2'}`} data-differ-status-text="">{said}</span>
           : <span className="min-w-0 break-words" data-differ-several="">{ICONS['revealed-difference'].hover}</span>}>
@@ -150,17 +150,17 @@ export function WhereYouDiffer({ card, open = false }: { card: string; open?: bo
           const whose = (id: string) => d.sides.find((s) => s.holder_id === id)?.holder ?? ''
           return (
             <div key={`${d.record}|${d.goal}`} className="space-y-1" data-differ-entry={d.goal} data-differ-status={d.status}>
-              {own.length > 1 && d.goal_label !== '' ? <p className={`${typography.viewPanelMeta} text-text-light`}>{d.goal_label}</p> : null}
+              {own.length > 1 && d.goal_label !== '' ? <p className={`${lookType.meta} text-text-light`}>{d.goal_label}</p> : null}
               {one ? null : <p className="text-text-body" data-differ-status-text="">{d.status_text}</p>}
               {sayOnly(d) ? null : (
                 <>
-                  <ul className="m-0 list-none space-y-0.5 p-0" data-differ-sides="">
+                  <ul className="m-0 list-none space-y-2 p-0" data-differ-sides="">
                     {d.sides.map((s) => <li key={s.holder_id} className="text-text-body" data-differ-side={s.holder_id}><Hover as="span" words={s.title}>{s.text}</Hover></li>)}
                   </ul>
                   {d.options.map((o) => (
                     <div key={o.option} data-differ-option={o.option}>
-                      <p className={`${typography.viewPanelMeta} text-text-light`}>{o.label}</p>
-                      <ul className="m-0 list-none space-y-0.5 p-0">
+                      <p className={`${lookType.meta} text-text-light`}>{o.label}</p>
+                      <ul className="m-0 list-none space-y-2 p-0">
                         {o.chances.map((c) => (
                           <li key={c.holder_id} className="text-text-body" data-differ-chance={c.holder_id}>
                             <Hover as="span" words={c.withheld?.reason}>{whose(c.holder_id) === '' ? null : <>{whose(c.holder_id)}: </>}<span data-differ-chance-text="">{c.text}</span></Hover>
@@ -170,8 +170,8 @@ export function WhereYouDiffer({ card, open = false }: { card: string; open?: bo
                     </div>
                   ))}
                   {d.settle.length === 0 ? null : (
-                    <ul className="m-0 list-none space-y-0.5 p-0" data-differ-settle="">
-                      {d.settle.map((s, i) => <li key={i} className={`${typography.viewPanelMeta} text-text-light`}>{s.text}</li>)}
+                    <ul className="m-0 list-none space-y-2 p-0" data-differ-settle="">
+                      {d.settle.map((s, i) => <li key={i} className={`${lookType.meta} text-text-light`}>{s.text}</li>)}
                     </ul>
                   )}
                 </>

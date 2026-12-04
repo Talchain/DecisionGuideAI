@@ -4226,6 +4226,7 @@
           "count": 1,
           "file": "src/olumiView/Badge.tsx",
           "token": "<button title>",
+          "comment": "Badge's older look keeps its native button title.",
           "sample": ": <button {...button} title={title}>{children}</button>"
         }
       }

@@ -1,3 +1,4 @@
+import { isOlumiCoreLane } from '../../olumiCore/lane'
 /**
  * THE PREVIOUS MODEL TAB'S SECTIONS, FED FROM CORE'S VIEW (DL brief A4, 10 Nov: Paul wants the previous Model tab back). Under the outline
  * the previous tab (`canvas/components/ModelTabBody.tsx`) drew Limits, structural issues, the model card and its audit. They read the old
@@ -44,9 +45,8 @@ function Limits({ model }: { model: ViewModel }) {
   // An aim's target is listed here with the limits (the previous tab's section did), but never called a limit (18 Nov audit model-06): core's own
   // kind of each card (`aim`: goal or limit) decides the heading's words.
   const label = rows.every((c) => cardKind(c, model).aim === 'limit') ? MODEL_SECTION_LABELS.limits : MODEL_SECTION_LABELS.aimsAndLimits
-  return (
-    <section aria-label={label} data-testid="view-model-limits" className="space-y-2">
-      <h3 className={HEAD}>{label}</h3>
+  const contents = (
+    <>
       <ul className="m-0 list-none divide-y divide-panel-border p-0">
         {rows.map((c) => (
           <li key={c.id} className="py-2.5" data-model-limit={c.id}>
@@ -58,6 +58,14 @@ function Limits({ model }: { model: ViewModel }) {
           </li>
         ))}
       </ul>
+    </>
+  )
+  return isOlumiCoreLane() ? (
+    <PanelSection lane heading={label} aria-label={label} data-testid="view-model-limits">{contents}</PanelSection>
+  ) : (
+    <section aria-label={label} data-testid="view-model-limits" className="space-y-2">
+      <h3 className={HEAD}>{label}</h3>
+      {contents}
     </section>
   )
 }
@@ -69,9 +77,8 @@ function Structure({ model }: { model: ViewModel }) {
   const waits = run.waits_on
   if (blocked.length === 0 && waits === null) return null
   const isCard = (id: string) => model.cards.some((c) => c.id === id)
-  return (
-    <section aria-label={MODEL_SECTION_LABELS.structure} data-testid="view-model-structure" className="space-y-2">
-      <h3 className={HEAD}>{MODEL_SECTION_LABELS.structure}</h3>
+  const contents = (
+    <>
       {blocked.length === 0 ? null : (
         <ul className="m-0 list-none space-y-3 p-0" data-model-structure="blocked">
           {blocked.map((t) => <li key={t} className={LINE}>{t}</li>)}
@@ -89,6 +96,14 @@ function Structure({ model }: { model: ViewModel }) {
           </ul>
         </div>
       )}
+    </>
+  )
+  return isOlumiCoreLane() ? (
+    <PanelSection lane heading={MODEL_SECTION_LABELS.structure} aria-label={MODEL_SECTION_LABELS.structure} data-testid="view-model-structure">{contents}</PanelSection>
+  ) : (
+    <section aria-label={MODEL_SECTION_LABELS.structure} data-testid="view-model-structure" className="space-y-2">
+      <h3 className={HEAD}>{MODEL_SECTION_LABELS.structure}</h3>
+      {contents}
     </section>
   )
 }
@@ -97,7 +112,7 @@ function ModelCard({ model }: { model: ViewModel }) {
   const sharpen = model.sharpen ?? []
   if (sharpen.length === 0) return null
   return (
-    <PanelSection heading={MODEL_SECTION_LABELS.card} fold="closed" data-testid="view-model-card">
+    <PanelSection lane={isOlumiCoreLane()} heading={MODEL_SECTION_LABELS.card} fold="closed" data-testid="view-model-card">
       <ul className="m-0 list-none space-y-3 p-0">
         {sharpen.map((s) => (
           <li key={s.id} data-model-sharpen={s.id}>
@@ -118,7 +133,7 @@ function Audit({ model, version }: { model: ViewModel; version: View['version'] 
   const changed = version == null ? [] : cardsOfRecords(model, version.changed).map((id) => model.cards.find((c) => c.id === id)!)
   if (version == null && readings.length + notes.length + removed.length === 0) return null
   return (
-    <PanelSection heading={MODEL_SECTION_LABELS.audit} fold="closed" data-testid="view-model-audit">
+    <PanelSection lane={isOlumiCoreLane()} heading={MODEL_SECTION_LABELS.audit} fold="closed" data-testid="view-model-audit">
       <div className="space-y-4">
         {version == null ? null : (
           <div data-model-audit="version">

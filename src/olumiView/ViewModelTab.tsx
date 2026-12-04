@@ -58,11 +58,11 @@ function KindMark({ id, cards, model }: { id: GroupId; cards: readonly ViewCard[
 
 /** One group: a heading row that opens and closes it (chevron, kind mark, title, count), a note under it whether open or closed (what a
  *  change to the group came to), and its rows only while open. */
-function Group({ id, listId, title, count, open, onToggle, mark, note, children }: { id: GroupId; listId: string; title: string; count: number; open: boolean; onToggle: () => void; mark: ReactNode; note?: ReactNode; children: ReactNode }) {
+function Group({ id, listId, heading, count, open, onToggle, mark, note, children }: { id: GroupId; listId: string; heading: string; count: number; open: boolean; onToggle: () => void; mark: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
-    <PanelSection heading={title} count={count} fold="closed" open={open} onToggle={onToggle} marker={mark} note={note}
-      aria-label={title} data-model-group={id} data-open={open} toggle={{ 'data-model-group-toggle': id }}>
-      {open ? <ul id={listId} className="m-0 grid list-none gap-1 p-0">{children}</ul> : null}
+    <PanelSection lane={isOlumiCoreLane()} heading={heading} count={count} fold="closed" open={open} onToggle={onToggle} marker={mark} note={note}
+      aria-label={heading} data-model-group={id} data-open={open} toggle={{ 'data-model-group-toggle': id }}>
+      {open ? <ul id={listId} className={`m-0 grid list-none p-0 ${isOlumiCoreLane() ? 'gap-2' : 'gap-1'}`}>{children}</ul> : null}
     </PanelSection>
   )
 }
@@ -153,10 +153,11 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   const uid = useId()
   const listId = (id: GroupId) => `${uid}-model-group-${id}`
   const groupSaid = useModelTab((s) => (s.receipt !== null && s.receipt.row.startsWith('group:') ? s.receipt : null))
+  const lane = isOlumiCoreLane()
   const heading = <h3 className={`${lookType.heading} m-0 text-text-header`}>{MODEL_OUTLINE_LABELS.title}</h3>
   if (model === null || outline === null) return (
-    <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
-      <NotCurrent />
+    <PanelTool lane={lane} testId="view-model-tab" picker={lane ? undefined : heading} actions={lane ? undefined : <ExpertSwitch />}>
+      {lane ? <PanelSection lane heading={MODEL_OUTLINE_LABELS.title} action={<ExpertSwitch />}><NotCurrent /></PanelSection> : <NotCurrent />}
     </PanelTool>
   )
   const { searching, groups: shown, links, ids } = outline
@@ -175,29 +176,33 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
   const linksSaid = saidOn('relationships')
   // The lists Expand all answers for: each open group's (Relationships' too, where it is drawn).
   const openLists = [...groups.flatMap((x) => (x.open ? [listId(x.g.id)] : [])), ...(model.links.length === 0 && linksSaid === null || !isOpen('relationships', linkCount) ? [] : [listId('relationships')])]
-  return (
-    <PanelTool testId="view-model-tab" picker={heading} actions={<ExpertSwitch />}>
-      <div className="grid gap-2">
-        <PanelField type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={MODEL_OUTLINE_LABELS.filter}
-          label={MODEL_OUTLINE_LABELS.filterName} hideLabel data-testid="view-model-filter" />
-        {/* R25 (Paul's finish line, no cut text): the question whole, wrapping; never two lines with the rest on hover only. */}
-        <p className={`${lookType.body} m-0 break-words`} data-testid="view-model-question">
-          <span className={`${lookType.meta} text-text-body`}>{MODEL_OUTLINE_LABELS.question}</span>{' '}
-          <span className="text-text-header" data-view="model.question.text">{model.question.text}</span>
-        </p>
-        <HeldNotice />
-        <div className="flex justify-end">
-          <button type="button" data-testid="view-model-toggle-all" aria-expanded={allOpen} aria-controls={openLists.join(' ') || undefined} onClick={() => setOpened(allOpen ? new Set() : new Set(ids))}
-            className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center text-text-light underline-offset-2 hover:text-text-header hover:underline ${ACTION_FOCUS}`}>
-            {allOpen ? MODEL_OUTLINE_LABELS.collapse : MODEL_OUTLINE_LABELS.expand}
-          </button>
-        </div>
+  const outlineControls = (
+    <>
+      <PanelField type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={MODEL_OUTLINE_LABELS.filter}
+        label={MODEL_OUTLINE_LABELS.filterName} hideLabel data-testid="view-model-filter" />
+      {/* R25 (Paul's finish line, no cut text): the question whole, wrapping; never two lines with the rest on hover only. */}
+      <p className={`${lookType.body} m-0 break-words`} data-testid="view-model-question">
+        <span className={`${lookType.meta} text-text-body`}>{MODEL_OUTLINE_LABELS.question}</span>{' '}
+        <span className="text-text-header" data-view="model.question.text">{model.question.text}</span>
+      </p>
+      <HeldNotice />
+      <div className="flex justify-end">
+        <button type="button" data-testid="view-model-toggle-all" aria-expanded={allOpen} aria-controls={openLists.join(' ') || undefined} onClick={() => setOpened(allOpen ? new Set() : new Set(ids))}
+          className={`${chipTextChrome} ${lookType.controlCompact} inline-flex items-center text-text-light underline-offset-2 hover:text-text-header hover:underline ${ACTION_FOCUS}`}>
+          {allOpen ? MODEL_OUTLINE_LABELS.collapse : MODEL_OUTLINE_LABELS.expand}
+        </button>
       </div>
+    </>
+  )
+  return (
+    <PanelTool lane={lane} testId="view-model-tab" picker={lane ? undefined : heading} actions={lane ? undefined : <ExpertSwitch />}>
+      {lane ? <PanelSection lane heading={MODEL_OUTLINE_LABELS.title} action={<ExpertSwitch />}>{outlineControls}</PanelSection>
+        : <div className="grid gap-2">{outlineControls}</div>}
       {searching && !anyMatch ? <PanelEmpty scope="section" reason={MODEL_OUTLINE_LABELS.none} /> : null}
-      <div className="grid gap-2">
+      <div className={lane ? 'space-y-4' : 'grid gap-2'}>
         {groups.map(({ g, count, open }) => {
           return (
-            <Group key={g.id} id={g.id} listId={listId(g.id)} title={g.title} count={count} open={open} onToggle={() => toggle(g.id)} mark={<KindMark id={g.id} cards={g.cards} model={model} />}
+            <Group key={g.id} id={g.id} listId={listId(g.id)} heading={g.title} count={count} open={open} onToggle={() => toggle(g.id)} mark={<KindMark id={g.id} cards={g.cards} model={model} />}
               note={<GroupNote said={saidOn(g.id)} />}>
               {/* The question is said once, on its own line above the outline (SC-02); the Goal group keeps the aim it is measured by. */}
               {g.id === 'goal' && g.question && model.aim != null ? (
@@ -215,7 +220,7 @@ export function ViewModelTab({ model }: { model: ViewModel | null }): JSX.Elemen
           )
         })}
         {model.links.length === 0 && linksSaid === null ? null : (
-          <Group id="relationships" listId={listId('relationships')} title={MODEL_GROUP_TITLE.relationships} count={linkCount}
+          <Group id="relationships" listId={listId('relationships')} heading={MODEL_GROUP_TITLE.relationships} count={linkCount}
             open={isOpen('relationships', linkCount)} onToggle={() => toggle('relationships')} mark={<KindMark id="relationships" cards={[]} model={model} />}
             note={<GroupNote said={linksSaid} />}>
             {links.map(({ l, i, from, to }) => { const row = linkRowOf(model, i); return <LinkRow key={row} model={model} link={l} i={i} row={row} from={from} to={to} /> })}

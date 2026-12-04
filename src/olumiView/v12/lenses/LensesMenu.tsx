@@ -3,6 +3,7 @@
  * layer on. Production's lens list for power users, drawn from core's View only (`layers.ts`). Chrome words are the layers' names and the table's column
  * heads; everything about the scenario is the View's, verbatim. Olumi's own contributions stay Olumi's: a figure's author line is core's words.
  */
+import { PanelSection } from '../../ds/panel'
 import { chipIconChrome } from '../../../styles/controls'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { OkIcon } from '../../look/icons'
@@ -37,7 +38,7 @@ const NO_LAYER_LABEL = 'Layers'
 export const LENSES_TESTID = 'v12-layers'
 /** A layer's reading panel stands beside the rail. */
 const at = `absolute left-full top-0 ml-3 nodrag nopan ${CANVAS_LAYER_CLASS.chromeMenu}`
-const pop = `ok-float ${at} grid auto-rows-max grid-cols-1 ${lookType.body}`
+const pop = `${at} ${lookType.body}`
 
 export function LensesMenu(): JSX.Element | null {
   const view = useViewStore((s) => s.view)
@@ -87,18 +88,15 @@ export function LensesMenu(): JSX.Element | null {
   )
 }
 
-const th = `${lookType.meta} border-b border-panel-border px-2 py-2.5 text-left text-text-header`
-const td = `${lookType.tabular} border-b border-panel-border px-2 py-2.5 align-top`
+const th = `${lookType.meta} border-b border-panel-border px-2 py-2 text-left text-text-header`
+const td = `${lookType.tabular} border-b border-panel-border px-2 py-2 align-top`
 
-function Head({ title, tag = null, count = null, onClose }: { title: string; tag?: string | null; count?: string | null; onClose: () => void }): JSX.Element {
+function LayerMeta({ tag, count }: { tag: string | null; count: string | null }) {
+  if (tag === null && count === null) return null
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-panel-border">
-      <h2 className={`${lookType.heading} min-w-0 flex-1 text-text-header`}>{title}</h2>
-      {tag === null ? null : <span data-testid={`${LENSES_TESTID}-tag`} className={`${lookType.meta} rounded-full border border-panel-border px-1.5 text-text-light`}>{tag}</span>}
+    <div className="flex items-center gap-2">
+      {tag === null ? null : <span data-testid={`${LENSES_TESTID}-tag`} className={`${lookType.meta} rounded-full border border-panel-border px-2 text-text-light`}>{tag}</span>}
       {count === null ? null : <span data-testid={`${LENSES_TESTID}-count`} className={`${lookType.meta} text-text-light`}>{count}</span>}
-      <HoverButton type="button" words="Close" aria-label="Close" onClick={onClose} className={`${chipIconChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center justify-center hover:bg-panel-hover focus-visible:outline focus-visible:outline-2`}>
-        <OkIcon id="cancel-close" size={14} decorative inherit />
-      </HoverButton>
     </div>
   )
 }
@@ -155,7 +153,7 @@ function LinkTable({ model, rows }: { model: ViewModel; rows: readonly EdgeRow[]
 function FigureList({ view, ids }: { view: View; ids: ReadonlyMap<string, readonly { id: string; heading: string }[]> }): JSX.Element {
   const model = view.model!
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2">
       {[...ids].map(([id, options]) => {
         const c = model.cards.find((x) => x.id === id)!
         return (
@@ -185,14 +183,14 @@ export function LayerPanel({ view, layer, onClose }: { view: View; layer: LayerI
     title = c?.heading ?? ''
     const words = c?.headline?.text ?? c?.driver?.text ?? null
     body = (
-      <div className="space-y-3">
+      <div className="space-y-2">
         {words === null ? null : <p className={lookType.meta}>{words}</p>}
         <p className={lookType.meta}>Cards this option sets, what each leads to, and what it rests on.</p>
       </div>
     )
   } else if (layer === 'sensitivity') {
     body = (
-      <div className="space-y-3">
+      <div className="space-y-2">
         {model.run !== null ? <Hover as="p" className={lookType.meta} words={model.run.sensitivity.title}>{model.run.sensitivity.text}</Hover> : null}
         {model.cards.filter((c) => c.driver != null && c.status === null).map((c) => <p key={c.id} data-layer-row={c.id}><span className="text-text-header">{c.heading}</span><br /><Hover words={c.driver!.title}>{c.driver!.text}</Hover></p>)}
       </div>
@@ -214,10 +212,9 @@ export function LayerPanel({ view, layer, onClose }: { view: View; layer: LayerI
         {BASIS_ORDER.map((b) => {
           const items = by(b)
           return items.length === 0 ? null : (
-            <section key={b} data-basis={b} className="space-y-2">
-              <h3 className={`${lookType.meta} text-text-header`}>{BASIS_LABEL[b]}</h3>
-              <ul className="space-y-3">{items.map((c) => { const id = c.id; return <li key={id} data-layer-row={id}>{c.heading}{c.author != null ? <Hover className={`${lookType.meta} ml-2 ${b === 'assumed' ? 'text-info' : b === 'challenged' ? 'text-text-header' : ''}`} words={c.author.title}>{c.author.text}</Hover> : null}</li> })}</ul>
-            </section>
+            <PanelSection lane key={b} data-basis={b} heading={BASIS_LABEL[b]}>
+              <ul className="space-y-2">{items.map((c) => { const id = c.id; return <li key={id} data-layer-row={id}>{c.heading}{c.author != null ? <Hover className={`${lookType.meta} ml-2 ${b === 'assumed' ? 'text-info' : b === 'challenged' ? 'text-text-header' : ''}`} words={c.author.title}>{c.author.text}</Hover> : null}</li> })}</ul>
+            </PanelSection>
           )
         })}
       </div>
@@ -225,9 +222,14 @@ export function LayerPanel({ view, layer, onClose }: { view: View; layer: LayerI
   }
 
   return (
-    <div className={`${pop} ${wide ? 'w-[420px]' : 'w-[300px]'} max-h-[70vh] overflow-auto`} role="region" aria-label={title} data-testid={`${LENSES_TESTID}-panel`}>
-      <Head title={title} tag={tag} count={count} onClose={onClose} />
-      {body}
+    <div className={`${pop} ${wide ? 'w-96' : 'w-80'} max-w-[calc(100dvw-var(--space-16)-var(--space-3))] max-h-[70vh] overflow-auto`} role="region" aria-label={title} data-testid={`${LENSES_TESTID}-panel`}>
+      <PanelSection lane frame headingLevel="h2" heading={title || null} meta={tag === null && count === null ? null : <LayerMeta tag={tag} count={count} />}
+        action={<HoverButton type="button" words="Close" aria-label="Close" onClick={onClose}
+          className={`${chipIconChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center justify-center hover:bg-panel-hover focus-visible:outline focus-visible:outline-2`}>
+          <OkIcon id="cancel-close" size={14} decorative inherit />
+        </HoverButton>}>
+        {body}
+      </PanelSection>
     </div>
   )
 }

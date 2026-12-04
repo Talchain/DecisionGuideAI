@@ -1,3 +1,5 @@
+import { Hover, HoverButton } from '../../olumiView/look/Hover'
+import { TOOLBAR_FOCUS } from '../../olumiView/look/toolbar'
 import { ArrowUp, HelpCircle, History, Info, Lightbulb, MessageCircleQuestion, RefreshCw, Scale, X, type LucideIcon } from 'lucide-react'
 import { openAskOlumi } from '../../components/results/coaching/askOlumiStore'
 import { WaitsOnList, type useCurrentGoalWaitsOn } from '../../components/results/analysisNew/ViewOnlyRunChances'
@@ -106,6 +108,9 @@ export function AttentionNoteBody({
     attention.modelVersion !== null &&
     savedModel !== null &&
     savedModel !== attention.modelVersion)
+  const HeaderTip = lane ? Hover : 'span'
+  const SendButton = lane ? HoverButton : 'button'
+  const canSend = answer.trim() !== ''
   const metaType = lane ? lookType.meta : /* @look-type-older */ typography.panelMeta
   // The header's chip: the producer's move, a caveat's disclosure, or a move-less question; else the mark alone.
   const chip: { Icon: LucideIcon; label: string; registry: IconId } | null = !note
@@ -119,38 +124,41 @@ export function AttentionNoteBody({
   // The note's words, `live` for the note a person meets; the copy only measured (in the panel case) carries no test id and nothing a
   // person or a screen reader can reach (DL 4 Nov, R2: two "Why" on a dense board).
   const status = isStale ? (
-    <span
+    <HeaderTip
       data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-stale` : undefined}
-      title={ATTENTION_CARD_COPY.stale}
-      className={sheet ? 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center text-text-light' : 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-panel-hover text-warning'}
+      words={lane && live ? ATTENTION_CARD_COPY.stale : undefined}
+      title={lane ? undefined : ATTENTION_CARD_COPY.stale}
+      className={lane ? 'inline-flex h-5 w-5 flex-none items-center justify-center text-text-light' : 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-panel-hover text-warning'}
     >
-      {sheet ? <OkIcon id="held-past-version" size={14} decorative inherit /> : <History className="h-3.5 w-3.5" aria-hidden="true" />}
+      {lane ? <OkIcon id="held-past-version" size={14} decorative inherit /> : <History className="h-3.5 w-3.5" aria-hidden="true" />}
       <span className="sr-only">{ATTENTION_CARD_COPY.stale}</span>
-    </span>
+    </HeaderTip>
   ) : chip ? (
-    <span
+    <HeaderTip
       data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-move` : undefined}
-      title={chip.label}
+      words={lane && live ? chip.label : undefined}
+      title={lane ? undefined : chip.label}
       role="img"
       aria-label={chip.label}
-      className={sheet ? 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center text-text-light' : 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-info/10 text-info'}
+      className={lane ? 'inline-flex h-5 w-5 flex-none items-center justify-center text-text-light' : 'mt-0.5 inline-flex h-5 w-5 flex-none items-center justify-center rounded-full bg-info/10 text-info'}
     >
-      {sheet ? <OkIcon id={chip.registry} size={14} decorative inherit /> : <chip.Icon className="h-3.5 w-3.5" aria-hidden="true" />}
-    </span>
+      {lane ? <OkIcon id={chip.registry} size={14} decorative inherit /> : <chip.Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+    </HeaderTip>
   ) : null
 
   return (
     <>
       {sheet ? status : (
         <div className="flex items-start gap-2">
-          <span title={ATTENTION_CARD_COPY.olumi} className="mt-0.5 flex-none">
-            <OlumiMark size={16} aria-hidden="true" />
+          <HeaderTip words={lane && live ? ATTENTION_CARD_COPY.olumi : undefined} title={lane ? undefined : ATTENTION_CARD_COPY.olumi}
+            className={lane ? 'flex h-5 flex-none items-center' : 'mt-0.5 flex-none'}>
+            <OlumiMark size={lane ? 14 : 16} aria-hidden="true" />
             <span className="sr-only">{ATTENTION_CARD_COPY.olumi}</span>
-          </span>
+          </HeaderTip>
           {status}
           <span className="min-w-0 flex-1">
             {note?.title ? (
-              <span className={`${lane ? lookType.heading : /* @look-type-older */ typography.panelHeader} ${isStale ? 'text-text-light' : 'text-text-header'} block mt-0.5`}>
+              <span className={`${lane ? lookType.heading : /* @look-type-older */ typography.panelHeader} ${isStale ? 'text-text-light' : 'text-text-header'} block ${lane ? '' : 'mt-0.5'}`}>
                 {note.title}
               </span>
             ) : null}
@@ -159,15 +167,15 @@ export function AttentionNoteBody({
             type="button"
             onClick={dismiss}
             aria-label="Dismiss"
-            className={`${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'rounded p-0.5'} shrink-0 text-text-light hover:bg-panel-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-info`}
+            className={`${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'rounded p-0.5'} shrink-0 text-text-light hover:bg-panel-hover ${lane ? TOOLBAR_FOCUS : 'focus:outline-none focus-visible:ring-2 focus-visible:ring-info'}`}
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            {lane ? <OkIcon id="cancel-close" size={14} decorative inherit /> : <X className="w-3.5 h-3.5" aria-hidden="true" />}
           </button>
         </div>
       )}
 
       {waitsOn ? (
-        <div data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits` : undefined} className="mt-1.5 space-y-0.5">
+        <div data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits` : undefined} className={lane ? 'space-y-2' : 'mt-1.5 space-y-0.5'}>
           {goalTarget ? <p className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} text-text-body mb-0`}>{goalTarget}</p> : null}
           <p className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} text-text-body mb-0`}>{'Waits on: '}<WaitsOnList items={waitsOn} testIdPrefix={live ? `${OLUMI_ATTENTION_CARD_TESTID}-waits-on` : ''} /></p>
         </div>
@@ -180,9 +188,10 @@ export function AttentionNoteBody({
       {note && !viewer && !link && isQuestion(note.body ?? note.title) ? (
         <form
           data-testid={live ? `${OLUMI_ATTENTION_CARD_TESTID}-answer` : undefined}
-          className="mt-2 flex items-center gap-1.5 rounded-full border border-panel-border bg-panel px-3 py-1 focus-within:ring-2 focus-within:ring-primary"
+          className={`mt-2 flex items-center rounded-full border border-panel-border bg-panel px-3 py-1 focus-within:ring-2 ${lane ? 'gap-2 focus-within:ring-text-header' : 'gap-1.5 focus-within:ring-primary'}`}
           onSubmit={(e) => {
             e.preventDefault()
+            if (lane && !canSend) return
             // The person's own words, about this item: CEE reads them as theirs and answers in the conversation.
             if (askAi({ userWords: answer, nodeIds: [anchorId] }) !== 'sent') return
             // The item keeps a tick with this question and answer (`AnsweredMark`).
@@ -202,15 +211,16 @@ export function AttentionNoteBody({
             aria-label={ATTENTION_CARD_COPY.answer}
             className={`${lane ? lookType.body : /* @look-type-older */ typography.panelBody} min-w-0 flex-1 bg-transparent text-text-body placeholder:text-text-light focus:outline-none`}
           />
-          <button
+          <SendButton
             type="submit"
-            disabled={answer.trim() === ''}
+            disabled={!canSend}
             aria-label={ATTENTION_CARD_COPY.send}
-            title={ATTENTION_CARD_COPY.send}
-            className={`inline-flex flex-none items-center justify-center ${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'h-6 w-6 rounded-full'} bg-primary text-text-on-color hover:bg-primary-hover disabled:bg-panel-hover disabled:text-text-light`}
+            words={lane && live ? ATTENTION_CARD_COPY.send : undefined}
+            title={lane ? undefined : ATTENTION_CARD_COPY.send}
+            className={`inline-flex flex-none items-center justify-center ${lane ? `${chipIconChrome} ${lookType.controlCompact}` : 'h-6 w-6 rounded-full'} bg-primary text-text-on-color hover:bg-primary-hover ${lane ? `aria-disabled:bg-panel-hover aria-disabled:text-text-light ${TOOLBAR_FOCUS}` : 'disabled:bg-panel-hover disabled:text-text-light'}`}
           >
-            {sheet ? <OkIcon id="send" size={14} decorative inherit /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
-          </button>
+            {lane ? <OkIcon id="send" size={14} decorative inherit /> : <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />}
+          </SendButton>
         </form>
       ) : null}
 

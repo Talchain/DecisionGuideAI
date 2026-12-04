@@ -1,3 +1,4 @@
+import { isOlumiCoreLane } from './lane'
 import { controls } from '../styles/controls'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
@@ -5,7 +6,7 @@ import type { ViewRun } from '../olumiView/client'
 import { PanelSection, PanelSelect, PanelTool } from '../olumiView/ds/panel'
 import { shownModel, useViewStore } from '../olumiView/store'
 import { call, TeamApiError } from './team/api'
-import { BODY, CARD, ERR, H, META, QUIET } from './team/ui'
+import { BODY, ERR, META, QUIET } from './team/ui'
 import { Pick, SeparateRuns, SideBySide, useOtherScenarios, useOwnSides, WhatIfSave, type Group } from './scenarioCompare'
 import { focusNodeById } from '../canvas/utils/focusHelpers'
 import { useCanvasStore } from '../canvas/store'
@@ -187,8 +188,9 @@ export function SinceVersion({ since, movedFirst = false, dense = false }: { sin
   // Two versions are two runs: core's line for each reading stands alone, with no two-mark track, and the heading says "Separate runs".
   // A reading moved where core's words differ (as its own `move` reads two versions): a drift in the number under the same words is not one.
   return (
-    <section className={CARD} data-testid="core-compare-since" aria-label={since.heading} data-since-from={since.from.n} data-since-to={since.to.n}>
-      <div className="flex flex-wrap items-center gap-2"><h4 className={H} data-view="run.since.heading">{since.heading}</h4>{since.lines.length === 0 ? null : <SeparateRuns />}</div>
+    <PanelSection lane frame headingLevel="h4" heading={since.heading ? <span data-view="run.since.heading">{since.heading}</span> : null}
+      meta={since.lines.length === 0 ? null : <SeparateRuns />} data-testid="core-compare-since"
+      aria-label={since.heading} data-since-from={since.from.n} data-since-to={since.to.n}>
       {since.lines.length === 0 ? null : (() => {
         // Each line keeps its place in core's list as its id; moved readings first where asked (`movedFirst`). A reading that did not move
         // is counted at rest and its line is one press away (Paul, 18 Nov: a line per unmoved reading was the wall he asked about).
@@ -217,7 +219,7 @@ export function SinceVersion({ since, movedFirst = false, dense = false }: { sin
           ))}
         </ul>
       )}
-    </section>
+    </PanelSection>
   )
 }
 
@@ -266,9 +268,9 @@ export function CoreCompareTab(): JSX.Element {
   const held = useViewStore((s) => s.view?.proposal != null)
   const latest = useLatestApproved()
   return (
-    <PanelTool testId="core-compare-tab">
+    <PanelTool lane={isOlumiCoreLane()} testId="core-compare-tab">
       {model === null ? null : <CompareOptions key={`options:${sid}`} model={model} />}
-      <PanelSection heading={COMPARE_OPTIONS_CHROME.versions}>
+      <PanelSection lane={isOlumiCoreLane()} heading={COMPARE_OPTIONS_CHROME.versions}>
         {sid && latest === undefined
           ? <p className={META} data-testid="core-compare-loading">Reading the versions…</p>
           : !sid || latest == null
@@ -336,7 +338,7 @@ function ComparePicked({ sid, latest }: { sid: string; latest: number }): JSX.El
 /** One press to more of core's own rows. */
 function Fold({ id, summary, children }: { id: string; summary: string; children: ReactNode }): JSX.Element {
   return (
-    <PanelSection fold="closed" heading={summary}
+    <PanelSection lane={isOlumiCoreLane()} fold="closed" heading={summary}
       data-testid={id} toggle={{ 'data-testid': `${id}-summary` }}>
       {children}
     </PanelSection>
@@ -382,10 +384,9 @@ function VersionDiff({ sid, from, to, since }: { sid: string; from: number; to: 
   return (
     <div className="grid grid-cols-1 gap-4" data-testid="core-compare-out" aria-live="polite">
       <Changes c={c} since={since} />
-      <section className="space-y-2" aria-label={moved.length === 0 ? undefined : 'What moved'} data-testid="core-compare-moved">
-        {/* No heading that promises movement over nothing (18 Nov audit compare-model-02): what did not move is counted below, as it was. */}
-        {/* The label is drawn only where it labels something: the moved list, on its heading line. Nothing moved, the counted line says it. */}
-        {moved.length === 0 ? null : <div className="flex flex-wrap items-center gap-2"><h4 className={H}>What moved</h4><SeparateRuns /></div>}
+      <PanelSection lane headingLevel="h4" heading={moved.length === 0 ? null : 'What moved'}
+        meta={moved.length === 0 ? null : <SeparateRuns />}
+        aria-label={moved.length === 0 ? undefined : 'What moved'} data-testid="core-compare-moved">
         {moved.length === 0 ? null : (
           <ul className="m-0 grid list-none gap-3 p-0">
             {moved.map(({ r, i }) => <MovedResult key={i} r={r} i={i} />)}
@@ -402,11 +403,11 @@ function VersionDiff({ sid, from, to, since }: { sid: string; from: number; to: 
               </ul>
             </Fold>
           )}
-      </section>
+      </PanelSection>
       {told === null ? null : (
         // Where a reading moved: the one useful press where core credits no single change, and core's own line for every result one press
         // away (the largest move first), each in its own words, so no one result's line stands for the rest.
-        <section className="space-y-2" aria-label="What Olumi credits" data-testid="core-compare-credit" data-sole={since!.sole ?? ''}>
+        <PanelSection lane aria-label="What Olumi credits" data-testid="core-compare-credit" data-sole={since!.sole ?? ''}>
           {since!.sole === null ? <AskWhich /> : null}
           <Fold id="core-compare-readings" summary={since!.lines.length === 1 ? 'Olumi’s reading' : `Olumi’s reading of each result (${since!.lines.length})`}>
             <ul className="m-0 grid list-none gap-3 p-0">
@@ -415,7 +416,7 @@ function VersionDiff({ sid, from, to, since }: { sid: string; from: number; to: 
               ))}
             </ul>
           </Fold>
-        </section>
+        </PanelSection>
       )}
       {c.versions.length === 0 ? null : (
         <Fold id="core-compare-who" summary="Who proposed and approved">
@@ -464,7 +465,7 @@ function Changes({ c, since }: { c: Compared; since: Since | null }): JSX.Elemen
         const i = at + j
         const body = (
           <>
-            <span className="mt-0.5 flex-none">{/* Core's mark, with its hover: ◆ is Olumi's; ◐ is the person's figure Olumi read as a range, so the person's. */}
+            <span className={isOlumiCoreLane() ? 'inline-flex h-5 flex-none items-center' : 'mt-0.5 flex-none'}>{/* Core's mark, with its hover: ◆ is Olumi's; ◐ is the person's figure Olumi read as a range, so the person's. */}
             <Whose olumi={olumiLine(l)} theirs={l.mark !== null && !olumiLine(l)} words={l.mark?.title} /></span>
             <span className="min-w-0 break-words">{l.text}{l.detail ? <> <span className="whitespace-pre-line text-text-light">{l.detail}</span></> : null}</span>
           </>
@@ -483,8 +484,7 @@ function Changes({ c, since }: { c: Compared; since: Since | null }): JSX.Elemen
   )
   const lines = linesOf(c.changes, 0)
   return (
-    <section className="space-y-2" aria-label="What changed" data-testid="core-compare-changes">
-      <h4 className={H}>What changed</h4>
+    <PanelSection lane headingLevel="h4" heading="What changed" aria-label="What changed" data-testid="core-compare-changes">
       {named === null
         ? (c.changes.length === 0 ? <p className={META} data-testid="core-compare-changes-none">No change to the model</p>
           // Typed lines are the one list: the first few open at rest, the rest one press away (never a wall, never said twice).
@@ -495,7 +495,7 @@ function Changes({ c, since }: { c: Compared; since: Since | null }): JSX.Elemen
           <>
             <ul className="m-0 grid list-none gap-3 p-0" data-testid="core-compare-named">
               {named.map((x, i) => {
-                const body = <><span className="mt-0.5 flex-none"><Whose olumi={x.whose === 'olumi'} theirs={x.whose === 'theirs'} /></span><span className="min-w-0 break-words" data-view={`run.since.changed.${i}.label`}>{x.label}</span></>
+                const body = <><span className={isOlumiCoreLane() ? 'inline-flex h-5 flex-none items-center' : 'mt-0.5 flex-none'}><Whose olumi={x.whose === 'olumi'} theirs={x.whose === 'theirs'} /></span><span className="min-w-0 break-words" data-view={`run.since.changed.${i}.label`}>{x.label}</span></>
                 return (
                   <li key={x.id} data-since-changed={x.id} data-since-whose={x.whose ?? ''}>
                     {onCanvas(x.id)
@@ -511,7 +511,7 @@ function Changes({ c, since }: { c: Compared; since: Since | null }): JSX.Elemen
               : <Fold id="core-compare-all-lines" summary={`All ${c.changes.length} changes in full`}>{lines}</Fold>}
           </>
         )}
-    </section>
+    </PanelSection>
   )
 }
 

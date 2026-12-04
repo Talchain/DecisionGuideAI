@@ -18,7 +18,7 @@ import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
 import { MoveTap, Words } from './ViewChat'
 import { useViewStore } from './store'
 import { clearWhatIf, useWhatIf, type WhatIfVariant } from './whatif'
-import { InfoIcon } from './ds/icons'
+import { OkIcon } from './look/icons'
 import { lookType } from '../styles/typography'
 import type { OutputTab } from '../stores/uiStore'
 import { mostLikelyBasisOf } from './standin'
@@ -88,7 +88,7 @@ export function useWhatIfOn(model: ViewModel | null) {
 export function WhatIfSizeLines({ variant, option }: { variant: WhatIfVariant; option: string }) {
   const lines = sizeLinesOf(variant.size, option)
   return lines.length === 0 ? null : (
-    <div className="space-y-1 pt-0.5" data-whatif-size-of={option}>
+    <div className="space-y-1" data-whatif-size-of={option}>
       {lines.map(({ s, k }) => <p key={`${s.option}:${s.goal}`} className={`${lookType.meta} text-text-body`} data-whatif-size={`${s.option}:${s.goal}`} data-view={`whatif.size.${k}.line`}>{s.line}</p>)}
     </div>
   )
@@ -106,13 +106,9 @@ export function WhatIfShown({ model, labelled = true }: { model: ViewModel; labe
   return (
     // TM-27 polish (outside grade 10 Nov: the what-if's chances sat below the fold, cut by the dock's foot at 1232): each option's chance
     // comes first, core's longer sentence after it; the box and its Clear are ink, since a what-if is the person's act (blue is only Olumi's).
-    <div className="space-y-2 rounded-lg border border-panel-border p-2" data-testid="view-whatif" aria-label="What-if, not saved">
-      {!labelled ? null : (
-        <div className="flex items-baseline justify-between gap-2">
-          <p className={lookType.heading}>What-if, not saved</p>
-          <button type="button" data-testid="view-whatif-clear" onClick={clearWhatIf} className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>Clear</button>
-        </div>
-      )}
+    <PanelSection lane frame data-testid="view-whatif" aria-label="What-if, not saved"
+      heading={labelled ? 'What-if, not saved' : null}
+      action={labelled ? <button type="button" data-testid="view-whatif-clear" onClick={clearWhatIf} className={`${chipTextChrome} ${lookType.controlCompact} inline-flex cursor-pointer items-center text-text-body underline underline-offset-2 hover:text-text-header`}>Clear</button> : null}>
       {v.edits.map((e, i) => <p key={e.quantity} data-view={`whatif.edits.${i}.words`}>{e.words}</p>)}
       {v.stopped !== null ? <p data-view="whatif.stopped">{v.stopped}</p>
         : v.blocked !== null ? <Hover as="p" words={v.blocked} data-testid="view-whatif-blocked">Olumi could not work this what-if out.</Hover>
@@ -140,7 +136,7 @@ export function WhatIfShown({ model, labelled = true }: { model: ViewModel; labe
               {v.most_likely === null ? null : <Hover as="p" words={v.most_likely.title} data-view="whatif.most_likely.text">{v.most_likely.text}</Hover>}
             </>
           )}
-    </div>
+    </PanelSection>
   )
 }
 
@@ -289,7 +285,7 @@ export function Worth({ run, tab, shown }: { run: ViewRun | null; tab?: OutputTa
       <p className={shown === undefined ? lookType.heading : `${lookType.meta} text-text-light`}>Worth checking first</p>
       {split.shown.map(({ line: l, i }) => <WorthLine key={l.id} l={l} i={i} tab={tab} />)}
       {split.more.length === 0 ? null : (
-        <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-worth-more">
+        <PanelSection lane variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-worth-more">
           {split.more.map(({ line: l, i }) => <WorthLine key={l.id} l={l} i={i} tab={tab} />)}
         </PanelSection>
       )}
@@ -322,7 +318,6 @@ export function Compared({ run }: { run: ViewRun | null }) {
 }
 
 /** A section box of the Analysis tab (the previous PoC's cards): the panel surface, a full opacity border, never a single side. */
-const BOX = 'space-y-2 rounded-lg border border-panel-border bg-panel p-3'
 
 /**
  * The coach's newest next step (`chat[].answer.next`, newest), as the previous PoC's "Suggested next step" card (paul-funding-09): core's
@@ -331,13 +326,12 @@ const BOX = 'space-y-2 rounded-lg border border-panel-border bg-panel p-3'
 function SuggestedNext({ chat }: { chat: readonly ViewTurn[] | null }) {
   const n = newestNextOf(chat)
   return n === null ? null : (
-    <section className={BOX} data-testid="view-run-next-step" aria-label="Suggested next step">
-      <p className={`${lookType.meta} text-text-light`}>Suggested next step</p>
+    <PanelSection lane frame data-testid="view-run-next-step" aria-label="Suggested next step" heading="Suggested next step">
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1"><span className={`${lookType.heading}`} data-view={`chat.${n.k}.answer.next.label`}>{n.next.label}</span> <Words parts={n.next.text} at={`chat.${n.k}.answer.next.text`} first={n.first} /></p>
         <MoveTap turn={n.turn.id} next={n.next} arrow />
       </div>
-    </section>
+    </PanelSection>
   )
 }
 
@@ -348,8 +342,7 @@ function SuggestedNext({ chat }: { chat: readonly ViewTurn[] | null }) {
 export function Tipping({ run }: { run: ViewRun | null }) {
   const t = tippingOf(run)
   return t === null ? null : (
-    <section className={BOX} data-testid="view-run-tipping" aria-label={t.heading}>
-      <p className={lookType.heading} data-view="run.tipping_heading">{t.heading}</p>
+    <PanelSection lane frame data-testid="view-run-tipping" aria-label={t.heading} heading={t.heading ? <span data-view="run.tipping_heading">{t.heading}</span> : null}>
       {t.lines.map(({ line: l, i }) => (
         <p key={l.id} data-view-fact={l.id}>
           {l.olumi == null ? null : <><GlyphMark mark={l.olumi} /> </>}
@@ -357,17 +350,16 @@ export function Tipping({ run }: { run: ViewRun | null }) {
         </p>
       ))}
       {t.silent.map((s) => <p key={s.aim} data-view-silent={s.aim}>{s.line}</p>)}
-    </section>
+    </PanelSection>
   )
 }
 
 /** D5 and D8 on the Analysis tab, as D6 is drawn: core's sentence verbatim under core's heading, its hover as the title. */
 function FactCard({ testid, view, t }: { testid: string; view: string; t: { heading: string; lines: { line: { id: string; line: string; hover: string }; i: number }[] } | null }) {
   return t === null ? null : (
-    <section className={BOX} data-testid={testid} aria-label={t.heading}>
-      <p className={lookType.heading} data-view={`${view}_heading`}>{t.heading}</p>
+    <PanelSection lane frame data-testid={testid} aria-label={t.heading} heading={t.heading ? <span data-view={`${view}_heading`}>{t.heading}</span> : null}>
       {t.lines.map(({ line: l, i }) => <Hover as="p" key={l.id} words={l.hover} data-view-fact={l.id}><span data-view={`${view}.${i}.line`}>{l.line}</span></Hover>)}
-    </section>
+    </PanelSection>
   )
 }
 export const Failure = ({ run }: { run: ViewRun | null }) => <FactCard testid="view-run-failure" view="run.failure" t={failureOf(run)} />
@@ -390,9 +382,9 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
   // (DL #87); then "Behind this result"; then the notes behind a closed disclosure. Each option's driver stays under its own option
   // (contract.spec: "drawn under that option"), with what its two chances are said once above the options.
   return (
-    <div className={`${lookType.body} space-y-3`} data-testid="view-chances">
+    <div className={`${lookType.body} space-y-4`} data-testid="view-chances">
       <WhatIfShown model={model} />
-      <section className={BOX} data-testid="view-run-headline" aria-label="Each option's chance">
+      <PanelSection lane frame data-testid="view-run-headline" aria-label="Each option's chance">
         {run?.lead == null ? null : <p className={lookType.body} data-view="run.lead">{run.lead}</p>}
         {earlier === null ? null : <Hover as="p" words={earlier.title} className={`${lookType.meta} text-text-light`} data-view="run.earlier">{earlier.text}</Hover>}
         {!headline ? null : (
@@ -404,25 +396,24 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
         <SharedBlockers run={run} />
         <Sensitivity model={model} />
         {/* Each chance's definition is core's row hover (its title), never body text (Paul's look check, R5 defect 2). */}
-        <div className="space-y-3">{optionCards(model).map((card) => <OptionLines key={card.id} card={card} model={model} />)}</div>
+        <div className="space-y-2">{optionCards(model).map((card) => <OptionLines key={card.id} card={card} model={model} />)}</div>
         {run?.most_likely == null ? null : <MostLikely model={model} ml={run.most_likely} />}
         {run === null || run.waits_on === null || headline ? null : (
           <div data-testid="view-run-waits-on"><span data-view="run.waits_on.label">{run.waits_on.label}</span>{' '}<WaitsOnItems w={run.waits_on} unknown={false} /></div>
         )}
-      </section>
+      </PanelSection>
       <SuggestedNext chat={chat} />
       <Tipping run={run} />
       <Failure run={run} />
       <Rests run={run} />
       {worth === 0 ? null : (
-        <section className={BOX} data-testid="view-run-behind" aria-label="Behind this result">
-          <p className={lookType.heading}>Behind this result</p>
+        <PanelSection lane frame data-testid="view-run-behind" aria-label="Behind this result" heading="Behind this result">
           <Worth run={run} shown={BEHIND_SHOWN} />
-        </section>
+        </PanelSection>
       )}
       <SharpenCard model={model} />
       {run === null || run.notes.length === 0 ? null : (
-        <PanelSection variant="quiet" fold="closed" heading="About these numbers" data-testid="view-run-notes">
+        <PanelSection lane variant="quiet" fold="closed" heading="About these numbers" data-testid="view-run-notes">
           {run.notes.map((n, i) => <Hover as="p" key={i} words={n.title} className={lookType.meta} data-view={`run.notes.${run.notes.indexOf(n)}.text`}>{n.text}</Hover>)}
         </PanelSection>
       )}
@@ -447,19 +438,18 @@ function SharpenCard({ model }: { model: ViewModel }) {
         <span className={`${lookType.heading}`} data-view={`sharpen.${i}.emphasis`}>{row.emphasis}</span>
       </p>
       <Hover words={row.rationale} role="img" aria-label={row.rationale} data-view-hover={`sharpen.${i}.rationale`} data-testid={`view-run-sharpen-why-${row.id}`}
-        className={`${lookType.meta} shrink-0 cursor-help text-text-light`}><InfoIcon /></Hover>
+        className={`${lookType.meta} shrink-0 cursor-help text-text-light`}><OkIcon id="info-more" size={14} decorative inherit /></Hover>
     </div>
   )
   return (
-    <section className={BOX} data-testid="view-run-sharpen" aria-label="Sharpen your thinking">
-      <p className={lookType.heading}>Sharpen your thinking</p>
+    <PanelSection lane frame data-testid="view-run-sharpen" aria-label="Sharpen your thinking" heading="Sharpen your thinking">
       {split.shown.map(line)}
       {split.more.length === 0 ? null : (
-        <PanelSection variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-sharpen-more">
+        <PanelSection lane variant="quiet" fold="closed" heading={`+${split.more.length} more`} data-testid="view-run-sharpen-more">
           {split.more.map(line)}
         </PanelSection>
       )}
-    </section>
+    </PanelSection>
   )
 }
 

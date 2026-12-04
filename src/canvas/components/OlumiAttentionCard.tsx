@@ -39,6 +39,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isOlumiCoreLane } from '../../olumiCore/lane'
+import { HoverButton } from '../../olumiView/look/Hover'
+import { TOOLBAR_FOCUS } from '../../olumiView/look/toolbar'
+import { PANEL_FRAME } from '../../olumiView/ds/panel/PanelSection'
 import { useEscapeLayer } from '../../olumiView/v12/edit/escapeLayers'
 import { VIEW_NOTE_SLOT, VIEW_NOTE_TURN } from '../../olumiView/note'
 import { useStore } from '@xyflow/react'
@@ -52,7 +55,8 @@ import { useCurrentGoalWaitsOn } from '../../components/results/analysisNew/View
 import { goalTargetLine } from '../domain/goalTargetLine'
 import type { GoalTargetSource } from '../domain/goalTarget'
 import { useViewStore } from '../../olumiView/store'
-import { useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
+import { returnDetailsFocus, useLaneInspector } from '../../olumiView/v12/edit/inspectorStore'
+import { focusDockedOlumi } from '../conversation/dockedOlumiFocus'
 import { AttentionNoteBody, ATTENTION_CARD_COPY, OLUMI_ATTENTION_CARD_TESTID } from './AttentionNoteBody'
 
 export { ATTENTION_CARD_COPY, OLUMI_ATTENTION_CARD_TESTID, isQuestion } from './AttentionNoteBody'
@@ -251,6 +255,22 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   // The icon never sits under the top bar or the lens bar (DL 4 Nov): the lowest bottom of those over its column, in its frame, measured
   // after each render (an equal value bails out).
   const iconRef = useRef<HTMLButtonElement>(null)
+  const dockedNoteRef = useRef<HTMLDivElement>(null)
+  const focusOpenedNote = useRef<string | null>(null)
+  const returnToMarker = useRef(false)
+  const [drawnNow, setDrawnNow] = useState<{ key: string; cards: Box[]; controls: Box[] }>({ key: '', cards: [], controls: [] })
+  useLayoutEffect(() => {
+    if (returnToMarker.current && iconRef.current !== null) {
+      returnToMarker.current = false
+      iconRef.current.focus({ preventScroll: true })
+    }
+    if (focusOpenedNote.current !== null && focusOpenedNote.current === attention?.turnId && cardHeight > 0 && drawnNow.key !== '') {
+      const liveNote = inPanelNow.current ? dockedNoteRef.current : cardRef.current
+      const close = liveNote?.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')
+      close?.focus({ preventScroll: true })
+      if (close !== undefined && document.activeElement === close) focusOpenedNote.current = null
+    }
+  })
   const iconLeft = useRef(0)
   const [iconFloor, setIconFloor] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- after every render; an equal floor bails out
@@ -264,7 +284,6 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
     }
     if (floor !== iconFloor) setIconFloor(floor)
   })
-  const [drawnNow, setDrawnNow] = useState<{ key: string; cards: Box[]; controls: Box[] }>({ key: '', cards: [], controls: [] })
   useEffect(() => {
     // Folded (or not yet measured): what was measured for an earlier note, or another board, is dropped, so an opened note is shown only
     // once the cards are measured for it (option a2, 6 Nov: opened on the real hiring board after the capacity one, it was placed against
@@ -281,7 +300,8 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   })
 
   /*
-   * ⭐ ESCAPE RELEASES THE HOLD, AND IT IS DELIBERATELY ABOVE THE EARLY RETURN.
+   * Escape folds a marker-opened note. Otherwise it releases the hold, even
+   * when the hold has no visible note.
    *
    * Attention dims the whole model around its target, but the DIM is derived
    * from `olumiAttention` alone while this card renders only when there is a
@@ -295,9 +315,33 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
    * attention is held, note or no note. Escape is also simply the key a user
    * reaches for first when the screen dims.
    */
-  // A `held` note owns its own dismissal; Escape releases the assistant's slot only.
   const isHeld = held === undefined && attention != null
-  useEscapeLayer(lane && isHeld, clearOlumiAttention, attention)
+  const dismissNote = () => {
+    focusOpenedNote.current = null
+    setOpenedKey(null)
+    const anchorId = attention?.nodeIds[0]
+    const active = document.activeElement
+    dismiss()
+    if (anchorId !== undefined) {
+      returnDetailsFocus({ kind: 'details', target: { kind: 'card', id: anchorId }, n: 0 })
+    } else if (linkId !== null) {
+      Array.from(document.querySelectorAll<SVGElement>('.react-flow__edge[data-id]'))
+        .find((el) => el.dataset.id === linkId)?.focus({ preventScroll: true })
+    }
+    const atTarget = active instanceof HTMLElement && active.matches('.react-flow__node[data-id]') && active.dataset.id === anchorId
+      || active instanceof SVGElement && active.matches('.react-flow__edge[data-id]') && active.dataset.id === linkId
+    if (!atTarget && document.activeElement === active && useLaneInspector.getState().current === null) focusDockedOlumi()
+  }
+  const escapeNote = () => {
+    if (openedKey !== null && openedKey === attention?.turnId) {
+      focusOpenedNote.current = null
+      returnToMarker.current = true
+      setOpenedKey(null)
+      return
+    }
+    dismissNote()
+  }
+  useEscapeLayer(lane && (isHeld || (attention != null && onDismiss !== undefined)), escapeNote, attention)
   useEffect(() => {
     if (lane || !isHeld) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -343,15 +387,18 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
     const right = anchorBox.x + anchorBox.w - ICON / 2
     iconLeft.current = right + ICON <= roomRight ? right : Math.max(0, anchorBox.x - ICON / 2)
     return (
-      <button ref={iconRef} type="button" data-testid={`${OLUMI_ATTENTION_CARD_TESTID}-icon`} data-anchor-id={anchorId} title={label} aria-label={label}
+      <HoverButton ref={iconRef} type="button" data-testid={`${OLUMI_ATTENTION_CARD_TESTID}-icon`} data-anchor-id={anchorId} words={label} aria-label={label}
         onClick={(e) => {
           if (opensNote) useLaneInspector.getState().show({ kind: 'details', target: { kind: 'card', id: anchorId }, section: 'note', opener: e.currentTarget })
-          else setOpenedKey(attention.turnId ?? null)
+          else {
+            focusOpenedNote.current = attention.turnId ?? null
+            setOpenedKey(attention.turnId ?? null)
+          }
         }}
-        className="pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-full border border-panel-border bg-panel shadow-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-info"
+        className={`pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-full border border-panel-border bg-panel shadow-panel ${TOOLBAR_FOCUS}`}
         style={{ position: 'absolute', left: iconLeft.current, top: Math.max(anchorBox.y - ICON / 2, iconFloor), zIndex: 95 }}>
         <OlumiMark size={14} aria-hidden="true" />
-      </button>
+      </HoverButton>
     )
   }
   // The cards as drawn (their real rects, in this note's frame); the store's sizes only where the DOM has none (tests).
@@ -381,10 +428,10 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
     <AttentionNoteBody attention={attention} anchorId={anchorId} nodes={nodes} savedModel={savedModel}
       lane={lane} link={link !== undefined} live={live} viewer={viewer} waitsOn={goalWaits ? waitsOn : undefined} goalTarget={goalTarget}
       answer={answer} setAnswer={setAnswer} whyOpen={whyOpenFor === whyKey}
-      setWhyOpen={(open) => setWhyOpenFor(open ? whyKey : null)} dismiss={dismiss} onPress={onPress} />
+      setWhyOpen={(open) => setWhyOpenFor(open ? whyKey : null)} dismiss={lane ? dismissNote : dismiss} onPress={onPress} />
   )
   const content = body(true)
-  const shellClass = lane ? 'ok-float flex flex-col [&>*]:mt-0' : 'rounded-lg border border-panel-border bg-panel shadow-panel p-3'
+  const shellClass = lane ? `${PANEL_FRAME} flex flex-col [&>*]:mt-0` : 'rounded-lg border border-panel-border bg-panel shadow-panel p-3'
   const shell = (props: Record<string, unknown>, inside: JSX.Element, surfaceClass = shellClass) => (
     <div
       {...props}
@@ -408,5 +455,5 @@ export function OlumiAttentionCard({ held, onDismiss, onPress }: {
   const onCanvas = shell({ ref: cardRef, ...(inPanel ? { 'data-note-measure': '', 'aria-hidden': true, inert: '' } : { 'data-testid': OLUMI_ATTENTION_CARD_TESTID }),
     style: { position: 'absolute', left, top, width: CARD_WIDTH, zIndex: 95, ...(unseen ? { visibility: 'hidden', pointerEvents: 'none' } : {}) } }, inPanel ? body(false) : content)
   if (!inPanel || slot === null) return onCanvas
-  return <>{onCanvas}{createPortal(shell({ 'data-testid': OLUMI_ATTENTION_CARD_TESTID, 'data-in-panel': true }, content, ''), slot)}</>
+  return <>{onCanvas}{createPortal(shell({ ref: dockedNoteRef, 'data-testid': OLUMI_ATTENTION_CARD_TESTID, 'data-in-panel': true }, content, ''), slot)}</>
 }

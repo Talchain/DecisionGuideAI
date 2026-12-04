@@ -998,7 +998,7 @@ export function Proposal({ p, busy, evidence, inRow = false, open = true, onOpen
       {closed || !tickable || without.length === 0 ? null : (
         <div className="text-text-light" data-testid="view-proposal-leave-off">
           <p className="m-0">{WILL_LEAVE_OFF}</p>
-          <ul className="m-0 grid list-none gap-0.5 p-0 pl-3">
+          <ul className="m-0 grid list-none gap-1 p-0 pl-3">
             {without.flatMap((w) => w.concerns.map((id) => <li key={`${w.id}>${id}`} data-leave-off={`${w.id}>${id}`}>{nameOf(records.get(w.id)!)} · {LEAVE_OFF_SEP} {nameOf(records.get(id)!)}</li>))}
           </ul>
         </div>
@@ -1568,19 +1568,24 @@ export const FIGURE_FIRST = FIGURE_FIRST_ID
  * Open the blind entry (`GET …/figure-first`, a read that writes nothing), keeping core's headings from the View (the show answer has none).
  * Opened again when the View moves on while it is open (ViewChat), keeping what was typed. A refused read says core's words in the panel.
  */
-export async function openFigureFirst(): Promise<boolean> {
+let figureRead = 0
+let figureDismissal = 0
+
+export async function openFigureFirst(opener?: HTMLElement): Promise<boolean> {
   const { sid, uuid, view } = useViewStore.getState()
   if (sid === null || view === null) return false
+  const request = ++figureRead
   const keep = useFigureFirst.getState().uuid === uuid ? {} : { typed: '', text: '' }
-  useFigureFirst.setState({ ...keep, uuid, reading: true, said: null, shown: null, headings: figureFirstOf(view)?.headings ?? null })
+  useFigureFirst.setState({ ...keep, ...(opener === undefined ? {} : { opener }), uuid, reading: true, said: null, shown: null, headings: figureFirstOf(view)?.headings ?? null })
   try {
     const entry = await writes.figureFirstEntry(sid)
     if (entry === null || typeof entry !== 'object' || typeof entry.quantity !== 'string' || typeof entry.version !== 'number' || typeof entry.heading !== 'string'
       || typeof entry.question !== 'string' || typeof entry.ask !== 'string' || typeof entry.note !== 'string' || typeof entry.show !== 'string') throw new TeamApiError(0, VIEW_SHAPE_CHANGED)
-    if (useViewStore.getState().uuid !== uuid) return false
+    if (figureRead !== request || useViewStore.getState().uuid !== uuid) return false
     useFigureFirst.setState({ entry, signature: view.signature, reading: false })
     return true
   } catch (e) {
+    if (figureRead !== request || useViewStore.getState().uuid !== uuid) return false
     useFigureFirst.setState({ entry: null, signature: null, reading: false, said: e instanceof TeamApiError ? e.message : READ_FAILED })
     return false
   }
@@ -1596,8 +1601,10 @@ const toPanel = (said: string | null): void => useFigureFirst.setState({ said })
 export async function giveFigureFirst(): Promise<boolean> {
   const { sid } = useViewStore.getState(), { entry, typed, text } = useFigureFirst.getState()
   if (sid === null || entry === null) return false
-  const sent = await act(() => writes.figureFirstGive(sid, entry.quantity, entry.version, text, typed), false, toPanel)
-  if (sent) useFigureFirst.setState({ entry: null, signature: null, typed: '', text: '' })
+  const dismissal = figureDismissal
+  const isHere = () => figureDismissal === dismissal && useViewStore.getState().sid === sid
+  const sent = await act(() => writes.figureFirstGive(sid, entry.quantity, entry.version, text, typed), false, (said) => { if (isHere()) toPanel(said) })
+  if (sent && isHere()) useFigureFirst.setState({ entry: null, signature: null, typed: '', text: '' })
   return sent
 }
 
@@ -1605,17 +1612,25 @@ export async function giveFigureFirst(): Promise<boolean> {
 export async function showOlumiFigure(): Promise<boolean> {
   const { sid } = useViewStore.getState(), { entry, headings } = useFigureFirst.getState()
   if (sid === null || entry === null) return false
+  const dismissal = figureDismissal
+  const isHere = () => figureDismissal === dismissal && useViewStore.getState().sid === sid
   let got = null as FigureFirstShown | null
   const sent = await act(async () => {
     const r = await writes.figureFirstShow(sid, entry.quantity, entry.version)
     if (r === null || typeof r !== 'object' || typeof r.olumi?.text !== 'string' || typeof r.olumi.title !== 'string' || typeof r.olumi.basis !== 'string') throw new TeamApiError(0, VIEW_SHAPE_CHANGED)
     got = r
-  }, false, toPanel)
-  if (sent && got !== null) useFigureFirst.setState({ entry: null, signature: null, shown: { ...got, headings }, typed: '', text: '' })
+  }, false, (said) => { if (isHere()) toPanel(said) })
+  if (sent && got !== null && isHere()) useFigureFirst.setState({ entry: null, signature: null, shown: { ...got, headings }, typed: '', text: '' })
   return sent
 }
 
-const closeFigureFirst = () => useFigureFirst.setState({ ...FIGURE_FIRST_CLOSED })
+const closeFigureFirst = (restoreFocus = false) => {
+  const { opener } = useFigureFirst.getState()
+  figureRead++
+  if (restoreFocus) figureDismissal++
+  useFigureFirst.setState({ ...FIGURE_FIRST_CLOSED, ...(restoreFocus ? { shown: null, opener: undefined } : {}) })
+  if (restoreFocus) (opener?.isConnected ? opener : document.querySelector<HTMLElement>('#view-chat-text'))?.focus({ preventScroll: true })
+}
 
 /** Bring a panel of the Olumi tab into view once drawn (a press is seen to be answered). */
 const bringIntoView = (from: Element | null, testid: string) =>
@@ -1957,9 +1972,10 @@ function VersionReview({ review }: { review: NonNullable<ReturnType<typeof versi
 
 /** The presses the menu and the next step share: one action system. A question is asked as one answered turn that may propose a change, held for approval (askMethod); "Let us give
  *  our figure first" opens its blind entry; the reply or the entry is brought into view once drawn. */
-export function runMethod(id: string): void {
+export function runMethod(id: string, opener?: HTMLElement): void {
   const from = document.querySelector('[data-testid="view-chat"]')
-  if (id === FIGURE_FIRST) void openFigureFirst().then(() => bringIntoView(from, 'view-figure-first-entry'))
+  const active = document.activeElement
+  if (id === FIGURE_FIRST) void openFigureFirst(opener ?? (active instanceof HTMLElement && active !== document.body ? active : undefined)).then(() => bringIntoView(from, 'view-figure-first-entry'))
   else void askMethod(id).then((sent) => { if (sent) bringIntoView(from, 'view-chat-latest') })
 }
 
@@ -2186,6 +2202,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
     if (ff?.offer == null) closeFigureFirst()
     else void openFigureFirst()
   }, [signature]) // eslint-disable-line react-hooks/exhaustive-deps
+  const closeFigureSheet = () => closeFigureFirst(true)
+  useEscapeLayer(isOlumiCoreLane() && checkVisible && ffMine && (ffOpen || ffShown), closeFigureSheet)
   const give = () => void giveFigureFirst().then((sent) => { if (sent) bringIntoView(tab.current, 'view-figure-first-given') })
   const show = () => void showOlumiFigure().then((sent) => { if (sent) bringIntoView(tab.current, 'view-figure-first-shown') })
   // P2 (system spec): the panel pins only a proposal Olumi holds. The reply's own next step is drawn once, at that reply's end.
@@ -2243,8 +2261,8 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
       {/* Person-opened forms dock above the quiet row; none belongs to the conversation. */}
       <div className="ok-form-foot" data-testid="view-chat-form">
         <CommitFormFoot />
-        {ffMine && ffOpen ? <FigureFirstEntryPanel held={held} onGive={give} onShow={show} onClose={closeFigureFirst} /> : null}
-        {ffMine && ffShown ? <FigureFirstShownPanel onClose={() => useFigureFirst.setState({ shown: null })} /> : null}
+        {ffMine && ffOpen ? <FigureFirstEntryPanel held={held} onGive={give} onShow={show} onClose={closeFigureSheet} /> : null}
+        {ffMine && ffShown ? <FigureFirstShownPanel onClose={closeFigureSheet} /> : null}
         {ff?.given == null ? null : <FigureFirstSideBySide given={ff.given} headings={ff.headings} />}
       </div>
       {/* CatchUp only opens the history panel, with no inline open area. Use the permitted foot-row fallback
@@ -2419,7 +2437,7 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
         {waitingBrief !== null ? null : <div className="flex items-center gap-1 px-2 pb-1.5" data-testid="view-composer-footer">
           {held ? null : <span className="flex items-center" data-testid="view-composer-attach">{attach.trigger}</span>}
           {!methods ? null : (
-            <span role="group" aria-label="Ways to test the model" className="flex items-center gap-0.5" data-testid="view-composer-methods">
+            <span role="group" aria-label="Ways to test the model" className="flex items-center gap-1" data-testid="view-composer-methods">
               {/* The four methods are the registry's method icons, neutral (Paul, 17 Nov: icons carry no hue); the method's own label is the hover. */}
               {V10_METHODS.map(({ key, label }) => (
                 <OkIconButton tone="ghost" key={key} id={METHOD_ICON[key]} words={label} pressed={armed === key} disabled={busy} testid={`view-composer-method-${key}`}

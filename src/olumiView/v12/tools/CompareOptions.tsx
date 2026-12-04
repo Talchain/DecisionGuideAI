@@ -1,8 +1,10 @@
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { lookType } from '../../../styles/typography'
 import { chipTextChrome } from '../../../styles/controls'
 import { useEffect, useId, useRef } from 'react'
 import type { ViewCard, ViewModel, ViewRow } from '../../client'
 import { PanelEmpty, PanelPicker, PanelSection, PanelTable } from '../../ds/panel'
+import { PANEL_SECTION_STACK } from '../../ds/panel/PanelSection'
 import { optionCards } from '../../layout'
 import { GlyphMark, Hover } from '../../look/Hover'
 import { colourClass, OkIcon } from '../../look/icons'
@@ -68,7 +70,7 @@ function AimDetails({ model, entries, headingId }: { model: ViewModel; entries: 
   if (details.length === 0) return null
 
   return (
-    <PanelSection fold="closed" heading={COMPARE_OPTIONS_CHROME.more} toggle={{ 'aria-describedby': headingId }}>
+    <PanelSection lane={isOlumiCoreLane()} fold="closed" heading={COMPARE_OPTIONS_CHROME.more} toggle={{ 'aria-describedby': headingId }}>
       <div className={`${lookType.meta} grid gap-2 py-1 text-text-light`}>
         {details.map(({ card, letter, explanation, outcome, tail, figure }) => (
           <div key={card.id} className="flex min-w-0 items-baseline">
@@ -137,7 +139,7 @@ function AimGroup({ model, aimId, entries }: {
   })
 
   return (
-    <PanelSection heading={<span id={headingId}>{aim}</span>}>
+    <PanelSection lane={isOlumiCoreLane()} heading={<span id={headingId}>{aim}</span>}>
       <PanelTable caption={aim} columns={COLUMNS} rows={rows} />
       <AimDetails model={model} entries={entries} headingId={headingId} />
     </PanelSection>
@@ -188,9 +190,13 @@ function OptionComparison({ model, options, a, b, setPair }: {
     for (const aimId of rows.keys()) aims.add(aimId)
   }
 
-  return (
-    <section ref={tool} aria-label={COMPARE_OPTIONS_CHROME.title} className="grid min-w-0 gap-5"
-      data-form="TT-compare" data-testid={RING} data-paired="false">
+  const lane = isOlumiCoreLane()
+  const aimGroups = [...aims].map((aimId) => (
+    <AimGroup key={aimId} model={model} aimId={aimId}
+      entries={optionRows.map(({ card, letter, rows }) => ({ card, letter, row: rows.get(aimId) }))} />
+  ))
+  const contents = (
+    <>
       <PanelPicker kind="multi" label={COMPARE_OPTIONS_CHROME.picker}
         items={optionRows.map(({ card, letter }) => ({
           key: card.id,
@@ -202,12 +208,15 @@ function OptionComparison({ model, options, a, b, setPair }: {
           if (bId === undefined || id === bId) return
           setPair(id === aId ? [bId, aId] : [aId, id])
         }} />
-      {[...aims].map((aimId) => (
-        <AimGroup key={aimId} model={model} aimId={aimId}
-          entries={optionRows.map(({ card, letter, rows }) => ({ card, letter, row: rows.get(aimId) }))} />
-      ))}
+      {lane && aimGroups.length > 0 ? <div className={PANEL_SECTION_STACK}>{aimGroups}</div> : aimGroups}
       <AskAbout target={subjectId} />
-    </section>
+    </>
+  )
+  const attrs = { 'aria-label': COMPARE_OPTIONS_CHROME.title, 'data-form': 'TT-compare', 'data-testid': RING, 'data-paired': 'false' }
+  return lane ? (
+    <PanelSection lane sectionRef={tool} {...attrs}>{contents}</PanelSection>
+  ) : (
+    <section ref={tool} className="grid min-w-0 gap-5" {...attrs}>{contents}</section>
   )
 }
 

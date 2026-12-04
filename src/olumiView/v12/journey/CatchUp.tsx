@@ -8,6 +8,7 @@
  * Imports only `journey.ts` (types and pure code) and the versions panel store, so mounting it in the chat adds nothing to the first load.
  */
 import { useMemo } from 'react'
+import { PanelSection } from '../../ds/panel'
 import { lookType } from '../../../styles/typography'
 import { openVersionsPanel } from '../../../canvas/versions/versionsPanelStore'
 import { useViewStore } from '../../store'
@@ -35,9 +36,11 @@ export function CatchUp(): JSX.Element | null {
   if (c === null || (c.moved === 0 && c.open === 0)) return null
   const parts = [c.moved > 0 ? CATCH_UP_WORDS.moved(c.moved) : null, c.open > 0 ? CATCH_UP_WORDS.open(c.open) : null].filter((x): x is string => x !== null)
   return (
-    <button type="button" onClick={openVersionsPanel} data-testid="journey-catch-up"
-      className={`${lookType.meta} block w-full min-w-0 shrink-0 rounded-sm px-3 pt-3 text-left text-text-light hover:bg-panel-hover hover:text-text-header focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
-      <span className="text-text-header">{CATCH_UP_WORDS.label}</span> · {parts.join(' · ')}
-    </button>
+    <PanelSection lane inset>
+      <button type="button" onClick={openVersionsPanel} data-testid="journey-catch-up"
+        className={`${lookType.meta} block w-full min-w-0 shrink-0 rounded-sm text-left text-text-light hover:bg-panel-hover hover:text-text-header focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}>
+        <span className="text-text-header">{CATCH_UP_WORDS.label}</span> · {parts.join(' · ')}
+      </button>
+    </PanelSection>
   )
 }
