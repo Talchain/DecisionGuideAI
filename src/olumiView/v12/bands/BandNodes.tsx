@@ -37,7 +37,7 @@ export function IdeaCard({ data }: NodeProps) {
       style={{ '--band-card-width': `${width}px`, '--band-card-min-height': `${IDEA_H}px` } as CSSProperties}>
       {idea.olumis ? <span data-idea-mark="olumi" aria-label="Olumi's idea" role="img" className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full bg-panel border border-panel-border"><OkIcon id="olumi-mark" size={14} decorative /></span> : null}
       {/* The kept words as the conversation draws the reply they came from (DL, pair v3: the card showed `**` and "## " raw), at the board's type size. */}
-      <div className="space-y-1 break-words" data-testid="view-idea-text"><ReplyBlocks text={idea.text} /></div>
+      <div className="space-y-1 break-words" data-testid="view-idea-text"><ReplyBlocks text={idea.text} onCard /></div>
     </Hover>
   )
 }
