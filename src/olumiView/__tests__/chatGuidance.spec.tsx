@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { setTeamFetch, UNCERTAIN_WRITE } from '../../olumiCore/team/api'
+import { startFreshScenario } from '../../olumiCore/accounts/MyScenariosPage'
+import { useMe } from '../../olumiCore/me'
 import { coreScenarioIdOf } from '../../olumiCore/team/sid'
 import { useGuidanceStore } from '../../canvas/stores/guidanceStore'
 import { canReceiveAsk } from '../../canvas/ui/inspector-v2/askSemantic'
@@ -15,7 +17,7 @@ import { bindAskTarget, clearAskTargetBinding } from '../../canvas/ui/inspector-
 import { useCanvasStore } from '../../canvas/store'
 import type { View } from '../client'
 import { useViewStore } from '../store'
-import { STILL_ANSWERING, ViewChat, ViewComposer, useAnswersAsks, useViewChat } from '../ViewChat'
+import { pendingBrief, STILL_ANSWERING, ViewChat, ViewComposer, useAnswersAsks, useViewChat } from '../ViewChat'
 import { followAddress } from '../routeBinding'
 
 const view: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden/pricing.view.json'), 'utf8'))
@@ -31,12 +33,15 @@ const said = (c: HTMLElement) => c.querySelector('[data-testid="view-chat-said"]
 
 beforeEach(() => {
   posts = []
+  useViewChat.setState(useViewChat.getInitialState(), true)
+  sessionStorage.clear()
   try { localStorage.clear() } catch { /* none */ }
   useViewStore.setState({ uuid: UUID, sid: SID, view, error: null, status: 'ready', stale: false })
   useCanvasStore.setState({ selection: { nodeIds: new Set(), edgeIds: new Set(), anchorPosition: null } })
 })
 afterEach(() => {
   window.location.hash = ''
+  useMe.setState(useMe.getInitialState(), true)
   setTeamFetch(null)
   useViewStore.setState({ uuid: null, sid: null, view: null, error: null, status: 'none' })
   useViewChat.setState({ text: '', ops: new Map(), busy: false, said: null, held: null })
@@ -285,15 +290,24 @@ describe('a brief answered with JSON null may have been saved (00055/00056 ledge
 describe('an op id belongs to one scenario and one kind of write (00054 #5)', () => {
   it('the same brief sent from another new scenario after a lost answer is a new write', async () => {
     const A = '1b4e28ba-2fa1-41d2-883f-0016d3cca427', B = '2c5f39cb-3ab2-42e3-994f-1127e4ddb538'
+    useMe.setState({ me: { id: '7', name: 'Paul' } })
     useViewStore.setState({ uuid: A, sid: null, view: null, error: null, status: 'none' })
     answer(() => { throw new TypeError('network') })
     const { container } = render(<><ViewChat /><ViewComposer /></>)
     act(() => { useViewChat.setState({ text: 'Should we raise the price?' }) })
     await act(async () => { [...container.querySelectorAll('button')].find((b) => b.textContent === 'Send')!.click() })
     await waitFor(() => expect(said(container)).toBe(UNCERTAIN_WRITE))
-    act(() => { useViewStore.setState({ uuid: B, sid: null }) })
+    act(() => {
+      startFreshScenario()
+      useViewStore.setState({ uuid: B, sid: null })
+    })
+    const box = container.querySelector<HTMLTextAreaElement>('#view-chat-text')!
+    expect(box.value).toBe('')
+    fireEvent.change(box, { target: { value: 'Should we raise the price?' } })
     await act(async () => { [...container.querySelectorAll('button')].find((b) => b.textContent === 'Send')!.click() })
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[1]!.body['op']).not.toBe(posts[0]!.body['op'])
+    expect(pendingBrief('7', A)?.op).toBe(posts[0]!.body['op'])
+    expect(pendingBrief('7', B)?.op).toBe(posts[1]!.body['op'])
   })
 })

@@ -23,7 +23,16 @@ function Open({ s }: { s: MyScenario }): JSX.Element {
  * canvas with a model in memory; it returns early on an empty one, so the remembered id and autosave are cleared here too.
  */
 export function startFreshScenario(): void {
-  useViewChat.setState(({ briefSend, text }) => ({ briefSend: null, text: briefSend?.text === text ? '' : text }))
+  useViewChat.setState(({ briefSend, text }) => ({
+    briefSend: null,
+    text: briefSend?.text === text ? '' : text,
+    said: null,
+    asked: undefined,
+    pressBack: null,
+    wordsBrief: null,
+    prefilled: null,
+    armed: null,
+  }))
   useCanvasStore.getState().resetCanvas()
   clearCurrentScenarioId()
   clearAutosave()

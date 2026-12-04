@@ -13,8 +13,9 @@ import { goToOutcome } from '../../../olumiCore/team/outcomeNav'
  */
 /** The commitment an option's mark and its details speak of: the one without an outcome yet, else the latest; its words as the mark says them. Null where there is none. */
 export function useCommitted(card: string): { readonly id: number; readonly lines: readonly string[] } | null {
-  const mine = useViewStore((s) => s.view?.collab?.commitments ?? []).filter((k) => k.option?.id === card)
-  if (mine.length === 0) return null
+  const commitments = useViewStore((s) => s.view?.collab?.commitments)
+  const mine = commitments?.filter((k) => k.option?.id === card)
+  if (mine === undefined || mine.length === 0) return null
   const open = mine.find((k) => k.outcomes.length === 0) ?? mine[mine.length - 1]
   return { id: open.id, lines: [`Committed${open.at ? ` · ${open.at}` : ''}`, open.action].filter((t) => t !== '') }
 }

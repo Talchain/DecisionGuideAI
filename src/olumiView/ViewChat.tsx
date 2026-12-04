@@ -1052,7 +1052,7 @@ export interface ViewChatState {
    */
   readonly ops: ReadonlyMap<string, string>
   readonly busy: boolean
-  readonly briefSend: { op: string; text: string; phase: 'sending' | 'accepted'; to: string | null } | null
+  readonly briefSend: { op: string; text: string; phase: 'sending' | 'accepted' | 'uncertain'; to: string | null } | null
   /** Core's words for the last write that did not go through, or SAVED_NOT_SHOWN. */
   readonly said: string | null
   /** W2: counts this viewer's own accepted sends (a message or a menu question); never another member's activity. Absent in an older store state: 0. */
@@ -1108,6 +1108,7 @@ async function act(f: () => Promise<unknown>, changesModel = false, sink: (said:
   sink(null)
   try {
     await f()
+    if (!here()) return true
     const views = useViewStore.getState()
     const shown = await (changesModel ? views.modelChanged() : views.refresh())
     if (!shown && here()) sink(SAVED_NOT_SHOWN)
@@ -1138,7 +1139,7 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
   try {
     // AI jobs (core API v1.26): core accepts the brief at once (202) and drafts it in the server. Until it names the scenario, the brief and its
     // op stay in this tab for this person, so an answer lost on the way is recovered after a reload by the same op (pendingBrief), never redrafted.
-    keepPending(brief, op, words)
+    keepPending(uuid, brief, op, words)
     useViewChat.setState({ briefSend: { op, text: brief, phase: 'sending', to: null } })
     const made = words ? await createInWords(brief, op) : await writes.create(brief, op)
     // An answer that names no scenario (unreadable, or JSON null) may still have been saved: uncertain, never "nothing saved" (00054 #4).
@@ -1147,7 +1148,7 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
     // receipt is dropped and before any read, so a close or reload in between still finds the brief to send, by that same op.
     const mop = firstMessageOp(op)
     if (words) keepPendingTurn(made.scenario, brief, mop)
-    dropPending(op)
+    dropPending(uuid, op)
     const derived = derivedUuidOf(made.scenario)
     if (derived === null) throw new TeamApiError(502, 'Olumi made the scenario but named it in a way this page cannot open. Reload the page.')
     // An answer moves nothing after a page change (including A → B → A) or a fresh start that cleared the send at the same address.
@@ -1156,6 +1157,7 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
       return
     }
     useCanvasStore.setState(scenarioIdWrite(useCanvasStore.getState().currentScenarioId, derived))
+    const arrived = pageMoves
     setCurrentScenarioId(derived)
     try { window.history.replaceState(window.history.state, '', `/#/scenario/${derived}`) } catch { /* the address bar keeps its old address */ }
     // The accepted brief now has its own display. Release those words from the editable draft before the thread draws them.
@@ -1164,15 +1166,16 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
       ...(state.text === brief ? { text: '', wordsBrief: null, pressBack: null } : {}),
     }))
     await useViewStore.getState().use(derived)
+    if (pageMoves !== arrived || useViewStore.getState().uuid !== derived) return
     if (words) {
       // The brief is sent ONCE as the first message, under its op saved above (as any message's), so a reload or a lost acceptance asks core
       // again by that op. If it does not go through, the words go back in this scenario's box with that op and core's
       // own words, so one press sends the same message again; the person never types it again.
       const person = askPerson()
-      try { await writes.message(made.scenario, brief, mop); dropPendingTurn(mop) } catch (e) {
+      try { await writes.message(made.scenario, brief, mop); dropPendingTurn(made.scenario, mop) } catch (e) {
         const said = e instanceof TeamApiError ? e.message : 'That did not go through. Nothing was saved.'
         const here = useViewStore.getState()
-        if (here.uuid === derived) useViewChat.setState({
+        if (pageMoves === arrived && here.uuid === derived) useViewChat.setState({
           text: brief, said, ops: new Map(useViewChat.getState().ops).set(opKey(derived, 'message', brief), mop),
           asked: { about: null, sid: made.scenario, uuid: derived, person, version: here.view?.version?.id ?? null, tried: { text: brief, about: null, press: null } },
         })
@@ -1181,9 +1184,16 @@ async function startScenario(brief: string, op: string, uuid: string | null, wor
     }
     // The central brief box goes away when a draft starts. Take this writer to the ordinary follow-up composer, wherever they keep Olumi.
     const opened = useViewStore.getState()
-    if (opened.uuid === derived && useCanvasStore.getState().currentScenarioId === derived && (words || opened.view?.draft?.status === 'drafting')) revealOlumiSurface()
+    if (pageMoves !== arrived || opened.uuid !== derived) return
+    if (words || opened.view?.draft?.status === 'drafting') revealOlumiSurface()
+    // The create changed the address, so its follow-up read belongs to the new scenario.
+    if (words || opened.status === 'error') await opened.refresh()
   } catch (e) {
-    clearBriefSend(op)
+    const pending = useViewChat.getState().briefSend
+    if (pending?.op === op && pending.phase === 'sending' && e instanceof TeamApiError && e.uncertain
+      && pageMoves === left && useViewStore.getState().uuid === uuid) {
+      useViewChat.setState({ briefSend: { ...pending, phase: 'uncertain' } })
+    } else clearBriefSend(op)
     throw e
   }
 }
@@ -1203,26 +1213,36 @@ export const isDrafting = (view: View | null): boolean => view?.draft?.status ==
 /** A turn on the scenario on screen is being answered in core (core API v1.28: the View's `turn`); Send waits until it has answered. */
 export const isAnswering = (view: View | null): boolean => view?.turn?.status === 'answering'
 
-/** A message sent whose acceptance has not come back yet: kept in this tab per person, as a brief is, so a reload asks core again by the SAME op. */
-const PENDING_TURN = (person: string) => `olumi-pending-turn:${person}`
+/** This tab's sessionStorage keeps a pending message per person and scenario so a reload can ask Core again with the same op. */
+const PENDING_TURN = (person: string, sid?: string) => `olumi-pending-turn:${person}${sid === undefined ? '' : `:${sid}`}`
 function keepPendingTurn(sid: string, text: string, op: string, about: string | null = null, press: PressKind | null = null): void {
   const me = pendingPerson()
   if (me === null) return
-  try { sessionStorage.setItem(PENDING_TURN(me), JSON.stringify(about === null ? { sid, text, op } : press === null ? { sid, text, op, about } : { sid, text, op, about, press })) } catch { /* no storage: the op lives only in this page */ }
+  try { sessionStorage.setItem(PENDING_TURN(me, sid), JSON.stringify(about === null ? { sid, text, op } : press === null ? { sid, text, op, about } : { sid, text, op, about, press })) } catch { /* no storage: the op lives only in this page */ }
 }
-function dropPendingTurn(op: string): void {
+function dropPendingTurn(sid: string, op: string): void {
   const me = pendingPerson()
   if (me === null) return
-  try { if (pendingTurn(me)?.op === op) sessionStorage.removeItem(PENDING_TURN(me)) } catch { /* nothing kept */ }
-}
-/** This person's message still waiting for core's acceptance in this tab, if any: its scenario, words and op. */
-export function pendingTurn(person: string): { sid: string; text: string; op: string; about: string | null; press?: PressKind } | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(PENDING_TURN(person)) ?? 'null') as { sid?: unknown; text?: unknown; op?: unknown; about?: unknown; press?: unknown } | null
+    for (const key of [PENDING_TURN(me, sid), PENDING_TURN(me)]) {
+      const stored = readPendingTurn(key)
+      if (stored?.sid === sid && stored.op === op) sessionStorage.removeItem(key)
+    }
+  } catch { /* nothing kept */ }
+}
+function readPendingTurn(key: string): { sid: string; text: string; op: string; about: string | null; press?: PressKind } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(key) ?? 'null') as { sid?: unknown; text?: unknown; op?: unknown; about?: unknown; press?: unknown } | null
     // `about` (the card the message was about) is optional: a record kept before it existed restores as a plain message, as it was sent.
     return v !== null && typeof v.sid === 'string' && /^s_[0-9a-f]+$/.test(v.sid) && typeof v.text === 'string' && v.text.trim() !== '' && typeof v.op === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v.op)
       ? { sid: v.sid, text: v.text, op: v.op, about: typeof v.about === 'string' && v.about !== '' ? v.about : null, ...(v.press === 'explain' || v.press === 'ask_about' ? { press: v.press } : {}) } : null
   } catch { return null }
+}
+/** Recover only this person's message for this scenario, including a legacy record without scenario scope in its key. */
+export function pendingTurn(person: string, sid = useViewStore.getState().sid): ReturnType<typeof readPendingTurn> {
+  if (sid === null) return null
+  const pending = readPendingTurn(PENDING_TURN(person, sid)) ?? readPendingTurn(PENDING_TURN(person))
+  return pending?.sid === sid ? pending : null
 }
 /**
  * After a reload, a message whose acceptance never came back is put back in the box with the op it was sent with, so Send asks core again
@@ -1233,8 +1253,8 @@ export function pendingTurn(person: string): { sid: string; text: string; op: st
 export function restorePendingTurn(): boolean {
   const me = pendingPerson(), { uuid, sid, view } = useViewStore.getState()
   if (me === null || sid === null || view === null) return false
-  const p = pendingTurn(me)
-  if (p === null || p.sid !== sid) return false
+  const p = pendingTurn(me, sid)
+  if (p === null) return false
   if (useViewChat.getState().text !== '' || useViewChat.getState().busy) return false
   // A message about a card comes back about that card (Codex 008, 18 Nov): the composer restores its subject and Send uses the same card and op.
   const about = p.about !== null && view.model?.cards.some((c) => c.id === p.about) ? p.about : null
@@ -1275,8 +1295,8 @@ export function sayAgain(): Promise<boolean> {
   return write('turn-again', `${sid}:${t.job}`, (op) => writes.message(sid, said, op, about, about === null || p === null ? null : p.kind)).then((sent) => { if (sent) ownSendAccepted(); return sent })
 }
 
-/** A brief sent whose answer has not named its scenario yet: kept in this tab (sessionStorage) under the person's id, never another's. */
-const PENDING = (person: string) => `olumi-pending-brief:${person}`
+/** This tab's sessionStorage keeps a pending brief per person and page so a reload can ask Core again with the same op. */
+const PENDING = (person: string, uuid?: string | null) => `olumi-pending-brief:${person}${uuid === undefined ? '' : `:${uuid ?? '-'}`}`
 const pendingPerson = (): string | null => useMe.getState().me?.id ?? null
 const askPerson = (): string | null => pendingPerson() ?? getPagePerson()
 
@@ -1301,22 +1321,29 @@ useViewStore.subscribe((now, before) => {
   if (asked?.about != null && asked.tried === undefined && askIdentityMatches(asked, now)
     && (now.at !== before.at || now.view?.version?.id !== before.view?.version?.id)) useViewChat.setState({ asked: { ...asked, about: null } })
 })
-function keepPending(brief: string, op: string, words = false): void {
+function keepPending(uuid: string | null, brief: string, op: string, words = false): void {
   const me = pendingPerson()
   if (me === null) return
-  try { sessionStorage.setItem(PENDING(me), JSON.stringify({ brief, op, ...(words ? { words: true } : {}) })) } catch { /* no storage: the op lives only in this page */ }
+  try { sessionStorage.setItem(PENDING(me, uuid), JSON.stringify({ brief, op, ...(words ? { words: true } : {}) })) } catch { /* no storage: the op lives only in this page */ }
 }
-function dropPending(op: string): void {
+function dropPending(uuid: string | null, op: string): void {
   const me = pendingPerson()
   if (me === null) return
-  try { if (pendingBrief(me)?.op === op) sessionStorage.removeItem(PENDING(me)) } catch { /* nothing kept */ }
-}
-/** This person's brief still waiting for core's answer in this tab, if any: its words and the op it was sent with. */
-export function pendingBrief(person: string): { brief: string; op: string; words?: true } | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(PENDING(person)) ?? 'null') as { brief?: unknown; op?: unknown; words?: unknown } | null
+    for (const key of [PENDING(me, uuid), PENDING(me)]) {
+      if (readPendingBrief(key)?.op === op) sessionStorage.removeItem(key)
+    }
+  } catch { /* nothing kept */ }
+}
+function readPendingBrief(key: string): { brief: string; op: string; words?: true } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(key) ?? 'null') as { brief?: unknown; op?: unknown; words?: unknown } | null
     return v !== null && typeof v.brief === 'string' && v.brief.trim() !== '' && typeof v.op === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v.op) ? { brief: v.brief, op: v.op, ...(v.words === true ? { words: true as const } : {}) } : null
   } catch { return null }
+}
+/** Recover only this person's brief, falling back to their legacy record without page scope. */
+export function pendingBrief(person: string, uuid = useViewStore.getState().uuid): ReturnType<typeof readPendingBrief> {
+  return readPendingBrief(PENDING(person, uuid)) ?? readPendingBrief(PENDING(person))
 }
 /**
  * After a reload, a brief whose answer never arrived is put back in the box with the op it was sent with, so Send asks core again by that op:
@@ -1326,10 +1353,15 @@ export function pendingBrief(person: string): { brief: string; op: string; words
 export function restorePendingBrief(): boolean {
   const me = pendingPerson(), { uuid, sid, view } = useViewStore.getState()
   if (me === null || sid !== null || !takesBrief(sid, view) || useViewChat.getState().text !== '' || useViewChat.getState().busy) return false
-  const p = pendingBrief(me)
+  const p = pendingBrief(me, uuid)
   if (p === null) return false
   // A brief sent to start in words keeps that choice and its op (Codex root 03:42:17Z): the same words sent again replay that start.
-  useViewChat.setState({ text: p.brief, wordsBrief: p.words === true ? p.brief : null, ops: new Map(useViewChat.getState().ops).set(opKey(uuid, p.words === true ? 'brief-words' : 'brief', p.brief), p.op) })
+  useViewChat.setState({
+    text: p.brief,
+    briefSend: { op: p.op, text: p.brief, phase: 'uncertain', to: null },
+    wordsBrief: p.words === true ? p.brief : null,
+    ops: new Map(useViewChat.getState().ops).set(opKey(uuid, p.words === true ? 'brief-words' : 'brief', p.brief), p.op),
+  })
   return true
 }
 
@@ -1420,9 +1452,9 @@ function say(text: string, words = false, about: string | null = selectedRecord(
   return !retryMessage && takesBrief(sid, view) ? write(words ? 'brief-words' : 'brief', text, (op) => startScenario(text, op, uuid, words))
     // The card the composer shows as "About: <card>" goes with the words, by id (core candidate 8); the same words about another card are another write.
     // A press's kind (typed fields 13b) goes only with its card; the same words pressed differently are another write.
-    : ((about, kind) => write(messageKind(about, kind), text, async (op) => { keepPendingTurn(sid!, text, op, about, kind); const r = await writes.message(sid!, text, op, about, kind); dropPendingTurn(op); return r }))(about, about === null ? null : press)
+    : ((about, kind) => write(messageKind(about, kind), text, async (op) => { keepPendingTurn(sid!, text, op, about, kind); const r = await writes.message(sid!, text, op, about, kind); dropPendingTurn(sid!, op); return r }))(about, about === null ? null : press)
       // A new message starts a new exchange: the last save's receipt and comparison stand down (they followed the thread's newest line).
-      .then((sent) => { if (sent) { useModelNotice.setState({ notice: null }); ownSendAccepted() } return sent })
+      .then((sent) => { if (sent && useViewStore.getState().uuid === uuid) { useModelNotice.setState({ notice: null }); ownSendAccepted() } return sent })
 }
 
 /**
@@ -1436,13 +1468,14 @@ export function resendOf(held: ViewChatState['held'], text: string, here: string
 }
 
 async function send(pressedWords = false): Promise<void> {
-  const { text, held, wordsBrief, pressBack, asked, ops } = useViewChat.getState()
+  const { text, held, wordsBrief, pressBack, asked, ops, busy } = useViewChat.getState()
+  if (busy) return
   if (text.trim() === '') return
   const now = useViewStore.getState()
   const { uuid, sid, view } = now
   const { again, drop } = resendOf(held, text, uuid)
   if (again !== null) {
-    if (await challenge(again.kind, again.record, again.text, again) && useViewChat.getState().text === text) {
+    if (await challenge(again.kind, again.record, again.text, again) && useViewStore.getState().uuid === uuid && useViewChat.getState().text === text) {
       useViewChat.setState({ text: '', wordsBrief: null, pressBack: null })
     }
     return
@@ -1484,9 +1517,13 @@ export async function challenge(kind: string, record: string, text: string, at =
   const { sid, uuid } = at
   if (sid === null) return false
   const sent = await write(`challenge:${kind}:${record}`, text, (op) => writes.challenge(sid, kind, record, op), false, uuid)
-  if (sent) ownSendAccepted()
-  useViewChat.setState({ held: sent ? null : { text, kind, record, sid, uuid } })
-  return sent
+  if (!sent) {
+    useViewChat.setState({ held: { text, kind, record, sid, uuid } })
+    return false
+  }
+  if (useViewStore.getState().uuid === uuid) ownSendAccepted()
+  if (useViewChat.getState().held?.uuid === uuid) useViewChat.setState({ held: null })
+  return true
 }
 
 /**
@@ -2374,10 +2411,10 @@ function ViewComposerBody({ analysisAction }: { analysisAction?: AIInputBarProps
   }, [sendingBrief])
   // A brief whose answer was lost before a reload is back in the box, with its op (restorePendingBrief); nothing is sent until Send.
   const me = useMe((m) => m.me)
-  useEffect(() => { if (me !== null && sid === null) restorePendingBrief() }, [me, sid])
+  useEffect(() => { if (me !== null && sid === null && !busy) restorePendingBrief() }, [me, sid, page, busy])
   // A message whose acceptance was lost before a reload is back in the box with its op (restorePendingTurn), once the View is read.
   const known = view !== null
-  useEffect(() => { if (me !== null && sid !== null && known) restorePendingTurn() }, [me, sid, known])
+  useEffect(() => { if (me !== null && sid !== null && known && !busy) restorePendingTurn() }, [me, sid, known, busy])
   // A scenario waiting for its brief puts the person in the brief box (canvas A S6 D6), once no write holds it disabled (00065).
   useEffect(() => { if (brief && !busy) box.current?.focus() }, [brief, busy])
   // The dock's focus channel reaches this composer (review 00065 ledger).

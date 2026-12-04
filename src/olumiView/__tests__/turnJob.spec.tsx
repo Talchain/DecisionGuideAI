@@ -15,6 +15,7 @@ import { setPagePerson, setTeamFetch, UNCERTAIN_WRITE } from '../../olumiCore/te
 import { useMe } from '../../olumiCore/me'
 import type { View } from '../client'
 import { useViewStore } from '../store'
+import { followAddress } from '../routeBinding'
 import { DRAFT_POLL_MS, POLL_MS, useViewPoll } from '../poll'
 import { askAbout, TurnInFlight, ViewConversation, retriedAt, turnAlreadyShown, ViewComposer, isAnswering, pendingTurn, useViewChat, ABOUT_GONE, ASK_UNRESOLVED, PAST_HELD } from '../ViewChat'
 import { ViewModelTab } from '../ViewModelTab'
@@ -438,6 +439,35 @@ describe('a turn answered in core', () => {
     await tick(0)
     expect(posts[2]!.body).toEqual({ text: 'About a gone card', op: 'op-gone-0001', about: 'no_such_card' })
   })
+  it('recovers a lost acceptance after sending the same words in another scenario', async () => {
+    const uuidB = '00000000-0000-4000-8000-00000000000b', sidB = 's_00000000000b'
+    const message = 'Could demand fall?'
+    const send = async () => { await act(async () => { fireEvent.click(screen.getByTestId('view-composer-send')) }) }
+    served = viewWith(null)
+    on(served)
+    render(<ViewComposer />)
+    post = () => { throw new TypeError('network down') }
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: message } })
+    await send()
+    const first = posts[0]!
+
+    served = { ...viewWith(null), id: sidB }
+    await act(async () => { followAddress(uuidB) })
+    expect(useViewChat.getState().text).toBe('')
+    post = () => new Response('{}', { status: 202 })
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: message } })
+    await send()
+    expect(posts[1]?.url).toBe(`/api/scenarios/${sidB}/messages`)
+    expect(posts[1]?.body['op']).not.toBe(first.body['op'])
+
+    served = viewWith(null)
+    await act(async () => { followAddress(UUID) })
+    expect(useViewChat.getState().text).toBe(message)
+    expect(posts).toHaveLength(2)
+    await send()
+    expect(posts[2]).toEqual(first)
+  })
+
   it('UT5 an acceptance lost on the way: after a reload the message is back in the box with the SAME op, sent only on Send, even when the View shows the same words', async () => {
     post = () => { throw new TypeError('network down') }
     on(viewWith(null))
