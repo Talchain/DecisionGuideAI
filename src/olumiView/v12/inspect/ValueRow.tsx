@@ -39,8 +39,8 @@ function CardValueOpener({ card, face, children }: { card: ViewCard; face: strin
   const { base } = useModelEdit()
   if (base === null || card.figure?.edit == null) return <>{children}</>
 
-  return <button type="button" data-card-action="" data-testid={`face-value-${face}`}
-    className={`nodrag nopan ${lookType.cardFigure} cursor-pointer text-left text-text-header no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header`}
+  return <button type="button" data-testid={`face-value-${face}`}
+    className={`nodrag nopan ${lookType.cardFigure} cursor-pointer text-left text-inherit focus-visible:outline focus-visible:outline-2 focus-visible:outline-text-header`}
     onClick={(e) => {
       e.stopPropagation()
       if (editGateNow().ok) useLaneInspector.getState().openFigure({ kind: 'card', id: card.id }, 'value', { opener: e.currentTarget })

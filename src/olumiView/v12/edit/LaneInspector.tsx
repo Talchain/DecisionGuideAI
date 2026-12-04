@@ -377,7 +377,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
 
   if (line !== null && link !== null && model !== null) return (
     <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
-      heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title">Link details</h2>}
+      heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title" data-view={`links.${line.i}.title`}>{link.title}</h2>}
       actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
       <LinkCausalDetails view={past ? null : view} model={model} link={link} index={line.i} shared={shared}>
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />

@@ -27,8 +27,8 @@ function Detail({ label, at, children, testid }: { label: string; at?: string; c
   </>
 }
 
-function wordsOf(lines: readonly { text?: string | null; at: string }[]) {
-  const seen = new Set<string>()
+function wordsOf(heading: string, lines: readonly { text?: string | null; at: string }[]) {
+  const seen = new Set([heading])
   return lines.flatMap(({ text, at }) => {
     if (!text?.trim() || seen.has(text)) return []
     seen.add(text)
@@ -53,17 +53,15 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
   const strength = size?.text || (causal?.strength == null ? null : strengthWords[causal.strength.state])
   const from = linkEndHeading(model, link.from)
   const to = linkEndHeading(model, link.to)
-  const narrative = wordsOf([
-    { text: causal?.text || link.title, at: `${at}.${causal?.text ? 'causal.text' : 'title'}` },
+  const narrative = wordsOf(link.title, [
+    { text: causal?.text, at: `${at}.causal.text` },
     { text: effect?.text, at: `${at}.effect.text` },
     { text: effect?.title, at: `${at}.effect.title` },
-    { text: size?.title === strength ? null : size?.title, at: `${at}.size.title` },
+    { text: shared || size?.title === strength ? null : size?.title, at: `${at}.size.title` },
   ])
-  const source = wordsOf([
+  const source = shared ? [] : wordsOf(link.title, [
     { text: causal?.author?.text, at: `${at}.causal.author.text` },
     { text: causal?.author?.title, at: `${at}.causal.author.title` },
-    // Earlier producers only give the link rationale in its title. Preserve it on inspection.
-    { text: !causal?.author?.title && causal?.text && link.title !== causal.text ? link.title : null, at: `${at}.title` },
   ])
   const mark = view?.gated ? null : lineMarkAt(view, index, link.holds)
   // Evidence concerns name whole records. An entry on the surrounding record cannot be assigned to one part.
@@ -85,7 +83,7 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
         </Detail>}
         {causal?.disputed === true && direction !== 'disputed' && <Detail label="Review" at={`${at}.causal.disputed`}>Disputed</Detail>}
         {look.confidence !== null && <Detail label="Confidence" at={`${at}.confidence`}>{confidenceWords[look.confidence]}</Detail>}
-        {strength !== null && <Detail label="Strength" at={`${at}.${size?.text ? 'size.text' : 'causal.strength.state'}`} testid="lane-inspector-strength">{strength}</Detail>}
+        {!shared && strength !== null && <Detail label="Strength" at={`${at}.${size?.text ? 'size.text' : 'causal.strength.state'}`} testid="lane-inspector-strength">{strength}</Detail>}
       </dl>
       {narrative.map(({ text, at: path }) => <p key={path} className="m-0 whitespace-pre-wrap break-words text-text-body" data-view={path}>{text}</p>)}
       {shared

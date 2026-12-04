@@ -484,7 +484,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
     )
     if (card.figure !== null && lead === card.figure.text) return (
       <Hover as="div" focusable={false} data-core-lead={id} data-ok-face="figure" words={hover}>
-        <div className={`ok-fig ${!isOlumiCoreLane() && (estimate || olumi) ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>
+        <div className={`ok-fig ${estimate || olumi ? 'ok-fig-olumi' : ''}`} data-core-lead-clamp={id}>
           {isOlumiCoreLane() && (card.values?.length ?? 0) <= 1 ? <CardValueRow card={card} face={id}>{lead}</CardValueRow> : lead}
           {estimate && !olumi && card.olumi != null ? <span data-view={`${id}.olumi`} /> : null}{trail}
         </div>

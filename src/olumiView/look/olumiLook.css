@@ -169,7 +169,7 @@ body:has([data-testid='lane-inspector'][data-state='pinned'][data-kind='card']) 
 .olumi-look .ok-next-card { overflow-wrap: break-word; }
 /* A factor's figure: Olumi's estimate is underlined dotted in Olumi's blue, and that underline means nothing else; the person's is solid. */
 .olumi-look .ok-fig { font-size: calc(var(--type-card-figure-size) * var(--o-s, 1)); line-height: calc(var(--type-card-figure-line) * var(--o-s, 1)); font-weight: var(--type-card-figure-weight); color: var(--text-header); font-variant-numeric: tabular-nums; }
-.olumi-look .ok-fig-olumi { color: var(--info); text-decoration: underline dotted var(--info); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.olumi-look .ok-fig-olumi, .olumi-look .ok-fig-olumi > button { color: var(--info); text-decoration: underline dotted var(--info); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .olumi-look .ok-target { font-size: calc(var(--type-card-figure-size) * var(--o-s, 1)); line-height: calc(var(--type-card-figure-line) * var(--o-s, 1)); font-weight: var(--type-card-figure-weight); color: var(--text-header); }
 /* A worked-out value that waits, or each option's value: a quiet status line, never the card's figure. */
 .olumi-look .ok-status { color: var(--text-light); }
