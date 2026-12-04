@@ -160,10 +160,11 @@ describe('1. one deliberate choice at the fresh composer; Send stays the default
     const c = show(null, null)
     type(c, BRIEF)
     await press(q(c, 'view-composer-talk-first'))
-    await waitFor(() => expect(sessionStorage.getItem('olumi-pending-turn:7')).not.toBeNull())
+    // Pending sends are kept per person and scenario.
+    await waitFor(() => expect(sessionStorage.getItem(`olumi-pending-turn:7:${MADE}`)).not.toBeNull())
     const op = posts[0]!.body['op'] as string
-    expect(JSON.parse(sessionStorage.getItem('olumi-pending-turn:7')!)).toEqual({ sid: MADE, text: BRIEF, op: `${op}-m` })
-    expect(sessionStorage.getItem('olumi-pending-brief:7')).toBeNull()
+    expect(JSON.parse(sessionStorage.getItem(`olumi-pending-turn:7:${MADE}`)!)).toEqual({ sid: MADE, text: BRIEF, op: `${op}-m` })
+    expect(Object.keys(sessionStorage).filter((k) => k.startsWith('olumi-pending-brief:7'))).toEqual([])
     expect(posts.map((p) => p.url)).toEqual(['/api/scenarios']) // nothing else sent while the read waits
   })
 
