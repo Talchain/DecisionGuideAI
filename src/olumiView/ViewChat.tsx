@@ -2235,7 +2235,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it
                 lands, below), so the person sees it where they are reading. */}
             <ModelNoticeLine />
-            <OlumiAsksBlock key={view?.id ?? ''} scope={view?.id ?? ''} held={held}
+            <OlumiAsksBlock key={`asks:${view?.id ?? ''}`} scope={view?.id ?? ''} held={held}
               visible={checkVisible} {...askHandlersOf(editBase)} />
           </div>
         </div>
