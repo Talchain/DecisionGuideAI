@@ -1436,7 +1436,8 @@ export function resendOf(held: ViewChatState['held'], text: string, here: string
 }
 
 async function send(pressedWords = false): Promise<void> {
-  const { text, held, wordsBrief, pressBack, asked, ops } = useViewChat.getState()
+  const { busy, text, held, wordsBrief, pressBack, asked, ops } = useViewChat.getState()
+  if (busy) return
   if (text.trim() === '') return
   const now = useViewStore.getState()
   const { uuid, sid, view } = now
