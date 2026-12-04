@@ -72,34 +72,36 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const disabled = held || sending
   const showFigure = q.id !== null && hasFigure && (q.edit?.route !== 'size' || canOpenSize)
   return (
-    <section ref={block} tabIndex={-1} className={`${typography.viewPanelBody} relative space-y-2 rounded-md border border-info/30 bg-panel p-3`}
+    <section ref={block} tabIndex={-1} className={`${typography.viewPanelBody} relative rounded-md border border-panel-border bg-panel p-3`}
       data-testid="view-model-question" aria-label="Olumi asks" aria-busy={sending} onFocus={(e) => {
         const panel = e.currentTarget.closest('[data-testid="view-chat-float"]')
         focusHome.current = (panel ?? document).querySelector<HTMLElement>('#view-chat-text')
       }}>
-      <h2 className={`${typography.viewPanelMeta} m-0 pr-8 font-medium text-info`}>Olumi asks</h2>
-      <p className="m-0 whitespace-pre-wrap text-text-header" data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
-      {showFigure && q.id !== null ? (
-        <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
-      ) : null}
-      {choices.length === 0 ? null : (
-        <div role="group" aria-label={q.text} className="flex flex-wrap items-center gap-2">
-          {choices.map(({ id, label }, index) => (
-            <button key={id} type="button" className={index === 0 && !canType ? PRIMARY : `${controls.chipText} border border-panel-border text-text-body`}
-              data-choice={id} disabled={disabled} onClick={() => void send(id)}>{label}</button>
-          ))}
-        </div>
-      )}
-      {!canType ? null : (
-        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
-          <textarea rows={2} value={typed} disabled={disabled} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
-            data-testid="view-question-answer" onChange={(e) => draft(e.target.value)}
-            className="min-w-0 flex-1 resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body focus-visible:ring-2 focus-visible:ring-text-header" />
-          <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : 'Answer'}</button>
-        </form>
-      )}
-      {notice === null ? null : <p role="alert">{notice}</p>}
-      <div className="absolute right-3 top-1.5 !mt-0">
+      <div className="space-y-2">
+        <h2 className={`${typography.viewPanelMeta} m-0 pr-8 font-medium text-text-header`}>Olumi asks</h2>
+        <p className="m-0 whitespace-pre-wrap text-text-header" data-testid="view-model-question-text" data-view={q.view} data-question-id={q.id ?? q.answers ?? undefined}>{q.text}</p>
+        {showFigure && q.id !== null ? (
+          <FigureEdit key={mine} id={q.id} edit={q.edit} label="Answer" place="view-question" solid inlineAnswer disabled={disabled} onAnswerSaved={restoreFocus} />
+        ) : null}
+        {choices.length === 0 ? null : (
+          <div role="group" aria-label={q.text} className="flex flex-wrap items-center gap-2">
+            {choices.map(({ id, label }, index) => (
+              <button key={id} type="button" className={index === 0 && !canType ? PRIMARY : `${controls.chipText} border border-panel-border text-text-body`}
+                data-choice={id} disabled={disabled} onClick={() => void send(id)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {!canType ? null : (
+          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
+            <textarea rows={2} value={typed} disabled={disabled} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
+              data-testid="view-question-answer" onChange={(e) => draft(e.target.value)}
+              className="min-w-0 flex-1 resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body focus-visible:ring-2 focus-visible:ring-text-header" />
+            <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : 'Answer'}</button>
+          </form>
+        )}
+        {notice === null ? null : <p role="alert">{notice}</p>}
+      </div>
+      <div className="absolute right-3 top-1.5">
         <OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}
           onClick={() => { removed.add(setKey); setRemovalRevision((n) => n + 1) }} />
       </div>

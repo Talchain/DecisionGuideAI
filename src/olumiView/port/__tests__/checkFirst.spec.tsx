@@ -172,7 +172,7 @@ it('counts only added cards as estimates', () => {
 })
 
 // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 149)
-it('mounts once inside the open review while held, then once in Check first', () => {
+it('mounts once inside the open review while held, then once in Check first', async () => {
   const view = fixture('core-38eebca9/european')
   const proposal = fixture('core-38eebca9/proposal').proposal
   expect(proposal).not.toBeNull()
@@ -195,7 +195,8 @@ it('mounts once inside the open review while held, then once in Check first', ()
 
   act(() => ready(view))
   expect(screen.queryByTestId('view-proposal-review')).toBeNull()
-  const asks = screen.getByTestId('view-chat-foot-check-first')
+  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; BRIEF-P2.md:8, “No question appears twice anywhere in the panel.”)
+  const asks = await screen.findByTestId('view-chat-foot-check-first')
   expect(asks).toHaveAccessibleName('Check first · 2')
   fireEvent.click(asks)
   const now = screen.getByTestId('check-first')
