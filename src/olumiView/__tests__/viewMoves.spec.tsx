@@ -204,10 +204,12 @@ describe('the View action takes the next step', () => {
       const step = surface.querySelectorAll('[data-action-step]')
       expect(step).toHaveLength(1)
       expect(step[0]!.querySelector('[data-view="action.text"]')?.textContent).toBe(action.text)
-      const press = within(surface).getByRole('button', { name: card.heading })
+      // By the step's own button (a name query over the whole chat thread is slow in jsdom); its name is the card's own heading.
+      const press = step[0]!.querySelector<HTMLButtonElement>('button')!
       expect(press.textContent).toBe(card.heading)
       fireEvent.click(press)
-      expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: card.id }, opener: press })
+      expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: card.id } })
+      expect((useLaneInspector.getState().current as { opener?: unknown }).opener === press, 'the press is the opener').toBe(true)
     }
 
     act(() => { useLaneInspector.getState().close(); useViewStore.setState({ view: served }) })
@@ -223,7 +225,7 @@ describe('the View action takes the next step', () => {
     const holds = { record: 'capacity_relation', part: 'capacity' }
     const other = { ...line, holds: { ...holds, part: 'other' }, title: 'Other capacity relationship' }
     const match = { ...line, holds }
-    const model = { ...served.model!, links: [other, match] }
+    const model = { ...served.model!, key: served.model!.key ?? [], links: [other, match] }
     const action = {
       kind: 'crux', at_version: served.version!.id, crux: holds.record,
       target: { from: line.from, to: line.to, holds }, text: 'Check how specialist capacity changes total capacity.',
@@ -243,6 +245,7 @@ describe('the View action takes the next step', () => {
     expect(press.tabIndex).toBe(0)
     press.focus()
     await userEvent.setup().keyboard('[Enter]')
-    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'link', id }, opener: press })
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'link', id } })
+    expect((useLaneInspector.getState().current as { opener?: unknown }).opener === press, 'the press is the opener').toBe(true)
   })
 })
