@@ -16,6 +16,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { call, getPagePerson, newOp, READ_FAILED, TeamApiError, UNCERTAIN_WRITE } from '../olumiCore/team/api'
 import { registerDockedOlumiFocus } from '../canvas/conversation/dockedOlumiFocus'
 import { writes, VIEW_SHAPE_CHANGED, type DraftAccepted, type FigureFirstShown, type View, type ViewTurn } from './client'
+import { isAnswering } from './answering'
 import { verdictOf } from './verdict'
 import { toReadOf } from './toRead'
 import { useViewStore } from './store'
@@ -1194,8 +1195,7 @@ function watchPageMoves(): void {
 
 /** The scenario on screen is drafting its first model in core (core API v1.26: the View's `draft`, the job's state in core's words). */
 export const isDrafting = (view: View | null): boolean => view?.draft?.status === 'drafting'
-/** A turn on the scenario on screen is being answered in core (core API v1.28: the View's `turn`); Send waits until it has answered. */
-export const isAnswering = (view: View | null): boolean => view?.turn?.status === 'answering'
+export { isAnswering } from './answering'
 
 /** This tab's sessionStorage keeps a pending message per person and scenario so a reload can ask Core again with the same op. */
 const PENDING_TURN = (person: string, sid?: string) => `olumi-pending-turn:${person}${sid === undefined ? '' : `:${sid}`}`

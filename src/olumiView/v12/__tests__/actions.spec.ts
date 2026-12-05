@@ -107,6 +107,8 @@ describe('the newest reply\'s move (the one predicate the chat tap and Journey s
 describe('Core’s action', () => {
   const view = session('goal-understand')
   const card = view.model!.cards[0]!
+  const last = view.chat.at(-1)!
+  const noReply = { ...last, id: last.id + 1, status: null, answer: null }
   const action = {
     kind: 'figure', at_version: view.version!.id, aim: 'capacity_goal', fact: card.id,
     target: { card: card.id }, text: 'Check the current weekly capacity.',
@@ -126,9 +128,26 @@ describe('Core’s action', () => {
     expect(actionOf({ ...view, action: { ...action, at_version: action.at_version - 1 } })).toBeNull()
   })
 
-  it('P1 returns null when the last turn is pending', () => {
-    const last = view.chat.at(-1)!
-    expect(actionOf({ ...view, action, chat: [...view.chat, { ...last, id: last.id + 1, answer: null }] })).toBeNull()
+  it.each(['failed', 'lost'] as const)('P1 draws the action when the last reply is %s', (status) => {
+    const chat = [...view.chat, { ...noReply, unanswered: { status, words: 'w' } }]
+    expect(actionOf({ ...view, action, chat })).toBe(action)
+  })
+
+  it('P1 draws the action when the last turn has no reply or unanswered status', () => {
+    expect(actionOf({ ...view, action, chat: [...view.chat, noReply] })).toBe(action)
+  })
+
+  it('P1 holds the action while a turn is in flight', () => {
+    const at = '2026-11-19T00:00:00Z'
+    const turn: NonNullable<View['turn']> = {
+      job: 31, status: 'answering', said: 'And then?', ask: 'message',
+      by: view.you, by_id: view.you_id, words: null, started: at, at,
+    }
+    expect(actionOf({ ...view, action, turn })).toBeNull()
+  })
+
+  it('P1 holds the action while a proposal is held', () => {
+    expect(actionOf({ ...view, action, proposal: golden('proposal').proposal })).toBeNull()
   })
 
   it('P1 returns the served action with no turns or an answered last turn', () => {

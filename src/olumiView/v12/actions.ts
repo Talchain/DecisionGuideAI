@@ -7,6 +7,7 @@
  * ViewChat.tsx draws these and runs the presses; nothing here imports it (so the menu and the card can both be built from it without a cycle).
  */
 import type { View, ViewTurn } from '../client'
+import { isAnswering } from '../answering'
 import { sessionOf, type SessionMethod } from '../layout'
 import { linkIdOf } from '../linkIds'
 import { sameLink } from '../linkMarkRules'
@@ -95,13 +96,14 @@ export const moveKey = (sid: string, turn: number, move: string) => `${sid}\u000
 type Action = NonNullable<View['action']>
 
 /**
- * Core's one next step on the graph (`view.action`, chosen by Core; P0.1): drawn on the graph, the Frame and the chat, each a press that opens the same Sheet.
- * None while a proposal waits (its approval is the one pinned step, nextStepFor), for another version, or while the last turn is pending.
+ * Core's one next step on the graph (`view.action`, chosen by Core): drawn on the graph, the Frame and the chat, each a press that opens the same Sheet.
+ * None for another version, while a proposal waits (its approval is the one pinned step, nextStepFor), or while a turn is in flight (`isAnswering`);
+ * a turn that ended without a reply (failed, lost, or never answered) is settled, so the action stays.
  */
 export function actionOf(view: View | null | undefined): Action | null {
   const action = view?.action ?? null
   if (action === null || typeof action !== 'object' || view?.version == null || action.at_version !== view.version.id) return null
-  return view.proposal !== null || view.chat.at(-1)?.answer === null ? null : action
+  return view.proposal !== null || isAnswering(view) ? null : action
 }
 
 /** The action as a surface may DRAW it (a press, a Keep, a kept-visible target): only while the shown model is current (shownModel, store.ts), the same

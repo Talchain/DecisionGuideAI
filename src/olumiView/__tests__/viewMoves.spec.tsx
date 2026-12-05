@@ -229,6 +229,35 @@ describe('the View action takes the next step', () => {
     expect(within(screen.getByTestId('frame-pass')).getByRole('button', { name: NEXT.label }).getAttribute('data-view')).toBe(`chat.${last}.answer.next.label`)
   })
 
+  it('keeps the action on all three surfaces after a failed reply and holds it while a turn is in flight', () => {
+    const { action, card, container, renderView } = mountFigureAction()
+    const lastTurn = served.chat.at(-1)!
+    const failed: View = {
+      ...served, action,
+      chat: [...served.chat, { ...lastTurn, id: lastTurn.id + 1, status: null, answer: null, unanswered: { status: 'failed', words: 'w' } }],
+    }
+    act(() => { useViewStore.setState({ view: failed }) })
+    renderView(failed)
+
+    const chat = screen.getByTestId('view-chat-scroll')
+    const frame = screen.getByTestId('frame-pass')
+    const foot = container.querySelector<HTMLElement>(`[data-simple-foot="${card.id}"]`)!
+    for (const surface of [chat, frame, foot]) {
+      const steps = surface.querySelectorAll('[data-action-step]')
+      expect(steps).toHaveLength(1)
+      expect(steps[0]!.querySelector('[data-view="action.text"]')?.textContent).toBe(action.text)
+    }
+
+    const at = '2026-11-04T01:07:00Z'
+    const answering: View = {
+      ...failed,
+      turn: { job: 31, status: 'answering', said: 'And then?', ask: 'message', by: failed.you, by_id: failed.you_id, words: null, started: at, at },
+    }
+    act(() => { useViewStore.setState({ view: answering }) })
+    renderView(answering)
+    expect(container.querySelector('[data-action-step], [data-view="action.text"]')).toBeNull()
+  })
+
   it.each([
     ['S1 hides the figure press and reply move while the View is stale', true],
     ['S3 restores the figure press on each surface when the same View is current', false],
