@@ -715,7 +715,11 @@ describe('Frame route cards', () => {
     expect(heading).toBeVisible()
     expect(heading).toHaveClass('line-clamp-2')
     expect(secondary).toBeVisible()
-    expect(secondary).toHaveClass('grow', 'basis-0', 'truncate')
+    // CHANGED BY DESIGN (DL 5 Dec, 1128x680 fault; DESIGN_SYSTEM "wrap words instead of truncating"; FrameRoutes.tsx headline span):
+    // Core's headline wraps in full beside the route name, never ellipsised.
+    expect(secondary).toHaveClass('grow', 'basis-0', 'whitespace-normal', 'break-words')
+    expect(secondary).not.toHaveClass('truncate')
+    expect(secondary.textContent).toBe(text)
     expect(drawn.querySelector('[data-olumi-mark]')).not.toBeNull()
     expect(drawn).not.toHaveTextContent(/rank|best|To check|Premise|People on the team|2 people|Training takes time/i)
     const empty = screen.getByTestId('frame-route-opt_b')
