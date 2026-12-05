@@ -2127,6 +2127,38 @@ export type View = {
       }>
     } | null
   }
+  action?: {
+    at_version: number
+    kind: "crux"
+    crux: string
+    target: {
+      card: string
+    } | {
+      from: string
+      to: string
+      holds: {
+        record: string
+        part: string | null
+      }
+    }
+    text: string
+  } | {
+    at_version: number
+    kind: "figure"
+    aim: string
+    fact: string
+    target: {
+      card: string
+    } | {
+      from: string
+      to: string
+      holds: {
+        record: string
+        part: string | null
+      }
+    }
+    text: string
+  } | null
   draft?: {
     status: "drafting" | "done" | "failed" | "lost" | "stopped"
     reason: string | null

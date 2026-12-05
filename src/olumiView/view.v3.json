@@ -11525,6 +11525,177 @@
    ],
    "additionalProperties": false
   },
+  "action": {
+   "anyOf": [
+    {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "at_version": {
+         "type": "number"
+        },
+        "kind": {
+         "type": "string",
+         "const": "crux"
+        },
+        "crux": {
+         "type": "string"
+        },
+        "target": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "card": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "card"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "from": {
+             "type": "string"
+            },
+            "to": {
+             "type": "string"
+            },
+            "holds": {
+             "type": "object",
+             "properties": {
+              "record": {
+               "type": "string"
+              },
+              "part": {
+               "type": [
+                "string",
+                "null"
+               ]
+              }
+             },
+             "required": [
+              "record",
+              "part"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "required": [
+            "from",
+            "to",
+            "holds"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "at_version",
+        "kind",
+        "crux",
+        "target",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "at_version": {
+         "type": "number"
+        },
+        "kind": {
+         "type": "string",
+         "const": "figure"
+        },
+        "aim": {
+         "type": "string"
+        },
+        "fact": {
+         "type": "string"
+        },
+        "target": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "card": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "card"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "from": {
+             "type": "string"
+            },
+            "to": {
+             "type": "string"
+            },
+            "holds": {
+             "type": "object",
+             "properties": {
+              "record": {
+               "type": "string"
+              },
+              "part": {
+               "type": [
+                "string",
+                "null"
+               ]
+              }
+             },
+             "required": [
+              "record",
+              "part"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "required": [
+            "from",
+            "to",
+            "holds"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "at_version",
+        "kind",
+        "aim",
+        "fact",
+        "target",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
   "draft": {
    "anyOf": [
     {
