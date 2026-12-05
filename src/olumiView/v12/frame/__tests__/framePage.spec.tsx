@@ -772,7 +772,8 @@ describe('Frame route cards', () => {
       ] },
     }))
     const cards = screen.getByTestId('frame-routes')
-    expect(screen.getAllByText(reason, { exact: true })).toEqual([cards.previousElementSibling])
+    // CHANGED BY DESIGN (Paul 4389 fix 3, UI): the View's exact sentence is a bound span inside the line above the routes, so a link clause can follow it outside the binding.
+    expect(screen.getAllByText(reason, { exact: true }).map((el) => el.parentElement)).toEqual([cards.previousElementSibling])
     expect(screen.queryByText('A blocker for another set of routes')).toBeNull()
     expect(within(cards).getAllByText('No chance yet', { exact: true }))
       .toEqual([within(screen.getByTestId('frame-route-opt_c')).getByText('No chance yet', { exact: true })])
