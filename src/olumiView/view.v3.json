@@ -11694,6 +11694,32 @@
         },
         "text": {
          "type": "string"
+        },
+        "aim_line": {
+         "type": "string"
+        },
+        "tipping": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "line": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "id",
+            "line"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "null"
+          }
+         ]
         }
        },
        "required": [
@@ -11702,7 +11728,9 @@
         "aim",
         "fact",
         "target",
-        "text"
+        "text",
+        "aim_line",
+        "tipping"
        ],
        "additionalProperties": false
       }

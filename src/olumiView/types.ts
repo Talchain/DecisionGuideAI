@@ -2162,6 +2162,11 @@ export type View = {
       }
     }
     text: string
+    aim_line: string
+    tipping: {
+      id: string
+      line: string
+    } | null
   } | null
   draft?: {
     status: "drafting" | "done" | "failed" | "lost" | "stopped"
