@@ -1239,18 +1239,12 @@ export type View = {
       text: string
       about: string | null
       role: "value" | "due" | "measure" | "route_time" | null
-      correct_duration?: true
       unit: "day" | "week" | "month" | "year" | null
       choices?: Array<{
         id: "c1" | "c2"
         label: string
-        value: number | null
-      }>
-      alternative?: {
-        id: "c3"
-        label: string
         value: number
-      }
+      }>
     }>
     trial_questions?: Array<{
       id: string
@@ -1869,6 +1863,9 @@ export type View = {
           }
           unit?: string | null
         }>
+        kind?: "chance" | "comparison"
+        comparison?: "most_likely" | "assumed" | "none_clearly" | "incomplete"
+        state?: "current" | "pending" | "historical"
       }>
       findings?: Array<string>
       first_answer?: {
@@ -1893,7 +1890,6 @@ export type View = {
           }
           basis: string
         }>
-        not_held?: string
         status?: string
       }
       actions?: Array<{
@@ -1930,11 +1926,6 @@ export type View = {
       status: "failed" | "lost"
       words: string | null
     }
-    withheld?: {
-      kind: "untraced_figure" | "unheld_source" | "unshown_lead" | "internal_name" | "shared_wording" | "choice_words" | "other"
-      limit: string
-      next: string | null
-    }
     degraded?: {
       text: string
       title: string
@@ -1952,19 +1943,6 @@ export type View = {
       by: string
       by_id: string
     }
-    not_held?: {
-      heading: string
-      shown: Array<{
-        text: string
-        writer: string | null
-      }>
-      more: number
-    }
-    check_first?: Array<{
-      id: string
-      record: string
-      tier: string
-    }>
     receipt?: {
       why: "stale" | "held_read_only" | "words"
       words: string
@@ -2218,7 +2196,6 @@ export type View = {
         }
         basis: string
       }>
-      not_held?: string
     }
     held?: true
     degraded?: {

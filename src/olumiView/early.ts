@@ -33,14 +33,14 @@ export const earlyBlocks = (text: string): { list: boolean; lines: string[] }[] 
 }
 
 /** One kept reply on a scenario that has no model (core `view.floor[i]`): who said what, and Olumi's plain answer. */
-export type FloorTurn = { job: number; at: string; by: string; by_id: string; said: string; text: string; /** Olumi's own typed prose blocks of this reply (words-start CONTRACT 4, `floor[].prose`): what can be kept; absent on legacy or untyped replies. */ prose?: string[]; /** A plain message whose reply failed or was lost (core `floor[].unanswered`, sx-team 08:51Z): core's status and its own sentence for that job, verbatim; `words` null where core has none. Such a row has no reply, no prose and no Keep. */ unanswered?: Unanswered; /** The reply's short lead (core `floor[].lead`, Paul 11:02Z): drawn first, the full text folded under it. */ lead?: ReplyLead; /** Core's `lead.not_held` where the lead itself is not drawn (K1): said once under the reply. */ lead_not_held?: string; /** Core's note that this reply ran on less than usual (`floor[].degraded`), verbatim; absent otherwise. */ degraded?: { text: string; title: string }; /** A message sent by a press on the canvas (typed fields 13b, `floor[].press` on an unanswered turn); absent otherwise. */ press?: TurnPress }
+export type FloorTurn = { job: number; at: string; by: string; by_id: string; said: string; text: string; /** Olumi's own typed prose blocks of this reply (words-start CONTRACT 4, `floor[].prose`): what can be kept; absent on legacy or untyped replies. */ prose?: string[]; /** A plain message whose reply failed or was lost (core `floor[].unanswered`, sx-team 08:51Z): core's status and its own sentence for that job, verbatim; `words` null where core has none. Such a row has no reply, no prose and no Keep. */ unanswered?: Unanswered; /** The reply's short lead (core `floor[].lead`, Paul 11:02Z): drawn first, the full text folded under it. */ lead?: ReplyLead; /** Core's note that this reply ran on less than usual (`floor[].degraded`), verbatim; absent otherwise. */ degraded?: { text: string; title: string }; /** A message sent by a press on the canvas (typed fields 13b, `floor[].press` on an unanswered turn); absent otherwise. */ press?: TurnPress }
 /** A reply's short lead (View v3, additive; DL 11:06:45Z): one or two opening sentences and its points, in Olumi's words as core serves them.
  *  The page draws it and folds the full answer beneath; it never cuts, counts or writes one. Absent: the reply is drawn as before. */
 export type LeadActionOn = { finding: string } | { record: string } | { world: true }
 /** One thing core suggests doing (`lead.actions[]`, harness slice 3): its words, what it is about (a finding, a record, or the world outside the model) and its basis, all core's. */
 export type LeadAction = { text: string; on: LeadActionOn; basis: string }
 /** `actions`: at most three, in core's order; the key is absent when there are none. */
-export type ReplyLead = { opening: string; points: string[]; actions?: LeadAction[]; /** K1 (core c918fe31): what the reply mentions that the model does not hold, one line in core's words; where present, the turn's `not_held` is absent. */ not_held?: string; status?: string }
+export type ReplyLead = { opening: string; points: string[]; actions?: LeadAction[]; status?: string }
 const MAX_ACTIONS = 3
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 const actionOnOf = (on: unknown): LeadActionOn | null => {
@@ -70,16 +70,10 @@ const actionsOf = (a: unknown): LeadAction[] => {
 export const leadOf = (holder: unknown): ReplyLead | null => {
   const l = typeof holder === 'object' && holder !== null ? (holder as { lead?: unknown }).lead : undefined
   if (l === null || typeof l !== 'object') return null
-  const { opening, points, actions, not_held: notHeld, status } = l as { opening?: unknown; points?: unknown; actions?: unknown; not_held?: unknown; status?: unknown }
+  const { opening, points, actions, status } = l as { opening?: unknown; points?: unknown; actions?: unknown; status?: unknown }
   if (typeof opening !== 'string' || opening.trim() === '' || !Array.isArray(points) || !points.every((p) => typeof p === 'string' && p.trim() !== '')) return null
   const acts = actionsOf(actions)
-  return { opening, points: points as string[], ...(acts.length === 0 ? {} : { actions: acts }), ...(typeof notHeld === 'string' && notHeld.trim() !== '' ? { not_held: notHeld } : {}), ...(nonEmpty(status) ? { status } : {}) }
-}
-/** Core can serve a not-held line independently of a well-formed lead. */
-export const leadNotHeldOf = (answer: unknown): string | null => {
-  const l = typeof answer === 'object' && answer !== null ? (answer as { lead?: unknown }).lead : undefined
-  const n = typeof l === 'object' && l !== null ? (l as { not_held?: unknown }).not_held : undefined
-  return typeof n === 'string' && n.trim() !== '' ? n : null
+  return { opening, points: points as string[], ...(acts.length === 0 ? {} : { actions: acts }), ...(nonEmpty(status) ? { status } : {}) }
 }
 export type Unanswered = { status: 'failed' | 'lost'; words: string | null }
 const unansweredOf = (u: unknown): Unanswered | null => {
@@ -109,11 +103,9 @@ export const floorOf = (view: unknown, alreadyShown?: { job?: number | null; tex
     // Honest degradation (core `floor[].degraded`, optional): kept only when well formed, drawn by the reply's own note (ViewChat DegradedLine).
     const d = row.degraded
     const degraded = d !== null && typeof d === 'object' && typeof d.text === 'string' && d.text !== '' ? { degraded: { text: d.text as string, title: typeof d.title === 'string' ? d.title as string : d.text as string } } : {}
-    // Keep the typed not-held line even if the other lead fields are missing.
-    const notHeld = lead === null ? leadNotHeldOf(row) : null
     // L47b: a build press rides an answered row too (Core read-view.ts floor site); read by type like the unanswered one.
     const press = pressFieldOf(row)
-    rows.push({ job: row.job, at: row.at, by, by_id, said: row.said, text: row.text, ...(press === null ? {} : { press }), ...prose, ...(lead === null ? {} : { lead }), ...(notHeld === null ? {} : { lead_not_held: notHeld }), ...degraded })
+    rows.push({ job: row.job, at: row.at, by, by_id, said: row.said, text: row.text, ...(press === null ? {} : { press }), ...prose, ...(lead === null ? {} : { lead }), ...degraded })
   }
   return rows
 }

@@ -92,22 +92,19 @@ describe('6. reply controls inside Full answer', () => {
       basis: 'One cheque clears the target', rendered: 'about 10%', superseded: false, assumptions: [],
     }
     turn.answer = { ...turn.answer!, claims: [claim], answer: [{ text: 'In this model, the chance is about 10%.' }, { cite }] }
-    turn.not_held = { heading: 'Not in your model', shown: [{ text: 'A second cheque', writer: null }], more: 0 }
+    // DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): this row's three turn.not_held assertions; Core T1-b 1c182ac5b deleted `not_held` from the View (no producer at ab8136ff8).
     const latest = q(mount(v), 'view-chat-latest')!
     const detail = q(latest, 'view-reply-full')!
     const body = q(detail, 'view-reply-full-body')!
     const source = body.querySelector('[data-view-cite]')!
     expect(source).not.toBeVisible()
-    expect(q(body, 'view-not-held')).not.toBeVisible()
 
     fireEvent.click(detail.querySelector('button')!)
     expect(source).toBeVisible()
     expect(source).toHaveAccessibleName(cite)
-    expect(q(body, 'view-not-held')).toHaveTextContent('Not in your model 1')
     fireEvent.click(q(body, 'view-reply-rests')!)
     expect(q(body, 'view-reply-rests-body')).toBeVisible()
     expect(q(body, 'view-reply-rests-body')).toHaveTextContent(claim.conditions)
-    expect(q(body, 'view-not-held-items')).toHaveTextContent('A second cheque')
   })
 
 })

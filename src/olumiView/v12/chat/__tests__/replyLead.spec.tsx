@@ -160,22 +160,7 @@ describe('a reply with core\'s lead: the lead first, the whole answer folded und
     expect(r2.querySelectorAll('[data-testid="view-keep-idea-button"]')).toHaveLength(3)
   })
 
-  it('a floor reply keeps the original not-held line in Full answer', () => {
-    const NH = 'Not in your model: 210 pupils, 120 seats.'
-    const TEXT = 'Hire before you rent.\n\nAsk the two mechanics first.'
-    const floor = { job: 21, at: '2026-11-17T11:00:00.000Z', by: 'Ada', by_id: '7', said: 'What first?', text: TEXT, prose: TEXT.split('\n\n') }
-    const words = (lead: Record<string, unknown>) => ({ ...base, you_id: '7', you: 'Ada', start: 'words', draft: null, version: null, proposal: null, model: null, chat: [], turn: null, floor: [{ ...floor, lead }] } as unknown as View)
-    const lines = (c: HTMLElement) => [...c.querySelectorAll('[data-floor-job="21"] [data-testid="view-lead-not-held"]')].map((e) => e.textContent)
-    expect(lines(show(words({ opening: 'Hire first.', points: ['Ask them.'], not_held: NH })))).toEqual([NH])
-    cleanup()
-    const same = show(words({ opening: 'Hire before you rent.', points: ['Ask the two mechanics first.'], not_held: NH }))
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-    expect(lines(same)).toEqual([NH])
-    expect(same.querySelector('[data-view="floor.21.lead.opening"]')?.textContent).toBe('Hire before you rent.')
-    expect(q(same, 'view-reply-full-body')).toContainElement(q(same, 'view-lead-not-held'))
-    cleanup()
-    expect(lines(show(words({ opening: 'Hire before you rent.', points: ['Ask the two mechanics first.'] })))).toEqual([])
-  })
+  // DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): 'a floor reply keeps the original not-held line in Full answer'; Core T1-b 1c182ac5b deleted `not_held` from the View (no producer at ab8136ff8).
   it('readers: a malformed lead is none; a floorOf reads a well-formed lead independently of the full answer', () => {
     const full = 'Hire before you rent.\n\n- Ask the two mechanics first.'
     expect(leadOf({ lead: { opening: 'Hire before you rent.', points: ['Ask first.'] } })).toEqual({ opening: 'Hire before you rent.', points: ['Ask first.'] })

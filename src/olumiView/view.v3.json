@@ -6893,7 +6893,8 @@
             "enum": [
              "value",
              "due",
-             "measure"
+             "measure",
+             "route_time"
             ]
            },
            {
@@ -6935,10 +6936,7 @@
              "type": "string"
             },
             "value": {
-             "type": [
-              "number",
-              "null"
-             ]
+             "type": "number"
             }
            },
            "required": [
@@ -6948,27 +6946,6 @@
            ],
            "additionalProperties": false
           }
-         },
-         "alternative": {
-          "type": "object",
-          "properties": {
-           "id": {
-            "type": "string",
-            "const": "c3"
-           },
-           "label": {
-            "type": "string"
-           },
-           "value": {
-            "type": "number"
-           }
-          },
-          "required": [
-           "id",
-           "label",
-           "value"
-          ],
-          "additionalProperties": false
          }
         },
         "required": [
@@ -10184,6 +10161,30 @@
               ],
               "additionalProperties": false
              }
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "chance",
+              "comparison"
+             ]
+            },
+            "comparison": {
+             "type": "string",
+             "enum": [
+              "most_likely",
+              "assumed",
+              "none_clearly",
+              "incomplete"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "current",
+              "pending",
+              "historical"
+             ]
             }
            },
            "required": [
@@ -10325,9 +10326,6 @@
              ],
              "additionalProperties": false
             }
-           },
-           "not_held": {
-            "type": "string"
            },
            "status": {
             "type": "string"
@@ -10528,38 +10526,6 @@
       ],
       "additionalProperties": false
      },
-     "withheld": {
-      "type": "object",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "enum": [
-         "untraced_figure",
-         "unheld_source",
-         "unshown_lead",
-         "internal_name",
-         "shared_wording",
-         "choice_words",
-         "other"
-        ]
-       },
-       "limit": {
-        "type": "string"
-       },
-       "next": {
-        "type": [
-         "string",
-         "null"
-        ]
-       }
-      },
-      "required": [
-       "kind",
-       "limit",
-       "next"
-      ],
-      "additionalProperties": false
-     },
      "degraded": {
       "type": "object",
       "properties": {
@@ -10651,70 +10617,6 @@
         "additionalProperties": false
        }
       ]
-     },
-     "not_held": {
-      "type": "object",
-      "properties": {
-       "heading": {
-        "type": "string"
-       },
-       "shown": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "text": {
-           "type": "string"
-          },
-          "writer": {
-           "type": [
-            "string",
-            "null"
-           ]
-          }
-         },
-         "required": [
-          "text",
-          "writer"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "more": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-       }
-      },
-      "required": [
-       "heading",
-       "shown",
-       "more"
-      ],
-      "additionalProperties": false
-     },
-     "check_first": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "id": {
-         "type": "string"
-        },
-        "record": {
-         "type": "string"
-        },
-        "tier": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "id",
-        "record",
-        "tier"
-       ],
-       "additionalProperties": false
-      }
      },
      "receipt": {
       "type": "object",
@@ -12006,9 +11908,6 @@
          ],
          "additionalProperties": false
         }
-       },
-       "not_held": {
-        "type": "string"
        }
       },
       "required": [

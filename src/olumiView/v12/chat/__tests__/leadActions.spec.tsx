@@ -132,24 +132,7 @@ describe('a pending reply lead\'s status', () => {
   })
 })
 
-describe('K1 lead.not_held (core c918fe31)', () => {
-  const NH = 'Not in your model: 210 pupils, 120 seats.'
-  it('keeps the original not-held line in Full answer', () => {
-    const t = turn([act('Count the walkers.', { record: card })], { ...LEAD, not_held: NH })
-    const line = q(t, 'view-lead-not-held')!
-    expect([line.textContent, line.classList.contains('text-text-light'), t.querySelectorAll('[data-testid="view-lead-not-held"]').length]).toEqual([NH, true, 1])
-    // CHANGED BY DESIGN (AI panel P1, Paul 3 Dec)
-    expect(q(t, 'view-reply-full-body')).toContainElement(line)
-    expect(q(t, 'view-reply-lead-points')).not.toHaveTextContent(NH)
-  })
-  it('a lead that says the whole answer still includes Core’s not-held line once; CONTRAST: absent or empty, nothing', () => {
-    const same = show(withTurn(base, 0, { answer: [{ text: LEAD.opening as string }, ...((LEAD.points as string[]).map((p) => ({ text: p })))], lead: { ...LEAD, not_held: NH } } as Partial<Answer>))
-    expect([...same.querySelectorAll('[data-testid="view-lead-not-held"]')].map((e) => e.textContent)).toEqual([NH])
-    cleanup()
-    for (const nh of [undefined, '', '  ']) { const t = turn(undefined, { ...LEAD, ...(nh === undefined ? {} : { not_held: nh }) }); expect(q(t, 'view-lead-not-held')).toBeNull(); cleanup() }
-  })
-})
-
+// DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): the K1 lead.not_held rows; Core T1-b 1c182ac5b deleted `not_held` from the View (no producer at ab8136ff8).
 describe('a reply lead\'s actions', () => {
   it('draws one linked action after Full answer and retains the other action’s Core words inside', () => {
     const t = turn([act('Count the walkers.', { record: card }), act('Ask the staff.', { world: true })])

@@ -448,7 +448,8 @@ describe('the conversation ends at its newest turn', () => {
         trial_questions: [],
         questions: [firstQuestion, {
           ...requested, about: null, role: 'due', unit: 'day',
-          choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: 'Something else', value: null }],
+          // CHANGED BY DESIGN (DL GO 5 Dec, schema reconcile): c2 "Something else" with no figure replaced by a second figure, as the schema now types it; Core Strip C4a 93c93fc1e deleted the deadline/bar/level offer arms, their "Something else" and c3 (Paul YES Q1/Q2); Core serves choices on a value question only (app/answers.ts choiceFigures).
+          choices: [{ id: 'c1', label: '31 March', value: 90 }, { id: 'c2', label: '30 April', value: 120 }],
         }],
       },
     })

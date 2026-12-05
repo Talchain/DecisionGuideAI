@@ -123,7 +123,6 @@ export const newLookFiles = [
   {"file": "olumiView/v12/chat/KeepChooser.tsx"},
   {"file": "olumiView/v12/chat/KeptIdeas.tsx"},
   {"file": "olumiView/v12/chat/MethodChip.tsx"},
-  {"file": "olumiView/v12/chat/NotHeld.tsx"},
   {"file": "olumiView/v12/chat/OlumiAsks.tsx"},
   {"file": "olumiView/v12/chat/OlumiAsksBlock.tsx"},
   {"file": "olumiView/v12/chat/ReplyFacts.tsx"},

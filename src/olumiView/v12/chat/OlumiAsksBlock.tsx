@@ -39,11 +39,11 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
   const setKey = JSON.stringify([viewer, ...questions.map((q) => draftKeyOf(scope, q))])
   const isRemoved = removed.has(setKey)
   const [, setRemovalRevision] = useState(0)
-  const { q, open, mine, choices, hasFigure, canType, typed, draft, request, submit, sending, notice } = useOlumiAsks(questions, scope, held, handlers)
+  const { q, open, mine, choices, hasFigure, canType, typed, draft, request, submit, sending } = useOlumiAsks(questions, scope, held, handlers)
   const figureId = hasFigure ? q?.id : null
   const figureSending = useWriteSending(editKey.figure(sid, figureId ?? ''))
   const [expanded, setExpanded] = useState(false)
-  const keepExpanded = sending || figureSending || notice !== null
+  const keepExpanded = sending || figureSending
   const bodyOpen = expanded || keepExpanded
   const bodyId = useId()
   const key = useQuestionAsk((s) => s.key)
@@ -139,13 +139,12 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
       )}
       {!canType ? null : (
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
-          <textarea rows={2} value={typed} disabled={disabled} aria-label={q.correctDuration ? 'Corrected duration' : q.text}
+          <textarea rows={2} value={typed} disabled={disabled} aria-label={q.text}
             data-testid="view-question-answer" onChange={(e) => draft(e.target.value)}
             className="min-w-0 flex-1 resize-none rounded-md border border-panel-border bg-panel px-2 py-1 text-text-body focus-visible:ring-2 focus-visible:ring-text-header" />
-          <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">{q.correctDuration ? 'Review correction' : 'Answer'}</button>
+          <button type="submit" disabled={disabled || typed.trim() === ''} className={PRIMARY} data-testid="view-question-use">Answer</button>
         </form>
       )}
-      {notice === null ? null : <p role="alert">{notice}</p>}
     </PanelSection>
   )
 }

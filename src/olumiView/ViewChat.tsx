@@ -49,7 +49,7 @@ import { FIGURE_FIRST_CLOSED, FigureFirstEntryPanel, FigureFirstShownPanel, Figu
 import { noteSaved, noticeWords, useModelNotice } from './notice'
 import { LOOK_CHIP_CLASS, LOOK_CHIP_PRIMARY_CLASS } from '../v5/blocks/chipClass'
 import './look/olumiLook.css'
-import { earlyOf, drawnLeadOf, floorShown, leadNotHeldOf, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
+import { earlyOf, drawnLeadOf, floorShown, onFloor, entriesOf, pressOf, threadRows, type FloorTurn } from './early'
 import { askFieldOf, clientPressOf, pressFieldOf, pressHeading, pressKindFor, type PressKind, type TurnPress } from './press'
 import { LeadActions, ReplyLead, ReplyMoveLink } from './v12/chat/ReplyLead'
 import { FullAnswer } from './v12/chat/FullAnswer'
@@ -66,7 +66,6 @@ import { answerChoice, answerQuestion } from './reasoning/answer'
 import { approachOf, approachesOf, floorEntryOf, ideaTextOf, keptIdeasOf, isCoachedReply } from './v12/ideas'
 import { aboutCardsOf } from './v12/chat/AboutChip'
 import { ReplyFacts } from './v12/chat/ReplyFacts'
-import { NotHeldItems, NotHeldLine, notHeldOf } from './v12/chat/NotHeld'
 import { Hover, HoverButton } from './look/Hover'
 import { MenuItem, MenuLabel } from './look/Menu.tsx'
 import type { AskHandlers } from './v12/chat/OlumiAsks'
@@ -406,10 +405,8 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
       <OkIcon id="version-tag" size={14} words={stampWords} decorative={false} testid={t.status === null || waiting ? 'view-chat-version-icon' : 'view-chat-status-icon'} />
     </span>
   )
-  const heldNot = notHeldOf(t.not_held)
-  const viewer = useViewStore((st) => st.view?.you ?? null)
   const tools = (
-    <ReplyFacts at={at} about={aboutCards} held={heldNot === null ? null : <NotHeldItems n={heldNot} you={viewer} at={at} />} heldHeading={heldNot?.heading}
+    <ReplyFacts at={at} about={aboutCards}
       rests={t.answer !== null && hasReceipts(t.answer.claims) ? <ResultReceipts claims={t.answer.claims} /> : null}
       why={t.answer === null || !leads ? null
         : <ul className="list-disc pl-4">{t.answer.why.map((w, j) => <li key={j}><Words parts={w} at={`${at}.answer.why.${j}`} first={whyFirst[j]} /></li>)}</ul>}
@@ -427,7 +424,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
       {stamp}
     </ReplyFacts>
   )
-  const leadNotHeld = leadNotHeldOf(t.answer)
   const failure = <>
     {t.broke === null ? null : <p data-view={`${at}.broke`}>{t.broke}</p>}
     {t.problem === null ? null : <p role="alert" data-view={`${at}.problem`}>{t.problem}</p>}
@@ -448,8 +444,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
     </p>
     {actions}
     <Stories answer={answer} at={at} />
-    {leadNotHeld === null ? null : <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.answer.lead.not_held`}>{leadNotHeld}</p>}
-    {heldNot === null ? null : <NotHeldLine n={heldNot} at={at} />}
     {tools}
   </>
   return (
@@ -564,10 +558,7 @@ function FloorLine({ f, me, latest }: {
   const text = <section className="space-y-3 text-left text-text-body" data-testid="view-floor-reply-text">
     <Blocks parts={parts} at={`${at}.text`} item={keepEach} everyLine markOpening={lead == null} />
   </section>
-  const notHeld = lead?.not_held ?? f.lead_not_held
-  const detail = <>{text}{notHeld === undefined ? null : (
-    <p className={`${lookType.meta} m-0 text-text-light`} data-testid="view-lead-not-held" data-view={`${at}.lead.not_held`}>{notHeld}</p>
-  )}</>
+  const detail = text
   return (
     <li data-testid="view-floor-turn" data-floor-job={f.job} data-unanswered={un?.status} className="space-y-4">
       {f.press?.kind === 'build' ? <div data-testid="view-chat-action"><PressedLine press={f.press} at={`floor.${f.job}`} /></div> : (
@@ -1404,11 +1395,11 @@ const opKey = (uuid: string | null, kind: string, text: string) => `${uuid ?? '-
 const messageKind = (about: string | null, press: PressKind | null) => about === null ? 'message' : `message:${about}${press === null ? '' : `:${press}`}`
 
 /** One write of `text`, with its op id kept until core has it; true when it went through. `uuid`: the scenario it belongs to (the page's). */
-async function write(kind: string, text: string, f: (op: string) => Promise<unknown>, changesModel = false, uuid = useViewStore.getState().uuid, notice?: (text: string | null) => void): Promise<boolean> {
+async function write(kind: string, text: string, f: (op: string) => Promise<unknown>, changesModel = false, uuid = useViewStore.getState().uuid): Promise<boolean> {
   const key = opKey(uuid, kind, text)
   const op = useViewChat.getState().ops.get(key) ?? newOp()
   useViewChat.setState({ ops: new Map(useViewChat.getState().ops).set(key, op) })
-  const sent = await act(() => f(op), changesModel, notice)
+  const sent = await act(() => f(op), changesModel)
   if (sent) { const left = new Map(useViewChat.getState().ops); left.delete(key); useViewChat.setState({ ops: left }) }
   return sent
 }
@@ -1417,11 +1408,10 @@ export function askHandlersOf(editBase: number | null | undefined): AskHandlers 
   return {
     // A question core sent typed (CONTRACT §3) carries its id (`answers`): the answer is bound to it on core's answer route (same op for the same words; a refusal is core's). Else today's message.
     // The question card draws no method row of its own (batch 2): the composer's one row is the place for a method.
-    onAnswer: (q, answer, notice) => {
+    onAnswer: (q, answer) => {
       const id = q.answers ?? null, sid = useViewStore.getState().sid
-      if (q.role === 'route_time') return q.correctDuration && isOlumiCoreLane() && id !== null && sid !== null && editBase != null
-        ? write(`route-time-correction:${editBase}:${id}`, answer, (op) => answerChoice(sid, editBase, id, 'c2', op, answer), true, undefined, notice)
-        : Promise.resolve(false)
+      // A route-time question takes no typed answer here: Core deleted its correction path (Strip C4b 5199ef821, Paul YES Q1).
+      if (q.role === 'route_time') return Promise.resolve(false)
       return id === null || sid === null ? say(answer) : write(`answer:${id}`, answer, (op) => answerQuestion(sid, id, answer, op))
     },
     onChoose: !isOlumiCoreLane() || editBase == null ? undefined : async (q, choice) => {
@@ -1429,8 +1419,7 @@ export function askHandlersOf(editBase: number | null | undefined): AskHandlers 
       const offered = q.choices?.find((item) => item.id === choice)
       if (id == null || sid === null || offered === undefined) return false
       const sent = await write(`answer-choice:${editBase}:${id}:${choice}`, offered.label, (op) => answerChoice(sid, editBase, id, choice, op), true)
-      // "Something else" on an offered deadline (core's c2, no figure) writes nothing in core: the question stays where it is, for their own words.
-      return sent && (q.role === 'route_time' || offered.value !== null)
+      return sent
     },
   }
 }

@@ -5,10 +5,10 @@ import userEvent from '@testing-library/user-event'
 import type { View } from '../../../client'
 import fixture from '../../../golden/s_ce285b3617bb.view.json'
 import { useViewStore } from '../../../store'
-import type { AskedQuestion, AskHandlers } from '../OlumiAsks'
+import type { AskHandlers } from '../OlumiAsks'
+import { questionsOf } from '../../../reasoning/answer'
 import { OlumiAsksBlock } from '../OlumiAsksBlock'
 import { useQuestionAsk } from '../proposalAsk'
-import { questionsOf } from '../../../reasoning/answer'
 
 const view = fixture as View
 type Question = NonNullable<NonNullable<View['model']>['questions']>[number]
@@ -111,23 +111,7 @@ describe('Olumi asks', () => {
     expect(useQuestionAsk.getState().key).toBeNull()
   })
 
-  it('keeps a correction notice visible when the toggle is pressed', async () => {
-    const correction = { ...A, role: 'route_time', correct_duration: true,
-      choices: [{ id: 'c1', label: 'Yes', value: null }, { id: 'c2', label: 'Set aside', value: null }] } satisfies Question
-    const words = 'Use a duration in days.'
-    mount([correction], {
-      onChoose: async () => false,
-      onAnswer: async (_q, _answer, notice) => { notice?.(words); return false },
-    })
-    const toggle = screen.getByTestId('view-question-toggle')
-    fireEvent.click(toggle)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Corrected duration' }), { target: { value: 'Soon' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Review correction' })) })
-    expect(screen.getByRole('alert')).toHaveTextContent(words)
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('alert')).toBeVisible()
-  })
+  // DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): 'keeps a correction notice visible when the toggle is pressed'; Core Strip C4b 5199ef821 deleted the route-time offer and its correction (Paul YES Q1).
 
   // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Main.dc.html: 152)
   it('keeps the draft through a new View and lets the keyboard submit it once', async () => {
@@ -183,7 +167,8 @@ describe('Olumi asks', () => {
 
   // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 25)
   it('uses Core’s offered labels as the actions after opening and holds them until the choice settles', async () => {
-    const offered: Question = { ...A, role: 'route_time', choices: [{ id: 'c1', label: 'Yes', value: null }, { id: 'c2', label: 'Set aside', value: null }] }
+    // CHANGED BY DESIGN (DL GO 5 Dec, schema reconcile): the offer is a value question's two figures, the only choices Core serves; Core Strip C4b 5199ef821 deleted the route-time offer and its correction (Paul YES Q1).
+    const offered: Question = { ...A, role: 'value', choices: [{ id: 'c1', label: '12 weeks', value: 12 }, { id: 'c2', label: '20 weeks', value: 20 }] }
     let settle!: (sent: boolean) => void
     const onChoose = vi.fn(() => new Promise<boolean>((resolve) => { settle = resolve }))
     mount([offered], { onChoose })
@@ -192,7 +177,7 @@ describe('Olumi asks', () => {
     fireEvent.click(toggle)
     const group = screen.getByRole('group', { name: offered.text })
     const buttons = within(group).getAllByRole('button')
-    expect(buttons.map((button) => button.textContent)).toEqual(['Yes', 'Set aside'])
+    expect(buttons.map((button) => button.textContent)).toEqual(['12 weeks', '20 weeks'])
     expect(screen.queryByRole('textbox')).toBeNull()
     fireEvent.click(buttons[1]!)
     for (const button of buttons) expect(button).toBeDisabled()
@@ -205,34 +190,19 @@ describe('Olumi asks', () => {
     expect(screen.getByRole('textbox', { name: B.text })).toBeVisible()
   })
 
-  // CHANGED BY DESIGN (AI panel P2, Paul 3 Dec; board Panel-7-olumi-asks-sheet.dc.html: 25)
-  it('keeps Core’s third deadline meaning and the typed path behind its Something else choice', async () => {
-    const due: Question = { ...A, role: 'due', choices: [{ id: 'c1', label: 'Yes, in 10 days', value: 10 }, { id: 'c2', label: 'Something else', value: null }],
-      alternative: { id: 'c3', label: 'Use 10 days as the maximum', value: 10 } }
-    const onChoose = vi.fn(async (_q: AskedQuestion, choice: string) => choice !== 'c2')
-    mount([due, B], { onChoose })
-    // CHANGED BY DESIGN (asks quiet-row variant, DL 4 Dec; for Paul's pick)
-    fireEvent.click(screen.getByTestId('view-question-toggle'))
-    expect(screen.queryByRole('button', { name: due.alternative!.label })).toBeNull()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Something else' })) })
-    expect(screen.getByRole('textbox', { name: due.text })).toBeVisible()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: due.alternative!.label })) })
-    expect(onChoose.mock.calls.map(([, choice]) => choice)).toEqual(['c2', 'c3'])
-    act(() => serve([B]))
-    expect(screen.getByText(B.text)).toBeVisible()
-  })
+  // DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): 'keeps Core’s third deadline meaning and the typed path behind its Something else choice'; Core Strip C4a 93c93fc1e deleted the deadline/bar/level offer arms, their "Something else" and c3 (Paul YES Q1/Q2); Core serves choices on a value question only (app/answers.ts choiceFigures).
 })
 
-describe('PL 0544.2: core’s `alternative` read as the third choice of a `due` question only', () => {
-  const two = [{ id: 'c1', label: 'Yes: latest', value: 10 }, { id: 'c2', label: 'Something else', value: null }]
-  const alt = { id: 'c3', label: 'Use 10 days as the maximum', value: 10 }
-  const read = (q: Record<string, unknown>) => questionsOf({ questions: [{ id: 'q1', text: 'T?', about: 'r_9', unit: 'day', ...q }] } as never)[0]?.choices?.map((c) => c.id) ?? null
-  it('kept after c1/c2 on a due offer; ignored when malformed, on a value question, or where the two choices are not served', () => {
-    expect(read({ role: 'due', choices: two, alternative: alt })).toEqual(['c1', 'c2', 'c3'])
-    expect(read({ role: 'due', choices: two })).toEqual(['c1', 'c2'])
-    expect(read({ role: 'due', choices: two, alternative: { ...alt, value: null } })).toEqual(['c1', 'c2'])
-    expect(read({ role: 'due', choices: two, alternative: { ...alt, id: 'c2' } })).toEqual(['c1', 'c2'])
-    expect(read({ role: 'value', choices: [{ id: 'c1', label: '12', value: 12 }, { id: 'c2', label: '20', value: 20 }], alternative: alt })).toEqual(['c1', 'c2'])
-    expect(read({ role: 'due', alternative: alt })).toBeNull()
+// DELETED BY DESIGN (DL GO 5 Dec, schema reconcile): 'PL 0544.2: core’s `alternative` read as the third choice of a `due` question only'; Core Strip C4a 93c93fc1e deleted the deadline/bar/level offer arms, their "Something else" and c3 (Paul YES Q1/Q2); Core serves choices on a value question only (app/answers.ts choiceFigures).
+
+describe('core’s choices as the schema types them (DL GO 5 Dec, schema reconcile)', () => {
+  const read = (q: Record<string, unknown>) => questionsOf({ questions: [{ id: 'q1', text: 'T?', about: 'r_9', unit: 'day', ...q }] } as never)[0]?.choices?.map((c) => [c.id, c.value]) ?? null
+  it('reads two figures; a choice with no figure, a third meaning or a role-less question reads none', () => {
+    const two = [{ id: 'c1', label: '12', value: 12 }, { id: 'c2', label: '20', value: 20 }]
+    expect(read({ role: 'value', choices: two })).toEqual([['c1', 12], ['c2', 20]])
+    expect(read({ role: 'value', choices: two, alternative: { id: 'c3', label: 'Use 10', value: 10 } })).toEqual([['c1', 12], ['c2', 20]])
+    expect(read({ role: 'due', choices: [two[0], { id: 'c2', label: 'Something else', value: null }] })).toBeNull()
+    expect(read({ role: 'route_time', choices: [{ id: 'c1', label: 'Yes', value: null }, { id: 'c2', label: 'Set aside', value: null }] })).toBeNull()
+    expect(read({ role: null, choices: two })).toBeNull()
   })
 })

@@ -13,12 +13,12 @@
 import type { ViewModel } from '../client'
 import { call } from '../../olumiCore/team/api'
 
-/** c1/c2 as core serves them in `choices`; c3 the second meaning core serves beside them as `alternative` (PL 0544.2), shown only once "Something else" is pressed (v12/chat/OlumiAsks.tsx). */
-type Choice = NonNullable<NonNullable<ViewModel['questions']>[number]['choices']>[number] | NonNullable<NonNullable<ViewModel['questions']>[number]['alternative']>
+/** c1/c2 as core serves them in `choices`: two figures (core's schema types `value` as a number). */
+type Choice = NonNullable<NonNullable<ViewModel['questions']>[number]['choices']>[number]
 
 /** `at`: the question's place in core's `model.questions` (its View path), kept even where an unreadable entry before it is skipped. */
 type Role = NonNullable<ViewModel['questions']>[number]['role']
-export type Question = { id: string; text: string; about: string | null; role: Role; unit: 'day' | 'week' | 'month' | 'year' | null; at: number; choices: readonly Choice[] | null; correctDuration: boolean }
+export type Question = { id: string; text: string; about: string | null; role: Role; unit: 'day' | 'week' | 'month' | 'year' | null; at: number; choices: readonly Choice[] | null }
 export type Examination = {
   id: string; question_id: string; question: string; about: string | null
   supplied: { by: string; by_id: string | null; text: string; at: string }
@@ -27,21 +27,15 @@ export type Examination = {
 const isStr = (x: unknown): x is string => typeof x === 'string'
 const strOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string'
 
-/** Core's two offered choices. `value`: two figures, as before. `due` (a deadline offered for confirmation, core contract/deadline-offer.ts): c1 is core's words for the exact deadline with its
- *  figure, and c2 core's "Something else" with no figure (null), which writes nothing and leaves the question open for their own words.
- *  `measure` (Core's bar offer): c1 is the exact level with its figure, and c2 is "Something else" with no figure (null).
- *  `route_time` (a batched route duration, core contract/route-time-offer.ts): both choices carry no figure (null). */
-function choicesOf(raw: unknown, role: 'value' | 'due' | 'measure' | 'route_time', alternative?: unknown): readonly Choice[] | null {
+/** Core's two offered figures (c1, c2), read on any typed question as the schema types them. Core deleted the deadline, bar and route-time offers'
+ *  "Something else" (no figure) and c3 meanings (Strip C4a 93c93fc1e, C4b 5199ef821, Paul YES Q1/Q2); today it serves choices on a `value`
+ *  question only (core app/answers.ts choiceFigures). */
+function choicesOf(raw: unknown): readonly Choice[] | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [first, second] = raw as [Partial<Choice> | null, Partial<Choice> | null]
-  const two: Choice[] | null = first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) &&
-    (role === 'route_time' ? first.value === null : typeof first.value === 'number') &&
-    (role === 'value' ? typeof second.value === 'number' : second.value === null)
-    ? [{ id: first.id, label: first.label, value: first.value ?? null }, { id: second.id, label: second.label, value: second.value ?? null }]
+  return first?.id === 'c1' && second?.id === 'c2' && isStr(first.label) && isStr(second.label) && typeof first.value === 'number' && typeof second.value === 'number'
+    ? [{ id: first.id, label: first.label, value: first.value }, { id: second.id, label: second.label, value: second.value }]
     : null
-  // A deadline offered with a second meaning (core's `alternative`, c3): kept after c1/c2, only on a `due` question whose c2 is "Something else" (no figure).
-  const alt = alternative as Partial<Choice> | null | undefined
-  return two !== null && role === 'due' && alt?.id === 'c3' && isStr(alt.label) && typeof alt.value === 'number' ? [...two, { id: 'c3', label: alt.label, value: alt.value }] : two
 }
 
 /** Core's typed questions, in core's order; an older core (no `model.questions`) gives none, and the tab draws its text rows as before. */
@@ -54,9 +48,8 @@ export function questionsOf(model: Pick<ViewModel, 'questions'>): Question[] {
     if (!isStr(o.id) || o.id === '' || !isStr(o.text) || o.text === '' || !strOrNull(o.about ?? null)) return []
     const role = o.role === 'value' || o.role === 'due' || o.role === 'measure' || o.role === 'route_time' ? o.role : null
     const unit = o.unit === 'day' || o.unit === 'week' || o.unit === 'month' || o.unit === 'year' ? o.unit : null
-    const choices = role === 'value' || role === 'due' || role === 'measure' || role === 'route_time' ? choicesOf(o.choices, role, o.alternative) : null
-    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices,
-      correctDuration: role === 'route_time' && choices !== null && o.correct_duration === true }]
+    const choices = role === null ? null : choicesOf(o.choices)
+    return [{ id: o.id, text: o.text, about: (o.about as string | null | undefined) ?? null, role, unit, at, choices }]
   })
 }
 
@@ -89,6 +82,6 @@ export function examinedOf(view: unknown): Examination[] {
 export const answerQuestion = (sid: string, question_id: string, text: string, op: string) =>
   call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { question_id, text, op })
 
-export const answerChoice = (sid: string, base: number, question_id: string, choice: Choice['id'], op: string, correction?: string) =>
-  call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { base, question_id, choice, op, ...(correction === undefined ? {} : { correction }) })
+export const answerChoice = (sid: string, base: number, question_id: string, choice: Choice['id'], op: string) =>
+  call<unknown>('POST', `/api/scenarios/${encodeURIComponent(sid)}/answer`, { base, question_id, choice, op })
 
