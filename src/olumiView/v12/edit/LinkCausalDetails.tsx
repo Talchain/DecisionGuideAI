@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isDisputedLink } from '../contract'
 import { lookType } from '../../../styles/typography'
 import type { View, ViewLink, ViewModel } from '../../client'
 import { PanelSection } from '../../ds/panel'
@@ -69,6 +70,8 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
   const evidence = view == null || view.gated || holds == null || holds.part
     ? [] : (view.evidence ?? []).filter((entry) => entry.concerns.includes(holds.record))
   const evidenceHeading = view?.evidence_words?.heading
+  const disputed = isDisputedLink(link)
+  const question = holds == null || holds.part ? undefined : model.questions?.find((item) => item.about === holds.record && item.text.trim())?.text
 
   return <>
     <PanelSection lane>
@@ -96,6 +99,9 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
     {mark === null ? null : <PanelSection lane heading="What people said">
       <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-link-views">{markHover(mark) || mark.text}</p>
     </PanelSection>}
+    {disputed && from && to ? <PanelSection lane heading="What to check">
+      <p className="m-0 whitespace-pre-wrap break-words text-text-body">{question ?? `What evidence would help the team check how “${from}” affects “${to}”? Ask each person what they expect and what would change their view.`}</p>
+    </PanelSection> : null}
     {evidence.length === 0 || !evidenceHeading ? null : <PanelSection lane heading={evidenceHeading}>
       <ul className="m-0 grid list-none gap-3 p-0">
         {evidence.map((entry) => <li key={entry.id} className="grid gap-1" data-testid={`lane-inspector-evidence-${entry.id}`}>

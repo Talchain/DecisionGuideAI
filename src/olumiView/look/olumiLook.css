@@ -797,6 +797,8 @@ button.ok-team-quiet[aria-disabled='true'] { cursor: not-allowed; text-decoratio
   justify-content: space-between;
   gap: var(--ok-gap-tight);
 }
+.olumi-look [data-link-background="true"] { opacity: 0.3; }
+.olumi-look [data-simple-scale] .ok-scale-track { height: 8px; }
 .ok-scale-track { position: relative; height: 16px; background: var(--border-default); border-radius: calc(var(--radius-control) / 2); }
 .ok-scale-range-band, .ok-scale-conditional-span, .ok-scale-outcome-band, .ok-scale-untested {
   position: absolute; left: var(--scale-x); width: var(--scale-width);

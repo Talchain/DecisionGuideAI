@@ -279,7 +279,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     const byOlumi = card.author?.by === 'olumi' || card.olumi !== null
     const words = card.figure?.text ?? ''
     visual = (
-      <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${tight}`} data-simple-scale={id}>
+      <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${lane ? 'gap-1' : tight}`} data-simple-scale={id}>
         {words === '' ? null : <div className={`${olumiLook ? lookType.cardFigure : FIGURE} ${!lane && byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
         {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
@@ -372,7 +372,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
         </Hover>
       )}
       {/* State marks, counts and the pencil come before authorship. */}
-      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' max-w-full flex-wrap justify-end self-end' : ''}`} data-simple-foot={id}>
+      {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' w-full max-w-full flex-wrap justify-end self-end' : ''}`} data-simple-foot={id}>
         {olumiLook ? meta.map(({ key, node }, index) => (
           <span key={key} className="contents" data-simple-meta={index === 0 ? 'first' : 'more'}>{node}</span>
         )) : <>

@@ -20,7 +20,7 @@ import { NodeShapeIndicator } from '../../../canvas/nodes/NodeShapeIndicator'
 import type { NodeTarget } from '../../../canvas/contextMenu/types'
 import type { ViewCard, ViewLink, ViewModel } from '../../client'
 import type { FigureRange } from '../contract'
-import { figureRange } from '../contract'
+import { figureRange, isDisputedLink, linkRole, sizedLink } from '../contract'
 import { useFigureDiffers, WhereYouDiffer } from '../../../olumiCore/team/CardDispute'
 import { CommitToThisButton } from '../team/CommitForm'
 import { useCommitted } from '../team/CommittedMark'
@@ -143,12 +143,19 @@ function CardDisputes({ card }: { card: ViewCard }) {
   return <CardNoteSection label={BOX_WORDS.disputes} lines={disputeNoteLines(card)} id="lane-inspector-disputes" />
 }
 
+function openAssumption(record: string, close: () => void) {
+  focusNodeById(record)
+  focusAssumption(record)
+  useUIStore.getState().forceActivateOutputTab('stress')
+  close()
+}
+
 function Connections({ card, model, effects }: { card: ViewCard; model: ViewModel | null; effects?: readonly BoardNoteLine[] }): JSX.Element | null {
   const edges = useCanvasStore((s) => s.edges)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const connected = useMemo(() => (model === null ? [] : connectionsOf(model, card, edges, effects)), [model, card, edges, effects])
   const links = useMemo(() => {
-    const byNeighbour = new Map<string, Array<{ id: string; title: string }>>()
+    const byNeighbour = new Map<string, Array<{ id: string; title: string; disputed: boolean }>>()
     if (model === null) return byNeighbour
     for (const edge of edges) {
       const incoming = edge.target === card.id
@@ -157,7 +164,7 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
       if (link === undefined || link.kind === 'reason') continue
       const neighbour = incoming ? edge.source : edge.target
       const key = `${incoming ? 'in' : 'out'}:${neighbour}`
-      const item = { id: edge.id, title: link.title }
+      const item = { id: edge.id, title: link.title, disputed: isDisputedLink(link) }
       const existing = byNeighbour.get(key)
       if (existing === undefined) byNeighbour.set(key, [item])
       else existing.push(item)
@@ -202,9 +209,12 @@ function Connections({ card, model, effects }: { card: ViewCard; model: ViewMode
                         <div className="mt-1 flex flex-wrap gap-1">
                           {relationships.map((link) => (
                             <button key={link.id} type="button" className={`${LOOK_CHIP_CLASS} min-w-0 whitespace-normal text-left`}
-                              data-connection-link={link.id} aria-label={`Inspect link: ${link.title || i.name}`}
-                              onClick={(event) => useLaneInspector.getState().open({ kind: 'link', id: link.id }, event.currentTarget)}>
-                              {relationships.length === 1 ? 'Inspect link' : link.title || 'Inspect link'}
+                              data-connection-link={link.id} aria-label={`${link.disputed ? 'Follow disputed assumption' : 'Inspect link'}: ${link.title || i.name}`}
+                              onClick={(event) => {
+                                if (link.disputed) useCanvasStore.getState().selectNodeWithoutHistory(card.id)
+                                useLaneInspector.getState().open({ kind: 'link', id: link.id }, event.currentTarget)
+                              }}>
+                              {link.disputed ? 'Follow disputed assumption' : relationships.length === 1 ? 'Inspect link' : link.title || 'Inspect link'}
                             </button>
                           ))}
                         </div>
@@ -375,15 +385,30 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       className={LOOK_CHIP_CLASS}>{Icon && <Icon size={14} />}{r.label}</HoverButton>
   }
 
-  if (line !== null && link !== null && model !== null) return (
+  if (line !== null && link !== null && model !== null) {
+    const disputed = isDisputedLink(link)
+    const recordedSize = link.causal?.strength?.figure
+    const sizeFigures = new Set(!disputed || shared || past ? [] : typeof recordedSize === 'string' ? [recordedSize] : model.links.flatMap((wire) => {
+      if (linkRole(wire) !== 'size') return []
+      const pair = sizedLink(wire)
+      return pair?.from === link.from && pair.to === link.to ? [wire.from] : []
+    }))
+    const input = sizeFigures.size === 1
+      ? model.cards.find((card) => card.family === 'quantity' && sizeFigures.has(card.id)) : undefined
+    return (
     <LaneSheet target={target} close={closeX} plainOpening={plainOpening}
       heading={<h2 className={`${lookType.heading} min-w-0 break-words text-text-header`} data-testid="lane-inspector-title" data-view={`links.${line.i}.title`}>{link.title}</h2>}
-      actions={rows.length === 0 ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div>}>
+      actions={rows.length === 0 && input === undefined ? null : <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.actions}>
+        {input === undefined ? null : <button type="button" className={LOOK_CHIP_CLASS} onClick={() => openAssumption(input.id, close)}>
+          <OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.testAssumption}
+        </button>}{rows.map(chip)}
+      </div>}>
       <LinkCausalDetails view={past ? null : view} model={model} link={link} index={line.i} shared={shared}>
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
       </LinkCausalDetails>
     </LaneSheet>
-  )
+    )
+  }
 
   const c = card!
   const notes = model === null ? null : boardNotesOf(model)
@@ -430,12 +455,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={BOX_WORDS.actions}>
         {option && c.status === null ? <CommitToThisButton option={c.id} secondary={editingValue} /> : null}
         {ask === null ? null : <button type="button" data-testid="inspector-ask" onClick={ask} className={LOOK_CHIP_CLASS}><OkIcon id="ask-about-this" size={14} decorative inherit />{INSPECTOR_WORDS.ask}</button>}
-        {!canTry ? null : <button type="button" data-testid="inspector-test-assumption" onClick={() => {
-          focusNodeById(c.id)
-          focusAssumption(c.id)
-          useUIStore.getState().forceActivateOutputTab('stress')
-          close()
-        }} className={LOOK_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.testAssumption}</button>}
+        {!canTry ? null : <button type="button" data-testid="inspector-test-assumption" onClick={() => openAssumption(c.id, close)} className={LOOK_CHIP_CLASS}><OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.testAssumption}</button>}
         {rows.length === 0 ? null : <OkIconButton id="more" size={14} tone="ghost" className="focus-visible:ring-text-header" pressed={more} onClick={() => setMore((m) => !m)} testid="lane-inspector-more" />}
       </div>
       {more && rows.length > 0 ? <div className="flex flex-wrap gap-1" role="group" aria-label={BOX_WORDS.edit}>{rows.map(chip)}</div> : null}

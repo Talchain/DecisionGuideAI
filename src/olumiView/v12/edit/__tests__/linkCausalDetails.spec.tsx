@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import type { View, ViewLink } from '../../../client'
 import { linkIdOf } from '../../../layout'
 import { useViewStore } from '../../../store'
+import { useStoredFocusSubject } from '../../../focus/state'
 import { LaneEditingLayer } from '../LaneEditingLayer'
 import { useLaneInspector } from '../inspectorStore'
 import { approved, install, uninstall } from './harness'
@@ -61,6 +62,8 @@ describe('causal link inspection', () => {
     expect(sheet.getByText('Depends on conditions')).toBeVisible()
     expect(sheet.getByText('Disputed')).toBeVisible()
     expect(sheet.getByText('Unsure')).toBeVisible()
+    expect(sheet.getByRole('heading', { name: 'What to check' })).toBeVisible()
+    expect(sheet.queryByRole('button', { name: 'Test this assumption' })).toBeNull()
     expect(sheet.getByText(caveat)).toHaveAttribute('data-view', 'links.1.causal.text')
     expect(sheet.getByText(source)).toBeVisible()
     expect(sheet.getByTestId('lane-inspector-link-views')).toHaveTextContent(mark.title)
@@ -69,6 +72,14 @@ describe('causal link inspection', () => {
     expect(sheet.queryByTestId('lane-inspector-evidence-9')).not.toBeInTheDocument()
     expect(sheet.getByTestId('inspector-figure-typed')).toBeInTheDocument()
     expect(sheet.getByTestId('lane-inspector-remove-link')).toBeInTheDocument()
+  })
+
+  it('takes a disputed link’s recorded sizing figure into the existing what-if flow', () => {
+    const figure = approved().model!.cards.find((card) => card.family === 'quantity')!
+    const sheet = mount({ causal: { ...causal, strength: { ...causal.strength, figure: figure.id } } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Test this assumption' }))
+    expect(useStoredFocusSubject.getState().subject).toMatchObject({ kind: 'assumption', id: figure.id })
+    expect(screen.queryByTestId('lane-inspector')).toBeNull()
   })
 
   it('shows the relationship for a shared key and keeps both writes unavailable', () => {

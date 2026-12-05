@@ -119,7 +119,7 @@ export function OlumiAsksBlock({ scope, held, visible, ...handlers }: AskHandler
           }
         }}>
         <span className={`${lookType.meta} shrink-0 ${bodyOpen ? 'text-text-header' : 'text-text-light'}`}>Olumi asks</span>
-        {bodyOpen ? null : <span className={`${lookType.body} min-w-0 flex-1 truncate text-text-header`}>{q.text}</span>}
+        {bodyOpen ? null : <span className={`${lookType.body} min-w-0 flex-1 whitespace-normal break-words text-text-header`}>{q.text}</span>}
         <FoldChevron open={bodyOpen} className="text-text-light" />
       </button>}
       action={<OkIconButton id="cancel-close" tone="ghost" testid="view-question-remove" words={REMOVE_QUESTIONS}

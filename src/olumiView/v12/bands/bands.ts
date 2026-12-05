@@ -15,8 +15,8 @@ export type BandId = 'options' | 'inputs' | 'outcomes' | 'aims' | 'points' | 'id
 export const BAND_ORDER: readonly BandId[] = ['options', 'inputs', 'outcomes', 'aims', 'points', 'ideas']
 export const BANDS: Readonly<Record<BandId, { label: string }>> = {
   options: { label: 'Options you could take' },
-  inputs: { label: 'What drives it (uncertain)' },
-  outcomes: { label: 'What happens (worked out)' },
+  inputs: { label: 'Drivers and assumptions' },
+  outcomes: { label: 'Outcomes' },
   aims: { label: 'Aims' },
   points: { label: 'Points raised' },
   ideas: { label: 'Kept ideas' },

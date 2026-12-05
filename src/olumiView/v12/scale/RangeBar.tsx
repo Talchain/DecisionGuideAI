@@ -28,9 +28,12 @@ export function RangeBar({ card, view, tried, showFlat = false, byOlumi, ends = 
   const vals = [range.low, range.high, ...(marker === null ? [] : [marker]), ...(t === null ? [] : [t]), ...(deadline === null ? [] : [deadline])]
   const axis = axisOf(Math.min(...vals), Math.max(...vals), 1)
   const a = pctOf(axis, range.low), b = pctOf(axis, range.high)
+  const lane = isOlumiCoreLane()
+  const axisLabel = range.unit === '%' ? '%' : range.unit.length > 0 ? ` ${range.unit}` : ''
+  const context = [card.heading, olumi ? 'Olumi’s estimated range' : 'Recorded range', marker === null ? null : 'Dot marks the stated value', deadline === null ? null : 'Gold mark shows the target', t === null ? null : 'Trial marker shows the value tried'].filter(Boolean).join('. ')
   // The person's band is lighter and thinner (v10 review item 4); Olumi's dotted band keeps its own geometry (a 2 px dotted border needs the 8 px).
   return (
-    <div data-testid="range-bar" data-card={card.id} data-by={olumi ? 'olumi' : 'person'} className="ok-scale ok-scale-range" data-form="CH-range">
+    <div data-testid="range-bar" data-card={card.id} data-by={olumi ? 'olumi' : 'person'} className="ok-scale ok-scale-range" data-form="CH-range" role={lane ? 'img' : undefined} aria-label={lane ? context : undefined}>
       <div className="ok-scale-track">
         {!pointOnly && <span data-testid="range-band" data-style={olumi ? 'dotted' : 'solid'}
           className="ok-scale-range-band" style={{ '--scale-x': `${a}%`, '--scale-width': `${Math.max(1, b - a)}%` } as CSSProperties} />}
@@ -41,7 +44,7 @@ export function RangeBar({ card, view, tried, showFlat = false, byOlumi, ends = 
       {ends && range.unit !== '' && (
         <div className={`ok-scale-card-ends ${isOlumiCoreLane() ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} text-text-light tabular-nums`} data-testid="range-ends">
           <span data-testid="range-min">{fmt(axis.min)}</span>
-          <span className="min-w-0 break-words text-right" data-testid="range-max">{fmt(axis.max)} {range.unit}</span>
+          <span className="min-w-0 break-words text-right" data-testid="range-max">{fmt(axis.max)}{lane ? axisLabel : ` ${range.unit}`}</span>
         </div>
       )}
     </div>

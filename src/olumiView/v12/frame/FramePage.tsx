@@ -18,13 +18,11 @@ import { FrameRoutes } from './FrameRoutes'
 import { FRAME_COLUMN_WIDTH } from './frameLayout'
 
 export const FRAME_WORDS = {
-  question: 'Question',
+  question: 'Decision',
   decision: 'Your decision',
   success: 'What success means',
   routes: 'Options',
   edit: 'Edit',
-  editDecision: 'Edit the decision',
-  addAim: 'Add an aim',
   addRoute: 'Add an option',
   noTarget: 'No target set',
   details: 'Details',
@@ -148,28 +146,18 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="frame-page">
       <div className="min-h-0 flex-1 overflow-y-auto px-[var(--space-4)] lg:px-[var(--space-6)]">
-        <div className={`${FRAME_COLUMN_WIDTH} mx-auto flex min-h-[min(100%,calc(10_*_var(--space-16)))] w-full flex-col gap-5 pb-8 pt-[calc(var(--space-16)_+_var(--space-2))]`}>
+        <div className={`${FRAME_COLUMN_WIDTH} mx-auto flex min-h-[min(100%,calc(10_*_var(--space-16)))] w-full flex-col gap-5 pb-8 pt-[calc(var(--space-16)_+_var(--space-4))]`}>
           <section className="grid min-w-0 gap-1" aria-label={FRAME_WORDS.decision}>
             <span className={`${lookType.meta} text-text-light`}>{FRAME_WORDS.decision}</span>
-            <div className="flex min-w-0 items-start gap-2">
-              <h2 className={`${lookType.heading} m-0 min-w-0 flex-1 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
-                {question ?? view.title}
-              </h2>
-              {/* The negative margin keeps a one-line title compact while preserving the pencil's hit area. */}
-              <button type="button" className={`${LOOK_CHIP_CLASS} -mb-1.5 shrink-0`} disabled
-                data-testid="frame-edit-question" aria-label={FRAME_WORDS.editDecision}>
-                <OkIcon id="edit" size={14} decorative inherit />
-              </button>
-            </div>
+            <h2 className={`${lookType.heading} m-0 min-w-0 break-words text-text-header`} tabIndex={-1} data-testid="frame-question" data-view={question === null ? 'title' : 'model.question.text'}>
+              {question ?? view.title}
+            </h2>
           </section>
           <section className="grid min-w-0 gap-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className={`${lookType.heading} m-0 text-text-header`}>
                 {FRAME_WORDS.success}{' '}<span className={`${lookType.meta} text-text-light`}>{aims.length}</span>
               </h3>
-              <button type="button" className={`${LOOK_CHIP_CLASS} shrink-0`} disabled>
-                <OkIcon id="add" size={14} decorative inherit />{FRAME_WORDS.addAim}
-              </button>
             </div>
             {aims.length > 0 && (
               <ul className="m-0 list-none divide-y divide-panel-border rounded-lg border border-panel-border bg-panel p-0" data-testid="frame-aims" data-view="model.cards">

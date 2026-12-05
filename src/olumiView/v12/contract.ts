@@ -20,6 +20,10 @@ export const sizedLink = (link: object): { from: string; to: string } | null => 
   return s != null && typeof s.from === 'string' && typeof s.to === 'string' ? { from: s.from, to: s.to } : null
 }
 
+/** A link people dispute: core's own direction says so, or its causal reading is marked disputed. */
+export const isDisputedLink = (link: { direction?: unknown; causal?: { disputed?: unknown } | null }): boolean =>
+  link.direction === 'disputed' || link.causal?.disputed === true
+
 /** The option the person already has (carrying on as now), as core marks it. */
 export const isBaseline = (card: object): boolean => (card as { baseline?: unknown }).baseline === true
 

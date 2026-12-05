@@ -53,7 +53,7 @@ describe('bands: where a card stands', () => {
     expect(bandOf(model.cards.find((c) => c.id === 'within_budget')!, model)).toBe('aims')
   })
   it('B2 the band words are the decided chrome', () => {
-    expect(Object.values(BANDS).map((b) => b.label)).toEqual(['Options you could take', 'What drives it (uncertain)', 'What happens (worked out)', 'Aims', 'Points raised', 'Kept ideas'])
+    expect(Object.values(BANDS).map((b) => b.label)).toEqual(['Options you could take', 'Drivers and assumptions', 'Outcomes', 'Aims', 'Points raised', 'Kept ideas'])
     expect(bandKindsOf('options', model)).toEqual(['option'])
     expect(bandKindsOf('inputs', model)).toEqual(['factor'])
     expect(bandKindsOf('outcomes', model)).toEqual(expect.arrayContaining(['outcome', 'risk']))

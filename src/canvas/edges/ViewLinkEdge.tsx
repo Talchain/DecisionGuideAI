@@ -111,6 +111,8 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const hovered = useViewHover((h) => h.id)
   // A path is lit while a card is hovered or selected (focusPath.ts): emphasise its links without dimming any others.
   const onPath = useFocusPath((f) => f.path !== null && f.path.has(source) && f.path.has(target))
+  const deEmphasised = useLaneInspector((state) => lane && !disputed && !onPath && !selected
+    && state.current?.kind === 'details' && state.current.target.kind === 'link' && state.current.target.id !== id)
   // R3: on a first draft (a proposal and no approved version) everything is proposed, so a proposal is no mark on a link.
   const firstDraft = useViewStore((s) => s.view !== null && firstDraftOf(s.view).firstDraft === true)
   const fromSelected = useStore((s) => s.nodeLookup.get(source)?.selected === true)
@@ -348,7 +350,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const name = disputed ? (noteLines ?? []).map((l) => l.text).join('. ') : title || markWords
   const arrow = `view-link-arrow-${i}`
   return (
-    <g data-view-link={`links.${i}`} data-link-direction={direction ?? undefined} data-link-confidence={look.confidence ?? undefined} data-rail={rail ? '' : undefined} data-driver-link={driver || undefined} data-kind={link.kind} data-alert={link.alert || undefined} data-proposed={link.proposed || undefined} data-olumi={linkOlumi || undefined} data-causal-sign={causal?.sign} data-causal-state={causal?.strength.state} data-causal-disputed={causal?.disputed || undefined} data-link-role={styled?.role ?? role ?? undefined} data-link-end={styled?.end ?? (modelled ? 'arrow' : undefined)} data-link-dash={dash ?? undefined} data-link-dotted={dotted || undefined} data-link-reason-alert={reasonAlert ? '' : undefined} data-link-halo={haloAlert || haloProposed ? [haloAlert ? 'alert' : '', haloProposed ? 'proposed' : ''].filter(Boolean).join(' ') : undefined} data-link-width={width} data-on-path={onPath || undefined} className={`ok-link ok-link-tone-${tone}`} role="group" aria-label={name !== '' ? name : undefined} aria-describedby={linkTip.describedBy} data-link-tone={tone}
+    <g data-view-link={`links.${i}`} data-link-direction={direction ?? undefined} data-link-confidence={look.confidence ?? undefined} data-rail={rail ? '' : undefined} data-driver-link={driver || undefined} data-kind={link.kind} data-alert={link.alert || undefined} data-proposed={link.proposed || undefined} data-olumi={linkOlumi || undefined} data-causal-sign={causal?.sign} data-causal-state={causal?.strength.state} data-causal-disputed={causal?.disputed || undefined} data-link-role={styled?.role ?? role ?? undefined} data-link-end={styled?.end ?? (modelled ? 'arrow' : undefined)} data-link-dash={dash ?? undefined} data-link-dotted={dotted || undefined} data-link-reason-alert={reasonAlert ? '' : undefined} data-link-halo={haloAlert || haloProposed ? [haloAlert ? 'alert' : '', haloProposed ? 'proposed' : ''].filter(Boolean).join(' ') : undefined} data-link-width={width} data-on-path={onPath || undefined} data-link-background={deEmphasised || undefined} className={`ok-link ok-link-tone-${tone}`} role="group" aria-label={name !== '' ? name : undefined} aria-describedby={linkTip.describedBy} data-link-tone={tone}
       ref={gRef} onPointerEnter={(e) => { setHot(true); linkTip.handlers.onPointerEnter(anchored(e, 'pointer')) }} onPointerLeave={() => { setHot(false); linkTip.handlers.onPointerLeave() }}
       onClick={isOlumiCoreLane() ? (e) => {
         linkTip.dismiss()
@@ -369,7 +371,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
         // never cuts them (DL 4 Nov, R3: "…week" clipped under a card); the line itself stays under the cards. They sit at the nearest point
         // along the path clear of every card and the chips on its rail (R5 item 3; TM-04 gate), so they never cover a card's or a chip's text.
         <EdgeLabelRenderer>
-          <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${newLookType ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex flex-col items-center rounded px-1${newLookType ? '' : /* @look-type-older */ ' font-normal'} text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`}>
+          <div ref={attachWords} id={linkWordsIdOf(i)} className={`ok-link-words nodrag nopan ${newLookType ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} flex flex-col items-center rounded px-1${newLookType ? '' : /* @look-type-older */ ' font-normal'} text-text-light${hidden ? ' ok-link-hidden' : ''}`} data-view-link-words={`links.${i}`} data-link-background={deEmphasised || undefined}>
             {!markShown || mark === null ? null : (
               <span ref={markEl} role="img" aria-label={markWords} data-view-link-mark={`links.${i}`} data-link-direction={mark} data-view-link-unsettled={verdictless ? `links.${i}` : undefined} className={`ok-link-mark inline-flex${disputed ? ' ok-link-disputed-chip' : ''}`}>
                 {/* The registry draws the glyph; the hover is the link's one Tip (the `<g>`'s handlers), so this icon carries none of its own. */}
