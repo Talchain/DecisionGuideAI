@@ -96,6 +96,30 @@ describe('foot clearance follows the measured column', () => {
     expect(restClearOfFoot(v, [head, ...overlap], H, TOP, column).y).toBe(TOP + 96)
     expect(zoomClearOfFoot(overlap, () => v, H, 1, 1, column)).toBeNull()
   })
+
+  it('checks the foot line after the move across brings the rail into the zoom column', () => {
+    const v = { x: 120, y: TOP, zoom: 0.75 }
+    const paneH = 680
+    const free = { left: 45, right: 811, bottom: 654 }
+    const target = box('target', 160, 580, 90)
+    const rail = { card: target.id, left: 0, right: 1008, top: 580, bottom: 720 }
+    expect(rail.left * v.zoom + v.x).toBeGreaterThan(column.right)
+    expect(rail.bottom * v.zoom + v.y).toBeLessThan(free.bottom)
+    const after = restClearOfFoot(v, [box('head', 300, 0, 60), target], paneH, TOP, column, rail, free)
+    expect(after.x).toBeCloseTo(55)
+    expect(after.zoom).toBe(v.zoom)
+    expect(rail.right * after.zoom + after.x).toBeCloseTo(free.right)
+    expect(rail.bottom * after.zoom + after.y).toBeCloseTo(paneH - FOOT_GUTTER)
+  })
+
+  it('keeps the target card clear of the left edge when the rail is too wide to fit', () => {
+    const v = { x: 80, y: TOP, zoom: 1 }
+    const free = { left: 45, right: 811, bottom: 654 }
+    const target = box('target', 0, 10)
+    const rail = { card: target.id, left: 0, right: 850, top: 10, bottom: 300 }
+    const after = restClearOfFoot(v, [target], H, TOP, column, rail, free)
+    expect(after).toEqual({ ...v, x: free.left })
+  })
 })
 
 describe('the primary aim is the goal the options are read against', () => {

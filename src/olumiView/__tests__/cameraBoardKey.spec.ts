@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { View } from '../client'
 import { boardKeyOf } from '../camera'
+import { settleBoardKeyOf } from '../ViewCanvas'
 
 const proposal: View = JSON.parse(readFileSync(path.resolve('src/olumiView/golden', 'proposal.view.json'), 'utf8'))
 const first: View = { ...proposal, version: null } // the first model: a proposal before version 1
@@ -25,5 +26,18 @@ describe('the camera frames each shown board', () => {
   })
   it('CONTRAST: no scenario, no View, or nothing shown: no board', () => {
     expect([boardKeyOf(null, european), boardKeyOf('s_1', null), boardKeyOf('s_1', { ...first, proposal: null })]).toEqual(['', '', ''])
+  })
+})
+
+describe('the settling board key', () => {
+  it('tracks the rail target and presence across size changes', () => {
+    const drawn = [{ id: 'target', position: { x: 12, y: 34 }, data: {}, measured: { height: 90 } }]
+    const room = JSON.stringify({ left: 45, top: 104, right: 317, bottom: 26 })
+    const rail = { id: 'line', width: 171, height: 158 }
+    const resized = { ...rail, width: 150, height: 200 }
+    const next = { ...rail, id: 'next-line' }
+    expect(settleBoardKeyOf(drawn, room, rail)).toBe(settleBoardKeyOf(drawn, room, resized))
+    expect(settleBoardKeyOf(drawn, room, rail)).not.toBe(settleBoardKeyOf(drawn, room, null))
+    expect(settleBoardKeyOf(drawn, room, rail)).not.toBe(settleBoardKeyOf(drawn, room, next))
   })
 })

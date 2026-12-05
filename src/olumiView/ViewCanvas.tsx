@@ -42,7 +42,7 @@ import { drawnHeightsKey, measuredOf, QUESTION, settleIdsOf, viewDrawnNodes } fr
 import { useViewStore } from './store'
 import type { View, ViewCard } from './client'
 import { whoseOf } from './v12/cards/marks'
-import { restClearOfFoot, zoomClearOfFoot } from './footClear'
+import { footLine, restClearOfFoot, zoomClearOfFoot, type RailRect } from './footClear'
 import { CoreCard } from './previous/CoreCard'
 import { useReplyInView, type Activity } from './replyInView'
 import { RootLinkEdge } from './previous/RootLinkEdge'
@@ -88,6 +88,7 @@ import { markPath, focusIdOf, useFocusPath } from './v12/bands/focusPath'
 import { FoldCard, IdeaCard, VIEW_FOLD, VIEW_IDEA } from './v12/bands/BandNodes'
 import { IdeaPanel } from './v12/bands/IdeaPanel'
 import { keptIdeasOf } from './v12/ideas'
+import { actionDetailsOf, shownActionOf } from './v12/actions'
 import { installCanvasFocus } from './focus/canvas'
 
 // UI restore, 11 Nov (Paul: "the previous UI plugged into the alpha data model"): each card and the question are drawn on the previous
@@ -182,21 +183,37 @@ export function frameNodesOf(nodes: readonly Node[], ideasOnly: boolean): Node[]
 }
 
 /**
- * ORDER-UI-5 (4), DL-408: the one frame for a board, from heights MEASURED with the faces that frame will draw. The old rule framed the
- * board as drawn at the moment, so a fit from one face's heights landed in another face's band, the cards changed height, and the camera
- * framed again the other way, up to three times: at 1128x707 it went 1 → 0.87 → 0.50 → 0.30 → 0.51 and stopped with the goal under the
- * foot and "more below" over the cards (live v4 copy, 13 Nov). Now, from the largest face down:
+ * The one frame for a board, from heights MEASURED with the faces that frame will draw (a fit from one face's heights would land in another
+ * face's band, the cards change height, and the camera frame again the other way). From the largest face down:
  *  - a face drawn at least once is framed whole on its own heights, at the largest zoom inside its band, if that zoom is in its band;
  *  - the first face not yet drawn under one that does not fit is drawn once to measure it: the body face at BODY_PROBE (its tallest), the
  *    line face at the top of its band (its shortest); the camera's loop then frames again on what was measured.
  * The heights a frame is computed from are the heights it draws, so it never swings back; a board too large for the floor opens at it.
+ * `rail` (opt-in, the initial settle only): the action's target, or its target and rail, is brought into the free canvas on a Simple board when it is not already there.
  */
-export function cameraFrame(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, anchor?: string | null, simple = false): Viewport | null {
+export function cameraFrame(snaps: Partial<Record<FaceRegime, FaceSnap>>, pane: { width: number; height: number }, free?: { top: number; right: number; bottom: number; left: number }, anchor?: string | null, simple = false, rail?: string | RailRect | null): Viewport | null {
   const v = frameOf(snaps, pane, free, simple)
-  // DL 07:48Z (3): at rest no card's label or figure is under the foot controls (footClear.ts); after the first approval, the aim in view.
+  // At rest no card's label or figure is under the foot controls (footClear.ts); after the first approval, the aim in view.
   const nodes = (snaps.full ?? snaps.body ?? snaps.line)?.nodes
   // V12 Simple frames itself (simpleFrame): the whole board clear of the foot controls where it fits at the floor or above; else from its top, as wide as the
-  // room and no wider, at a zoom at which no card is cut by the foot (zoomClearOfFoot), and the cue counts what is below.
+  // room and no wider, at a zoom at which no card is cut by the foot (zoomClearOfFoot), and the cue counts what is below. Only the initial settle's rail moves it further.
+  if (simple && v !== null && nodes !== undefined && anchor == null && rail != null) {
+    let box: RailRect
+    if (typeof rail === 'string') {
+      const card = nodes.find((n) => n.id === rail)
+      if (card === undefined) return v
+      const { x, y, width, height } = getNodesBounds([card])
+      box = { card: rail, left: x, top: y, right: x + width, bottom: y + height }
+    } else box = rail
+    const insets = free ?? paddingToInsets(computeFitPadding())
+    const room = { top: frameTop(insets.top), left: insets.left, right: pane.width - insets.right, bottom: pane.height - insets.bottom }
+    const column = viewportColumn()
+    const bottom = Math.min(room.bottom, footLine(box, v, pane.height, column))
+    const { zoom, x, y } = v
+    if (box.left * zoom + x >= room.left && box.right * zoom + x <= room.right &&
+        box.top * zoom + y >= room.top && box.bottom * zoom + y <= bottom) return v
+    return restClearOfFoot(v, nodes, pane.height, room.top, column, box, room)
+  }
   if (v === null || nodes === undefined || simple) return v
   return restClearOfFoot(v, nodes, pane.height, frameTop((free ?? paddingToInsets(computeFitPadding())).top), viewportColumn(), anchor)
 }
@@ -289,7 +306,25 @@ export function aimAfterFirstApproval(was: BoardSeen | null, now: View | null): 
   return was !== null && was.held && was.n === null && n.n === 1 && !n.held ? primaryAimOf(now) : null
 }
 
-function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?: number) => Viewport | null; framed: boolean } {
+type ActionRail = { kind: 'card'; id: string } | { kind: 'link'; id: string; to: string; chip: HTMLElement }
+type FitOptions = { rail: ActionRail | null }
+
+function actionRailOf(s: ReturnType<typeof useViewStore.getState>, pane: HTMLElement | null): ActionRail | null {
+  const action = shownActionOf(s)
+  if (action === null || s.view === null) return null
+  const target = actionDetailsOf(s.view, action)?.target
+  if (target == null || target.kind === 'card') return target ?? null
+  if (!('to' in action.target)) return null
+  const chip = pane?.querySelector('.react-flow__edgelabel-renderer [data-action-step]')?.closest<HTMLElement>('.ok-link-chip')
+  return chip?.dataset.linkFor === target.id ? { ...target, to: action.target.to, chip } : null
+}
+
+/** Track the rail by identity so reflowing its text cannot trigger another fit. */
+export function settleBoardKeyOf(drawn: readonly Node[], room: string, rail: Pick<ActionRail, 'id'> | null): string {
+  return `${drawnHeightsKey(drawn)}#${drawn.map((n) => `${n.position.x},${n.position.y}`).join('|')}#${room}#rail:${rail?.id ?? ''}`
+}
+
+function useViewCamera(userMoved: React.MutableRefObject<boolean>, flowStore: ReturnType<typeof useStoreApi>): { fit: (ms?: number, options?: FitOptions) => Viewport | null; framed: boolean } {
   // Codex 12:40Z (13:00 bank, cold B at 1232): the cards were painted at the canvas's untouched 0,0 scale 1 before the first frame was asked, so for a
   // moment they ran under the dock. The board is not shown until its FIRST frame is taken (snapped, not slid), or the person moves, or REVEAL_MS passes with cards held; later frames (a version, a resize) animate as before and never hide the board.
   const [framed, setFramed] = useState(false)
@@ -308,14 +343,35 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
   // into view, its question readable without panning; never on a later approval, never on a reload (no held first model seen before).
   const seen = useRef<{ held: boolean; n: number | null } | null>(null)
   const aim = useRef<string | null>(null)
-  const fit = useCallback((ms: number = DURATION) => {
-    const drawn = frameNodesOf(viewNodes(getNodes()), useViewStore.getState().view?.model == null), zoom = getViewport().zoom
-    const simple = levelOf(useViewStore.getState().sid) === 'simple'
+  const fit = useCallback((ms: number = DURATION, options?: FitOptions) => {
+    const s = useViewStore.getState()
+    const drawn = frameNodesOf(viewNodes(getNodes()), s.view?.model == null), zoom = getViewport().zoom
+    const simple = levelOf(s.sid) === 'simple'
     if (drawn.length > 0) snaps.current = { ...snaps.current, [simple ? 'full' : faceRegimeOf(zoom)]: { zoom, nodes: drawn.map((n) => ({ ...n, position: { ...n.position }, measured: { ...n.measured } })) } }
-    const v = cameraFrame(snaps.current, pane.current, undefined, aim.current, simple)
+    let railAnchor: string | RailRect | null = null
+    const rail = options?.rail
+    if (simple && aim.current === null && rail != null) {
+      if (rail.kind === 'card') railAnchor = rail.id
+      else {
+        const { nodeLookup } = flowStore.getState()
+        const card = nodeLookup.get(rail.to)
+        const x = parseFloat(rail.chip.style.getPropertyValue('--link-x'))
+        const y = parseFloat(rail.chip.style.getPropertyValue('--link-y'))
+        if (card !== undefined && Number.isFinite(x) && Number.isFinite(y)) {
+          const w = rail.chip.offsetWidth / 2, h = rail.chip.offsetHeight / 2
+          const bounds = getNodesBounds([card], { nodeLookup })
+          railAnchor = {
+            card: rail.to,
+            left: Math.min(bounds.x, x - w), right: Math.max(bounds.x + bounds.width, x + w),
+            top: Math.min(bounds.y, y - h), bottom: Math.max(bounds.y + bounds.height, y + h),
+          }
+        }
+      }
+    }
+    const v = cameraFrame(snaps.current, pane.current, undefined, aim.current, simple, railAnchor)
     if (v) void setViewport(v, { duration: ms })
     return v
-  }, [getNodes, getViewport, setViewport])
+  }, [getNodes, getViewport, setViewport, flowStore])
   // Each version (or first model), and each set of badges open on it: a badge opened or closed frames the board it changed to.
   // V12: the level is part of the board's key, so switching Simple / Working frames the board it made (a reveal of one card does not).
   const level = useSimpleLevel((s) => levelOf(useViewStore.getState().sid, s))
@@ -341,12 +397,15 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
       }
       // The cards the canvas holds (Simple may fold some inputs away, and draws kept ideas and group cards), so the settle signal waits for what is drawn.
       const held = new Set(getNodes().map((n) => n.id))
-      const model = useViewStore.getState().view?.model ?? null
+      const s = useViewStore.getState()
+      const model = s.view?.model ?? null
       const ids = settleIdsOf(held, model?.cards ?? [], model !== null)
       const drawn = measuredOf(getNodes(), ids)
-      // D3 (17 Nov): the free canvas's insets are part of the board (the lens bar or the panel placed late, a resize): the camera frames the room it has.
+      // The free canvas's insets are part of the board (the lens bar or the panel placed late, a resize): the camera frames the room it has.
       const room = JSON.stringify(paddingToInsets(computeFitPadding()))
-      const board = `${drawnHeightsKey(drawn)}#${drawn.map((n) => `${n.position.x},${n.position.y}`).join('|')}#${room}`
+      const simple = levelOf(s.sid) === 'simple'
+      const rail = simple && aim.current === null ? actionRailOf(s, flowStore.getState().domNode) : null
+      const board = settleBoardKeyOf(drawn, room, rail)
       const now = `${board}@${getViewport().zoom}`
       const settled = drawn.length === ids.size && now === last && !viewLaying()
       last = now
@@ -357,9 +416,9 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
         return
       }
       const first = !framedRef.current
-      const asked = fit(first ? 0 : DURATION)
+      const asked = fit(first ? 0 : DURATION, { rail })
       if (first) { framedRef.current = true; setFramed(true) }
-      if (levelOf(useViewStore.getState().sid) === 'simple') { target = asked; targetAt = performance.now() }
+      if (simple) { target = asked; targetAt = performance.now() }
       fits += 1
       fitted = board
       since = performance.now()
@@ -368,7 +427,7 @@ function useViewCamera(userMoved: React.MutableRefObject<boolean>): { fit: (ms?:
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [fit, getNodes, getViewport, userMoved])
+  }, [fit, flowStore, getNodes, getViewport, userMoved])
   // One settle at a time: a new one stops the one before it.
   const settling = useRef<() => void>(() => undefined)
   useEffect(() => () => settling.current(), [])
@@ -451,7 +510,7 @@ function ViewFlow() {
   const activity = useRef<Activity>({ at: 0, active: false })
   // Every control the person presses to move the camera says so through this one function (handOf, above).
   const hand = handOf(movedAt, activity)
-  const { fit, framed } = useViewCamera(userMoved)
+  const { fit, framed } = useViewCamera(userMoved, flowStore)
   // V11: the team's disagreement is brought into view once per reveal, never over the person's own move (./revealCamera.ts).
   useRevealInView(movedAt)
   useOpenInView(movedAt)

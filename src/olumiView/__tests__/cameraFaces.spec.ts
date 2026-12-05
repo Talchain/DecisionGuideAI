@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Node, Viewport } from '@xyflow/react'
 import { cameraFrame, FACE_RANGE, faceRegimeOf, frameFor, type FaceRegime, type FaceSnap } from '../ViewCanvas'
+import type { RailRect } from '../footClear'
 
 type Box = { id: string; x: number; y: number; w: number; h: number }
 const F = JSON.parse(readFileSync(path.resolve('src/olumiView/__tests__/fixtures/live-v4-face-boxes.json'), 'utf8'))
@@ -64,5 +65,75 @@ describe('the first frame lands on heights measured with the face it draws (ORDE
     const v = cameraFrame({ full }, p2, FREE_2000)!
     expect(faceRegimeOf(v.zoom)).toBe('full')
     expect(inside(F.w2000.full.nodes, v, p2, FREE_2000)).toEqual([])
+  })
+})
+
+describe('the Simple board frames its action rail on settle', () => {
+  const pane = { width: 1128, height: 680 }
+  const zoom = 0.711
+  const flowX = (x: number) => (x - FREE_1128.left) / zoom
+  const flowY = (y: number) => (y - FREE_1128.top) / zoom
+  const box = (id: string, left: number, top: number, right: number, bottom: number): Box =>
+    ({ id, x: flowX(left), y: flowY(top), w: (right - left) / zoom, h: (bottom - top) / zoom })
+  const rail = (card: string, left: number, top: number, right: number, bottom: number): RailRect =>
+    ({ card, left: flowX(left), top: flowY(top), right: flowX(right), bottom: flowY(bottom) })
+  const target = box('target', 592, 550, 810, 660)
+  const action = box('action', 706, 689, 877, 847)
+  const anchor = rail(target.id, 592, 550, 877, 847)
+  const visibleTarget = box('visible', 420, 280, 635, 385)
+  const visibleAction = box('visible-action', 530, 405, 701, 563)
+  const full = snap({ zoom: 1, nodes: [
+    box('question', 45, 104, 811, 170), visibleTarget, target,
+    box('low1', 130, 760, 302, 843), box('low2', 320, 760, 492, 843), box('low3', 510, 760, 682, 843),
+    box('low4', 130, 940, 302, 1023), box('low5', 320, 940, 492, 1023),
+  ] })
+  const frame = (r: RailRect | null) => cameraFrame({ full }, pane, FREE_1128, null, true, r)!
+
+  it('keeps the same frame when the target and rail are already wholly visible', () => {
+    const before = frame(null)
+    expect(inside([visibleTarget, visibleAction], before, pane, FREE_1128)).toEqual([])
+    expect(frame(rail(visibleTarget.id, 420, 280, 701, 563))).toEqual(before)
+  })
+
+  it('brings the target and rail inside the free canvas at 1128 by 680 without changing zoom', () => {
+    const before = frame(null)
+    expect(before.zoom).toBeCloseTo(zoom)
+    expect(action.x * before.zoom + before.x + action.w * before.zoom).toBeGreaterThan(pane.width - FREE_1128.right)
+    expect(action.y * before.zoom + before.y).toBeGreaterThan(pane.height)
+    const after = frame(anchor)
+    expect(inside([target, action], after, pane, FREE_1128)).toEqual([])
+    expect(after.zoom).toBe(before.zoom)
+  })
+
+  it('keeps the unanchored frame on both axes when the target and rail are too tall to fit', () => {
+    const before = frame(null)
+    const tall = rail(target.id, 592, 550, 877, 1125)
+    expect((tall.bottom - tall.top) * before.zoom).toBeGreaterThan(pane.height - FREE_1128.top - FREE_1128.bottom)
+    expect(tall.right * before.zoom + before.x).toBeGreaterThan(pane.width - FREE_1128.right)
+    expect(frame(tall)).toEqual(before)
+  })
+
+  it('brings an off-screen card action inside the free canvas on both axes', () => {
+    const figure = box('figure', 1500, 1000, 1740, 1170)
+    const board = { full: { ...full, nodes: [...full.nodes, ...nodesOf([figure])] } }
+    const before = cameraFrame(board, pane, FREE_1128, null, true)!
+    expect(figure.x * before.zoom + before.x).toBeGreaterThan(pane.width - FREE_1128.right)
+    expect(figure.y * before.zoom + before.y).toBeGreaterThan(pane.height)
+    const after = cameraFrame(board, pane, FREE_1128, null, true, figure.id)!
+    expect(inside([figure], after, pane, FREE_1128)).toEqual([])
+    expect(after.zoom).toBe(before.zoom)
+  })
+
+  it('keeps the existing frame when no rail chip is present', () => {
+    expect(frame(null)).toEqual(cameraFrame({ full }, pane, FREE_1128, null, true))
+  })
+
+  it('uses the existing frame for explicit Fit even when the action rail is off screen', () => {
+    const fit = cameraFrame({ full }, pane, FREE_1128, null, true)!
+    expect(fit.zoom).toBeCloseTo(zoom)
+    expect(fit.x).toBeCloseTo(FREE_1128.left)
+    expect(fit.y).toBeCloseTo(FREE_1128.top)
+    expect(inside([action], fit, pane, FREE_1128)).toEqual([action.id])
+    expect(inside([action], frame(anchor), pane, FREE_1128)).toEqual([])
   })
 })
