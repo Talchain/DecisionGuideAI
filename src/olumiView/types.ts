@@ -720,6 +720,36 @@ export type View = {
         text: string
         title: string
       } | null
+      joint_chance?: {
+        fact: string
+        version: number | null
+        aims: Array<string>
+        limits: Array<string>
+        premises: Array<{
+          id: string
+          by: "person" | "olumi"
+          holder: string | null
+        }>
+        value: string
+        text: string
+        chance: number
+      } | {
+        fact: string
+        version: number | null
+        aims: Array<string>
+        limits: Array<string>
+        premises: Array<{
+          id: string
+          by: "person" | "olumi"
+          holder: string | null
+        }>
+        value: string
+        text: string
+        withheld: Array<{
+          id: string
+          cause: "missing" | "blocked" | "excluded" | "unresolved"
+        }>
+      }
       committed?: {
         by: string
         at: string
