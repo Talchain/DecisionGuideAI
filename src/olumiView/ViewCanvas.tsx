@@ -313,10 +313,11 @@ function actionRailOf(s: ReturnType<typeof useViewStore.getState>, pane: HTMLEle
   const action = shownActionOf(s)
   if (action === null || s.view === null) return null
   const target = actionDetailsOf(s.view, action)?.target
-  if (target == null || target.kind === 'card') return target ?? null
+  if (target == null) return null
+  if (target.kind === 'card') return { kind: 'card', id: target.id }
   if (!('to' in action.target)) return null
   const chip = pane?.querySelector('.react-flow__edgelabel-renderer [data-action-step]')?.closest<HTMLElement>('.ok-link-chip')
-  return chip?.dataset.linkFor === target.id ? { ...target, to: action.target.to, chip } : null
+  return chip?.dataset.linkFor === target.id ? { kind: 'link', id: target.id, to: action.target.to, chip } : null
 }
 
 /** Track the rail by identity so reflowing its text cannot trigger another fit. */
