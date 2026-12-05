@@ -4001,6 +4001,187 @@
            }
           ]
          },
+         "joint_chance": {
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "fact": {
+              "type": "string"
+             },
+             "version": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "aims": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "limits": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "premises": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "by": {
+                 "type": "string",
+                 "enum": [
+                  "person",
+                  "olumi"
+                 ]
+                },
+                "holder": {
+                 "type": [
+                  "string",
+                  "null"
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "by",
+                "holder"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "value": {
+              "type": "string"
+             },
+             "text": {
+              "type": "string"
+             },
+             "chance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             }
+            },
+            "required": [
+             "fact",
+             "version",
+             "aims",
+             "limits",
+             "premises",
+             "value",
+             "text",
+             "chance"
+            ],
+            "additionalProperties": false
+           },
+           {
+            "type": "object",
+            "properties": {
+             "fact": {
+              "type": "string"
+             },
+             "version": {
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "aims": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "limits": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "premises": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "by": {
+                 "type": "string",
+                 "enum": [
+                  "person",
+                  "olumi"
+                 ]
+                },
+                "holder": {
+                 "type": [
+                  "string",
+                  "null"
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "by",
+                "holder"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "value": {
+              "type": "string"
+             },
+             "text": {
+              "type": "string"
+             },
+             "withheld": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "cause": {
+                 "type": "string",
+                 "enum": [
+                  "missing",
+                  "blocked",
+                  "excluded",
+                  "unresolved"
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "cause"
+               ],
+               "additionalProperties": false
+              }
+             }
+            },
+            "required": [
+             "fact",
+             "version",
+             "aims",
+             "limits",
+             "premises",
+             "value",
+             "text",
+             "withheld"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
          "committed": {
           "anyOf": [
            {
@@ -9279,6 +9460,22 @@
            "string",
            "null"
           ]
+         },
+         "settle_from": {
+          "type": "object",
+          "properties": {
+           "record": {
+            "type": "string"
+           },
+           "goal": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "record",
+           "goal"
+          ],
+          "additionalProperties": false
          },
          "question": {
           "anyOf": [

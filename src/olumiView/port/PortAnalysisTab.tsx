@@ -1,5 +1,5 @@
 /** The Results tab draws the selected aim and keeps the longer reading behind one fold. */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ViewModel } from '../client'
 import { PanelPicker, PanelRow, PanelSection, PanelTool } from '../ds/panel'
 import { FigureEdit } from '../FigureEdit'
@@ -15,6 +15,7 @@ import { WhatMovesIt } from './WhatMovesIt'
 import { checkItemsOf } from '../check/items'
 import { CHECK_WORDS } from '../check/words'
 import { AskAbout } from '../v12/ask/AskAbout'
+import { JointChance } from '../v12/joint/JointChance'
 import { OptionRow } from './OptionRow'
 import { COMMITMENT_WORDS } from '../reasoning/TowardsCommitment'
 import { displayedDissent } from '../reasoning/dissent'
@@ -199,12 +200,20 @@ function ChanceResults({ model }: { model: ViewModel }) {
 export function PortAnalysis({ model, stated = false }: { model: ViewModel; stated?: boolean }) {
   const state = tabStateOf(model)
   const sid = useViewStore((s) => s.sid)
+  const cards = model.cards
+  const jointChances = useMemo(() => cards.map((card) => (
+    card.joint_chance != null
+      ? <JointChance key={card.id} cardId={card.id} />
+      : null
+  )), [cards])
   const lead = model.run?.lead
   // Analysis shares the dock's padded wrapper with the older view.
   return (
     <PanelTool flush testId="port-analysis-tab" data-analysis-state={state}>
       <div className={`${lookType.body} empty:hidden`}><WhatIfShown model={model} labelled={!stated} /></div>
       {state === 'chance' ? <ChanceResults key={sid} model={model} /> : null}
+      {/* Core can describe a withheld joint chance even when the per-aim chart is absent. */}
+      {jointChances}
       <Limits model={model} />
       {state === 'chance' ? <FailureAfterYours model={model} /> : null}
       <ToReasoning model={model} />

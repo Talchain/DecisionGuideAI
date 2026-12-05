@@ -51,6 +51,7 @@ import { boardNotesOf, disputeNoteLines, restsOnNoteLines, workedNoteLines, wort
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 import { RouteChecks } from './RouteChecks'
 import { LinkCausalDetails } from './LinkCausalDetails'
+import { JointChance } from '../joint/JointChance'
 import { OlumiMark, PersonMark } from '../cards/marks'
 import { useFrameStage } from '../frame/useFrameStage'
 
@@ -470,6 +471,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       {action?.kind === 'figure' && 'card' in action.target && action.target.card === c.id ? <FigureActionWhy action={action} /> : null}
       <CardSheetNote cardId={c.id} opening={noteOpening} />
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
+      {option ? <JointChance cardId={c.id} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (
         <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${lookType.meta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
