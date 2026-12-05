@@ -107,7 +107,7 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
         <PanelRow {...buttonProps} onPress={select} words={selected ? undefined : hover?.text} wordsAt={hover?.at}
           lead={<OkIcon id={item.icon} size={14} decorative />}
           label={<>
-            <span className={selected ? 'min-w-0' : 'min-w-0 line-clamp-2'} {...(modelWords ? { 'data-view-words': item.at } : { 'data-view': item.at })}>{item.short}</span>
+            <span className={selected ? 'min-w-0' : 'min-w-0 line-clamp-2'} {...(modelWords ? { 'data-view-words': item.at } : { 'data-view': item.at })}>{item.short}</span>{item.after}
             {item.mark === undefined ? null : <GlyphMark mark={item.mark} tip={false} className="ok-check-figure-mark shrink-0" view={item.mark.at} />}
           </>}
           value={item.value === undefined ? undefined : <span className="break-words" data-view={item.value.at}>{item.value.text}</span>} />
@@ -134,11 +134,11 @@ function CheckRow({ item, tile, letters, selected, tabIndex, select, onFocus }: 
               {words(long)}
             </Fragment>
           }) : <>
-            {tile === undefined ? null : <p className={`${lookType.body} m-0 text-text-header`} data-view={item.at}>{item.short}</p>}
+            {tile === undefined ? null : <p className={`${lookType.body} m-0 text-text-header`}><span data-view={item.at}>{item.short}</span>{item.after}</p>}
             {words(item.long)}
           </>}
           <ItemAction action={action} />
-          {action.kind === 'fill' ? null : <div><button type="button" className={QUIET} onClick={() => prefillComposer(item.short)}>{CHECK_WORDS.ask}</button></div>}
+          {action.kind === 'fill' ? null : <div><button type="button" className={QUIET} onClick={() => prefillComposer(item.short + (item.after ?? ''))}>{CHECK_WORDS.ask}</button></div>}
         </div> : null}
       </div>
     </li>

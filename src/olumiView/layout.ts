@@ -3,6 +3,7 @@ import { LOOK_CARD_LABEL_PX } from '../styles/typography'
  * THE ONE LAYOUT MODULE (View API design §3). The only place in src/olumiView/ that may pick, place or measure View values: which cards a
  * surface draws, and coordinate arithmetic. It never writes a word, formats a figure, orders what the View ordered, or joins strings:
  * core did all of that. Everything else here draws View strings exactly as they arrive (src/olumiView/__tests__/contract.spec.tsx).
+ * One exception: sharedBlockerText names the links a shared reason also rests on, from Core's ids and the lines drawn here, in Core's wording.
  */
 import { questionsOf } from './reasoning/answer'
 import { MODEL_GROUP_TITLE, MODEL_TAB_GOAL_GROUP_TITLE } from '../canvas/domain/vocabulary'
@@ -704,6 +705,31 @@ function headFirst(model: ViewModel, rows: readonly (readonly string[])[], head:
  */
 export function sharedAimsOf(run: ViewRun | null | undefined, option: string): readonly string[] {
   return (run?.shared_blockers ?? []).filter((b) => b.options.includes(option)).map((b) => b.aim_id)
+}
+
+// Core supplies relation IDs so the UI can name the links from the lines it draws.
+export function sharedLinksClause(model: ViewModel, blocker: { links?: readonly string[] }): string {
+  if (!blocker.links?.length) return ''
+
+  const names: string[] = []
+  for (const id of blocker.links) {
+    const link = model.links.find((candidate) => candidate.records.includes(id))
+    if (link === undefined) continue
+    const from = linkEndHeading(model, link.from)
+    const to = linkEndHeading(model, link.to)
+    if (nonEmpty(from) && nonEmpty(to)) names.push(`the link from ‘${from}’ to ‘${to}’`)
+  }
+
+  const last = names[names.length - 1]
+  if (last === undefined) return ''
+  const plural = names.length > 1
+  const links = plural ? `${names.slice(0, -1).join(', ')} and ${last}` : last
+  const verb = plural ? 'are' : 'is'
+  return ` It also rests on ${links}, which ${verb} in words, never calculated: an assumption to test.`
+}
+
+export function sharedBlockerText(model: ViewModel, blocker: { text: string; links?: readonly string[] }): string {
+  return blocker.text + sharedLinksClause(model, blocker)
 }
 
 /**

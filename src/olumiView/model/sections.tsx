@@ -10,7 +10,8 @@ import { isOlumiCoreLane } from '../../olumiCore/lane'
  * - Audit trail: the version shown and what changed in it (`view.version`), what was removed (`model.removed`), how core read each aim
  *   (`run.readings`) and Olumi's own assumptions in the run (`run.notes`). A changed record is shown as its card's heading, never its id.
  * A section core sends nothing for is not drawn (absence is drawn as absence). What the previous sections showed that core has no field
- * for is listed for the engine in BUILD-LEDGER (A4 gaps), never made up here. No model word is composed, rounded or formatted.
+ * for is listed for the engine in BUILD-LEDGER (A4 gaps), never made up here. No model word is composed, rounded or formatted (except a shared
+ * reason's link clause, layout.ts sharedBlockerText).
  */
 import { chipTextChrome } from '../../styles/controls'
 import type { ReactNode } from 'react'
@@ -18,7 +19,7 @@ import { lookType } from '../../styles/typography'
 import { ACTION_FOCUS } from '../../components/results/analysisNew/panelSurfaces'
 import { focusNodeById } from '../../canvas/utils/focusHelpers'
 import type { View, ViewModel } from '../client'
-import { cardsOfRecords } from '../layout'
+import { cardsOfRecords, sharedBlockerText } from '../layout'
 import { cardKind } from '../v12/fields/fields'
 import { Hover } from '../look/Hover'
 import { PanelSection } from '../ds/panel'
@@ -73,7 +74,7 @@ function Limits({ model }: { model: ViewModel }) {
 function Structure({ model }: { model: ViewModel }) {
   const run = model.run
   if (run === null) return null
-  const blocked = uniq([...(run.shared_blockers ?? []).map((b) => b.text), ...(run.coverage ?? []).map((c) => c.text)])
+  const blocked = uniq([...(run.shared_blockers ?? []).map((b) => sharedBlockerText(model, b)), ...(run.coverage ?? []).map((c) => c.text)])
   const waits = run.waits_on
   if (blocked.length === 0 && waits === null) return null
   const isCard = (id: string) => model.cards.some((c) => c.id === id)

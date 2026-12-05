@@ -12,7 +12,7 @@ import { Hover } from '../../look/Hover'
 import { resultFigureCardsOf } from './stressFigures'
 import { pressCard, ringFrom } from '../../reasoning/tabRing'
 import { chanceForDots } from '../../resultRange'
-import { optionCards } from '../../layout'
+import { optionCards, sharedBlockerText } from '../../layout'
 import { shownModel, useViewStore } from '../../store'
 import { optionLetters } from '../cards/letters'
 import { LetterChip } from '../cards/marks'
@@ -239,8 +239,9 @@ function AssumptionTrial({ model, sid, base, record, card, aim, rankedFigure, op
     ?? options.find((option) => option.sets?.some((item) => item.id === record))?.heading
   const unsized = figure == null || figure.state === 'waits' || (figure.text === '' && figure.range == null)
   const missing = base === null || unsized || figure?.edit == null || 'route' in figure.edit || !!ask || run?.all_withheld === true
+  const sharedBlocker = run?.all_withheld ? run.shared_blockers?.find((item) => item.aim_id === aim) : undefined
   const blocker = [ask, wait?.title, wait?.unknown, wait?.text, unsized ? figure?.title : null,
-    run?.all_withheld ? run.shared_blockers?.find((item) => item.aim_id === aim)?.text : null,
+    sharedBlocker === undefined ? null : sharedBlockerText(model, sharedBlocker),
     run?.all_withheld ? run.waits_on?.head : null, linked]
     .find((words) => words?.trim())
   const evidence = linked ?? (setting === undefined

@@ -3,6 +3,7 @@ import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
 import { FindingLine } from '../../FindingLine'
 import { useFindingSurface } from '../../findingSurface'
+import { sharedLinksClause } from '../../layout'
 import { Hover, HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { OlumiMark, worthCheckingOf } from '../cards/marks'
@@ -63,7 +64,7 @@ export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
     if (shared.has(text)) return []
     shared.add(text)
     findingAimBlocked ||= blocker.aim_id === findingAimId
-    return [{ text, at: `run.shared_blockers.${i}.text` }]
+    return [{ text, clause: sharedLinksClause(model, blocker), at: `run.shared_blockers.${i}.text` }]
   })
   const finding = findingSurface === 'frame' ? findingOf(model) : null
   return (
@@ -77,7 +78,9 @@ export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
           <OkIcon id="add" size={14} decorative inherit />{addLabel}
         </HoverButton>
       </div>
-      {blockers.map(({ text, at }) => <p key={at} className={`${lookType.meta} m-0 text-text-light`} data-view={at}>{text}</p>)}
+      {blockers.map(({ text, clause, at }) => (
+        <p key={at} className={`${lookType.meta} m-0 text-text-light`}><span data-view={at}>{text}</span>{clause}</p>
+      ))}
       {finding !== null && <FindingLine model={model} at="frame" hideSentence={findingAimBlocked} />}
       {routes.length > 0 && (
         <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">

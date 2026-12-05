@@ -2,7 +2,7 @@
  * Each option's lines from the Run, drawn from the View (olumi.view/2) on the olumi-core lane, in place of the adapter-fed
  * `ViewOnlyRunChancesBlock`. Every word is core's, drawn exactly as it arrives: the option's heading, then each row (a chance with its
  * aim, its approximate mark and Olumi's marks, a limit, or why there is nothing yet), with core's hover. Nothing is composed, rounded or reordered
- * here, and the band is not drawn yet (a v10 slice).
+ * here (except a shared reason's link clause, layout.ts sharedBlockerText), and the band is not drawn yet (a v10 slice).
  *
  * Each drawn View string carries `data-view`, the path to the exact string it shows, so a test can bind every element to its own
  * value by identity (design §3).
@@ -13,7 +13,7 @@ import { earlierResultsOf } from './v12/contract'
 import { Fragment, type ReactNode } from 'react'
 import { FigureEdit } from './FigureEdit'
 import type { ViewCard, ViewModel, ViewRow, ViewRun, ViewTurn } from './client'
-import { BEHIND_SHOWN, comparedGroupsOf, firstFew, markedOptions, newestNextOf, optionCards, SHARPEN_SHOWN, sharpenKindOf, sharpenRowsOf, tippingOf, failureOf, restsOf, sizeLinesOf, worthLinesOf, type SharpenRow } from './layout'
+import { BEHIND_SHOWN, comparedGroupsOf, firstFew, markedOptions, newestNextOf, optionCards, SHARPEN_SHOWN, sharpenKindOf, sharpenRowsOf, sharedLinksClause, tippingOf, failureOf, restsOf, sizeLinesOf, worthLinesOf, type SharpenRow } from './layout'
 import { NodeShapeIndicator } from '../canvas/nodes/NodeShapeIndicator'
 import { MoveTap, Words } from './ViewChat'
 import { useViewStore } from './store'
@@ -175,10 +175,12 @@ function WaitsOnItems({ w, unknown }: { w: WaitsOn; unknown: boolean }) {
 }
 
 /** A reason every option shares (`shared_blockers`), said once above the options as core's page says it, since each covered card carries only the mark. */
-export function SharedBlockers({ run }: { run: ViewRun | null }) {
+export function SharedBlockers({ model, run }: { model: ViewModel; run: ViewRun | null }) {
   return run?.shared_blockers == null ? null : (
     <>{run.shared_blockers.map((b, i) => (
-      <p key={b.aim_id} data-testid="view-run-shared-blocker" data-aim={b.aim_id} data-view={`run.shared_blockers.${i}.text`}>{b.text}</p>
+      <p key={b.aim_id} data-testid="view-run-shared-blocker" data-aim={b.aim_id}>
+        <span data-view={`run.shared_blockers.${i}.text`}>{b.text}</span>{sharedLinksClause(model, b)}
+      </p>
     ))}</>
   )
 }
@@ -393,7 +395,7 @@ export function ViewChances({ model, chat = null }: { model: ViewModel; chat?: r
             <div><span data-view="run.waits_on.text">{run.waits_on!.text}</span>{': '}<WaitsOnItems w={run.waits_on!} unknown /></div>
           </div>
         )}
-        <SharedBlockers run={run} />
+        <SharedBlockers model={model} run={run} />
         <Sensitivity model={model} />
         {/* Each chance's definition is core's row hover (its title), never body text (Paul's look check, R5 defect 2). */}
         <div className="space-y-2">{optionCards(model).map((card) => <OptionLines key={card.id} card={card} model={model} />)}</div>

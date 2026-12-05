@@ -1,4 +1,5 @@
 import type { View, ViewModel } from '../client'
+import { sharedLinksClause } from '../layout'
 import { optionCards } from '../model/selectors'
 import type { IconId } from '../look/icons'
 import { cardOf, findOutOf } from '../port/pick'
@@ -24,6 +25,7 @@ export type CheckItem = {
   kind: NeedKind | 'find' | Examine['kind']
   icon: IconId
   short: string
+  after?: string
   at: string
   long: Words[]
   options?: { id: string; short: string; at: string; long: Words[] }[]
@@ -53,7 +55,7 @@ const wordsAt = (text: string | null | undefined, at: string): Words[] => text ?
 export function checkNeedsOf(model: ViewModel): CheckItem[] {
   const items: CheckItem[] = []
   const seen = new Set<string>()
-  const push = (key: string, kind: NeedKind, short: string, at: string, id: string | null, edit: Edit | null, long: Words[] = [], options?: CheckItem['options']) => {
+  const push = (key: string, kind: NeedKind, short: string, at: string, id: string | null, edit: Edit | null, long: Words[] = [], options?: CheckItem['options'], after = '') => {
     if (short === '') return
     if (id !== null && (kind === 'waits' || kind === 'size')) {
       if (seen.has(id)) return
@@ -65,14 +67,15 @@ export function checkNeedsOf(model: ViewModel): CheckItem[] {
     const action: Action = edit !== null && editId !== null
       ? { kind: 'edit', id: editId, edit, label: card?.heading ?? long[0]?.text ?? short }
       : NONE
-    items.push({ key, kind, icon: ICON_OF[kind], short, at, long, cards: id === null ? [] : [id], action, ...(options === undefined ? {} : { options }) })
+    items.push({ key, kind, icon: ICON_OF[kind], short, at, long, cards: id === null ? [] : [id], action, ...(options === undefined ? {} : { options }), ...(after === '' ? {} : { after }) })
   }
 
   const run = model.run
   const blockers = run?.shared_blockers ?? []
   blockers.forEach((b, i) => {
     seen.add(b.aim_id)
-    push(`blocks:${i}`, 'blocks', b.text, `run.shared_blockers.${i}.text`, b.aim_id, cardOf(model, b.aim_id)?.figure?.edit ?? null)
+    push(`blocks:${i}`, 'blocks', b.text, `run.shared_blockers.${i}.text`, b.aim_id, cardOf(model, b.aim_id)?.figure?.edit ?? null,
+      [], undefined, sharedLinksClause(model, b))
   })
   const options = optionCards(model)
   const missingOptions = new Map<string, NonNullable<CheckItem['options']>>()
