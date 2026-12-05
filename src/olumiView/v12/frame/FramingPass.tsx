@@ -5,21 +5,23 @@ import type { View } from '../../client'
 import { sessionOf } from '../../layout'
 import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
-import { askMethod, moveKey, takeMove, useViewChat, Words } from '../../ViewChat'
-import { isRealMove } from '../actions'
+import { askMethod, moveKey, moveTapDrawn, takeMove, useViewChat, Words } from '../../ViewChat'
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy)
   const gone = useViewChat((s) => s.gone)
   const methods = sessionOf(view)?.methods ?? []
-  const preferred = methods.find((method) => method.first) ?? methods.find((method) => method.id === 'find_first') ?? methods[0]
+  const preferredIndex = [methods.findIndex((method) => method.first), methods.findIndex((method) => method.id === 'find_first'), 0]
+    .find((index) => index >= 0 && index < methods.length) ?? -1
+  const preferred = methods[preferredIndex]
   let answerIndex = view.chat.length - 1
   while (answerIndex >= 0 && view.chat[answerIndex]?.answer == null) answerIndex--
   const answer = view.chat[answerIndex]
   const next = answer?.answer?.next
-  const move = answer !== undefined && next?.newest && isRealMove(next.move)
-    && (sid === null || gone !== moveKey(sid, answer.id, next.move)) ? { turn: answer.id, next } : null
+  // The chat's own tap predicate (moveTapDrawn), so the Frame shows the move exactly when the chat would have (ViewChat frameShowsMove hides it there).
+  const move = answer !== undefined && next?.newest === true
+    && moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, answer.id, next.move)) ? { turn: answer.id, next } : null
   if (view.proposal !== null || (move === null && preferred === undefined)) return null
 
   const launch = (method: string) => {
@@ -35,10 +37,10 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
       {move !== null ? <>
         <p className={`${lookType.body} m-0 whitespace-pre-wrap break-words text-text-header`}><Words parts={move.next.text} at={`chat.${answerIndex}.answer.next.text`} /></p>
         <button type="button" disabled={busy || sid === null} className={`${LOOK_CHIP_OUTLINE_CLASS} justify-self-start`}
-          onClick={() => { revealOlumiSurface(); void takeMove(move.turn, move.next) }}>{move.next.label}</button>
+          data-view={`chat.${answerIndex}.answer.next.label`} onClick={() => { revealOlumiSurface(); void takeMove(move.turn, move.next) }}>{move.next.label}</button>
       </> : preferred === undefined ? null : (
         <button type="button" disabled={busy || sid === null} className={`${LOOK_CHIP_OUTLINE_CLASS} justify-self-start`}
-          onClick={() => launch(preferred.id)}>{preferred.text}</button>
+          data-view={`session.methods.${preferredIndex}.text`} onClick={() => launch(preferred.id)}>{preferred.text}</button>
       )}
       {methods.length === 0 ? null : <details className={lookType.meta}>
         <summary className="cursor-pointer text-text-body">All coaching tools</summary>

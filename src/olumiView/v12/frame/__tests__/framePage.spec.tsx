@@ -6,13 +6,14 @@ import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../../canvas/ToastContext'
-import { useCanvasStore } from '../../../../canvas/store'
+import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View, ViewCard, ViewModel, ViewTurn } from '../../../client'
 import { type SessionMethod } from '../../../layout'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
+import { moveKey, useViewChat } from '../../../ViewChat'
 import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { LaneInspector } from '../../edit/LaneInspector'
@@ -369,6 +370,18 @@ describe('the stage', () => {
 })
 
 describe('Framing v3', () => {
+  const setWithheldRun = () => useCanvasStore.setState({
+    hasCompletedFirstRun: true,
+    analysisFreshness: { freshness: 'fresh', freshnessReason: 'graph_hash_match' },
+    analysisFreshnessDirty: false,
+    results: {
+      status: 'complete',
+      progress: 100,
+      report: {
+        inference_warnings: [{ code: 'GOAL_FIGURES_TARGET_NOT_TESTABLE', message: 'Figures withheld.' }],
+      } as unknown as ResultsState['report'],
+    },
+  })
   afterEach(() => {
     const { hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results } = useCanvasStore.getInitialState()
     useCanvasStore.setState({ hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results })
@@ -538,13 +551,25 @@ describe('Framing v3', () => {
     const explore = screen.getByTestId('frame-full-graph')
     const box = screen.getByTestId('frame-pass')
     const pass = within(box)
+    // CHANGED BY DESIGN (Paul 4389 Frame/graph, FramingPass.tsx "What to check next" + "All coaching tools" <details>): the stepper (tabs,
+    // "1 of 6", Skip, Next) goes; one served action shows, and every served method stays reachable, in order, inside a closed disclosure.
     expect(screen.getByTestId('frame-routes').closest('section')?.nextElementSibling).toBe(box)
+    expect(box).not.toHaveClass('ok-float')
+    expect(box).toHaveClass('border-emphasis')
     expect(explore.closest('footer')).not.toContainElement(box)
     expect(pass.getByRole('heading', { name: 'What to check next' })).toBeVisible()
     const tools = pass.getByText('All coaching tools').closest('details')!
     expect(tools).not.toHaveAttribute('open')
-    expect(pass.getAllByText(rightQuestion.text).some((item) => !tools.contains(item))).toBe(true)
-    expect(within(tools).getByText(differ.text)).toBeInTheDocument()
+    const labels = [elseDo, differ, preMortem, haveTrue, rightQuestion, success].map((method) => method.text)
+    const listed = within(tools).getAllByRole('button')
+    expect(listed.map((button) => button.textContent)).toEqual(labels)
+    expect(listed.map((button) => button.getAttribute('data-view'))).toEqual(labels.map((_, index) => `session.methods.${index}.text`))
+    // The one visible action is Core's `first` method (was the data-first tab).
+    const shown = pass.getAllByRole('button').filter((button) => !tools.contains(button))
+    expect(shown).toHaveLength(1)
+    expect(shown[0].textContent).toBe(rightQuestion.text)
+    expect(shown[0]).toHaveAttribute('data-view', 'session.methods.4.text')
+    expect(shown[0]).toBeEnabled()
   })
 
   it('sends the recommended method once through the existing method path', async () => {
@@ -553,6 +578,8 @@ describe('Framing v3', () => {
     page(view)
     const box = screen.getByTestId('frame-pass')
     const action = within(box).getAllByText(rightQuestion.text).find((item) => item.closest('details') === null)!
+    expect(action).toHaveAttribute('data-view', 'session.methods.0.text')
+    expect(action).toBeEnabled()
     await act(async () => { fireEvent.click(action) })
     expect(writes.method).toHaveBeenCalledTimes(1)
     expect(writes.method).toHaveBeenCalledWith(view.id, rightQuestion.id, expect.any(String), undefined, null)
@@ -565,11 +592,71 @@ describe('Framing v3', () => {
     const turn = answered({ next })
     const view = withMethods({ ...viewOf([route]), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }, preMortem)
     page(view)
-    const action = within(screen.getByTestId('frame-pass')).getByRole('button', { name: next.label })
+    // CHANGED BY DESIGN (Paul 4389, FramingPass.tsx move button `{move.next.label}`): Core's served label is now the Frame's action (was: label
+    // hidden, a "Start" carrying data-view chat.0.answer.next.move); the button keeps a data-view to the exact View string it shows.
+    const box = screen.getByTestId('frame-pass')
+    const action = within(box).getByRole('button', { name: next.label })
+    expect(action).toHaveAttribute('data-view', 'chat.0.answer.next.label')
+    expect(action).toBeEnabled()
+    const tools = within(box).getByText('All coaching tools').closest('details')!
+    expect(within(tools).getByRole('button', { name: preMortem.text })).toHaveAttribute('data-view', 'session.methods.0.text')
+    expect(within(box).getAllByRole('button').filter((button) => !tools.contains(button))).toEqual([action])
     await act(async () => { fireEvent.click(action) })
     expect(writes.move).toHaveBeenCalledTimes(1)
     expect(writes.move).toHaveBeenCalledWith(view.id, 'pre_mortem', next.at, expect.any(String))
     expect(writes.method).not.toHaveBeenCalled()
+  })
+
+  it('disables every coaching action while busy and sends nothing', () => {
+    page(withMethods({ ...viewOf([route]), chat: [] }, success, rightQuestion, haveTrue))
+    const { busy } = useViewChat.getState()
+    try {
+      act(() => useViewChat.setState({ busy: true }))
+      const buttons = within(screen.getByTestId('frame-pass')).getAllByRole('button')
+      expect(buttons).toHaveLength(4)
+      for (const button of buttons) {
+        expect(button).toBeDisabled()
+        fireEvent.click(button)
+      }
+      expect(writes.method).not.toHaveBeenCalled()
+      expect(writes.move).not.toHaveBeenCalled()
+    } finally {
+      act(() => useViewChat.setState({ busy }))
+    }
+  })
+
+  it('drops a move the chat refused as stale and falls back to Core’s first method', () => {
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
+    const turn = answered({ next })
+    const view = withMethods({ ...viewOf([route]), chat: [turn] }, rightQuestion)
+    const { gone } = useViewChat.getState()
+    try {
+      act(() => useViewChat.setState({ gone: moveKey(view.id, turn.id, 'pre_mortem') }))
+      page(view)
+      const box = within(screen.getByTestId('frame-pass'))
+      expect(box.queryByRole('button', { name: next.label })).toBeNull()
+      const tools = box.getByText('All coaching tools').closest('details')!
+      const shown = box.getAllByRole('button').filter((button) => !tools.contains(button))
+      expect(shown).toHaveLength(1)
+      expect(shown[0]).toHaveAttribute('data-view', 'session.methods.0.text')
+    } finally {
+      act(() => useViewChat.setState({ gone }))
+    }
+  })
+
+  it('shows Core’s served move without any framing methods, and no tools disclosure', () => {
+    setWithheldRun()
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
+    page(withMethods({ ...viewOf([mine, route]), chat: [answered({ next })] }))
+    // CHANGED BY DESIGN (Paul 4389, FramingPass.tsx `if (view.proposal !== null || (move === null && preferred === undefined)) return null`):
+    // was "no box"; a served move alone is now the Frame's one coaching action, and the chat stops repeating it (ViewChat.tsx frameShowsMove).
+    const box = screen.getByTestId('frame-pass')
+    const buttons = within(box).getAllByRole('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveAccessibleName(next.label)
+    expect(buttons[0]).toHaveAttribute('data-view', 'chat.0.answer.next.label')
+    expect(within(box).queryByText('All coaching tools')).toBeNull()
+    expect(box).not.toHaveTextContent(/pre-mortem/i)
   })
 
   it('hides the box without an option card even when Core serves a framing method', () => {
