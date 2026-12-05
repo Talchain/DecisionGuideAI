@@ -45,6 +45,7 @@ export function restClearOfFoot(v: Viewport, nodes: readonly Node[], paneH: numb
   if (nodes.length === 0 || paneH <= 0) return v
   const unanchored = v
   const rail = typeof anchor === 'object' ? anchor : null
+  if (rail !== null && free !== undefined && (rail.right - rail.left) * v.zoom > free.right - free.left) return v
   const railCardIndex = rail === null ? -1 : nodes.findIndex((n) => n.id === rail.card)
   if (rail !== null && free !== undefined) {
     const railCard = nodes[railCardIndex]

@@ -113,6 +113,14 @@ describe('the Simple board frames its action rail on settle', () => {
     expect(frame(tall)).toEqual(before)
   })
 
+  it('keeps the unanchored frame on both axes when the target and rail are too wide to fit', () => {
+    const before = frame(null)
+    const wide = { ...anchor, left: flowX(90) }
+    const freeWidth = pane.width - FREE_1128.left - FREE_1128.right
+    expect((wide.right - wide.left) * before.zoom).toBeGreaterThan(freeWidth)
+    expect(frame(wide)).toEqual(before)
+  })
+
   it('brings an off-screen card action inside the free canvas on both axes', () => {
     const figure = box('figure', 1500, 1000, 1740, 1170)
     const board = { full: { ...full, nodes: [...full.nodes, ...nodesOf([figure])] } }
