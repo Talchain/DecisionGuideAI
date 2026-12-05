@@ -224,8 +224,9 @@ describe('the View action takes the next step', () => {
     renderView(served)
     expect(container.querySelector('[data-action-step], [data-action-target]')).toBeNull()
     expect(container.querySelector(`[data-simple-card="${card.id}"]`)).toBeNull()
-    expect(within(chat).getByTestId('view-reply-next-move').textContent).toBe(NEXT.label)
-    expect(within(frame).getByRole('button', { name: NEXT.label }).getAttribute('data-view')).toBe(`chat.${last}.answer.next.label`)
+    // Read the surfaces again: the Frame's section may remount between the store update and the rerender (in the app both come from the same View).
+    expect(within(screen.getByTestId('view-chat-scroll')).getByTestId('view-reply-next-move').textContent).toBe(NEXT.label)
+    expect(within(screen.getByTestId('frame-pass')).getByRole('button', { name: NEXT.label }).getAttribute('data-view')).toBe(`chat.${last}.answer.next.label`)
   })
 
   it.each([
