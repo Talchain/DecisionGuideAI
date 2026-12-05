@@ -22,7 +22,7 @@ const RING = 'finding'
 /** The pressable figure's own name, said by the same mark Analysis uses for it: a bare card name under the finding read as an orphan (roll5 pictures). */
 export const FINDING_FIGURE = 'The figure this moves most with'
 
-export function FindingLine({ model, at }: { model: ViewModel | null | undefined; at: FindingSurface }): JSX.Element | null {
+export function FindingLine({ model, at, hideSentence = false }: { model: ViewModel | null | undefined; at: FindingSurface; hideSentence?: boolean }): JSX.Element | null {
   const f = findingOf(model)
   const latestOpening = useViewStore((s) => at === 'question' && f !== null
     ? newestLeadDrawn(s.view, { includeFloor: true })?.opening
@@ -35,10 +35,8 @@ export function FindingLine({ model, at }: { model: ViewModel | null | undefined
   const figureWords = card === null ? undefined : `${FINDING_FIGURE}: ${card.heading}`
   const figure = useAnchoredTip(figureWords)
   if (f === null) return null
-  // Said once (Paul 19 Nov: "cannot be worked out" three times): with no calculated result on any option the finding is a status the aim card already says
-  // ("needs a target", "No chance yet"), so the question card does not draw its sentence; the figure and the needs line stay. Read by field (`hasAnyResult`), never by words.
-  // On the question card, a byte-identical reply opening also replaces the sentence.
-  const sentence = at !== 'question' || (hasAnyResult(model) && f.text !== latestOpening)
+  // The aim card owns the no-result status on the canvas. The figure and needs remain independently useful.
+  const sentence = !hideSentence && (at !== 'question' || (hasAnyResult(model) && f.text !== latestOpening))
   if (!sentence && card === null && f.needs === null) return null
   return (
     <div className="grid min-w-0 gap-0.5" data-finding={at}>

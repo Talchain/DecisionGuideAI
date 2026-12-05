@@ -15,7 +15,7 @@ vi.mock('../v12/showInWorkspace/show', async (original) => ({
 }))
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ReactFlowProvider, type NodeProps } from '@xyflow/react'
 import type { View } from '../client'
 import { CoreCard } from '../previous/CoreCard'
@@ -135,14 +135,44 @@ describe('the finding is drawn in at most one surface', () => {
     cleanup()
     expect(drawnAt(withLead(base()), { fronted: true, frame: true })).toEqual([])
   })
-  it('P3 with the Olumi panel off screen and no result, the open Frame alone draws the finding under the decision', () => {
+  it('P3 with the Olumi panel off screen and no result, the open Frame alone draws the finding in Options', () => {
     expect(drawnAt(noResult(base()), { fronted: false, frame: false })).toEqual(['question'])
     cleanup()
     expect(drawnAt(noResult(base()), { fronted: false, frame: true })).toEqual(['frame'])
-    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): the finding follows the decision and pencil row.
-    const finding = screen.getByTestId('frame-question').parentElement?.nextElementSibling
+    expect(screen.getByRole('region', { name: 'Your decision' }).querySelector('[data-finding]')).toBeNull()
+    const finding = screen.getByRole('region', { name: 'Options' }).querySelector('[data-finding]')
     expect(finding).toHaveAttribute('data-finding', 'frame')
     expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
+  })
+  it('says a shared finding once in Options and keeps its figure and needs', () => {
+    const view = noResult(base())
+    const text = "No option's chance of meeting the aim can be worked out yet: the model cannot yet put a figure on everything the calculation needs."
+    const blockerText = `${text} It also rests on the link from A to B, which is in words, never calculated: an assumption to test.`
+    const option = view.model!.cards.find((card) => card.family === 'option')!
+    withFinding(view, { ...FINDING, text, figure: view.model!.cards[1]!.id })
+    view.model!.run!.shared_blockers = [{
+      aim_id: 'sell_360',
+      options: [option.id],
+      text: blockerText,
+    }]
+    mountSurfaces(view, { fronted: false, frame: true })
+    const frame = screen.getByTestId('frame-stage')
+    const options = screen.getByRole('region', { name: 'Options' })
+    expect(within(options).getByText(blockerText, { exact: true })).toHaveAttribute('data-view', 'run.shared_blockers.0.text')
+    expect(within(frame).queryByText(text, { exact: true })).toBeNull()
+    expect(frame.querySelector('[data-view="run.finding"]')).toBeNull()
+    expect(options.querySelector('[data-finding-figure]')).toBeInTheDocument()
+    expect(options.querySelector('[data-view="run.finding.needs"]')?.textContent).toBe(FINDING.needs)
+  })
+  it.each([
+    { aim_id: 'within_budget', option: 'second_oven' },
+    { aim_id: 'sell_360', option: 'outside_frame' },
+  ])('keeps the finding when the blocker is for $aim_id on $option', ({ aim_id, option }) => {
+    const view = noResult(base())
+    view.model!.run!.shared_blockers = [{ aim_id, options: [option], text: 'A shared blocker.' }]
+    mountSurfaces(view, { fronted: false, frame: true })
+    const options = screen.getByRole('region', { name: 'Options' })
+    expect(within(options).getByText(FINDING.text, { exact: true })).toHaveAttribute('data-view', 'run.finding')
   })
   it('with a calculated result and Olumi off screen, the question owns the finding while the Frame is open', () => {
     const view = base()
@@ -157,8 +187,7 @@ describe('the finding is drawn in at most one surface', () => {
     expect(document.querySelector('[data-finding="question"] [data-view="run.finding.needs"]')).toBeInTheDocument()
     cleanup()
     expect(drawnAt(noResult(withFigure(base())), { fronted: true, frame: true })).toEqual(['frame'])
-    // CHANGED BY DESIGN (Frame actions, Paul 3 Dec + DL ruling): the finding follows the decision and pencil row.
-    const finding = screen.getByTestId('frame-question').parentElement?.nextElementSibling
+    const finding = screen.getByRole('region', { name: 'Options' }).querySelector('[data-finding="frame"]')
     expect(finding?.querySelector('[data-view="run.finding"]')?.textContent).toBe(FINDING.text)
     expect(finding?.querySelector('[data-finding-figure]')).toBeInTheDocument()
     expect(finding?.querySelector('[data-view="run.finding.needs"]')?.textContent).toBe(FINDING.needs)

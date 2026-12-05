@@ -1,9 +1,12 @@
 import { lookType } from '../../../styles/typography'
 import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { ViewCard, ViewModel } from '../../client'
+import { FindingLine } from '../../FindingLine'
+import { useFindingSurface } from '../../findingSurface'
 import { Hover, HoverButton } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { OlumiMark, worthCheckingOf } from '../cards/marks'
+import { findingOf } from '../contract'
 import { editGateNow } from '../edit/editGate'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { openLaneForm } from '../edit/structuralEdits'
@@ -37,6 +40,7 @@ function RouteCard({ card, onClose }: { card: ViewCard; onClose: () => void }): 
 export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
   model: ViewModel; routes: ViewCard[]; heading: string; addLabel: string; onClose: () => void
 }): JSX.Element {
+  const findingSurface = useFindingSurface()
   const gate = editGateNow()
   const addRoute = () => {
     const current = editGateNow()
@@ -44,15 +48,26 @@ export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
     const opened = openLaneForm({ kind: 'item', sid: current.sid, base: current.base, item: 'choice', concerns: [], about: null, pickFigure: null })
     if (opened) onClose()
   }
-  const routeIds = new Set(routes.map((card) => card.id))
+  const routeIds = new Set<string>()
+  let findingAimId: string | null = null
+  for (const route of routes) {
+    routeIds.add(route.id)
+    // Core builds the finding and the option headlines for the same selected aim.
+    findingAimId ??= route.headline?.aim_id ?? null
+  }
+  let findingAimBlocked = false
   const shared = new Set<string>()
   const blockers = (model.run?.shared_blockers ?? []).flatMap((blocker, i) => {
-    if (!blocker.text || !blocker.options.some((id) => routeIds.has(id)) || shared.has(blocker.text)) return []
-    shared.add(blocker.text)
-    return [{ text: blocker.text, at: `run.shared_blockers.${i}.text` }]
+    if (!blocker.text || !blocker.options.some((id) => routeIds.has(id))) return []
+    const text = blocker.text
+    if (shared.has(text)) return []
+    shared.add(text)
+    findingAimBlocked ||= blocker.aim_id === findingAimId
+    return [{ text, at: `run.shared_blockers.${i}.text` }]
   })
+  const finding = findingSurface === 'frame' ? findingOf(model) : null
   return (
-    <section className="grid min-w-0 gap-2">
+    <section className="grid min-w-0 gap-2" aria-label={heading}>
       <div className="flex items-center justify-between gap-2">
         <h3 className={`${lookType.heading} m-0 text-text-header`}>
           {heading}{' '}<span className={`${lookType.meta} text-text-light`}>{routes.length}</span>
@@ -63,6 +78,7 @@ export function FrameRoutes({ model, routes, heading, addLabel, onClose }: {
         </HoverButton>
       </div>
       {blockers.map(({ text, at }) => <p key={at} className={`${lookType.meta} m-0 text-text-light`} data-view={at}>{text}</p>)}
+      {finding !== null && <FindingLine model={model} at="frame" hideSentence={findingAimBlocked} />}
       {routes.length > 0 && (
         <ul className="m-0 grid list-none grid-cols-2 items-stretch gap-2 p-0" data-testid="frame-routes" data-view="model.cards">
           {routes.map((card) => <RouteCard key={card.id} card={card} onClose={onClose} />)}

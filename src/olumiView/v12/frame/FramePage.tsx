@@ -3,8 +3,6 @@ import { controls } from '../../../styles/controls'
 import { lookType } from '../../../styles/typography'
 import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
-import { FindingLine } from '../../FindingLine'
-import { useFindingSurface } from '../../findingSurface'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { KIND_SHAPE } from '../../look/kindShape'
@@ -124,7 +122,6 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
 
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
-  const findingSurface = useFindingSurface()
   const model = view.model
   const { aims, routes, dueQuestions } = useMemo(() => {
     const aims: ViewCard[] = [], routes: ViewCard[] = []
@@ -164,7 +161,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
                 <OkIcon id="edit" size={14} decorative inherit />
               </button>
             </div>
-            {findingSurface === 'frame' && <FindingLine model={model} at="frame" />}
           </section>
           <section className="grid min-w-0 gap-2">
             <div className="flex items-center justify-between gap-2">
