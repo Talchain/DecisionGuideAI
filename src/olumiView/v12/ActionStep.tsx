@@ -1,13 +1,14 @@
 import { lookType } from '../../styles/typography'
 import { LOOK_CHIP_OUTLINE_CLASS } from '../../v5/blocks/chipClass'
 import type { View } from '../client'
+import { useViewStore } from '../store'
 import { FigureActionWhy } from './FigureActionWhy'
-import { actionDetailsOf, actionOf } from './actions'
+import { actionDetailsOf, shownActionOf } from './actions'
 import { openCardSheet } from './edit/openCardSheet'
 import { useLaneInspector } from './edit/inspectorStore'
 
 export function ActionStep({ view, at }: { view: View; at: 'frame' | 'chat' | 'card' | 'link' }): JSX.Element | null {
-  const action = actionOf(view)
+  const action = useViewStore(shownActionOf)
   const details = action === null ? null : actionDetailsOf(view, action)
   if (action === null || details === null) return null
 

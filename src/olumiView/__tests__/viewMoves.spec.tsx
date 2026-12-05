@@ -17,6 +17,7 @@ import { ViewChat, ViewComposer, useViewChat } from '../ViewChat'
 import { useViewStore } from '../store'
 import { useViewLens } from '../lens'
 import { useFrameStage } from '../v12/frame/useFrameStage'
+import { FramePage } from '../v12/frame/FramePage'
 import { FramingPass } from '../v12/frame/FramingPass'
 import { useSimpleLevel } from '../v12/simpleStore'
 import { useLaneInspector } from '../v12/edit/inspectorStore'
@@ -171,7 +172,7 @@ describe('the View action takes the next step', () => {
     vi.unstubAllEnvs()
   })
 
-  it('P3 shares one figure press on each surface and restores the reply move without an action', () => {
+  function mountFigureAction(stale = false) {
     const model = served.model!
     const card = { ...model.cards.find((c) => c.id === 'capacity_target')!, bar_of: 'capacity_goal' }
     served = { ...served, model: { ...model, cards: model.cards.map((c) => c.id === card.id ? card : c) } }
@@ -182,8 +183,9 @@ describe('the View action takes the next step', () => {
     } as const
     const acted = { ...served, action }
     const Node = CoreCard as unknown as (props: NodeProps) => JSX.Element
+    const onClose = vi.fn()
     const surfaces = (view: View) => <>
-      <ViewChat /><FramingPass view={view} />
+      <ViewChat /><FramePage view={view} onClose={onClose} />
       <ReactFlowProvider>
         {boardOf(view.model!, {}).model.cards.filter((c) => c.id === card.id || c.id === 'capacity_goal').map((c) => (
           <Node key={c.id} {...({ id: c.id, type: 'viewCard', data: { card: c }, selected: false,
@@ -191,8 +193,13 @@ describe('the View action takes the next step', () => {
         ))}
       </ReactFlowProvider>
     </>
-    useViewStore.setState({ view: acted })
+    useViewStore.setState({ view: acted, stale })
     const { container, rerender } = render(surfaces(acted))
+    return { action, card, container, renderView: (view: View) => rerender(surfaces(view)) }
+  }
+
+  it('P3 shares one figure press on each surface and restores the reply move without an action', () => {
+    const { action, card, container, renderView } = mountFigureAction()
     const chat = screen.getByTestId('view-chat-scroll')
     const frame = screen.getByTestId('frame-pass')
     const foot = container.querySelector<HTMLElement>(`[data-simple-foot="${card.id}"]`)!
@@ -210,15 +217,34 @@ describe('the View action takes the next step', () => {
       expect(press.textContent).toBe(card.heading)
       fireEvent.click(press)
       expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: card.id } })
-      expect((useLaneInspector.getState().current as { opener?: unknown }).opener === press, 'the press is the opener').toBe(true)
+      expect((useLaneInspector.getState().current as { opener?: unknown }).opener, 'the press is the opener').toBe(press)
     }
 
     act(() => { useLaneInspector.getState().close(); useViewStore.setState({ view: served }) })
-    rerender(surfaces(served))
+    renderView(served)
     expect(container.querySelector('[data-action-step], [data-action-target]')).toBeNull()
     expect(container.querySelector(`[data-simple-card="${card.id}"]`)).toBeNull()
     expect(within(chat).getByTestId('view-reply-next-move').textContent).toBe(NEXT.label)
     expect(within(frame).getByRole('button', { name: NEXT.label }).getAttribute('data-view')).toBe(`chat.${last}.answer.next.label`)
+  })
+
+  it.each([
+    ['S1 hides the figure press and reply move while the View is stale', true],
+    ['S3 restores the figure press on each surface when the same View is current', false],
+  ] as const)('%s', (_row, stale) => {
+    const { card, container } = mountFigureAction(true)
+    if (!stale) act(() => { useViewStore.setState({ stale: false }) })
+
+    const chat = screen.getByTestId('view-chat-scroll')
+    const frame = screen.getByTestId('frame-page')
+    const graphCard = container.querySelector<HTMLElement>(`[data-simple-card="${card.id}"]`)!
+    const expectedPresses = stale ? [] : [card.heading]
+    for (const [name, surface] of [['chat', chat], ['Frame', frame], ['graph card', graphCard]] as const) {
+      const labels = Array.from(surface.querySelectorAll('[data-action-step]'), (step) => step.querySelector('button')?.textContent)
+      expect(labels, name).toEqual(expectedPresses)
+    }
+    expect(within(chat).queryByTestId('view-reply-next-move')).toBeNull()
+    expect(within(frame).queryByRole('button', { name: NEXT.label })).toBeNull()
   })
 
   it('P4 opens the exact parallel line whose holds match Core’s crux', async () => {

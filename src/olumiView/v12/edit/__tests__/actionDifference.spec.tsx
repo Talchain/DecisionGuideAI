@@ -74,8 +74,8 @@ function serve(view: View): Call[] {
   return calls
 }
 
-function mount(view: View) {
-  useViewStore.setState({ sid, view, status: 'ready', error: null, stale: false, at: null })
+function mount(view: View, stale = false) {
+  useViewStore.setState({ sid, view, status: 'ready', error: null, stale, at: null })
   return render(<ToastProvider><ActionStep view={view} at="chat" /><LaneInspector /></ToastProvider>)
 }
 
@@ -170,4 +170,29 @@ it.each([['no action', null], ['another link’s action', linkCrux]] as const)('
   mount(view)
   act(() => { useLaneInspector.getState().open({ kind: 'link', id: linkIdOf(model, index) }) })
   expect(within(screen.getByTestId('lane-inspector')).queryAllByTestId(/^differ-row-.*-status$/)).toHaveLength(0)
+})
+
+it.each([
+  ['S2 hides the crux difference card and its steps in an open Sheet while the View is stale', true],
+  ['S3 restores the crux difference card and its steps in the same Sheet when the View is current', false],
+] as const)('%s', async (_row, stale) => {
+  const view = { ...fixture, model, action: linkCrux }
+  serve(view)
+  await readDifferences(sid, differencesKey(sid, view))
+  mount(view, true)
+  act(() => { useLaneInspector.getState().open({ kind: 'link', id: linkIdOf(model, linkIndex) }) })
+  const sheetElement = screen.getByTestId('lane-inspector')
+  const sheet = within(sheetElement)
+
+  if (stale) {
+    expect(sheet.queryAllByTestId(/^differ-row-.*-status$/)).toHaveLength(0)
+    expect(sheet.queryByRole('button', { name: 'Keep as a disagreement' })).toBeNull()
+    expect(sheet.queryByRole('button', { name: 'Agree to find out' })).toBeNull()
+    return
+  }
+  act(() => { useViewStore.setState({ stale: false }) })
+  expect(screen.getByTestId('lane-inspector')).toBe(sheetElement)
+  const row = within(sheet.getByTestId(rowId))
+  expect(row.getByRole('button', { name: 'Keep as a disagreement' })).toBeEnabled()
+  expect(row.getByRole('button', { name: 'Agree to find out' })).toBeEnabled()
 })

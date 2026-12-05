@@ -10,6 +10,7 @@ import type { View, ViewTurn } from '../client'
 import { sessionOf, type SessionMethod } from '../layout'
 import { linkIdOf } from '../linkIds'
 import { sameLink } from '../linkMarkRules'
+import { shownModel } from '../store'
 
 /** The reply's next step as core words it (`answer.next`), with `move` the coach's move id. */
 export type Next = NonNullable<ViewTurn['answer']>['next']
@@ -103,6 +104,11 @@ export function actionOf(view: View | null | undefined): Action | null {
   return view.proposal !== null || view.chat.at(-1)?.answer === null ? null : action
 }
 
+/** The action as a surface may DRAW it (a press, a Keep, a kept-visible target): only while the shown model is current (shownModel, store.ts), the same
+ *  freshness authority as the joint-chance reader. Readers that draw nothing (offeredMove, the note, the ring, the canvas keep set) use actionOf. */
+export const shownActionOf = (s: Parameters<typeof shownModel>[0]): Action | null =>
+  shownModel(s) === null ? null : actionOf(s.view)
+
 type ActionDetails = {
   readonly target: { readonly kind: 'card' | 'link'; readonly id: string }
   readonly label: string
@@ -138,7 +144,8 @@ export const actionTargetOf = (view: View, action: Action): ActionDetails['targe
  * THE offered move (PL 08:57): the one predicate for the chat's tap and the Frame's action. It is the LAST turn's own move (replyMoveFor), only while
  * that turn is answered, core marks it `newest`, it names a real move, the page holds a scenario, and the chat has not refused it as stale (`gone`,
  * keyed by moveKey). A pending or unanswered last turn offers none, so an older reply's move can never move from the chat to the Frame.
- * Where Core serves an action (actionOf), it is the one next step on every surface, so no reply move is offered beside it; the reply's words stay.
+ * Where Core serves an action (actionOf), it is the one next step on every surface, so no reply move is offered beside it; the reply's words stay. This reads the
+ * pure actionOf, not shownActionOf: a View being refreshed hides the action's press and still offers no reply move in its place.
  */
 export const offeredMove = (view: View | null, sid: string | null, gone: string | null): { readonly turn: number; readonly next: Next } | null =>
   view === null || sid === null || actionOf(view) !== null ? null : replyMoveFor(view, (turn, move) => gone === moveKey(sid, turn, move))

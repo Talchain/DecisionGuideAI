@@ -8,7 +8,7 @@ import { KIND_SHAPE } from '../../look/kindShape'
 import { modelEditNow, useModelEdit } from '../../model/editing'
 import { aimEditOf } from '../../model/targets'
 import { useViewStore } from '../../store'
-import { actionOf, actionTargetOf } from '../actions'
+import { actionTargetOf, shownActionOf } from '../actions'
 import { OlumiMark, PersonMark, whoseOf } from '../cards/marks'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { FramingPass } from './FramingPass'
@@ -112,6 +112,7 @@ function AimRow({ card, model, scenarioId, revision, canEdit, onClose }: {
 
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
+  const action = useViewStore(shownActionOf)
   const model = view.model
   // The goal's "Not confirmed: confirm or correct" chip is gone (PL 13:51): it needed a `due` question with a c1 choice, which Core has not
   // served since Strip C4a 93c93fc1e (choices on a `value` question only, app/answers.ts choiceFigures), so it could never show.
@@ -130,7 +131,6 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
   // Core drawing.ts normally supplies its title fallback in model.question.text.
   const question = model.question?.text?.trim() ? model.question.text : null
   const canEdit = base !== null && base === model.edit_base
-  const action = actionOf(view)
   const showPass = routes.length > 0 || (action !== null && actionTargetOf(view, action) !== null)
 
   return (

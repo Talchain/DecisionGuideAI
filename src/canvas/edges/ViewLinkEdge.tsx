@@ -23,7 +23,7 @@ import { linkWordsIdOf, useViewFocusCard, useViewFocusLink, useViewHover } from 
 import { useDriverLink } from '../../olumiView/lens'
 import { LinkMarkChip } from '../../olumiView/LinkMarkChip'
 import { ActionStep } from '../../olumiView/v12/ActionStep'
-import { actionOf, actionTargetOf } from '../../olumiView/v12/actions'
+import { actionTargetOf, shownActionOf } from '../../olumiView/v12/actions'
 import { linkRole, sizedLink } from '../../olumiView/v12/contract'
 import { firstDraft as firstDraftOf, linkKey, linkLook, type Direction } from '../../olumiView/v12/fields/fields'
 import { boardNotesOf, linkNoteLines } from '../../olumiView/v12/edit/boardNoteLines'
@@ -75,7 +75,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const level = useLevel()
   const model = useViewStore((s) => s.view?.model)
   const actionView = useViewStore((s) => {
-    const action = actionOf(s.view)
+    const action = shownActionOf(s)
     if (s.view === null || action === null) return null
     const target = actionTargetOf(s.view, action)
     return target?.kind === 'link' && target.id === id ? s.view : null

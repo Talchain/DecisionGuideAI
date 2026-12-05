@@ -7,20 +7,18 @@ import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
 import { askMethod, takeMove, useViewChat, Words } from '../../ViewChat'
 import { ActionStep } from '../ActionStep'
-import { actionOf, actionTargetOf, offeredMove } from '../actions'
+import { actionTargetOf, offeredMove, shownActionOf } from '../actions'
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy)
   const gone = useViewChat((s) => s.gone)
   const methods = sessionOf(view)?.methods ?? []
-  const action = actionOf(view)
+  const action = useViewStore(shownActionOf)
   const showsAction = action !== null && actionTargetOf(view, action) !== null
   const preferredIndex = showsAction ? -1 : [methods.findIndex((method) => method.first), methods.findIndex((method) => method.id === 'find_first'), 0]
     .find((index) => index >= 0 && index < methods.length) ?? -1
   const preferred = methods[preferredIndex]
-  // The one predicate (v12/actions offeredMove), so the Frame shows exactly the move the chat would (frameShowsMove hides it there); it is the last turn's.
-  // Where Core serves an action, it is drawn here instead and no move is offered.
   const move = offeredMove(view, sid, gone ?? null)
   const answerIndex = view.chat.length - 1
   if (!showsAction && (view.proposal !== null || (move === null && preferred === undefined))) return null

@@ -47,7 +47,7 @@ import { isWorkedOut, WorkedSteps } from '../look/WorkedSteps'
 import { targetCardOf } from '../model/targets'
 import { FaceMark, SimpleFace, noResultWords, sharedResultWords, waitingFigureWords } from '../v12/SimpleFace'
 import { ActionStep } from '../v12/ActionStep'
-import { actionOf, actionTargetOf } from '../v12/actions'
+import { actionTargetOf, shownActionOf } from '../v12/actions'
 import { GoalMeasureLine, waitingMeasureQuestion } from '../v12/cards/GoalMeasureLine'
 import { CardDisputeMark, CardSplit, useFigureDiffers, usePeopleOnCard } from '../../olumiCore/team/CardDispute'
 import { CommittedMark } from '../v12/team/CommittedMark'
@@ -266,10 +266,13 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   // Hosted nodes carry Core's record, so the layout can supply the same kind to every face.
   const hosted = (props.data as { kind?: string }).kind === undefined
   const viewNow = useViewStore((s) => s.view)
-  const action = actionOf(viewNow)
-  const actionTarget = viewNow !== null && action !== null ? actionTargetOf(viewNow, action) : null
-  const actionStep = viewNow !== null && card !== null && actionTarget?.kind === 'card' && actionTarget.id === id
-    ? <ActionStep view={viewNow} at="card" /> : null
+  const showsAction = useViewStore((s) => {
+    const action = shownActionOf(s)
+    if (s.view === null || action === null) return false
+    const target = actionTargetOf(s.view, action)
+    return target?.kind === 'card' && target.id === id
+  })
+  const actionStep = viewNow !== null && card !== null && showsAction ? <ActionStep view={viewNow} at="card" /> : null
   // The face uses the card's kind and calculation state to decide which details to show.
   const shape = useMemo(() => (card === null ? null : cardKindOf(card, model, viewNow)), [card, model, viewNow])
   // The lane uses its layout kind for BaseNode's behaviour, the connector glyph at every zoom and the frame hue.
