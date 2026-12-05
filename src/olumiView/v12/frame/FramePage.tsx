@@ -1,17 +1,14 @@
 import { useMemo } from 'react'
 import { controls } from '../../../styles/controls'
 import { lookType } from '../../../styles/typography'
-import { LOOK_CHIP_CLASS } from '../../../v5/blocks/chipClass'
 import type { View, ViewCard, ViewModel } from '../../client'
 import { Hover } from '../../look/Hover'
 import { OkIcon } from '../../look/icons'
 import { KIND_SHAPE } from '../../look/kindShape'
 import { modelEditNow, useModelEdit } from '../../model/editing'
 import { aimEditOf } from '../../model/targets'
-import { questionsOf } from '../../reasoning/answer'
 import { useViewStore } from '../../store'
 import { OlumiMark, PersonMark, whoseOf } from '../cards/marks'
-import { askQuestion } from '../chat/proposalAsk'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { FramingPass } from './FramingPass'
 import { FrameRoutes } from './FrameRoutes'
@@ -31,8 +28,8 @@ export const FRAME_WORDS = {
 
 const FRAME_LIMIT_MARKER = 'bg-text-light [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]'
 
-function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onClose }: {
-  card: ViewCard; model: ViewModel; scenarioId: string; revision: number | undefined; canEdit: boolean; dueQuestionId?: string; onClose: () => void
+function AimRow({ card, model, scenarioId, revision, canEdit, onClose }: {
+  card: ViewCard; model: ViewModel; scenarioId: string; revision: number | undefined; canEdit: boolean; onClose: () => void
 }): JSX.Element {
   // Core supplies the bound and figure, and the View attaches bar_of to link a figure to its aim.
   const { bar, editTarget } = aimEditOf(model, card)
@@ -108,12 +105,6 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
           </span>
         )}
       </Hover>
-      {dueQuestionId === undefined ? null : (
-        <button type="button" className={`${LOOK_CHIP_CLASS} mr-3`} data-testid={`frame-due-${card.id}`}
-          onClick={() => askQuestion(`q:${dueQuestionId}`)}>
-          Not confirmed: confirm or correct
-        </button>
-      )}
     </li>
   )
 }
@@ -121,21 +112,17 @@ function AimRow({ card, model, scenarioId, revision, canEdit, dueQuestionId, onC
 export function FramePage({ view, onClose }: { view: View; onClose: () => void }): JSX.Element | null {
   const { base } = useModelEdit()
   const model = view.model
-  const { aims, routes, dueQuestions } = useMemo(() => {
+  // The goal's "Not confirmed: confirm or correct" chip is gone (PL 13:51): it needed a `due` question with a c1 choice, which Core has not
+  // served since Strip C4a 93c93fc1e (choices on a `value` question only, app/answers.ts choiceFigures), so it could never show.
+  const { aims, routes } = useMemo(() => {
     const aims: ViewCard[] = [], routes: ViewCard[] = []
-    const dueQuestions = new Map<string, string>()
     if (model != null) {
       for (const card of model.cards) {
         if (card.family === 'goal' || card.family === 'limit') aims.push(card)
         else if (card.family === 'option') routes.push(card)
       }
-      for (const q of questionsOf(model)) {
-        if (q.about !== null && q.role === 'due' && q.choices?.some((choice) => choice.id === 'c1') && !dueQuestions.has(q.about)) {
-          dueQuestions.set(q.about, q.id)
-        }
-      }
     }
-    return { aims, routes, dueQuestions }
+    return { aims, routes }
   }, [model])
   if (model == null) return null
 
@@ -161,7 +148,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             </div>
             {aims.length > 0 && (
               <ul className="m-0 list-none divide-y divide-panel-border rounded-lg border border-panel-border bg-panel p-0" data-testid="frame-aims" data-view="model.cards">
-                {aims.map((card) => <AimRow key={card.id} card={card} model={model} scenarioId={view.id} revision={view.version?.id} canEdit={canEdit} dueQuestionId={dueQuestions.get(card.id)} onClose={onClose} />)}
+                {aims.map((card) => <AimRow key={card.id} card={card} model={model} scenarioId={view.id} revision={view.version?.id} canEdit={canEdit} onClose={onClose} />)}
               </ul>
             )}
           </section>
