@@ -60,6 +60,16 @@ describe('the coach\'s next move is one tap', () => {
     expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'outside_view', at: NEXT.at, op: expect.any(String) } }])
   })
 
+  it('PL 08:57: with a pending turn last, neither the chat nor the Frame offers the older reply\'s move (one predicate, offeredMove)', () => {
+    const pending = { ...served.chat[last]!, id: served.chat[last]!.id + 1, said: 'And then?', answer: null }
+    served = { ...served, chat: [...served.chat, pending] } as View
+    useViewStore.setState({ view: served })
+    render(<><ViewChat /><FramingPass view={served} /></>)
+    expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
+    // The label may still be read as a reply's words; no control anywhere offers it as a move.
+    expect(screen.queryAllByRole('button', { name: NEXT.label })).toHaveLength(0)
+  })
+
   it('NEVER sends next.text as the person\'s words: no text at all, and nothing of Olumi\'s words in the request', async () => {
     render(<><ViewChat /><ViewComposer /></>)
     await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })

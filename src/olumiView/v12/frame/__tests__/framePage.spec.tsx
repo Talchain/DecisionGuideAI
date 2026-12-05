@@ -587,11 +587,13 @@ describe('Framing v3', () => {
     expect(writes.move).not.toHaveBeenCalled()
   })
 
-  it('offers the newest answered turn’s move even while the next answer is pending', async () => {
+  // CHANGED BY DESIGN (PL 08:57, ViewChat offeredMove): the move is the LAST turn's own, so this row has the answered turn last (was: a pending
+  // turn after it, whose stale move the Frame then offered); the pending contrast is the next row.
+  it('offers the last turn’s move as the Frame’s one action', async () => {
     vi.mocked(writes.move).mockResolvedValue({ proposal: null })
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
     const turn = answered({ next })
-    const view = withMethods({ ...viewOf([route]), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }, preMortem)
+    const view = withMethods({ ...viewOf([route]), chat: [turn] }, preMortem)
     page(view)
     // CHANGED BY DESIGN (Paul 4389, FramingPass.tsx move button `{move.next.label}`): Core's served label is now the Frame's action (was: label
     // hidden, a "Start" carrying data-view chat.0.answer.next.move); the button keeps a data-view to the exact View string it shows.
@@ -606,6 +608,21 @@ describe('Framing v3', () => {
     expect(writes.move).toHaveBeenCalledTimes(1)
     expect(writes.move).toHaveBeenCalledWith(view.id, 'pre_mortem', next.at, expect.any(String))
     expect(writes.method).not.toHaveBeenCalled()
+  })
+
+  it('a pending or unanswered last turn offers no move: an older reply’s move never reaches the Frame (PL 08:57)', async () => {
+    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
+    const turn = answered({ next })
+    page(withMethods({ ...viewOf([route]), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }, preMortem))
+    const box = within(screen.getByTestId('frame-pass'))
+    expect(box.queryByRole('button', { name: next.label })).toBeNull()
+    expect(screen.queryByText(next.label)).toBeNull()
+    const tools = box.getByText('All coaching tools').closest('details')!
+    const shown = box.getAllByRole('button').filter((button) => !tools.contains(button))
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toHaveAttribute('data-view', 'session.methods.0.text')
+    await act(async () => { fireEvent.click(shown[0]!) })
+    expect(writes.move).not.toHaveBeenCalled()
   })
 
   it('disables every coaching action while busy and sends nothing', () => {

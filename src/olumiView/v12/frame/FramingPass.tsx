@@ -5,7 +5,8 @@ import type { View } from '../../client'
 import { sessionOf } from '../../layout'
 import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
-import { askMethod, moveKey, moveTapDrawn, takeMove, useViewChat, Words } from '../../ViewChat'
+import { askMethod, takeMove, useViewChat, Words } from '../../ViewChat'
+import { offeredMove } from '../actions'
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
@@ -15,13 +16,9 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const preferredIndex = [methods.findIndex((method) => method.first), methods.findIndex((method) => method.id === 'find_first'), 0]
     .find((index) => index >= 0 && index < methods.length) ?? -1
   const preferred = methods[preferredIndex]
-  let answerIndex = view.chat.length - 1
-  while (answerIndex >= 0 && view.chat[answerIndex]?.answer == null) answerIndex--
-  const answer = view.chat[answerIndex]
-  const next = answer?.answer?.next
-  // The chat's own tap predicate (moveTapDrawn), so the Frame shows the move exactly when the chat would have (ViewChat frameShowsMove hides it there).
-  const move = answer !== undefined && next?.newest === true
-    && moveTapDrawn(sid, next, sid !== null && gone === moveKey(sid, answer.id, next.move)) ? { turn: answer.id, next } : null
+  // The one predicate (v12/actions offeredMove), so the Frame shows exactly the move the chat would (frameShowsMove hides it there); it is the last turn's.
+  const move = offeredMove(view, sid, gone ?? null)
+  const answerIndex = view.chat.length - 1
   if (view.proposal !== null || (move === null && preferred === undefined)) return null
 
   const launch = (method: string) => {

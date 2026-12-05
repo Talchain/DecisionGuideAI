@@ -58,7 +58,7 @@ import { EarlyAnswer } from './EarlyAnswer'
 import { ResultReceipts, hasReceipts } from './ResultReceipts'
 import { SinceVersion } from '../olumiCore/compare'
 import { ActionsMenu } from './v12/actionsMenu'
-import { FIGURE_FIRST_ID, isRealMove, menuOf, nextStepFor, type NextStep as V12NextStep, type ToolId } from './v12/actions'
+import { FIGURE_FIRST_ID, isRealMove, menuOf, moveKey, nextStepFor, offeredMove, type NextStep as V12NextStep, type ToolId } from './v12/actions'
 import { KeepIdea } from './v12/KeepIdea'
 import { CommitFormFoot, CommitFormSlot, RecordStepButton, closeUntouchedCommit, useSavedExpectationCount } from './v12/team/CommitForm'
 import { EXPECTATION_WORDS } from './v12/learning/ExpectationEntry'
@@ -322,9 +322,10 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
   // The cards this turn's next step lit are cleared if the turn leaves the page while they are lit (Codex review dgai-v10 00002 ledger).
   const about = t.answer === null ? NO_CARDS : nextCardsOf(t.answer.next)
   const next = t.answer?.next
-  const sidNow = useViewStore((st) => st.sid)
-  const gone = useViewChat((st) => next !== undefined && sidNow !== null && st.gone === moveKey(sidNow, t.id, next.move))
-  const moveOffered = moves && next?.newest === true && moveTapDrawn(sidNow, next, gone)
+  const goneKey = useViewChat((st) => st.gone ?? null)
+  // The one predicate (v12/actions offeredMove): this turn draws the tap only when it is the offered move's own turn.
+  const offeredTurn = useViewStore((st) => offeredMove(st.view, st.sid, goneKey)?.turn ?? null)
+  const moveOffered = moves && next !== undefined && offeredTurn === t.id
   const busy = useViewChat((st) => moveOffered && st.busy)
   const frameOpen = useFrameStage((state) => state.open)
   const frameShowsMove = useViewStore((state) => frameOpen && state.view?.proposal === null
@@ -1654,8 +1655,8 @@ const bringIntoView = (from: Element | null, testid: string) =>
   requestAnimationFrame(() => from?.closest('[data-testid="view-chat"]')?.querySelector(`[data-testid="${testid}"]`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
 
 type Next = NonNullable<ViewTurn['answer']>['next']
-/** The one key for a refused move (sid, turn, move); the Journey's Next step press uses it too, so the two never disagree. */
-export const moveKey = (sid: string, turn: number, move: string) => `${sid}\u0000${turn}\u0000${move}`
+/** The one key for a refused move, defined in v12/actions.ts (non-component) and re-exported here for the chat's existing importers. */
+export { moveKey }
 
 /**
  * The coach's next move, taken in one tap (R2 W1; DL 16:36Z): a structured choice `{ move, at }`, never words, through the same write as a
@@ -1683,6 +1684,7 @@ export async function takeMove(turn: number, next: Next): Promise<boolean> {
 
 /** Whether a move is drawn as a press at all (the same test MoveTap makes): a session, a real move, and not one core refused as stale. */
 export const moveTapDrawn = (sid: string | null, next: Next, gone: boolean): boolean => sid !== null && isRealMove(next.move) && !gone
+
 
 /** The Analysis tab's suggested next step, with core's label as the arrow's name and hover. */
 export function MoveTap({ turn, next }: { turn: number; next: Next; arrow: true }) {

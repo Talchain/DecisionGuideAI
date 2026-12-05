@@ -86,5 +86,16 @@ export function replyMoveFor(view: View, isGone: (turn: number, move: string) =>
   return { turn: t.id, next: t.answer.next }
 }
 
+/** The one key for a refused move (sid, turn, move): the chat's `gone`, the Frame's action and Journey's Next step press all use it, so they never disagree. */
+export const moveKey = (sid: string, turn: number, move: string) => `${sid}\u0000${turn}\u0000${move}`
+
+/**
+ * THE offered move (PL 08:57): the one predicate for the chat's tap and the Frame's action. It is the LAST turn's own move (replyMoveFor), only while
+ * that turn is answered, core marks it `newest`, it names a real move, the page holds a scenario, and the chat has not refused it as stale (`gone`,
+ * keyed by moveKey). A pending or unanswered last turn offers none, so an older reply's move can never move from the chat to the Frame.
+ */
+export const offeredMove = (view: View | null, sid: string | null, gone: string | null): { readonly turn: number; readonly next: Next } | null =>
+  view === null || sid === null ? null : replyMoveFor(view, (turn, move) => gone === moveKey(sid, turn, move))
+
 /** The method replies are the turns whose `said` is one of core's own menu questions, word for word. */
 export const isMethodReply = (view: View, t: ViewTurn): boolean => t.answer !== null && (sessionOf(view)?.methods.some((m) => m.id !== FIGURE_FIRST_ID && m.text === t.said) ?? false)
