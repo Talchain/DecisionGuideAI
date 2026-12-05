@@ -71,7 +71,9 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
     ? [] : (view.evidence ?? []).filter((entry) => entry.concerns.includes(holds.record))
   const evidenceHeading = view?.evidence_words?.heading
   const disputed = isDisputedLink(link)
-  const question = holds == null || holds.part ? undefined : model.questions?.find((item) => item.about === holds.record && item.text.trim())?.text
+  // Core's own question about this link's record, by id (never matched by words); its View path keeps the data-view contract.
+  const questionAt = holds == null || holds.part ? -1 : (model.questions ?? []).findIndex((item) => item.about === holds.record && item.text.trim() !== '')
+  const question = questionAt < 0 ? null : model.questions![questionAt]!
 
   return <>
     <PanelSection lane>
@@ -99,8 +101,11 @@ export function LinkCausalDetails({ view, model, link, index, shared, children }
     {mark === null ? null : <PanelSection lane heading="What people said">
       <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-testid="lane-inspector-link-views">{markHover(mark) || mark.text}</p>
     </PanelSection>}
-    {disputed && from && to ? <PanelSection lane heading="What to check">
-      <p className="m-0 whitespace-pre-wrap break-words text-text-body">{question ?? `What evidence would help the team check how “${from}” affects “${to}”? Ask each person what they expect and what would change their view.`}</p>
+    {/* PL 08:57: Core's question only; without one, a neutral missing state (a status, never coaching words written here). */}
+    {disputed ? <PanelSection lane heading="What to check">
+      {question === null
+        ? <p className={`${lookType.meta} m-0 text-text-light`} data-testid="lane-inspector-check-missing">No question yet</p>
+        : <p className="m-0 whitespace-pre-wrap break-words text-text-body" data-view={`model.questions.${questionAt}.text`} data-testid="lane-inspector-check-question">{question.text}</p>}
     </PanelSection> : null}
     {evidence.length === 0 || !evidenceHeading ? null : <PanelSection lane heading={evidenceHeading}>
       <ul className="m-0 grid list-none gap-3 p-0">

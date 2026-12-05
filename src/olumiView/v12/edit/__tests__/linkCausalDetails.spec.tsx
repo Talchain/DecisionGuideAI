@@ -31,7 +31,7 @@ const entry = (id: number, record: string, text: string): View['evidence'][numbe
   stance_text: 'Challenges it', switch_text: '', mark_label: '', mark_title: '', bears_on_text: null,
 })
 
-function mount(patch: Partial<ViewLink> = {}, shared = false, past = false) {
+function mount(patch: Partial<ViewLink> = {}, shared = false, past = false, questions?: NonNullable<View['model']>['questions']) {
   vi.stubEnv('VITE_OLUMI_CORE', '1')
   const view = approved()
   const model = view.model!
@@ -39,7 +39,7 @@ function mount(patch: Partial<ViewLink> = {}, shared = false, past = false) {
   const links = model.links.map((l, i) => i === 1 ? link : l)
   if (shared) links.push(link)
   const fixture = {
-    ...view, gated: false, model: { ...model, links }, collab: { ...view.collab, link_marks: [mark] },
+    ...view, gated: false, model: { ...model, links, ...(questions === undefined ? {} : { questions }) }, collab: { ...view.collab, link_marks: [mark] },
     evidence: [entry(4, hold.record, support), entry(9, link.from, 'Evidence about the source card.')],
   }
   install(fixture)
@@ -63,6 +63,9 @@ describe('causal link inspection', () => {
     expect(sheet.getByText('Disputed')).toBeVisible()
     expect(sheet.getByText('Unsure')).toBeVisible()
     expect(sheet.getByRole('heading', { name: 'What to check' })).toBeVisible()
+    // CHANGED BY DESIGN (PL 08:57): with no question from Core, a neutral missing state; no coaching words written by the UI.
+    expect(sheet.getByTestId('lane-inspector-check-missing')).toHaveTextContent(/^No question yet$/)
+    expect(sheet.queryByText(/What evidence would help/)).toBeNull()
     expect(sheet.queryByRole('button', { name: 'Test this assumption' })).toBeNull()
     expect(sheet.getByText(caveat)).toHaveAttribute('data-view', 'links.1.causal.text')
     expect(sheet.getByText(source)).toBeVisible()
@@ -72,6 +75,17 @@ describe('causal link inspection', () => {
     expect(sheet.queryByTestId('lane-inspector-evidence-9')).not.toBeInTheDocument()
     expect(sheet.getByTestId('inspector-figure-typed')).toBeInTheDocument()
     expect(sheet.getByTestId('lane-inspector-remove-link')).toBeInTheDocument()
+  })
+
+  it('shows Core’s own question about the disputed link, by its record id, with its View path (PL 08:57)', () => {
+    const asked = { id: 'q-link', text: 'Which sessions were advertised, and how many came?', about: hold.record, role: null, unit: null }
+    const other = { id: 'q-other', text: 'A question about another record?', about: 'other_record', role: null, unit: null }
+    const sheet = mount({}, false, false, [other, asked])
+    const shown = sheet.getByTestId('lane-inspector-check-question')
+    expect(shown.textContent).toBe(asked.text)
+    expect(shown).toHaveAttribute('data-view', 'model.questions.1.text')
+    expect(sheet.queryByTestId('lane-inspector-check-missing')).toBeNull()
+    expect(sheet.queryByText(other.text)).toBeNull()
   })
 
   it('takes a disputed link’s recorded sizing figure into the existing what-if flow', () => {
