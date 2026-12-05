@@ -2142,6 +2142,10 @@ export type View = {
       }
     }
     text: string
+    difference: {
+      record: string
+      goal: string
+    }
   } | {
     at_version: number
     kind: "figure"

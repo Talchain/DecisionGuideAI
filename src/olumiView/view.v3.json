@@ -11596,6 +11596,22 @@
         },
         "text": {
          "type": "string"
+        },
+        "difference": {
+         "type": "object",
+         "properties": {
+          "record": {
+           "type": "string"
+          },
+          "goal": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "record",
+          "goal"
+         ],
+         "additionalProperties": false
         }
        },
        "required": [
@@ -11603,7 +11619,8 @@
         "kind",
         "crux",
         "target",
-        "text"
+        "text",
+        "difference"
        ],
        "additionalProperties": false
       },
