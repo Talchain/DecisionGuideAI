@@ -985,6 +985,14 @@ describe('C1 the card foot has one order on both faces: state marks, then count 
     expect(order, 'a fixed order: nothing of a later kind before an earlier one').toEqual([...order].sort((a, b) => rank[a as keyof typeof rank] - rank[b as keyof typeof rank]))
     expect([order[0], order.at(-1), order.includes('more'), order.includes('count')]).toEqual(['baseline', 'author', true, true])
   })
+  it('keeps the Simple footer below expanded card content in visual and reading order', () => {
+    const card = cardOf(ASKED, 'carry_on')
+    const { container } = render(<SimpleFace card={card} model={ASKED.model} noted={false} olumiLook below={<button type="button">Inspect evidence</button>} />)
+    const expanded = container.querySelector('[data-simple-below]')
+    expect(expanded).toHaveTextContent('Inspect evidence')
+    expect(expanded?.nextElementSibling).toHaveAttribute('data-simple-foot', card.id)
+    expect(expanded?.parentElement?.lastElementChild).toHaveAttribute('data-simple-foot', card.id)
+  })
   it('F2 Detailed: the kind and state marks come first and whose it is is the last thing in the foot', () => {
     const base = { ...cardOf(ASKED, 'carry_on'), baseline: true, unused: UNUSED, worth_checking: WORTH } as unknown as ViewCard
     const foot = draw(withCard(ASKED, base), base.id, 'working').querySelector(`[data-core-card="${base.id}"] .ok-dt-foot`)!

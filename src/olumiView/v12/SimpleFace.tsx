@@ -279,7 +279,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     const byOlumi = card.author?.by === 'olumi' || card.olumi !== null
     const words = card.figure?.text ?? ''
     visual = (
-      <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${lane ? 'gap-1' : tight}`} data-simple-scale={id}>
+      <Hover focusable={false} words={card.figure?.title || words || undefined} className={`flex min-w-0 basis-full flex-col ${lane ? stack : tight}`} data-simple-scale={id}>
         {words === '' ? null : <div className={`${olumiLook ? lookType.cardFigure : FIGURE} ${!lane && byOlumi ? 'ok-tone-info' : 'ok-tone-ink'} min-w-0 break-words`} data-simple-figure-text={id}>{onFace(words)}</div>}
         {words === '' ? null : adopted}
         <RangeBar card={card} view={{ model }} showFlat={olumiLook} byOlumi={olumiLook ? byOlumi : undefined} ends={olumiLook} />
@@ -354,6 +354,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     onBlur: (e: Parameters<typeof ring.focus.onBlur>[0]) => { moreTip.handlers.onBlur(); ring.focus.onBlur(e) },
   }
   const hasFoot = !olumiLook || meta.length > 0 || noted || authorFacts.length > 0 || extra != null || foldedTargetCue !== null
+  const belowRow = below == null ? null : <div className="min-w-0 basis-full" data-simple-below={id}>{below}</div>
 
   // A card core no longer holds as live (`status`, e.g. "ruled out") is marked for the look: its name draws in the light ink (olumiLook.css).
   return (
@@ -371,6 +372,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
           {state.shape === undefined ? state.text : <FaceMark kind={state.shape} />}
         </Hover>
       )}
+      {olumiLook ? belowRow : null}
       {/* State marks, counts and the pencil come before authorship. */}
       {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' w-full max-w-full flex-wrap justify-end self-end' : ''}`} data-simple-foot={id}>
         {olumiLook ? meta.map(({ key, node }, index) => (
@@ -385,7 +387,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
         {foldedTargetCue}
         <CardAuthorMark facts={authorFacts} />
       </div> : null}
-      {below == null ? null : <div className="min-w-0 basis-full" data-simple-below={id}>{below}</div>}
+      {olumiLook ? null : belowRow}
     </div>
     {moreTip.tip}
     </>

@@ -554,6 +554,8 @@ ul[data-reply-list] > li::before { background: var(--text-light); }
   width: fit-content; min-width: min(calc(208px * var(--o-s)), var(--ok-slot, calc(208px * var(--o-s))));
 }
 /* The foot (C1, 20 Nov): one compact row at the bottom right on both faces (Simple's is `[data-simple-foot]`, `ml-auto`): state marks, count badges, the Simple pencil, and whose it is last. */
+/* One minimum height for the foot row on both faces, scaled with the card like its neighbours (`--o-s`). */
+.olumi-look [data-simple-foot], .olumi-look .ok-dt-foot { min-block-size: calc(var(--space-6) * var(--o-s, 1)); }
 .olumi-look .ok-dt-foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ok-gap-stack); margin-top: var(--ok-gap-tight);
   color: var(--text-light); font-size: calc(var(--type-card-label-size) * var(--o-s, 1)); line-height: calc(var(--type-card-label-line) * var(--o-s, 1)); font-weight: var(--type-card-label-weight);
