@@ -876,6 +876,7 @@ export type View = {
         aim_id: string
         options: Array<string>
         text: string
+        links?: Array<string>
       }>
       coverage?: Array<{
         aim_id: string
