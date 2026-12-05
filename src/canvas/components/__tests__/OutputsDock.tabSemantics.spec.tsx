@@ -115,6 +115,7 @@ import { OutputsDock } from '../OutputsDock'
 import { useUIStore } from '../../../stores/uiStore'
 import { useFloatingPanelState } from '../../hooks/useFloatingPanelState'
 import { ConversationProvider } from '../../conversation/ConversationContext'
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 
 function renderDock() {
   return render(
@@ -543,7 +544,8 @@ describe('the workspace dock publishes which panel is active (affordance sweep c
 
     // Protected content: the rail is icon-only, so the accessible name IS the
     // only label. A tab-semantics change must not consume it.
-    expect(screen.getByTestId(RAIL.olumi)).toHaveAccessibleName('Olumi')
+    // CHANGED BY DESIGN (Paul 4389, OutputsDock.tsx: the Olumi tab is named Coaching on the Core lane)
+    expect(screen.getByTestId(RAIL.olumi)).toHaveAccessibleName(isOlumiCoreLane() ? 'Coaching' : 'Olumi')
     expect(screen.getByTestId(RAIL.results)).toHaveAccessibleName('Analysis')
     expect(screen.getByTestId(RAIL.model)).toHaveAccessibleName('Model')
   })

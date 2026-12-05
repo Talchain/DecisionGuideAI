@@ -6,14 +6,13 @@ import path from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ToastProvider } from '../../../../canvas/ToastContext'
-import { useCanvasStore, type ResultsState } from '../../../../canvas/store'
+import { useCanvasStore } from '../../../../canvas/store'
 import { setTeamFetch } from '../../../../olumiCore/team/api'
 import { useUIStore } from '../../../../stores/uiStore'
 import type { View, ViewCard, ViewModel, ViewTurn } from '../../../client'
 import { type SessionMethod } from '../../../layout'
 import { useViewStore } from '../../../store'
 import { writes } from '../../../client'
-import { useViewChat } from '../../../ViewChat'
 import { useQuestionAsk } from '../../chat/proposalAsk'
 import { useLaneInspector } from '../../edit/inspectorStore'
 import { LaneInspector } from '../../edit/LaneInspector'
@@ -370,18 +369,6 @@ describe('the stage', () => {
 })
 
 describe('Framing v3', () => {
-  const setWithheldRun = () => useCanvasStore.setState({
-    hasCompletedFirstRun: true,
-    analysisFreshness: { freshness: 'fresh', freshnessReason: 'graph_hash_match' },
-    analysisFreshnessDirty: false,
-    results: {
-      status: 'complete',
-      progress: 100,
-      report: {
-        inference_warnings: [{ code: 'GOAL_FIGURES_TARGET_NOT_TESTABLE', message: 'Figures withheld.' }],
-      } as unknown as ResultsState['report'],
-    },
-  })
   afterEach(() => {
     const { hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results } = useCanvasStore.getInitialState()
     useCanvasStore.setState({ hasCompletedFirstRun, analysisFreshness, analysisFreshnessDirty, results })
@@ -546,111 +533,43 @@ describe('Framing v3', () => {
   })
 
   // CHANGED BY DESIGN (one word: option, Paul 3 Dec)
-  it('places the Sharpen box directly under Options and counts the served framing steps', () => {
-    page(withMethods({ ...viewOf([mine, route]), chat: [answered()] }, elseDo, differ, preMortem, haveTrue, rightQuestion, success))
+  it('shows one check under Options and keeps all Core tools available in a disclosure', () => {
+    page(withMethods({ ...viewOf([mine, route]), chat: [] }, elseDo, differ, preMortem, haveTrue, rightQuestion, success))
     const explore = screen.getByTestId('frame-full-graph')
-    const pass = screen.getByTestId('frame-pass')
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the box follows Options in flow and Explore stays in the footer.
-    expect(screen.getByTestId('frame-routes').closest('section')?.nextElementSibling).toBe(pass)
-    expect(pass).not.toHaveClass('ok-float')
-    expect(explore.closest('footer')).not.toContainElement(pass)
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): progress counts the served framing steps.
-    expect(pass).toHaveTextContent('Sharpen the frame · 1 of 6')
-    const tabs = within(pass).getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))
-    const labels = [elseDo, differ, preMortem, haveTrue, rightQuestion, success].map((method) => method.text)
-    expect(tabs.map((tab) => tab.textContent)).toEqual(labels)
-    expect(pass).toHaveClass('border-emphasis')
-    expect(tabs.map((tab) => tab.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
-    expect(within(pass).getByRole('button', { name: differ.text })).toBeVisible()
-    expect(within(pass).getByText(elseDo.text, { selector: 'p' })).toHaveAttribute('data-view', 'session.methods.0.text')
-    const questionTab = within(pass).getByRole('button', { name: rightQuestion.text })
-    expect(tabs.filter((tab) => tab.hasAttribute('data-first'))).toEqual([questionTab])
-    fireEvent.click(questionTab)
-    expect(questionTab).toHaveAttribute('aria-pressed', 'true')
-    expect(pass).toHaveTextContent('5 of 6')
-    expect(within(pass).getByText(rightQuestion.text, { selector: 'p' })).toBeInTheDocument()
+    const box = screen.getByTestId('frame-pass')
+    const pass = within(box)
+    expect(screen.getByTestId('frame-routes').closest('section')?.nextElementSibling).toBe(box)
+    expect(explore.closest('footer')).not.toContainElement(box)
+    expect(pass.getByRole('heading', { name: 'What to check next' })).toBeVisible()
+    const tools = pass.getByText('All coaching tools').closest('details')!
+    expect(tools).not.toHaveAttribute('open')
+    expect(pass.getAllByText(rightQuestion.text).some((item) => !tools.contains(item))).toBe(true)
+    expect(within(tools).getByText(differ.text)).toBeInTheDocument()
   })
 
-  it('Start sends the selected method id once through writes.method', async () => {
+  it('sends the recommended method once through the existing method path', async () => {
     vi.mocked(writes.method).mockResolvedValue({ proposal: null })
-    const view = withMethods({ ...viewOf([route]), chat: [answered()] }, rightQuestion, success)
+    const view = withMethods({ ...viewOf([route]), chat: [] }, rightQuestion, success)
     page(view)
-    const pass = within(screen.getByTestId('frame-pass'))
-    fireEvent.click(pass.getByRole('button', { name: rightQuestion.text }))
-    await act(async () => { fireEvent.click(pass.getByRole('button', { name: 'Start' })) })
+    const box = screen.getByTestId('frame-pass')
+    const action = within(box).getAllByText(rightQuestion.text).find((item) => item.closest('details') === null)!
+    await act(async () => { fireEvent.click(action) })
     expect(writes.method).toHaveBeenCalledTimes(1)
     expect(writes.method).toHaveBeenCalledWith(view.id, rightQuestion.id, expect.any(String), undefined, null)
     expect(writes.move).not.toHaveBeenCalled()
   })
 
-  it('disables Start while busy and keeps the tabs, Skip and Next working', () => {
-    page(withMethods({ ...viewOf([route]), chat: [answered()] }, success, rightQuestion, haveTrue))
-    const { busy } = useViewChat.getState()
-    try {
-      act(() => useViewChat.setState({ busy: true }))
-      const pass = within(screen.getByTestId('frame-pass'))
-      const startDisabled = pass.getByRole('button', { name: 'Start' }).matches(':disabled')
-      const questionTab = pass.getByRole('button', { name: rightQuestion.text })
-      const assumptionsTab = pass.getByRole('button', { name: haveTrue.text })
-      fireEvent.click(questionTab)
-      const selectedAfterTab = questionTab.getAttribute('aria-pressed')
-      fireEvent.click(pass.getByRole('button', { name: 'Skip' }))
-      const selectedAfterSkip = assumptionsTab.getAttribute('aria-pressed')
-      fireEvent.click(pass.getByRole('button', { name: 'Next' }))
-      expect({ startDisabled, selectedAfterTab, selectedAfterSkip, boxAfterNext: screen.queryByTestId('frame-pass') })
-        .toEqual({ startDisabled: true, selectedAfterTab: 'true', selectedAfterSkip: 'true', boxAfterNext: null })
-    } finally {
-      act(() => useViewChat.setState({ busy }))
-    }
-  })
-
-  it.each(['Skip', 'Next'])('%s advances locally and closes on the last step without a write', (action) => {
-    page(withMethods({ ...viewOf([route]), chat: [answered()] }, elseDo, success))
-    const box = screen.getByTestId('frame-pass')
-    const pass = within(box)
-    expect(box).toHaveTextContent('1 of 2')
-    expect(pass.getByRole('button', { name: `Next: ${success.text}` })).toBeEnabled()
-    fireEvent.click(pass.getByRole('button', { name: action === 'Next' ? `Next: ${success.text}` : action }))
-    expect(box).toHaveTextContent('2 of 2')
-    expect(pass.getByText(success.text, { selector: 'p' })).toBeInTheDocument()
-    fireEvent.click(pass.getByRole('button', { name: action }))
-    expect(screen.queryByTestId('frame-pass')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Explore the model' })).toBeInTheDocument()
-    expect(writes.method).not.toHaveBeenCalled()
-    expect(writes.move).not.toHaveBeenCalled()
-  })
-
-  it('Start on pre-mortem sends the newest served move once through writes.move', async () => {
+  it('offers the newest answered turn’s move even while the next answer is pending', async () => {
     vi.mocked(writes.move).mockResolvedValue({ proposal: null })
     const next = { ...first.answer!.next, move: 'pre_mortem', newest: true, label: 'Imagine the route fell short' }
     const turn = answered({ next })
-    const view = withMethods({
-      ...viewOf([route], { questions: [question] }), chat: [turn, { ...turn, id: turn.id + 1, answer: null }],
-    }, preMortem)
+    const view = withMethods({ ...viewOf([route]), chat: [turn, { ...turn, id: turn.id + 1, answer: null }] }, preMortem)
     page(view)
-    const pass = screen.getByTestId('frame-pass')
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): a single served step still has its tab, body, and all three actions.
-    expect(pass).toHaveTextContent('1 of 1')
-    expect(within(pass).getByRole('button', { pressed: true, name: preMortem.text })).toBeInTheDocument()
-    expect(within(pass).getByText(preMortem.text, { selector: 'p' })).toBeInTheDocument()
-    expect(within(pass).getAllByRole('button').map((button) => button.textContent)).toEqual([preMortem.text, 'Start', 'Skip', 'Next'])
-    expect(screen.queryByText(next.label)).toBeNull()
-    const start = within(pass).getByRole('button', { name: 'Start' })
-    expect(start).toHaveAttribute('data-view', 'chat.0.answer.next.move')
-    expect(start).toBeEnabled()
-    await act(async () => { fireEvent.click(start) })
+    const action = within(screen.getByTestId('frame-pass')).getByRole('button', { name: next.label })
+    await act(async () => { fireEvent.click(action) })
     expect(writes.move).toHaveBeenCalledTimes(1)
     expect(writes.move).toHaveBeenCalledWith(view.id, 'pre_mortem', next.at, expect.any(String))
     expect(writes.method).not.toHaveBeenCalled()
-  })
-
-  it('renders no box when Core serves a move without any framing methods', () => {
-    setWithheldRun()
-    const next = { ...first.answer!.next, move: 'pre_mortem', newest: true }
-    page(withMethods({ ...viewOf([mine, route]), chat: [answered({ next })] }))
-    // CHANGED BY DESIGN (Frame v3 Sharpen box, Paul 3 Dec): the move alone cannot make the box appear.
-    expect(screen.queryByTestId('frame-pass')).toBeNull()
-    expect(screen.getByTestId('frame-page')).not.toHaveTextContent(/pre-mortem/i)
   })
 
   it('hides the box without an option card even when Core serves a framing method', () => {
@@ -661,11 +580,11 @@ describe('Framing v3', () => {
 
   it('uses the served have_true wording and keeps the route Sheet’s To check section', async () => {
     const option = card({ ...route, premises: [{ id: 'p1', text: 'Training takes time', olumi: OLUMI, title: 'Olumi’s estimate' }] })
-    page(withMethods(viewOf([mine, option]), haveTrue))
+    page(withMethods({ ...viewOf([mine, option]), chat: [] }, haveTrue))
     render(<ToastProvider><LaneInspector /></ToastProvider>)
     const frame = screen.getByTestId('frame-page')
     const user = userEvent.setup()
-    expect(within(frame).getByRole('button', { name: haveTrue.text, pressed: true })).toBeVisible()
+    expect(within(frame).getAllByText(haveTrue.text).find((item) => item.closest('details') === null)).toBeVisible()
     // CHANGED BY DESIGN (Frame To check = the route's Sheet, Paul 3 Dec)
     await user.click(within(frame).getByTestId('frame-route-opt_a'))
     const sheet = screen.getByTestId('lane-inspector')

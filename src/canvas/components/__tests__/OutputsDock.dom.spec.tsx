@@ -19,6 +19,7 @@ import { ConversationProvider } from '../../conversation/ConversationContext'
 // useShowToast(), which throws outside a <ToastProvider>. Using the REAL
 // provider rather than mocking the hook keeps the toast path exercised.
 import { ToastProvider } from '../../ToastContext'
+import { isOlumiCoreLane } from '../../../olumiCore/lane'
 
 function withProviders(node: React.ReactNode) {
   return (
@@ -509,7 +510,8 @@ describe('OutputsDock DOM', () => {
     params = new URLSearchParams(window.location.search)
     expect(params.get('tab')).toBe('analysisNew')
     // …and Olumi, the default, clears it.
-    fireEvent.click(screen.getByRole('tab', { name: 'Olumi' }))
+    // CHANGED BY DESIGN (Paul 4389, OutputsDock.tsx: the Olumi tab is named Coaching on the Core lane)
+    fireEvent.click(screen.getByRole('tab', { name: isOlumiCoreLane() ? 'Coaching' : 'Olumi' }))
     params = new URLSearchParams(window.location.search)
     expect(params.get('tab')).toBeNull()
   })

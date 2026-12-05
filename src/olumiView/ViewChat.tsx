@@ -327,7 +327,10 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
   const gone = useViewChat((st) => next !== undefined && sidNow !== null && st.gone === moveKey(sidNow, t.id, next.move))
   const moveOffered = moves && next?.newest === true && moveTapDrawn(sidNow, next, gone)
   const busy = useViewChat((st) => moveOffered && st.busy)
-  const move = moveOffered && next !== undefined
+  const frameOpen = useFrameStage((state) => state.open)
+  const frameShowsMove = useViewStore((state) => frameOpen && state.view?.proposal === null
+    && state.view.model?.cards.some((card) => card.family === 'option') === true)
+  const move = moveOffered && !frameShowsMove && next !== undefined
     ? <ReplyMoveLink next={next} at={at} busy={busy} onPress={() => void takeMove(t.id, next)} />
     : null
   const lit = useRef(false)
@@ -2265,11 +2268,12 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
           <div ref={content} className="space-y-4 p-3">
             {/* A read that failed says so, before a View or after a good one (lane audit 5.4). */}
             {error === null ? null : <p role="alert" data-testid="view-chat-unread">{error}</p>}
-            {sentBrief === null ? null : <div className="ok-said" data-testid="view-chat-sent-brief">
+            {sentBrief === null ? null : <details className="ok-said" open={!view?.chat.some(({ answer }) => answer !== null) && !view?.floor?.some(({ text }) => text.trim() !== '')} data-testid="view-chat-sent-brief">
+              <summary className={`${lookType.meta} cursor-pointer text-text-body`}>Your brief</summary>
               {/* The viewer's own brief says "You", kept for screen readers only while they are the only member (Paul, 17 and 25 Nov). */}
               {briefName === null ? null : <p className={`ok-said-by ${lookType.meta} ${ownBrief ? 'text-text-light' : 'text-text-body'}${alone && ownBrief ? ' sr-only' : ''}`} data-testid="view-said-by">{ownBrief ? 'You' : briefName}</p>}
               <p className={`${lookType.body} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
-            </div>}
+            </details>}
             {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}

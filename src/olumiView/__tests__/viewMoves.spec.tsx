@@ -5,7 +5,7 @@
  * Fixture: core's whatif golden, its newest reply carrying a `move` as core's View does from 228d66d.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
 import golden from '../golden/whatif.view.json'
 import hiring from '../fixtures/real/hiring-unchecked-first.view3.json'
@@ -14,6 +14,7 @@ import { ViewChat, ViewComposer, useViewChat } from '../ViewChat'
 import { useViewStore } from '../store'
 import { useViewLens } from '../lens'
 import { useFrameStage } from '../v12/frame/useFrameStage'
+import { FramingPass } from '../v12/frame/FramingPass'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 
 const base = golden as unknown as View
@@ -98,9 +99,12 @@ describe('the coach\'s next move is one tap', () => {
     useViewStore.setState({ view: served })
     useViewLens.setState({ lens: 'full' })
     useFrameStage.getState().arm(SID)
-    render(<><ViewChat /><ViewComposer /></>)
-
-    await act(async () => { fireEvent.click(screen.getByTestId('view-reply-next-move')) })
+    // CHANGED BY DESIGN (Paul 4389 Frame/graph, ViewChat.tsx frameShowsMove + FramingPass.tsx): while the Frame is open it serves the move
+    // as its one coaching action, so the chat does not repeat the tap; the same takeMove path runs from the Frame's button.
+    render(<><ViewChat /><ViewComposer /><FramingPass view={served} /></>)
+    expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
+    const label = served.chat.filter((t) => t.answer).at(-1)!.answer!.next.label
+    await act(async () => { fireEvent.click(within(screen.getByTestId('frame-pass')).getByRole('button', { name: label })) })
 
     await waitFor(() => expect(useViewLens.getState().lens).toBe('premortem'))
     expect(posts()).toEqual([{ method: 'POST', path: `/api/scenarios/${SID}/messages`, body: { move: 'pre_mortem', at: NEXT.at, op: expect.any(String) } }])
