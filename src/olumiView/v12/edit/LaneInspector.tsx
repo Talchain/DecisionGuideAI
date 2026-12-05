@@ -50,6 +50,7 @@ import { boardNotesOf, disputeNoteLines, restsOnNoteLines, workedNoteLines, wort
 import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 import { RouteChecks } from './RouteChecks'
 import { LinkCausalDetails } from './LinkCausalDetails'
+import { JointChance } from '../joint/JointChance'
 import { OlumiMark, PersonMark } from '../cards/marks'
 import { useFrameStage } from '../frame/useFrameStage'
 
@@ -358,7 +359,8 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const showToast = useShowToast()
   const ctx = useLaneCtx({ showToast, onClose: NOOP, openForm: openFormHere, openRemove: openLinkRemoval })
   const model = view?.model ?? null
-  const card = target?.kind === 'card' ? model?.cards.find((c) => c.id === target.id) ?? null : null
+  const cardIndex = target?.kind === 'card' ? model?.cards.findIndex((c) => c.id === target.id) ?? -1 : -1
+  const card = model?.cards[cardIndex] ?? null
   const line = target?.kind === 'link' && model !== null ? linkAtId(model, target.id) : null
   const link = line?.link ?? null
   const shared = line !== null && model !== null && !linkWriteAuthority(model, line.i).ok
@@ -468,6 +470,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
       {actionDifference}
       <CardSheetNote cardId={c.id} opening={noteOpening} />
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
+      {option && model !== null ? <JointChance cards={model.cards} index={cardIndex} version={view?.version?.n} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
       {c.change == null ? null : (
         <Hover as="p" words={c.change.title} focusable={false} className={`m-0 whitespace-pre-line break-words ${lookType.meta} text-info`} data-testid="lane-inspector-change" data-change-kind={c.change.kind}>
