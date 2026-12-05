@@ -662,14 +662,56 @@ describe('Framing v3', () => {
 })
 
 describe('Core’s action in the Frame', () => {
+  const olderFigureAction = {
+    kind: 'figure', at_version: fx.version!.id, aim: mine.id, fact: mine.id,
+    target: { card: mine.id }, text: 'Check when the investment pays back.',
+  } as const
+  const figureAction = {
+    ...olderFigureAction,
+    aim_line: 'This figure could change which option is more likely to pay back within 12 months.',
+    tipping: { id: 'payback-crossing', line: 'Above £8,000, the pilot is more likely to pay back within 12 months.' },
+  } satisfies NonNullable<View['action']>
+  const cruxAction = {
+    kind: 'crux', at_version: fx.version!.id, crux: mine.id, target: { card: mine.id },
+    text: 'Check why the payback estimates differ.', difference: { record: mine.id, goal: mine.id },
+  } satisfies NonNullable<View['action']>
+  const aim = ['action.aim_line', figureAction.aim_line]
+  const tipping = ['action.tipping.line', figureAction.tipping.line]
+
+  it.each([
+    ['W1 draws both served lines once and verbatim', figureAction, [aim, tipping]],
+    ['W2 draws only the aim line when tipping is null', { ...figureAction, tipping: null }, [aim]],
+    ['W3 draws neither line for a crux', cruxAction, []],
+    ['W4 draws neither line for an older figure action', olderFigureAction as typeof figureAction, []],
+  ] as const)('%s in the Frame step and card Sheet', (_name, action, expected) => {
+    setView({ ...viewOf([mine]), proposal: null, chat: [], collab: { ...fx.collab, shared: [] }, action })
+    render(<ToastProvider><div data-testid="view-canvas-root"><LaneInspector /><FrameStage /></div></ToastProvider>)
+    const stage = screen.getByTestId('frame-stage')
+    const pass = within(stage).getByTestId('frame-pass')
+    const press = within(pass).getByRole('button', { name: mine.heading })
+    const step = press.closest('[data-action-step]')!
+    fireEvent.click(press)
+    const sheet = within(stage).getByTestId('lane-inspector')
+    expect(sheet).toHaveAttribute('data-box-card', mine.id)
+
+    for (const [surface, group] of [
+      [step, step.querySelector('[data-view="action.text"]')?.nextElementSibling],
+      [sheet, sheet.querySelector('[data-details-scroll]')?.firstElementChild],
+    ] as const) {
+      const lines = Array.from(surface.querySelectorAll('[data-view="action.aim_line"], [data-view="action.tipping.line"]'))
+      expect(lines.map((line) => [line.getAttribute('data-view'), line.textContent])).toEqual(expected)
+      for (const line of lines) {
+        expect(line).toHaveClass(lookType.meta)
+        expect(line.parentElement).toBe(group)
+      }
+    }
+  })
+
   it('P5 keeps the Frame open and returns focus to the press after closing its Sheet', async () => {
     const view: View = {
       ...viewOf([mine]), proposal: null, chat: [],
       session: { ...fx.session, goal: null, set_by: null, goals: [], methods: [{ id: 'find_first', text: 'What matters first?', first: true }] },
-      action: {
-        kind: 'figure', at_version: fx.version!.id, aim: mine.id, fact: mine.id,
-        target: { card: mine.id }, text: 'Check when the investment pays back.',
-      },
+      action: figureAction,
     }
     setView(view)
     render(<ToastProvider><div data-testid="view-canvas-root"><LaneInspector /><FrameStage /></div></ToastProvider>)

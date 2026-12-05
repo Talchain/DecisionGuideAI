@@ -110,6 +110,7 @@ describe('Core’s action', () => {
   const action = {
     kind: 'figure', at_version: view.version!.id, aim: 'capacity_goal', fact: card.id,
     target: { card: card.id }, text: 'Check the current weekly capacity.',
+    aim_line: 'Weekly capacity could change which option is more likely to meet demand.', tipping: null,
   } as const
 
   it('P1 returns null for a View that predates actions', () => {

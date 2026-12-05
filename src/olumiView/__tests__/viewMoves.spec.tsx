@@ -178,6 +178,7 @@ describe('the View action takes the next step', () => {
     const action = {
       kind: 'figure', at_version: served.version!.id, aim: 'capacity_goal', fact: card.id,
       target: { card: card.id }, text: 'Check the weekly capacity target.',
+      aim_line: 'The weekly target could change which option is more likely to meet demand.', tipping: null,
     } as const
     const acted = { ...served, action }
     const Node = CoreCard as unknown as (props: NodeProps) => JSX.Element

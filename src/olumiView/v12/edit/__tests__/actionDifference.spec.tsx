@@ -41,6 +41,7 @@ const cardCrux = { ...linkCrux, target: { card: link.from } }
 const figureAction = {
   kind: 'figure', at_version: fixture.version!.id, aim: figure.goal, fact: figure.record,
   target: { card: figure.record }, text: 'Check the time to the first signed contract.',
+  aim_line: 'The time to the first contract could change which option is more likely to reach the aim.', tipping: null,
 } satisfies Action
 const rowId = `differ-row-${disputed.record}-${disputed.goal}`
 const differencesPath = `/api/scenarios/${sid}/differences`

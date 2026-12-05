@@ -36,6 +36,7 @@ import { openCardSheet } from './openCardSheet'
 import { linkAtId, linkEndHeading, linkWriteAuthority, type LinkControl } from '../../layout'
 import { coreHoverValueOf } from '../../previous/CoreCard'
 import { actionOf, actionTargetOf } from '../actions'
+import { FigureActionWhy } from '../FigureActionWhy'
 import { ActionDifference } from './ActionDifference'
 import { isSizeEdit, type EditSpec } from './EditForm'
 import { OLDER_DETAILS_FORM_ANCHOR, openLaneForm, openLinkRemoval } from './structuralEdits'
@@ -374,8 +375,8 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at])
   if (target === null || (card === null && link === null)) return null
-  const action = past ? null : actionOf(view)
-  const actionTarget = view !== null && action?.kind === 'crux' ? actionTargetOf(view, action) : null
+  const action = actionOf(view)
+  const actionTarget = !past && view !== null && action?.kind === 'crux' ? actionTargetOf(view, action) : null
   const actionDifference = view !== null && sid !== null && action?.kind === 'crux' && action.difference != null
     && actionTarget?.kind === target.kind && actionTarget.id === target.id
     ? <ActionDifference sid={sid} view={view} difference={action.difference} /> : null
@@ -466,6 +467,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   return (
     <LaneSheet target={target} heading={heading} close={closeX} actions={actions} plainOpening={plainOpening}>
       {actionDifference}
+      {action?.kind === 'figure' && 'card' in action.target && action.target.card === c.id ? <FigureActionWhy action={action} /> : null}
       <CardSheetNote cardId={c.id} opening={noteOpening} />
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}
