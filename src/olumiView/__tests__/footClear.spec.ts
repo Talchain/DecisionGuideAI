@@ -112,13 +112,16 @@ describe('foot clearance follows the measured column', () => {
     expect(rail.bottom * after.zoom + after.y).toBeCloseTo(paneH - FOOT_GUTTER)
   })
 
-  it('keeps the target card clear of the left edge when the rail is too wide to fit', () => {
+  it('a target-plus-rail box exactly as wide as the free canvas lands on its left edge, the target card inside', () => {
     const v = { x: 80, y: TOP, zoom: 1 }
     const free = { left: 45, right: 811, bottom: 654 }
     const target = box('target', 0, 10)
-    const rail = { card: target.id, left: 0, right: 850, top: 10, bottom: 300 }
+    const rail = { card: target.id, left: 0, right: free.right - free.left, top: 10, bottom: 300 }
     const after = restClearOfFoot(v, [target], H, TOP, column, rail, free)
-    expect(after).toEqual({ ...v, x: free.left })
+    expect(after.x).toBe(free.left)
+    expect([rail.left * after.zoom + after.x, rail.right * after.zoom + after.x]).toEqual([free.left, free.right])
+    // One pixel wider is impossible to fit: the unanchored frame is kept (cameraFaces' too-wide row holds it through cameraFrame).
+    expect(restClearOfFoot(v, [target], H, TOP, column, { ...rail, right: rail.right + 1 }, free)).toEqual(v)
   })
 })
 
