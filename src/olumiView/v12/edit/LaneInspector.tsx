@@ -1,4 +1,3 @@
-import { modelEditNow } from '../../model/editing'
 import { PANEL_FRAME, PANEL_SECTION_HEADER, PANEL_SECTION_STACK } from '../../ds/panel/PanelSection'
 import { PanelSection } from '../../ds/panel'
 import { chipIconChrome, controls } from '../../../styles/controls'
@@ -33,6 +32,7 @@ import { useUIStore } from '../../../stores/uiStore'
 import { focusAssumption } from '../../focus/subject'
 import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
+import { openCardSheet } from './openCardSheet'
 import { linkAtId, linkEndHeading, linkWriteAuthority, type LinkControl } from '../../layout'
 import { coreHoverValueOf } from '../../previous/CoreCard'
 import { actionOf, actionTargetOf } from '../actions'
@@ -88,26 +88,12 @@ const openFormHere = (spec: EditSpec): void => {
 
 type Range = (card: ViewCard, r: FigureRange) => ReactNode
 /** `range`: the slot for a figure's range chart (the scale lane's RangeBar); called only for a card whose View carries a numeric range. */
+export { openCardSheet }
+
 export function LaneInspector({ range }: { range?: Range } = {}): JSX.Element | null {
   return isOlumiCoreLane() ? <LaneBox range={range} /> : <OlderInspector range={range} />
 }
 
-/** Open a card's Sheet, with edit intent only when the current View allows editing. */
-export function openCardSheet(cardId: string, { edit = false, opener }: { edit?: boolean; opener?: HTMLElement | SVGElement } = {}): boolean {
-  const target = { kind: 'card', id: cardId } as const
-  const current = useLaneInspector.getState().current
-  const same = current?.kind === 'details' && current.target.kind === 'card' && current.target.id === cardId ? current : null
-  const back = opener ?? same?.opener
-  return useLaneInspector.getState().show({
-    kind: 'details', target,
-    ...(back === undefined ? {} : { opener: back }),
-    ...(edit && canOpenCardEditor(cardId) ? { edit: 'value' as const } : {}),
-  })
-}
-
-function canOpenCardEditor(id: string): boolean {
-  return modelEditNow().base !== null && useViewStore.getState().view?.model?.cards.some((card) => card.id === id && card.figure?.edit != null) === true
-}
 
 function Committed({ card }: { card: string }): JSX.Element | null {
   const k = useCommitted(card)

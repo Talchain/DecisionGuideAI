@@ -2,7 +2,7 @@ import { lookType } from '../../styles/typography'
 import { LOOK_CHIP_OUTLINE_CLASS } from '../../v5/blocks/chipClass'
 import type { View } from '../client'
 import { actionDetailsOf, actionOf } from './actions'
-import { openCardSheet } from './edit/LaneInspector'
+import { openCardSheet } from './edit/openCardSheet'
 import { useLaneInspector } from './edit/inspectorStore'
 
 export function ActionStep({ view, at }: { view: View; at: 'frame' | 'chat' | 'card' | 'link' }): JSX.Element | null {
