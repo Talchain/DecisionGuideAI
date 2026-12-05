@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../../../canvas/ToastContext'
 import type { View, ViewCard, ViewModel } from '../../../client'
 import { PortAnalysisTab } from '../../../port/PortAnalysisTab'
+import { useViewStore } from '../../../store'
 import { LaneEditingLayer } from '../../edit/LaneEditingLayer'
 import { approved, install, uninstall } from '../../edit/__tests__/harness'
 import { useLaneInspector } from '../../edit/inspectorStore'
@@ -57,8 +58,16 @@ function fixture(fact?: JointFact, version = base.version): Fixture {
   return { ...base, version, model: { ...model, cards } }
 }
 
-function reader({ model, version }: Fixture) {
-  return <JointChance cards={model.cards} index={optionIndex} version={version?.n} />
+function renderReader(view: Fixture) {
+  install(view)
+  return render(<JointChance cardId={option.id} />)
+}
+
+function renderSurfaces(view: Fixture) {
+  vi.stubEnv('VITE_OLUMI_CORE', '1')
+  install(view)
+  useLaneInspector.getState().open({ kind: 'card', id: option.id })
+  render(<ToastProvider><PortAnalysisTab /><LaneEditingLayer /></ToastProvider>)
 }
 
 afterEach(() => {
@@ -69,7 +78,7 @@ afterEach(() => {
 })
 
 it('R1 draws the sentence, value, resolved headings and distinct holders verbatim', () => {
-  const { container } = render(reader(fixture(chance)))
+  const { container } = renderReader(fixture(chance))
   const words = screen.getByText(chance.text)
   expect(words.textContent).toBe(chance.text)
   expect(words).toHaveAttribute('data-view', `model.cards.${optionIndex}.joint_chance.text`)
@@ -81,7 +90,7 @@ it('R1 draws the sentence, value, resolved headings and distinct holders verbati
 })
 
 it('R2 draws Core’s withheld sentence and value without a percentage or bar', () => {
-  const { container } = render(reader(fixture(withheld)))
+  const { container } = renderReader(fixture(withheld))
   const words = screen.getByText(withheld.text)
   expect(words.textContent).toBe(withheld.text)
   expect(screen.getByText(withheld.value).textContent).toBe(withheld.value)
@@ -94,28 +103,25 @@ it('R2 draws Core’s withheld sentence and value without a percentage or bar', 
 })
 
 it('R3 hides a fact for a different version and pending facts with or without an approved version', () => {
-  const { container, rerender } = render(reader(fixture({ ...chance, version: 2 })))
+  const { container } = renderReader(fixture({ ...chance, version: 2 }))
   expect(container).toBeEmptyDOMElement()
-  rerender(reader(fixture({ ...chance, version: null })))
+  act(() => useViewStore.setState({ view: fixture({ ...chance, version: null }) }))
   expect(container).toBeEmptyDOMElement()
-  rerender(reader(fixture({ ...chance, version: null }, null)))
+  act(() => useViewStore.setState({ view: fixture({ ...chance, version: null }, null) }))
   expect(container).toBeEmptyDOMElement()
 })
 
 it('R4 draws nothing for an older option card without a joint fact', () => {
-  const { container } = render(reader(fixture()))
+  const { container } = renderReader(fixture())
   expect(container).toBeEmptyDOMElement()
 })
 
 it('R5 draws each option once in Analysis in model order and the selected option once in its Sheet', () => {
-  vi.stubEnv('VITE_OLUMI_CORE', '1')
   const view = fixture(chance)
   view.model.cards = view.model.cards.map((card) => (
     card.id === 'broader_entry' ? { ...card, joint_chance: withheld } : card
   ))
-  install(view)
-  useLaneInspector.getState().open({ kind: 'card', id: option.id })
-  render(<ToastProvider><PortAnalysisTab /><LaneEditingLayer /></ToastProvider>)
+  renderSurfaces(view)
 
   const analysis = screen.getByTestId('port-analysis-tab')
   const sheet = screen.getByTestId('lane-inspector')
@@ -125,4 +131,28 @@ it('R5 draws each option once in Analysis in model order and the selected option
   expect(within(analysis).getByText(chance.text).textContent).toBe(chance.text)
   expect(within(sheet).getByText(chance.text).textContent).toBe(chance.text)
   expect(within(sheet).queryByText(withheld.text)).toBeNull()
+})
+
+it('R6 hides the joint result in the open option Sheet and Analysis when the View becomes stale', () => {
+  renderSurfaces(fixture(chance))
+  expect(screen.getAllByText(chance.text)).toHaveLength(2)
+
+  act(() => useViewStore.setState({ stale: true }))
+
+  const sheet = screen.getByTestId('lane-inspector')
+  expect(sheet).toHaveAttribute('data-box-card', option.id)
+  expect(sheet.querySelector('[data-view$=".joint_chance.text"]')).toBeNull()
+  expect(screen.queryByTestId('port-analysis-tab')).toBeNull()
+})
+
+it('R7 draws the same current joint sentence and value once in the option Sheet and once in Analysis', () => {
+  renderSurfaces(fixture(chance))
+
+  const analysis = screen.getByTestId('port-analysis-tab')
+  const sheet = screen.getByTestId('lane-inspector')
+  expect(sheet).toHaveAttribute('data-box-card', option.id)
+  for (const surface of [analysis, sheet]) {
+    const lines = surface.querySelectorAll('[data-view$=".joint_chance.text"], [data-view$=".joint_chance.value"]')
+    expect(Array.from(lines, (line) => line.textContent)).toEqual([chance.text, chance.value])
+  }
 })

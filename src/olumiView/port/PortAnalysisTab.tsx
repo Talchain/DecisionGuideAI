@@ -200,13 +200,12 @@ function ChanceResults({ model }: { model: ViewModel }) {
 export function PortAnalysis({ model, stated = false }: { model: ViewModel; stated?: boolean }) {
   const state = tabStateOf(model)
   const sid = useViewStore((s) => s.sid)
-  const version = useViewStore((s) => s.view?.version?.n)
   const cards = model.cards
-  const jointChances = useMemo(() => version === undefined ? null : cards.map((card, index) => (
-    card.family === 'option' && card.joint_chance != null
-      ? <JointChance key={card.id} cards={cards} index={index} version={version} />
+  const jointChances = useMemo(() => cards.map((card) => (
+    card.joint_chance != null
+      ? <JointChance key={card.id} cardId={card.id} />
       : null
-  )), [cards, version])
+  )), [cards])
   const lead = model.run?.lead
   // Analysis shares the dock's padded wrapper with the older view.
   return (
