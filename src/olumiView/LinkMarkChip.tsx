@@ -7,7 +7,7 @@ import { lookType } from '../styles/typography'
  * Selecting either chip opens the Team tab with its link picked where the person says where they stand on it (olumiCore/team/linkPick.ts, Paul's step 6).
  */
 import { controls, chipTextChrome } from '../styles/controls'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EdgeLabelRenderer } from '@xyflow/react'
 import { linkWordsAt } from '../canvas/edges/linkWordsPlace'
 import { useAnchoredTip } from './look/Tip'
@@ -33,7 +33,7 @@ export function linkMarkOf(view: View | null, link: Pick<ViewLink, 'holds'>): Li
 export const useLineMarked = (i: number, link: Pick<ViewLink, 'holds'>): boolean =>
   useViewStore((s) => s.at === null && lineMarkAt(s.view, i, link.holds) !== null)
 
-export function LinkMarkChip({ id, i, link, path, cards, midX, midY }: { id: string; i: number; link: ViewLink; path: string; cards: readonly Box[]; midX: number; midY: number }): JSX.Element | null {
+export function LinkMarkChip({ id, i, link, path, cards, midX, midY, actionStep }: { id: string; i: number; link: ViewLink; path: string; cards: readonly Box[]; midX: number; midY: number; actionStep?: ReactNode }): JSX.Element | null {
   const control = { id, link }
   const lane = isOlumiCoreLane()
   // Drawn once per link, on the first line holding it; on an earlier version nothing is drawn (it is shown as it was, without the dock).
@@ -58,18 +58,25 @@ export function LinkMarkChip({ id, i, link, path, cards, midX, midY }: { id: str
   const at = useMemo(() => (size.w === 0 ? null : linkWordsAt(path, cards, size, { x: midX, y: midY })), [path, cards, size, midX, midY])
   // Where the chip stands is geometry: two custom properties (links/place.ts), turned into the transform by olumiLook.css `.ok-link-chip`.
   useLayoutEffect(() => { placeAt(chipRef.current, at?.x ?? midX, at?.y ?? midY) })
-  if (mark === null) return null
-  const people = [...new Map(mark.stances.map((s) => [s.by_id, s.by] as const)).entries()]
+  if (mark === null && actionStep == null) return null
+  const people = mark === null ? [] : [...new Map(mark.stances.map((s) => [s.by_id, s.by] as const)).entries()]
+  const markButton = mark === null ? null : (
+    <button type="button" ref={actionStep == null ? attach : undefined} aria-label={mark.label} aria-describedby={hover.describedBy} {...hover.handlers} data-link-mark={`links.${i}`} data-link-mark-kind={mark.kind}
+      onClick={(e) => { e.stopPropagation(); openLinkStance(mark.link, lane ? control : undefined) }}
+      className={`${lane ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText}${actionStep == null ? ` ok-link-chip${at === null ? ' ok-link-hidden' : ''}` : ''} nodrag nopan inline-flex max-w-[240px] cursor-pointer items-center gap-1.5 border border-panel-border bg-panel text-left text-text-header shadow-1 transition-shadow duration-fast hover:shadow-2`}>
+      <span aria-hidden="true" className="inline-flex flex-none">
+        {people.map(([pid, by], k) => <span key={pid} className={`inline-grid h-[18px] w-[18px] place-items-center rounded-full border border-panel-border bg-canvas text-text-body ${k > 0 ? '-ml-1.5' : ''}`}>{initial(by)}</span>)}
+      </span>
+      <span className="min-w-0" data-view={`collab.link_marks.${link.holds?.record}.text`}>{mark.text}</span>
+    </button>
+  )
   return (
     <EdgeLabelRenderer>
-      <button type="button" ref={attach} aria-label={mark.label} aria-describedby={hover.describedBy} {...hover.handlers} data-link-mark={`links.${i}`} data-link-mark-kind={mark.kind}
-        onClick={(e) => { e.stopPropagation(); openLinkStance(mark.link, lane ? control : undefined) }}
-        className={`${isOlumiCoreLane() ? `${chipTextChrome} ${lookType.controlCompact}` : /* @look-type-older */ controls.chipText} ok-link-chip${at === null ? ' ok-link-hidden' : ''} nodrag nopan inline-flex max-w-[240px] cursor-pointer items-center gap-1.5 border border-panel-border bg-panel text-left text-text-header shadow-1 transition-shadow duration-fast hover:shadow-2`}>
-        <span aria-hidden="true" className="inline-flex flex-none">
-          {people.map(([pid, by], k) => <span key={pid} className={`inline-grid h-[18px] w-[18px] place-items-center rounded-full border border-panel-border bg-canvas text-text-body ${k > 0 ? '-ml-1.5' : ''}`}>{initial(by)}</span>)}
-        </span>
-        <span className="min-w-0" data-view={`collab.link_marks.${link.holds?.record}.text`}>{mark.text}</span>
-      </button>
+      {actionStep == null ? markButton : (
+        <div ref={attach} className="ok-link-chip nodrag nopan inline-flex items-center gap-2" data-link-for={id}>
+          {markButton}{actionStep}
+        </div>
+      )}
       {hover.tip}
     </EdgeLabelRenderer>
   )

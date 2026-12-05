@@ -22,6 +22,8 @@ import { useViewStore } from '../../olumiView/store'
 import { linkWordsIdOf, useViewFocusCard, useViewFocusLink, useViewHover } from '../../olumiView/canvas'
 import { useDriverLink } from '../../olumiView/lens'
 import { LinkMarkChip } from '../../olumiView/LinkMarkChip'
+import { ActionStep } from '../../olumiView/v12/ActionStep'
+import { actionOf, actionTargetOf } from '../../olumiView/v12/actions'
 import { linkRole, sizedLink } from '../../olumiView/v12/contract'
 import { firstDraft as firstDraftOf, linkKey, linkLook, type Direction } from '../../olumiView/v12/fields/fields'
 import { boardNotesOf, linkNoteLines } from '../../olumiView/v12/edit/boardNoteLines'
@@ -72,6 +74,12 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   const lane = isOlumiCoreLane()
   const level = useLevel()
   const model = useViewStore((s) => s.view?.model)
+  const actionView = useViewStore((s) => {
+    const action = actionOf(s.view)
+    if (s.view === null || action === null) return null
+    const target = actionTargetOf(s.view, action)
+    return target?.kind === 'link' && target.id === id ? s.view : null
+  })
   // P3: count slots in View order on the unordered pair's shared handle axis.
   const parallelSlot = useViewStore((s) => {
     // Matched by its ends and kind, not object identity: an equal re-read keeps the edge's earlier link object (S4 read).
@@ -160,7 +168,7 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
   // A link with keyboard focus (links are focusable) is drawn and says its words, as a selected one does (DL 7 Nov: focus alone).
   const focused = useViewFocusLink((f) => f.id === id)
   const endFocused = useViewFocusCard((f) => f.id === source || f.id === target)
-  const atRest = lane && !disputed && level === 'simple' && model != null && isConsiderationLink(model, link)
+  const atRest = actionView === null && lane && !disputed && level === 'simple' && model != null && isConsiderationLink(model, link)
     && !selected && !focused && !endFocused && !onPath && !active.has(source) && !active.has(target)
   // A removal on its way keeps the link and its ask drawn, whatever focus does (Codex delta 4960db98).
   const canRemove = useViewStore((s) => link.remove != null && (!isOlumiCoreLane() || resolveLinkControl(s.view?.model, { id, link }).ok))
@@ -386,8 +394,9 @@ export function ViewLinkEdge({ id, source, target, sourceX, sourceY, targetX, ta
           </div>
         </EdgeLabelRenderer>
       )}
-      {/* A revealed stance on this line (core `link_marks`), off every card and off this line's own words. */}
-      <LinkMarkChip id={id} i={i} link={link} path={path} cards={markCards} midX={midX} midY={midY} />
+      {/* A revealed stance on this line (core `link_marks`), off every card and off this line's own words; with the action's press, measured as one label so the two never overlap. */}
+      <LinkMarkChip id={id} i={i} link={link} path={path} cards={markCards} midX={midX} midY={midY}
+        actionStep={actionView === null ? null : <ActionStep view={actionView} at="link" />} />
       {/* R25 slice 2b: where core names the one record (and part) this line stands for (`remove`), the selected or focused link offers to
           take it off, in the label layer above the cards, at its own clear point (`ctlAt`), with a leader to the link when it sits off it. */}
       {offering && ctlAt?.leaderTo ? (

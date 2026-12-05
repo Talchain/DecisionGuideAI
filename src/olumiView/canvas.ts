@@ -23,6 +23,7 @@ import { extrasOf, type BandExtra } from './v12/bands/extras'
 import { groupOpen, inputsFolded, useInputsOpen } from './v12/bands/foldStore'
 import { bandOf, FOLD_ID, inputIdsOf } from './v12/bands/bands'
 import { cardGroupsOf, groupLinksOf, withoutGrouped, type GroupLink } from './v12/bands/groups'
+import { actionOf, actionTargetOf } from './v12/actions'
 
 export const VIEW_CARD = 'viewCard', VIEW_QUESTION = 'viewQuestion', VIEW_LINK = 'viewLink'
 /** The previous graph's line from the question to each of its options (RULING 1): core states the card is an option of this question; the
@@ -220,16 +221,22 @@ export async function layViewCanvas(core: ViewModel): Promise<boolean> {
  *  proposals and the approved notes, until the person opens that row's group) and the inputs while 15 or more of core's are folded (rule 7), with the nodes Simple adds (kept ideas, the folded group, the group cards) and the grouped cards' links run to their group card. Detailed
  *  draws core's model as it is. */
 export function boardOf(core: ViewModel, open: Readonly<Record<string, boolean>> = useInputsOpen.getState().open): { model: ViewModel; extras: BandExtra[]; links: GroupLink[] } {
-  const { sid, view } = useViewStore.getState(), whole = drawnModelOf(core)
+  const { sid, view } = useViewStore.getState()
+  const action = view?.model === core ? actionOf(view) : null
+  const target = view !== null && action !== null ? actionTargetOf(view, action) : null
+  // The action needs its actual card or line on the board, even when that part of the model would usually be folded.
+  const keep = target === null || action === null ? undefined : 'card' in action.target
+    ? new Set([action.target.card]) : new Set([action.target.from, action.target.to])
+  const whole = drawnModelOf(core, keep)
   if (levelOf(sid) !== 'simple') return { model: whole, extras: [], links: [] }
   // An aim's bar is its bound, said on the aim card (layout.ts barsOf): no card of its own. Its links stay in the list (every drawn link keeps its place);
   // those into it run to its aim (groupLinksOf).
-  const bars = barsOf(whole), drawn = bars.size === 0 ? whole : { ...whole, cards: whole.cards.filter((c) => !bars.has(c.id)) }
+  const bars = barsOf(whole, keep), drawn = bars.size === 0 ? whole : { ...whole, cards: whole.cards.filter((c) => !bars.has(c.id)) }
   // Rule 7 counts core's inputs as before D1 (a row it folds holds its group cards' cards too), so D1 never unfolds a board rule 7 folded.
   const folded = inputsFolded(sid, drawn, open)
-  const groups = cardGroupsOf(drawn, view).filter((g) => !groupOpen(sid, g.id, open) && !(folded && g.band === 'inputs'))
-  const folds = folded ? [...groups, { id: FOLD_ID, cards: inputIdsOf(drawn) }] : groups
-  const model = withoutGrouped(drawn, folds), extras = extrasOf(view, sid, folded ? drawn : null, groups)
+  const groups = cardGroupsOf(drawn, view, keep).filter((g) => !groupOpen(sid, g.id, open) && !(folded && g.band === 'inputs'))
+  const folds = folded ? [...groups, { id: FOLD_ID, cards: inputIdsOf(drawn, keep) }] : groups
+  const model = withoutGrouped(drawn, folds), extras = extrasOf(view, sid, folded ? drawn : null, groups, keep)
   return { model, extras, links: groupLinksOf(drawn, folds, new Set([QUESTION, ...model.cards.map((c) => c.id), ...extras.map((e) => e.id)]), bars) }
 }
 

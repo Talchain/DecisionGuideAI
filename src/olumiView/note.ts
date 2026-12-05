@@ -10,6 +10,7 @@ import { clearOlumiAttention, requestOlumiAttention, type OlumiAttentionNote } f
 import { isForThisPage, useMe } from '../olumiCore/me'
 import type { View } from './client'
 import { useViewStore } from './store'
+import { actionOf } from './v12/actions'
 
 /** Every note this page draws from a View has a turn id with this prefix, so it never clears a note another surface asked for. */
 export const VIEW_NOTE_TURN = 'olumi-view-next:'
@@ -17,6 +18,7 @@ const VIEW_NOTE = VIEW_NOTE_TURN
 
 /** The newest reply's next step and the card core puts it beside; null when core names no card. */
 export function nextNoteOf(view: View): { key: string; at: string; note: OlumiAttentionNote } | null {
+  if (actionOf(view) !== null) return null
   const turn = view.chat.find((t) => t.answer?.next.newest === true)
   const next = turn?.answer?.next
   if (!turn || !next || next.at === null) return null
@@ -45,7 +47,10 @@ export function useViewNote(on: boolean): void {
     // Held (a member's own view comes first, `olumiCore/ownViewFirst.ts`): a note this page drew is taken down, and drawn again after.
     if (!on) { if (ours) { clearOlumiAttention(); shown.current = null } return }
     // A newer reply with no card, or another scenario: this page's last note is no longer Olumi's current next step.
-    if (ours && held!.turnId !== next?.key) clearOlumiAttention()
+    if (ours && held!.turnId !== next?.key) {
+      clearOlumiAttention()
+      if (view !== null && actionOf(view) !== null) shown.current = null
+    }
     if (next === null || !anchored || shown.current === next.key) return
     if (requestOlumiAttention({ nodeIds: [next.at], note: next.note, turnId: next.key }).applied.length > 0) shown.current = next.key
   }, [on, next?.key, anchored]) // eslint-disable-line react-hooks/exhaustive-deps -- `next` is keyed by its reply

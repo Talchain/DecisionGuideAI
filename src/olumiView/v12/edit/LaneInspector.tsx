@@ -3,6 +3,7 @@ import { PANEL_FRAME, PANEL_SECTION_HEADER, PANEL_SECTION_STACK } from '../../ds
 import { PanelSection } from '../../ds/panel'
 import { chipIconChrome, controls } from '../../../styles/controls'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { isOlumiCoreLane } from '../../../olumiCore/lane'
 import { ICONS, OkIcon, OkIconButton } from '../../look/icons'
 import { Hover, HoverButton } from '../../look/Hover'
@@ -48,6 +49,7 @@ import { DETAILS_H, DETAILS_X, DETAILS_Y, stayBeside } from './placeBeside'
 import { RouteChecks } from './RouteChecks'
 import { LinkCausalDetails } from './LinkCausalDetails'
 import { OlumiMark, PersonMark } from '../cards/marks'
+import { useFrameStage } from '../frame/useFrameStage'
 
 const NOOP = () => undefined
 /** The box's own fixed words (chrome). */
@@ -256,6 +258,10 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
   const body = useRef<HTMLDivElement>(null)
   const footer = useRef<HTMLDivElement>(null)
   const [wholeSheetScrolls, setWholeSheetScrolls] = useState(false)
+  const frameOpen = useFrameStage((s) => s.open)
+  const fromAction = useLaneInspector((s) => s.current?.kind === 'details' && s.current.opener?.closest('[data-action-step]') != null)
+  // The Frame's stage makes canvas siblings inert. Its Sheet needs to stay inside that stage to keep both the Sheet and its opener usable.
+  const frameHost = frameOpen && fromAction ? document.querySelector('[data-testid="frame-stage"]') : null
   // A plain opening focuses the keyboard stop. The stop follows the scroller when the sheet changes scroll mode.
   useLayoutEffect(() => {
     const sheet = box.current, content = body.current
@@ -266,10 +272,10 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
     if (active === previousScroller || (plainOpening !== null && !sheet.contains(active))) {
       scroller.focus({ preventScroll: true })
     }
-  }, [plainOpening, wholeSheetScrolls])
+  }, [plainOpening, wholeSheetScrolls, frameHost])
   const hasActions = actions != null
 
-  useLayoutEffect(() => stayBeside(() => box.current, { kind, id }, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H }), [kind, id])
+  useLayoutEffect(() => stayBeside(() => box.current, { kind, id }, { x: DETAILS_X, y: DETAILS_Y, h: DETAILS_H }), [kind, id, frameHost])
   useLayoutEffect(() => {
     const sheet = box.current!, top = header.current!, content = body.current!, bottom = footer.current
     const px = (value: string) => Number.parseFloat(value) || 0
@@ -287,10 +293,10 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
     observer.observe(top)
     if (bottom !== null) observer.observe(bottom)
     return () => observer.disconnect()
-  }, [kind, id, hasActions])
+  }, [kind, id, hasActions, frameHost])
 
   const frame = `nodrag nopan fixed ${CANVAS_LAYER_CLASS.sheet} ok-float ${PANEL_FRAME} ok-lane-box ${lookType.body} left-[var(--lane-details-x,76px)] top-[var(--lane-details-y,112px)] flex flex-col ${wholeSheetScrolls ? 'overflow-y-auto' : 'overflow-hidden'}`
-  return (
+  const sheet = (
     <aside ref={box} data-olumi-look-portal="" role="complementary" aria-label="Details" data-testid="lane-inspector" data-state="pinned" data-kind={kind}
       data-box-card={kind === 'card' ? id : undefined} tabIndex={wholeSheetScrolls ? 0 : undefined} className={frame}>
       <div ref={header} className={`${PANEL_SECTION_HEADER} shrink-0`}>
@@ -304,6 +310,7 @@ function LaneSheet({ target: { kind, id }, heading, close, actions, plainOpening
       {hasActions ? <div ref={footer} className="shrink-0 space-y-1" data-testid="lane-inspector-actions">{actions}</div> : null}
     </aside>
   )
+  return frameHost === null ? sheet : createPortal(sheet, frameHost)
 }
 
 const proposalIcon = { added: 'proposal-added', changed: 'proposal-changed' } as const

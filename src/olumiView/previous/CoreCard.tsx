@@ -46,6 +46,8 @@ import { nodeColors } from '../../canvas/nodes/colors'
 import { isWorkedOut, WorkedSteps } from '../look/WorkedSteps'
 import { targetCardOf } from '../model/targets'
 import { FaceMark, SimpleFace, noResultWords, sharedResultWords, waitingFigureWords } from '../v12/SimpleFace'
+import { ActionStep } from '../v12/ActionStep'
+import { actionOf, actionTargetOf } from '../v12/actions'
 import { GoalMeasureLine, waitingMeasureQuestion } from '../v12/cards/GoalMeasureLine'
 import { CardDisputeMark, CardSplit, useFigureDiffers, usePeopleOnCard } from '../../olumiCore/team/CardDispute'
 import { CommittedMark } from '../v12/team/CommittedMark'
@@ -264,6 +266,10 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
   // Hosted nodes carry Core's record, so the layout can supply the same kind to every face.
   const hosted = (props.data as { kind?: string }).kind === undefined
   const viewNow = useViewStore((s) => s.view)
+  const action = actionOf(viewNow)
+  const actionTarget = viewNow !== null && action !== null ? actionTargetOf(viewNow, action) : null
+  const actionStep = viewNow !== null && card !== null && actionTarget?.kind === 'card' && actionTarget.id === id
+    ? <ActionStep view={viewNow} at="card" /> : null
   // The face uses the card's kind and calculation state to decide which details to show.
   const shape = useMemo(() => (card === null ? null : cardKindOf(card, model, viewNow)), [card, model, viewNow])
   // The lane uses its layout kind for BaseNode's behaviour, the connector glyph at every zoom and the frame hue.
@@ -541,7 +547,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
         '--ok-slot': hosted && width !== undefined ? `${width}px` : undefined,
       } as CSSProperties}>
     <BaseNode {...props} data={data} olumiLook={olumiLook} maxWidth={hosted ? (id === QUESTION ? width : width ?? CARD_WIDTH) : undefined} nodeType={kind} icon={NODE_REGISTRY[kind].icon} incompleteStatedOnCard lodMetric={card === null ? null : farFace === null ? farChanceOf(card) ?? lead ?? (card.figure?.text || null) : farLineOf(card)} lodWords={farFace?.words} lodMetricIsValue={farFace?.isLimit} cornerSlot={(() => { const first = card !== null && card.driver != null ? <ViewDriverBadge card={card} /> : triedMark; return first === null && cornerMarks === null ? undefined : <>{first}{cornerMarks}</> })()}
-      lodMark={farFace?.mark == null ? restsFar : <>{restsFar}{farFace.mark}</>}
+      lodMark={farFace?.mark == null ? restsFar : <>{restsFar}{farFace.mark}</>} keepBodyVisible={actionStep !== null}
       titleOverride={titleOverride} laneCard={isOlumiCoreLane() ? card ?? undefined : undefined} borderClassOverride={frame}>
       {card === null ? (simple
         // V12 Simple: the question as a slim pill with what core folded behind it (its notes, one line, pressed to open them on the canvas); its
@@ -560,7 +566,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
           {restsOn === null ? null : <Hover focusable={false} words={restsOn.olumi && card.olumi ? card.olumi.title : lensWords?.hint.rests_on || undefined} className={`inline-flex ${olumiLook ? '' : 'h-[18px] min-w-[18px] '}items-center justify-center self-start whitespace-nowrap rounded-full border bg-panel ${olumiLook ? 'ok-card-badge-inset ok-card-text-badge' : 'px-1'} tabular-nums ${olumiLook ? lookType.cardLabel : /* @look-type-older */ typography.viewLabel} ${restsInk}`} data-rests-on={restsOn.n} data-view-words={lensWords === null ? undefined : 'lens_words.label.rests_on'}>{lensWords === null ? restsOn.n : `${lensWords.label.rests_on} ${restsOn.n}`}</Hover>}
           {/* What would change's label: the face's first line, as Rests on's number is (the lenses are exclusive), read whole (lead's 1232 look at 38ebeed7). */}
           {driverMark}
-          {simple ? <SimpleFace card={card} model={model} olumiLook={olumiLook} noted={openNote !== undefined || notedLabel !== null} notedWords={openNote ? liveNote?.note?.title : notedLabel} onOpenNote={openNote} kind={shape ?? undefined} extra={simpleFootExtra} below={notesOpenOn(model) || people.length > 1 ? <>{notesOpenOn(model) ? <RestsOn card={card} open /> : null}<CardSplit card={card} people={people} /></> : null}
+          {simple ? <SimpleFace card={card} model={model} olumiLook={olumiLook} noted={openNote !== undefined || notedLabel !== null} notedWords={openNote ? liveNote?.note?.title : notedLabel} onOpenNote={openNote} kind={shape ?? undefined} extra={simpleFootExtra} actionStep={actionStep} below={notesOpenOn(model) || people.length > 1 ? <>{notesOpenOn(model) ? <RestsOn card={card} open /> : null}<CardSplit card={card} people={people} /></> : null}
             trying={tryOn?.kind !== 'tried' ? undefined : (
               // What if, in Simple: the figure tried, as typed, and the saved figure named beside it (Codex 006); nothing is saved.
               <div className={`nodrag grid min-w-0 flex-1 ${stack}`} data-card-try={id} data-simple-try={id}>
@@ -628,6 +634,7 @@ function CoreCardImpl(props: NodeProps): JSX.Element {
               does not say; the working), then the count badges (what core folded behind the card) and the pencil, then whose it is LAST at the right
               (Olumi's mark or a person's, both where mixed), core's author words its hover and name. */}
           <div className="ok-dt-foot">
+            {actionStep}
             {card.family === 'option' && isBaseline(card) ? <BaselinePill id={id} /> : null}
             {shape?.shape === 'assumption' ? <KindTag id={id} model={model} /> : null}
             {card.family === 'condition' ? <ConditionTag id={id} /> : null}

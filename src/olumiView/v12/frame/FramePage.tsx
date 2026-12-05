@@ -8,6 +8,7 @@ import { KIND_SHAPE } from '../../look/kindShape'
 import { modelEditNow, useModelEdit } from '../../model/editing'
 import { aimEditOf } from '../../model/targets'
 import { useViewStore } from '../../store'
+import { actionOf, actionTargetOf } from '../actions'
 import { OlumiMark, PersonMark, whoseOf } from '../cards/marks'
 import { useLaneInspector } from '../edit/inspectorStore'
 import { FramingPass } from './FramingPass'
@@ -129,6 +130,8 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
   // Core drawing.ts normally supplies its title fallback in model.question.text.
   const question = model.question?.text?.trim() ? model.question.text : null
   const canEdit = base !== null && base === model.edit_base
+  const action = actionOf(view)
+  const showPass = routes.length > 0 || (action !== null && actionTargetOf(view, action) !== null)
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="frame-page">
@@ -153,7 +156,7 @@ export function FramePage({ view, onClose }: { view: View; onClose: () => void }
             )}
           </section>
           <FrameRoutes model={model} routes={routes} heading={FRAME_WORDS.routes} addLabel={FRAME_WORDS.addRoute} onClose={onClose} />
-          {routes.length > 0 && <FramingPass key={view.id} view={view} />}
+          {showPass && <FramingPass key={view.id} view={view} />}
         </div>
       </div>
       <footer className="shrink-0 border-t border-panel-border bg-canvas px-[var(--space-4)] lg:px-[var(--space-6)]">

@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { View } from '../../client'
-import { FILLER_MOVE, NEEDS_ANALYSIS_WORDS, isMethodReply, isRealMove, menuOf, nextStepFor, replyMoveFor } from '../actions'
+import { linkIdOf } from '../../linkIds'
+import { actionOf, actionTargetOf, FILLER_MOVE, NEEDS_ANALYSIS_WORDS, isMethodReply, isRealMove, menuOf, nextStepFor, replyMoveFor } from '../actions'
 
 const session = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/fixtures/session', `${n}.view3.json`), 'utf8'))
 const golden = (n: string): View => JSON.parse(readFileSync(path.resolve('src/olumiView/golden', `${n}.view.json`), 'utf8'))
@@ -100,5 +101,63 @@ describe('the newest reply\'s move (the one predicate the chat tap and Journey s
     expect(replyMoveFor(withNext({ newest: false, move: 'pre_mortem' }))).toBeNull()
     expect(replyMoveFor(withNext({ newest: true, move: 'pre_mortem' }), (turn, move) => turn === last.id && move === 'pre_mortem')).toBeNull()
     expect(replyMoveFor(withNext({ newest: true, move: 'pre_mortem' }), (turn) => turn !== last.id)).not.toBeNull() // contrast: another turn's refusal leaves it
+  })
+})
+
+describe('Core’s action', () => {
+  const view = session('goal-understand')
+  const card = view.model!.cards[0]!
+  const action = {
+    kind: 'figure', at_version: view.version!.id, aim: 'capacity_goal', fact: card.id,
+    target: { card: card.id }, text: 'Check the current weekly capacity.',
+  } as const
+
+  it('P1 returns null for a View that predates actions', () => {
+    expect(view).not.toHaveProperty('action')
+    expect(actionOf(view)).toBeNull()
+  })
+
+  it('P1 returns null for an explicit null action', () => {
+    expect(actionOf({ ...view, action: null })).toBeNull()
+  })
+
+  it('P1 returns null for an action from another version', () => {
+    expect(actionOf({ ...view, action: { ...action, at_version: action.at_version - 1 } })).toBeNull()
+  })
+
+  it('P1 returns null when the last turn is pending', () => {
+    const last = view.chat.at(-1)!
+    expect(actionOf({ ...view, action, chat: [...view.chat, { ...last, id: last.id + 1, answer: null }] })).toBeNull()
+  })
+
+  it('P1 returns the served action with no turns or an answered last turn', () => {
+    expect(actionOf({ ...view, action })).toBe(action)
+    expect(actionOf({ ...view, action, chat: [] })).toBe(action)
+  })
+
+  it('P2 resolves a card in the model by its id', () => {
+    expect(actionTargetOf(view, action)).toEqual({ kind: 'card', id: card.id })
+    expect(actionTargetOf(view, { ...action, target: { card: 'missing' } })).toBeNull()
+  })
+
+  it('P2 resolves the first line with matching endpoints and holds', () => {
+    const line = view.model!.links[0]!
+    const holds = { record: 'capacity_relation', part: null }
+    const other = { ...line, holds: { ...holds, part: 'other' } }
+    const match = { ...line, holds: { ...holds, part: '' } }
+    const model = { ...view.model!, links: [other, match, { ...match }] }
+    const lineAction = { ...action, target: { from: line.from, to: line.to, holds } }
+    expect(actionTargetOf({ ...view, model }, lineAction)).toEqual({ kind: 'link', id: linkIdOf(model, 1) })
+  })
+
+  it('P2 returns null when no line matches endpoints and holds together', () => {
+    const line = view.model!.links[0]!
+    const holds = { record: 'capacity_relation', part: null }
+    const model = { ...view.model!, links: [
+      { ...line, holds: { ...holds, part: 'other' } },
+      { ...line, from: line.to, to: line.from, holds },
+    ] }
+    const lineAction = { ...action, target: { from: line.from, to: line.to, holds } }
+    expect(actionTargetOf({ ...view, model }, lineAction)).toBeNull()
   })
 })

@@ -58,7 +58,8 @@ import { EarlyAnswer } from './EarlyAnswer'
 import { ResultReceipts, hasReceipts } from './ResultReceipts'
 import { SinceVersion } from '../olumiCore/compare'
 import { ActionsMenu } from './v12/actionsMenu'
-import { FIGURE_FIRST_ID, isRealMove, menuOf, moveKey, nextStepFor, offeredMove, type NextStep as V12NextStep, type ToolId } from './v12/actions'
+import { ActionStep } from './v12/ActionStep'
+import { actionOf, FIGURE_FIRST_ID, isRealMove, menuOf, moveKey, nextStepFor, offeredMove, type NextStep as V12NextStep, type ToolId } from './v12/actions'
 import { KeepIdea } from './v12/KeepIdea'
 import { CommitFormFoot, CommitFormSlot, RecordStepButton, closeUntouchedCommit, useSavedExpectationCount } from './v12/team/CommitForm'
 import { EXPECTATION_WORDS } from './v12/learning/ExpectationEntry'
@@ -336,10 +337,11 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
   const lit = useRef(false)
   useEffect(() => () => { if (lit.current) endRing() }, [])
   const ring = (on: boolean) => { lit.current = on; if (on) pointRing(about); else endRing() }
+  const whole = useViewStore((st) => st.view)
   // Coaching on its card (track 4 step 2): the newest reply's next step keeps the cards it names lit at rest (ring.ts). The card Olumi's
   // note is open on steps out, as a selected card does in ring.ts: one focus per screen. Keyed by value, so an equal reply rewrites nothing.
   const noted = useCanvasStore((st) => st.olumiAttention?.nodeIds?.[0] ?? null)
-  const restKey = latest ? restingRingOf(about, noted === null ? NO_CARDS : [noted]).join('\u0000') : ''
+  const restKey = latest && actionOf(whole) === null ? restingRingOf(about, noted === null ? NO_CARDS : [noted]).join('\u0000') : ''
   // Core API v1.29: Olumi's reply to this edit while it runs, or how it ended without one (the View's `reply`), in place of its answer.
   const reply = useViewStore((st) => (st.view?.reply != null && st.view.reply.proposal === t.id ? st.view.reply : null))
   useEffect(() => {
@@ -368,7 +370,6 @@ function Turn({ t, at, latest = false, moves = false, me, floor }: {
   const idea = t.answer === null || keepSid === null || !coached || approaches.length > 0 ? null : (() => { const text = ideaTextOf(t.answer); return text === null ? null : { sid: keepSid, text } })()
   const keepEach = keepSid === null || approaches.length === 0 ? undefined : (words: string) => (approaches.includes(words) ? <KeepIdea sid={keepSid} turn={t.id} text={words} inline /> : null)
   // V12: the person's message is a method chip when it is, word for word, one of core's menu questions.
-  const whole = useViewStore((st) => st.view)
   const review = t.answer !== null && t.id === whole?.proposal?.id && pinsProposal(whole)
   const savedReview = t.answer === null ? null : versionReviewOf(whole)
   const reviewVersion = savedReview?.turn === t.id ? savedReview.version.id : null
@@ -2266,6 +2267,7 @@ export function ViewChat({ dockVisible = true }: { dockVisible?: boolean } = {})
               <p className={`${lookType.body} whitespace-pre-wrap`} data-view="brief">{sentBrief.text}</p>
             </details>}
             {view === null ? null : <ViewConversation key={view.id} chat={view.chat} floor={floor} draft={view.draft} moves me={view.you_id} />}
+            {view === null ? null : <ActionStep view={view} at="chat" />}
             {/* The canvas owns the wait for an accepted brief's first View. Other in-flight turns keep the thread's waiting mount. */}
             {firstRead ? null : view?.turn == null && !(busy && !takesBrief(sid, view)) ? null : <TurnInFlight view={view} turn={view?.turn ?? null} me={view?.you_id ?? null} shown={view === null || view.turn == null ? false : turnAlreadyShown(view)} replyVisible={replyVisible} />}
             {/* DL journey (4): the model's newest saved version and what it changed, after the thread's newest line (brought into view when it

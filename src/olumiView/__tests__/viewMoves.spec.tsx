@@ -6,7 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Position, ReactFlowProvider, type NodeProps } from '@xyflow/react'
 vi.mock('../../lib/supabase', () => ({ getSessionIdentity: async () => ({ userId: null, accessToken: null }), supabase: {} }))
+vi.mock('@xyflow/react', async (original) => ({ ...(await original<typeof import('@xyflow/react')>()), Handle: () => null }))
 import golden from '../golden/whatif.view.json'
 import hiring from '../fixtures/real/hiring-unchecked-first.view3.json'
 import type { View } from '../client'
@@ -15,6 +18,13 @@ import { useViewStore } from '../store'
 import { useViewLens } from '../lens'
 import { useFrameStage } from '../v12/frame/useFrameStage'
 import { FramingPass } from '../v12/frame/FramingPass'
+import { useSimpleLevel } from '../v12/simpleStore'
+import { useLaneInspector } from '../v12/edit/inspectorStore'
+import { CoreCard } from '../previous/CoreCard'
+import { ViewLinkEdge } from '../../canvas/edges/ViewLinkEdge'
+import { linkIdOf } from '../linkIds'
+import { EdgeLabelLayer } from './edgeLabelLayer'
+import { boardOf } from '../canvas'
 import { setPagePerson, setTeamFetch } from '../../olumiCore/team/api'
 
 const base = golden as unknown as View
@@ -38,7 +48,7 @@ beforeEach(() => {
     if (readFails) return new Response(JSON.stringify({ error: 'Olumi could not do that this time.' }), { status: 500 })
     return new Response(JSON.stringify(served), { status: 200 })
   }) as unknown as typeof fetch)
-  useViewStore.setState({ uuid: '00000000-0000-4000-8000-441113f79584', sid: SID, view: served, status: 'ready', error: null, stale: false })
+  useViewStore.setState({ uuid: '00000000-0000-4000-8000-441113f79584', sid: SID, view: served, status: 'ready', error: null, stale: false, at: null })
 })
 afterEach(() => {
   cleanup(); setTeamFetch(null); setPagePerson(null)
@@ -144,5 +154,94 @@ describe('the coach\'s next move is one tap', () => {
     useViewStore.setState({ view: { ...v, chat: v.chat.map((t) => (t.answer ? { ...t, answer: { ...t.answer, next: { ...t.answer.next, newest: false } } } : t)) } as View })
     render(<><ViewChat /><ViewComposer /></>)
     expect(screen.queryByTestId('view-reply-next-move')).toBeNull()
+  })
+})
+
+describe('the View action takes the next step', () => {
+  let levels: ReturnType<typeof useSimpleLevel.getState>['levels']
+  beforeEach(() => {
+    vi.stubEnv('VITE_OLUMI_CORE', '1')
+    levels = useSimpleLevel.getState().levels
+    useSimpleLevel.setState({ levels: { ...levels, [SID]: 'simple' } })
+    useLaneInspector.setState({ current: null })
+  })
+  afterEach(() => {
+    useSimpleLevel.setState({ levels })
+    useLaneInspector.setState({ current: null })
+    vi.unstubAllEnvs()
+  })
+
+  it('P3 shares one figure press on each surface and restores the reply move without an action', () => {
+    const model = served.model!
+    const card = { ...model.cards.find((c) => c.id === 'capacity_target')!, bar_of: 'capacity_goal' }
+    served = { ...served, model: { ...model, cards: model.cards.map((c) => c.id === card.id ? card : c) } }
+    const action = {
+      kind: 'figure', at_version: served.version!.id, aim: 'capacity_goal', fact: card.id,
+      target: { card: card.id }, text: 'Check the weekly capacity target.',
+    } as const
+    const acted = { ...served, action }
+    const Node = CoreCard as unknown as (props: NodeProps) => JSX.Element
+    const surfaces = (view: View) => <>
+      <ViewChat /><FramingPass view={view} />
+      <ReactFlowProvider>
+        {boardOf(view.model!, {}).model.cards.filter((c) => c.id === card.id || c.id === 'capacity_goal').map((c) => (
+          <Node key={c.id} {...({ id: c.id, type: 'viewCard', data: { card: c }, selected: false,
+            dragging: false, zIndex: 0, isConnectable: false, positionAbsoluteX: 0, positionAbsoluteY: 0 } as unknown as NodeProps)} />
+        ))}
+      </ReactFlowProvider>
+    </>
+    useViewStore.setState({ view: acted })
+    const { container, rerender } = render(surfaces(acted))
+    const chat = screen.getByTestId('view-chat-scroll')
+    const frame = screen.getByTestId('frame-pass')
+    const foot = container.querySelector<HTMLElement>(`[data-simple-foot="${card.id}"]`)!
+    expect(container.querySelectorAll('[data-view="action.text"]')).toHaveLength(3)
+    expect(container.querySelectorAll('[data-action-target]')).toHaveLength(1)
+    expect(within(chat).queryByTestId('view-reply-next-move')).toBeNull()
+    expect(within(chat).getByTestId('view-chat-latest').textContent).toContain(NEXT_WORDS)
+    expect(within(frame).queryByRole('button', { name: NEXT.label })).toBeNull()
+    for (const surface of [chat, frame, foot]) {
+      const step = surface.querySelectorAll('[data-action-step]')
+      expect(step).toHaveLength(1)
+      expect(step[0]!.querySelector('[data-view="action.text"]')?.textContent).toBe(action.text)
+      const press = within(surface).getByRole('button', { name: card.heading })
+      expect(press.textContent).toBe(card.heading)
+      fireEvent.click(press)
+      expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'card', id: card.id }, opener: press })
+    }
+
+    act(() => { useLaneInspector.getState().close(); useViewStore.setState({ view: served }) })
+    rerender(surfaces(served))
+    expect(container.querySelector('[data-action-step], [data-action-target]')).toBeNull()
+    expect(container.querySelector(`[data-simple-card="${card.id}"]`)).toBeNull()
+    expect(within(chat).getByTestId('view-reply-next-move').textContent).toBe(NEXT.label)
+    expect(within(frame).getByRole('button', { name: NEXT.label }).getAttribute('data-view')).toBe(`chat.${last}.answer.next.label`)
+  })
+
+  it('P4 opens the exact parallel line whose holds match Core’s crux', async () => {
+    const line = served.model!.links[0]!
+    const holds = { record: 'capacity_relation', part: 'capacity' }
+    const other = { ...line, holds: { ...holds, part: 'other' }, title: 'Other capacity relationship' }
+    const match = { ...line, holds }
+    const model = { ...served.model!, links: [other, match] }
+    const action = {
+      kind: 'crux', at_version: served.version!.id, crux: holds.record,
+      target: { from: line.from, to: line.to, holds }, text: 'Check how specialist capacity changes total capacity.',
+    } as const
+    useViewStore.setState({ view: { ...served, model, action } })
+    const Edge = ViewLinkEdge as unknown as (props: Record<string, unknown>) => JSX.Element
+    const { container } = render(<ReactFlowProvider><EdgeLabelLayer><svg>
+      {model.links.map((link, i) => <Edge key={i} id={linkIdOf(model, i)} source={link.from} target={link.to}
+        sourceX={0} sourceY={0} targetX={100} targetY={100} sourcePosition={Position.Bottom} targetPosition={Position.Top} data={{ link, i }} />)}
+    </svg></EdgeLabelLayer></ReactFlowProvider>)
+    const id = linkIdOf(model, 1)
+    expect(container.querySelectorAll('[data-action-target]')).toHaveLength(1)
+    expect(container.querySelector('[data-view="action.text"]')?.textContent).toBe(action.text)
+    const press = screen.getByRole('button', { name: match.title })
+    expect(press.getAttribute('data-action-target')).toBe(id)
+    expect(press.tabIndex).toBe(0)
+    press.focus()
+    await userEvent.setup().keyboard('[Enter]')
+    expect(useLaneInspector.getState().current).toMatchObject({ kind: 'details', target: { kind: 'link', id }, opener: press })
   })
 })

@@ -177,6 +177,7 @@ interface BaseNodeProps extends NodeProps {
   /** D2: keep this node's title readable at level-of-detail zoom even though
    * it is not a goal/decision (e.g. the leading option). */
   lodKeepLabel?: boolean
+  keepBodyVisible?: boolean
   maxWidth?: number
   olumiLook?: boolean
   headerSlot?: ReactNode
@@ -430,7 +431,7 @@ const LOD_BLANKED_BODY_STYLE: CSSProperties = {
   overflow: 'hidden',
 }
 
-const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride, laneCard }: BaseNodeProps) => {
+const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children, maxWidth, olumiLook = false, headerSlot, cornerSlot, borderClassOverride, incompleteStatedOnCard = false, lodKeepLabel = false, keepBodyVisible = false, lodMetric, lodMetricIsValue = false, lodWords, lodMark = null, optionChanceCell, railIcons, coaching = null, resultCaption = null, resultsFromLastRun = false, titleOverride, laneCard }: BaseNodeProps) => {
   const label = typeof data?.label === 'string' && data.label ? data.label : 'Untitled'
   // #2649 r3: read before any early return (rules of hooks); the anchor padding below consumes it.
   const anchorBandHasMarks = useBottomBandHasMarks()
@@ -698,7 +699,7 @@ const BaseNodeCard = memo(({ id, nodeType, icon: _icon, data, selected, children
    * OR the reader's chosen lens has set this card aside while we are at `quiet`.
    * Bound here, once, so the three readers below cannot drift apart.
    */
-  const bodyReduced = lodBodyHidden || (lensDetailActive && isLensDimmed)
+  const bodyReduced = !keepBodyVisible && (lodBodyHidden || (lensDetailActive && isLensDimmed))
 
   // "Rests on": this card's figure number. Defensive ?.get: test mocks may not include the lens marks.
   const restsOn = useCanvasStore(s =>

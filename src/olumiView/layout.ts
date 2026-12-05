@@ -399,19 +399,20 @@ export function linkByOlumi(model: ViewModel, from: string, to: string): boolean
   return false
 }
 /** The model the board draws: core's, less the relation cards that are their link (`linkCards`) and those cards' reason links. */
-export function drawnModelOf(model: ViewModel): ViewModel {
+export function drawnModelOf(model: ViewModel, keep?: ReadonlySet<string>): ViewModel {
   const asLinks = linkCards(model)
   if (asLinks.size === 0) return model
-  return { ...model, cards: model.cards.filter((c) => !asLinks.has(c.id)), links: model.links.filter((l) => !asLinks.has(l.from) && !asLinks.has(l.to)) }
+  const hidden = (id: string) => asLinks.has(id) && !keep?.has(id)
+  return { ...model, cards: model.cards.filter((c) => !hidden(c.id)), links: model.links.filter((l) => !hidden(l.from) && !hidden(l.to)) }
 }
 /**
  * A figure core marks `bar_of` an aim (core 79b57973: its only reader is that aim's target or bound, used once there) is that aim's bar. Simple says it
  * on the aim card (its bound), so the board draws it as no card of its own: bar id -> aim id. A bar whose aim is not in the model stays a card, so
  * nothing is lost. Detailed draws every card, bars included.
  */
-export function barsOf(model: ViewModel): ReadonlyMap<string, string> {
+export function barsOf(model: ViewModel, keep?: ReadonlySet<string>): ReadonlyMap<string, string> {
   const ids = new Set(model.cards.map((c) => c.id))
-  return new Map(model.cards.flatMap((c) => (c.bar_of != null && ids.has(c.bar_of) ? [[c.id, c.bar_of] as const] : [])))
+  return new Map(model.cards.flatMap((c) => (c.bar_of != null && ids.has(c.bar_of) && !keep?.has(c.id) ? [[c.id, c.bar_of] as const] : [])))
 }
 const barCardsByModel = new WeakMap<ViewModel, Map<string, ViewCard>>()
 

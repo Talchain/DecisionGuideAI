@@ -57,7 +57,8 @@ export function bandOf(card: ViewCard, model: ViewModel): CardBand {
 }
 
 /** The ids of the input cards (the band rule 7 folds). */
-export const inputIdsOf = (model: ViewModel): string[] => model.cards.filter((c) => bandOf(c, model) === 'inputs').map((c) => c.id)
+export const inputIdsOf = (model: ViewModel, keep?: ReadonlySet<string>): string[] =>
+  model.cards.filter((c) => !keep?.has(c.id) && bandOf(c, model) === 'inputs').map((c) => c.id)
 
 /** Whether Simple folds the inputs: 15 or more of them. */
 export const foldsInputs = (model: ViewModel): boolean => inputIdsOf(model).length >= FOLD_AT

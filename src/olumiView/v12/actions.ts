@@ -8,6 +8,8 @@
  */
 import type { View, ViewTurn } from '../client'
 import { sessionOf, type SessionMethod } from '../layout'
+import { linkIdOf } from '../linkIds'
+import { sameLink } from '../linkMarkRules'
 
 /** The reply's next step as core words it (`answer.next`), with `move` the coach's move id. */
 export type Next = NonNullable<ViewTurn['answer']>['next']
@@ -89,13 +91,57 @@ export function replyMoveFor(view: View, isGone: (turn: number, move: string) =>
 /** The one key for a refused move (sid, turn, move): the chat's `gone`, the Frame's action and Journey's Next step press all use it, so they never disagree. */
 export const moveKey = (sid: string, turn: number, move: string) => `${sid}\u0000${turn}\u0000${move}`
 
+type Action = NonNullable<View['action']>
+
+/**
+ * Core's one next step on the graph (`view.action`, chosen by Core; P0.1): drawn on the graph, the Frame and the chat, each a press that opens the same Sheet.
+ * None while a proposal waits (its approval is the one pinned step, nextStepFor), for another version, or while the last turn is pending.
+ */
+export function actionOf(view: View | null | undefined): Action | null {
+  const action = view?.action ?? null
+  if (action === null || typeof action !== 'object' || view?.version == null || action.at_version !== view.version.id) return null
+  return view.proposal !== null || view.chat.at(-1)?.answer === null ? null : action
+}
+
+type ActionDetails = {
+  readonly target: { readonly kind: 'card' | 'link'; readonly id: string }
+  readonly label: string
+  readonly labelAt: string
+}
+
+function resolveAction(view: View, { target }: Action): ActionDetails | null {
+  const model = view.model
+  if (model == null) return null
+  if ('card' in target) {
+    const c = model.cards.findIndex((card) => card.id === target.card), card = model.cards[c]
+    return card === undefined ? null : { target: { kind: 'card', id: card.id }, label: card.heading, labelAt: `model.cards.${c}.heading` }
+  }
+  const i = model.links.findIndex((link) => link.from === target.from && link.to === target.to && sameLink(link.holds, target.holds))
+  if (i < 0) return null
+  return { target: { kind: 'link', id: linkIdOf(model, i) }, label: model.links[i]!.title, labelAt: `model.links.${i}.title` }
+}
+
+// Every graph item reads the same View. Share its target lookup between all readers of that snapshot.
+const resolvedActions = new WeakMap<View, { action: Action; details: ActionDetails | null }>()
+
+export function actionDetailsOf(view: View, action: Action): ActionDetails | null {
+  const cached = resolvedActions.get(view)
+  if (cached?.action === action) return cached.details
+  const details = resolveAction(view, action)
+  resolvedActions.set(view, { action, details })
+  return details
+}
+
+export const actionTargetOf = (view: View, action: Action): ActionDetails['target'] | null => actionDetailsOf(view, action)?.target ?? null
+
 /**
  * THE offered move (PL 08:57): the one predicate for the chat's tap and the Frame's action. It is the LAST turn's own move (replyMoveFor), only while
  * that turn is answered, core marks it `newest`, it names a real move, the page holds a scenario, and the chat has not refused it as stale (`gone`,
  * keyed by moveKey). A pending or unanswered last turn offers none, so an older reply's move can never move from the chat to the Frame.
+ * Where Core serves an action (actionOf), it is the one next step on every surface, so no reply move is offered beside it; the reply's words stay.
  */
 export const offeredMove = (view: View | null, sid: string | null, gone: string | null): { readonly turn: number; readonly next: Next } | null =>
-  view === null || sid === null ? null : replyMoveFor(view, (turn, move) => gone === moveKey(sid, turn, move))
+  view === null || sid === null || actionOf(view) !== null ? null : replyMoveFor(view, (turn, move) => gone === moveKey(sid, turn, move))
 
 /** The method replies are the turns whose `said` is one of core's own menu questions, word for word. */
 export const isMethodReply = (view: View, t: ViewTurn): boolean => t.answer !== null && (sessionOf(view)?.methods.some((m) => m.id !== FIGURE_FIRST_ID && m.text === t.said) ?? false)

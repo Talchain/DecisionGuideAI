@@ -9,9 +9,9 @@ import { keptIdeasOf } from './keptIdeas'
 
 export type BandExtra = { id: string; band: BandId; h: number; type: string; data: Record<string, unknown> }
 
-/** `foldedModel`: the drawn model while its inputs are folded (their group is drawn in their place), else null. `groups`: the rows' group cards still closed. */
-export function extrasOf(view: View | null, sid: string | null, foldedModel: ViewModel | null, groups: readonly CardGroup[] = []): BandExtra[] {
-  const fold: BandExtra[] = foldedModel === null ? [] : [{ id: FOLD_ID, band: 'inputs', h: FOLD_H, type: VIEW_FOLD, data: { count: inputIdsOf(foldedModel).length, sid } }]
+/** `foldedModel`: the drawn model while its inputs are folded (their group is drawn in their place), else null. `groups`: the rows' group cards still closed. `keep`: cards the board must draw (the action's target), never counted as folded. */
+export function extrasOf(view: View | null, sid: string | null, foldedModel: ViewModel | null, groups: readonly CardGroup[] = [], keep?: ReadonlySet<string>): BandExtra[] {
+  const fold: BandExtra[] = foldedModel === null ? [] : [{ id: FOLD_ID, band: 'inputs', h: FOLD_H, type: VIEW_FOLD, data: { count: inputIdsOf(foldedModel, keep).length, sid } }]
   // A group whose row is folded by rule 7 is inside that fold, not beside it.
   const shown = foldedModel === null ? groups : groups.filter((g) => g.band !== 'inputs')
   const cards = new Map((view?.model?.cards ?? []).map((c) => [c.id, c]))

@@ -42,9 +42,10 @@ export function groupKindOf(card: ViewCard, model: ViewModel, view: View | null)
 }
 
 /** The groups of the drawn model, per row (band); a group stands for one card or more. */
-export function cardGroupsOf(model: ViewModel, view: View | null): CardGroup[] {
+export function cardGroupsOf(model: ViewModel, view: View | null, keep?: ReadonlySet<string>): CardGroup[] {
   const by = new Map<string, { kind: GroupKind; band: GroupBand; cards: string[]; kinds: CardKindName[] }>()
   for (const card of model.cards) {
+    if (keep?.has(card.id)) continue
     const g = groupKindOf(card, model, view)
     if (g === null) continue
     const band = bandOf(card, model), id = groupIdOf(g, band), kind = cardKind(card, model, view).kind

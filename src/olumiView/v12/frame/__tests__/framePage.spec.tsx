@@ -661,6 +661,38 @@ describe('Framing v3', () => {
   })
 })
 
+describe('Core’s action in the Frame', () => {
+  it('P5 keeps the Frame open and returns focus to the press after closing its Sheet', async () => {
+    const view: View = {
+      ...viewOf([mine]), proposal: null, chat: [],
+      session: { ...fx.session, goal: null, set_by: null, goals: [], methods: [{ id: 'find_first', text: 'What matters first?', first: true }] },
+      action: {
+        kind: 'figure', at_version: fx.version!.id, aim: mine.id, fact: mine.id,
+        target: { card: mine.id }, text: 'Check when the investment pays back.',
+      },
+    }
+    setView(view)
+    render(<ToastProvider><div data-testid="view-canvas-root"><LaneInspector /><FrameStage /></div></ToastProvider>)
+    const stage = screen.getByTestId('frame-stage')
+    const pass = within(stage).getByTestId('frame-pass')
+    expect(within(pass).getByText('All coaching tools').closest('details')).not.toHaveAttribute('open')
+    const press = within(pass).getByRole('button', { name: mine.heading })
+    const user = userEvent.setup()
+    press.focus()
+    await user.keyboard('[Enter]')
+
+    const sheet = within(stage).getByTestId('lane-inspector')
+    expect(sheet).toHaveAttribute('data-box-card', mine.id)
+    expect(sheet.closest('[inert]')).toBeNull()
+    expect(sheet).toContainElement(document.activeElement as HTMLElement)
+    await user.click(within(sheet).getByRole('button', { name: 'Close details' }))
+
+    expect(screen.queryByTestId('lane-inspector')).toBeNull()
+    expect(stage).toBeInTheDocument()
+    expect(press).toHaveFocus()
+  })
+})
+
 describe('Frame route cards', () => {
   it.each([
     ['chance', 'About 51% chance'],

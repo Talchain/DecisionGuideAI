@@ -6,20 +6,24 @@ import { sessionOf } from '../../layout'
 import { OkIcon } from '../../look/icons'
 import { useViewStore } from '../../store'
 import { askMethod, takeMove, useViewChat, Words } from '../../ViewChat'
-import { offeredMove } from '../actions'
+import { ActionStep } from '../ActionStep'
+import { actionOf, actionTargetOf, offeredMove } from '../actions'
 
 export function FramingPass({ view }: { view: View }): JSX.Element | null {
   const sid = useViewStore((s) => s.sid)
   const busy = useViewChat((s) => s.busy)
   const gone = useViewChat((s) => s.gone)
   const methods = sessionOf(view)?.methods ?? []
-  const preferredIndex = [methods.findIndex((method) => method.first), methods.findIndex((method) => method.id === 'find_first'), 0]
+  const action = actionOf(view)
+  const showsAction = action !== null && actionTargetOf(view, action) !== null
+  const preferredIndex = showsAction ? -1 : [methods.findIndex((method) => method.first), methods.findIndex((method) => method.id === 'find_first'), 0]
     .find((index) => index >= 0 && index < methods.length) ?? -1
   const preferred = methods[preferredIndex]
   // The one predicate (v12/actions offeredMove), so the Frame shows exactly the move the chat would (frameShowsMove hides it there); it is the last turn's.
+  // Where Core serves an action, it is drawn here instead and no move is offered.
   const move = offeredMove(view, sid, gone ?? null)
   const answerIndex = view.chat.length - 1
-  if (view.proposal !== null || (move === null && preferred === undefined)) return null
+  if (!showsAction && (view.proposal !== null || (move === null && preferred === undefined))) return null
 
   const launch = (method: string) => {
     revealOlumiSurface()
@@ -31,7 +35,7 @@ export function FramingPass({ view }: { view: View }): JSX.Element | null {
       <h2 className={`${lookType.heading} m-0 flex items-center gap-2 text-text-header`}>
         <OkIcon id="olumi-mark" decorative />What to check next
       </h2>
-      {move !== null ? <>
+      {showsAction ? <ActionStep view={view} at="frame" /> : move !== null ? <>
         <p className={`${lookType.body} m-0 whitespace-pre-wrap break-words text-text-header`}><Words parts={move.next.text} at={`chat.${answerIndex}.answer.next.text`} /></p>
         <button type="button" disabled={busy || sid === null} className={`${LOOK_CHIP_OUTLINE_CLASS} justify-self-start`}
           data-view={`chat.${answerIndex}.answer.next.label`} onClick={() => { revealOlumiSurface(); void takeMove(move.turn, move.next) }}>{move.next.label}</button>

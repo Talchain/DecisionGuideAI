@@ -93,6 +93,7 @@ export type SimpleFaceProps = {
   readonly kind?: CardKind
   /** The card's count and disagreement marks, plus the edit control in the older look. */
   readonly extra?: ReactNode
+  readonly actionStep?: ReactNode
   /** The figure tried on a copy (What if), drawn in place of the saved figure with the saved one named beside it (CoreCard). */
   readonly trying?: ReactNode
   /** A full-width row under the foot (what the card rests on, v12/cards/RestsOn): its lines wrap within the card, never run out of it. */
@@ -123,7 +124,7 @@ export function sharedResultWords(headline: NonNullable<ViewCard['headline']>): 
 
 type StateLine = { readonly text?: string; readonly title: string; readonly marks: Readonly<Record<string, string>>; readonly shape?: FaceMarkKind; readonly isValue?: true }
 
-export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLook = false, kind = cardKindOf(card, model), extra, trying, below }: SimpleFaceProps): JSX.Element {
+export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLook = false, kind = cardKindOf(card, model), extra, actionStep, trying, below }: SimpleFaceProps): JSX.Element {
   const id = card.id
   const words = chanceWordsOf(card), h = card.family === 'option' ? card.headline ?? null : null
   const limit = card.family === 'option' ? limitLeadOf(card) : null
@@ -353,7 +354,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
     onFocus: (e: Parameters<typeof ring.focus.onFocus>[0]) => { if (e.target === e.currentTarget) moreTip.handlers.onFocus(e); ring.focus.onFocus(e) },
     onBlur: (e: Parameters<typeof ring.focus.onBlur>[0]) => { moreTip.handlers.onBlur(); ring.focus.onBlur(e) },
   }
-  const hasFoot = !olumiLook || meta.length > 0 || noted || authorFacts.length > 0 || extra != null || foldedTargetCue !== null
+  const hasFoot = !olumiLook || meta.length > 0 || noted || authorFacts.length > 0 || extra != null || foldedTargetCue !== null || actionStep != null
   const belowRow = below == null ? null : <div className="min-w-0 basis-full" data-simple-below={id}>{below}</div>
 
   // A card core no longer holds as live (`status`, e.g. "ruled out") is marked for the look: its name draws in the light ink (olumiLook.css).
@@ -375,6 +376,7 @@ export function SimpleFace({ card, model, noted, notedWords, onOpenNote, olumiLo
       {olumiLook ? belowRow : null}
       {/* State marks, counts and the pencil come before authorship. */}
       {hasFoot ? <div className={`ml-auto flex flex-none items-center ${stack}${olumiLook ? ' w-full max-w-full flex-wrap justify-end self-end' : ''}`} data-simple-foot={id}>
+        {actionStep}
         {olumiLook ? meta.map(({ key, node }, index) => (
           <span key={key} className="contents" data-simple-meta={index === 0 ? 'first' : 'more'}>{node}</span>
         )) : <>
