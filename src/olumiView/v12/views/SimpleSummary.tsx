@@ -4,11 +4,13 @@ import { differencesKey, readDifferences, useDifferences } from '../../../olumiC
 import { countDifferences, summaryLine, validComparison } from './differGroups'
 
 /** Read core's differences only for a viewer already authorised to see revealed views (so nothing is even asked before a reveal). */
-export function useRevealedDifferences(sid: string, view: View) {
+export function useRevealedDifferences(sid: string, view: View, { currentOnly = false }: { currentOnly?: boolean } = {}) {
   const authorised = !view.gated && view.collab.shared.length > 0
   const key = differencesKey(sid, view)
-  const data = useDifferences((s) => (s.sid === sid ? s.data : null))
-  useEffect(() => { if (authorised) void readDifferences(sid, key) }, [authorised, sid, key])
+  const data = useDifferences((s) => (s.sid === sid && (!currentOnly || s.read === key) ? s.data : null))
+  useEffect(() => {
+    if (authorised && (!currentOnly || useDifferences.getState().read !== key)) void readDifferences(sid, key)
+  }, [authorised, currentOnly, sid, key])
   return authorised ? data : null
 }
 

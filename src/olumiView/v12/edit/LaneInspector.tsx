@@ -35,6 +35,8 @@ import { useViewStore } from '../../store'
 import { useDriverOf } from '../../lens'
 import { linkAtId, linkEndHeading, linkWriteAuthority, type LinkControl } from '../../layout'
 import { coreHoverValueOf } from '../../previous/CoreCard'
+import { actionOf, actionTargetOf } from '../actions'
+import { ActionDifference } from './ActionDifference'
 import { isSizeEdit, type EditSpec } from './EditForm'
 import { OLDER_DETAILS_FORM_ANCHOR, openLaneForm, openLinkRemoval } from './structuralEdits'
 import { RenameHeading } from './RenameHeading'
@@ -365,6 +367,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const opening = useLaneInspector((s) => s.current?.kind === 'details' && s.current.target.kind === 'link' ? s.current.n : 0)
   const close = useLaneInspector((s) => s.close)
   const view = useViewStore((s) => s.view)
+  const sid = useViewStore((s) => s.sid)
   const past = useViewStore((s) => s.at !== null)
   const showToast = useShowToast()
   const ctx = useLaneCtx({ showToast, onClose: NOOP, openForm: openFormHere, openRemove: openLinkRemoval })
@@ -385,6 +388,11 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   const at = target !== null && shown ? `${target.kind}:${target.id}` : ''
   useEffect(() => { setMore(false) }, [at])
   if (target === null || (card === null && link === null)) return null
+  const action = past ? null : actionOf(view)
+  const actionTarget = view !== null && action?.kind === 'crux' ? actionTargetOf(view, action) : null
+  const actionDifference = view !== null && sid !== null && action?.kind === 'crux' && action.difference != null
+    && actionTarget?.kind === target.kind && actionTarget.id === target.id
+    ? <ActionDifference sid={sid} view={view} difference={action.difference} /> : null
   const closeX = <button type="button" aria-label="Close details" onClick={() => { const was = useLaneInspector.getState().current; close(); returnDetailsFocus(was) }} className={`${chipIconChrome} ${lookType.controlCompact} grid flex-none cursor-pointer place-items-center text-text-light hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-header`}><OkIcon id="cancel-close" size={14} decorative inherit /></button>
   const chip = (r: (typeof rows)[number]) => {
     const Icon = r.icon
@@ -410,6 +418,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
           <OkIcon id="what-if" size={14} decorative inherit />{INSPECTOR_WORDS.testAssumption}
         </button>}{rows.map(chip)}
       </div>}>
+      {actionDifference}
       <LinkCausalDetails view={past ? null : view} model={model} link={link} index={line.i} shared={shared}>
         <LinkStrengthRow key={`${target.id}:${opening}`} id={target.id} link={link} />
       </LinkCausalDetails>
@@ -470,6 +479,7 @@ function LaneBox({ range }: { range?: Range }): JSX.Element | null {
   )
   return (
     <LaneSheet target={target} heading={heading} close={closeX} actions={actions} plainOpening={plainOpening}>
+      {actionDifference}
       <CardSheetNote cardId={c.id} opening={noteOpening} />
       {option ? <RouteChecks key={`${c.id}:${checkOpening}`} card={c} model={model} label={BOX_WORDS.toCheck} open={section === 'check'} /> : null}
       {/* A held proposal's change to this card, in Core's words. */}

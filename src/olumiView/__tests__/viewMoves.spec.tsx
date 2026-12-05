@@ -227,6 +227,7 @@ describe('the View action takes the next step', () => {
     const action = {
       kind: 'crux', at_version: served.version!.id, crux: holds.record,
       target: { from: line.from, to: line.to, holds }, text: 'Check how specialist capacity changes total capacity.',
+      difference: { record: 'link:capacity_relation:capacity', goal: 'capacity_goal' },
     } as const
     useViewStore.setState({ view: { ...served, model, action } })
     const Edge = ViewLinkEdge as unknown as (props: Record<string, unknown>) => JSX.Element
